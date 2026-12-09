@@ -12,7 +12,18 @@
     5: 'Reciclador ple', 6: 'Escrow ple', 7: 'Reciclador i escrow plens', 8: 'No reciclable o reciclador ple'};
   const dorm = ms => new Promise(r => setTimeout(r, ms));
 
+  // 4.48 (09/12/2026, l'usuari: «sigue con el puente en fleca360.exe»): dins del programa fleca360.exe (1.20) el pont és el mateix programa
+  // (api.cashdro), sense «fleca360 Impressió» ni permís de xarxa local; el CashDro es configura amb Ctrl+D.
+  const dinsExe = () => { try { return !!window.__f360fin; } catch (e) { return false; } };
+  function apiExe() { try { const a = window.top.pywebview && window.top.pywebview.api; return a && a.cashdro ? a : null; } catch (e) { return null; } }
+  async function esperaExe() { for (let i = 0; i < 40 && !apiExe(); i++) await dorm(200); return apiExe(); }
   async function crida(ordre, q, ms) {
+    const a = dinsExe() ? apiExe() : null;
+    if (a) {
+      const o = {}; new URLSearchParams(q || '').forEach((v, k) => { o[k] = v; });
+      let t; try { return await Promise.race([a.cashdro(ordre, o), new Promise((_, no) => { t = setTimeout(() => no(new Error('el programa no contesta')), ms || 20000); })]); }
+      finally { clearTimeout(t); }
+    }
     const ctl = window.AbortController ? new AbortController() : null; const t = setTimeout(() => { if (ctl) ctl.abort(); }, ms || 20000);
     try {
       const r = await fetch(BASE + ordre + (q ? '?' + q : ''), Object.assign({cache: 'no-store'}, ctl ? {signal: ctl.signal} : {}));
@@ -56,6 +67,10 @@
     /** Hi ha programa 1.8 amb un CashDro configurat? (no fa sortir la pregunta del permís de xarxa local: si encara no s'ha donat, no) */
     async detecta() {
       try { if (localStorage.getItem('tpv_cashdro') === '0') return false; } catch (e) {}
+      if (dinsExe() && await esperaExe()) {
+        try { const j = await crida('estat', '', 5000); CD.actiu = !!(j && j.conf); CD.ip = j && j.ip || ''; CD.exe = true; } catch (e) { CD.actiu = false; }
+        return CD.actiu;
+      }
       if (!/Windows/i.test(navigator.userAgent) || /Android|Mobile/i.test(navigator.userAgent)) return false;
       try {
         if (navigator.permissions && navigator.permissions.query) {
@@ -75,7 +90,7 @@
       $('cdQ').textContent = 'Introdueix els diners a la màquina'; $('cdNo').disabled = true; $('cdTanca').style.display = 'none';
       let j;
       try { j = await crida('venda', 'import=' + Math.round(imp * 100) + '&qui=' + encodeURIComponent(o.qui || '') + '&alias=' + encodeURIComponent(o.alias || ''), 20000); }
-      catch (e) { el.classList.remove('on'); return {error: "No es pot parlar amb el programa fleca360 Impressió d'aquest ordinador (" + e.message + ')'}; }
+      catch (e) { el.classList.remove('on'); return {error: 'No es pot parlar amb el programa ' + (CD.exe ? 'fleca360' : 'fleca360 Impressió') + " d'aquest ordinador (" + e.message + ')'}; }
       if (!j || j.error || !j.id) { el.classList.remove('on'); return {error: (j && j.error) || 'El CashDro no ha començat el cobrament.'}; }
       try { localStorage.setItem(LS, JSON.stringify({id: j.id, imp, ts: Date.now()})); } catch (e) {}
       return CD.segueix(j.id, imp);

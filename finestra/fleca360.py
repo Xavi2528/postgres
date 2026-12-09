@@ -15,7 +15,7 @@ import ctypes
 import os
 import sys
 
-VERSIO = '1.19'   # 1.19: un accés directe per cada empresa (entrades separades, cada una amb la seva web, terminal, llave i galetes)   # 1.18: imprimir a doble cara (el document ho diu: doble=1; ERP 2.466)   # 1.17: si no sap quin terminal és, ho pregunta a la web (i demana la llave a l'Oficina); la pàgina d'instal·lar espera el programa   # 1.16: SEGURETAT: llave pròpia de l'ordinador (xifrada amb el Windows), huella de l'ordinador i pase del dia per entrar sol (erpweb/term_pase.php)   # 1.15: les descàrregues de la web (imatge del QR...) van a la carpeta Descàrregues (abans el pywebview les cancel·lava)   # 1.14: en instal·lar, fora les còpies descarregades (i el descarregat en tancar-se)   # 1.13: «Volver al inicio» i «Salir» a totes les pantalles d'instal·lar   # 1.12: en instal·lar, fora els accessos directes d'abans (només queda el nou)   # 1.11: en eliminar, també els fleca360_<web>.exe descarregats   # 1.10: «Eliminar el programa» esborra també el terminal (web, llau mestra) i sense finestra negra   # 1.9: en instal·lar-se, demana el codi de l'Oficina (o la llau mestra) i la botiga: crea el terminal i l'ordinador hi entra sol   # 1.8: s'instal·la sol (web + TPV/Obrador/Oficina, accés directe a l'escriptori) i dona d'alta les impressores de l'ordinador   # 1.7: 1.7: imprimeix ell mateix a les impressores d'aquest ordinador (més de pressa) i sap on treballa (Ctrl+I)   # 1.6: visor de client a la pantalla HDMI (api.visor), a pantalla completa al 2n monitor   # 1.5: la pantalla de sortida es veu 3 s abans de tancar   # 1.4: arreglat l'error «no s'ha pogut engegar el WebView2» de la 1.3   # 1.3: en sortir (adeu.php) el programa es tanca sol; F11 també dins del marc del TPV   # 1.2: la finestra ja no és dins de l'Api (es penjava a l'entrada)   # 1.1: les peticions de la pàgina ja no passen pel Python (anava lent i es penjava)
+VERSIO = '1.20'   # 1.20: pont del CashDro dins del programa (com el de fleca360 Impressió) i Ctrl+D per configurar-lo   # 1.19: un accés directe per cada empresa (entrades separades, cada una amb la seva web, terminal, llave i galetes)   # 1.18: imprimir a doble cara (el document ho diu: doble=1; ERP 2.466)   # 1.17: si no sap quin terminal és, ho pregunta a la web (i demana la llave a l'Oficina); la pàgina d'instal·lar espera el programa   # 1.16: SEGURETAT: llave pròpia de l'ordinador (xifrada amb el Windows), huella de l'ordinador i pase del dia per entrar sol (erpweb/term_pase.php)   # 1.15: les descàrregues de la web (imatge del QR...) van a la carpeta Descàrregues (abans el pywebview les cancel·lava)   # 1.14: en instal·lar, fora les còpies descarregades (i el descarregat en tancar-se)   # 1.13: «Volver al inicio» i «Salir» a totes les pantalles d'instal·lar   # 1.12: en instal·lar, fora els accessos directes d'abans (només queda el nou)   # 1.11: en eliminar, també els fleca360_<web>.exe descarregats   # 1.10: «Eliminar el programa» esborra també el terminal (web, llau mestra) i sense finestra negra   # 1.9: en instal·lar-se, demana el codi de l'Oficina (o la llau mestra) i la botiga: crea el terminal i l'ordinador hi entra sol   # 1.8: s'instal·la sol (web + TPV/Obrador/Oficina, accés directe a l'escriptori) i dona d'alta les impressores de l'ordinador   # 1.7: 1.7: imprimeix ell mateix a les impressores d'aquest ordinador (més de pressa) i sap on treballa (Ctrl+I)   # 1.6: visor de client a la pantalla HDMI (api.visor), a pantalla completa al 2n monitor   # 1.5: la pantalla de sortida es veu 3 s abans de tancar   # 1.4: arreglat l'error «no s'ha pogut engegar el WebView2» de la 1.3   # 1.3: en sortir (adeu.php) el programa es tanca sol; F11 també dins del marc del TPV   # 1.2: la finestra ja no és dins de l'Api (es penjava a l'entrada)   # 1.1: les peticions de la pàgina ja no passen pel Python (anava lent i es penjava)
 WEB = 'https://fleca360.com/'
 BASE = os.path.join(os.environ.get('LOCALAPPDATA') or os.path.expanduser('~'), 'fleca360-finestra')
 # 1.19 (06/12/2026, l'usuari: «¿no puede haber un acceso directo por cada empresa?»): la primera entrada és a BASE, com sempre (id ''); les
@@ -38,7 +38,9 @@ import hmac  # noqa: E402
 import json  # noqa: E402
 import re  # noqa: E402
 import secrets  # noqa: E402
+import ssl  # noqa: E402
 import time  # noqa: E402
+import urllib.error  # noqa: E402
 import urllib.parse  # noqa: E402
 import urllib.request  # noqa: E402
 import winreg  # noqa: E402
@@ -138,7 +140,7 @@ JS = r"""
   if (window.__f360fin) return; window.__f360fin = true;
   function api() { try { var t = window.top.pywebview; return t && t.api && t.api.tancar ? t.api : null; } catch (e) { return null; } }
   function crida(nom) { var n = 0; (function prova() { var a = api(); if (a) { a[nom](); return; } if (++n < 50) setTimeout(prova, 200); })(); }
-  document.addEventListener('keydown', function (e) { if (e.key === 'F11') { e.preventDefault(); crida('pantalla'); } if (e.ctrlKey && (e.key === 'i' || e.key === 'I')) { e.preventDefault(); crida('info'); } }, true);
+  document.addEventListener('keydown', function (e) { if (e.key === 'F11') { e.preventDefault(); crida('pantalla'); } if (e.ctrlKey && (e.key === 'i' || e.key === 'I')) { e.preventDefault(); crida('info'); } if (e.ctrlKey && (e.key === 'd' || e.key === 'D')) { e.preventDefault(); crida('cashdro_conf'); } }, true);
   window.close = function () { crida('tancar'); };
   // 1.17: si el programa no sap quin terminal és (no es va poder desar en instal·lar-se), ho pregunta a la web una vegada
   if (window.top === window && location.protocol === 'https:') (function () { var n = 0; (function prova() { var a = api();
@@ -386,6 +388,7 @@ class Api:
         seg = ('sí' if llegeix_clau() else 'no') + (' · pase fins a les ' + time.strftime('%H:%M', time.localtime(ESTAT_PASE['fins'])) if ESTAT_PASE.get('fins') else ' · sense pase')
         avis('Programa fleca360 ' + VERSIO + '\n\nEmpresa: ' + (l.get('empresa') or '—') + '\nTerminal: ' + str(l.get('ter') or '—') + ' ' + (l.get('ter_nom') or '')
              + '\nWeb: ' + (l.get('web') or '—') + '\nOrdinador: ' + l['pc'] + '\nLlave de seguretat: ' + seg
+             + '\nCashDro: ' + ((cd_llegeix() or {}).get('ip') or 'no configurada') + ' (Ctrl+D)'
              + '\n\nImpressores d\'aquest ordinador:\n  ' + '\n  '.join(l['impressores'] or ['(cap)']))
 
     def visor(self, url):
@@ -418,6 +421,34 @@ class Api:
         except Exception as e:
             return str(e)
 
+    # ---- 1.20 (09/12/2026, l'usuari: «sigue con el puente en fleca360.exe»): la Caixa cobra l'efectiu amb el CashDro a través d'aquest programa
+    def cashdro(self, ordre, q=None):
+        """Les mateixes ordres que /cashdro/... de fleca360 Impressió: estat, prova, venda, mira, cancela, acaba, importa, pendents."""
+        try:
+            return cd_atendre(str(ordre or ''), q if isinstance(q, dict) else {})
+        except Exception as e:
+            cd_registre('error · ' + str(e))
+            return {'error': str(e) or e.__class__.__name__}
+
+    def cashdro_conf(self):
+        """Ctrl+D: la finestreta amb l'adreça, l'usuari i la clau del CashDro d'aquest ordinador."""
+        global CD_FIN
+        try:
+            if CD_FIN is not None:
+                CD_FIN.show()
+                return True
+            CD_FIN = webview.create_window('fleca360 · CashDro', html=CD_HTML, js_api=CdApi(), width=600, height=470,
+                                           resizable=False, on_top=True)
+
+            def tancat():
+                global CD_FIN
+                CD_FIN = None
+            CD_FIN.events.closed += tancat
+            return True
+        except Exception as e:
+            avis('No es pot obrir la configuració del CashDro: ' + str(e))
+            return False
+
 
 def tanca_visor():
     """Si es tanca la caixa, el visor també (si no, el programa quedaria obert amb només el visor)."""
@@ -428,6 +459,334 @@ def tanca_visor():
             v.destroy()
         except Exception:
             pass
+    c, globals()['CD_FIN'] = CD_FIN, None
+    if c is not None:
+        try:
+            c.destroy()
+        except Exception:
+            pass
+
+
+# ---------------- 1.20: CASHDRO (manual «CashDro Integración por Web Service» v4.19) ----------------
+# El mateix que impressio/CashDro.cs, però dins d'aquest programa: la Caixa (tpvweb/assets/cashdro.js) crida api.cashdro(ordre, {...})
+# i aquí es crida https://<ip>/Cashdro3WS/index3.php?operation=... La configuració és de l'ORDINADOR (no de cada empresa): BASE\cashdro.json,
+# amb la clau xifrada amb el Windows (DPAPI). El CashDro porta un certificat propi: només per a la seva adreça no es comprova el certificat.
+CD_FIN = None
+CD_CFG = os.path.join(BASE, 'cashdro.json')
+CD_LOG = os.path.join(BASE, 'cashdro.log')
+
+
+def cd_registre(txt):
+    try:
+        os.makedirs(BASE, exist_ok=True)
+        if os.path.exists(CD_LOG) and os.path.getsize(CD_LOG) > 2000000:
+            os.replace(CD_LOG, CD_LOG + '.vell')
+        with open(CD_LOG, 'a', encoding='utf-8') as f:
+            f.write(time.strftime('%d/%m/%Y %H:%M:%S') + ' · ' + txt + '\n')
+    except Exception:
+        pass
+
+
+def cd_llegeix():
+    try:
+        with open(CD_CFG, encoding='utf-8') as f:
+            c = json.load(f)
+        return c if isinstance(c, dict) and str(c.get('ip') or '').strip() else None
+    except Exception:
+        return None
+
+
+def cd_xifra(clau):
+    return _dpapi(clau.encode('utf-8'), True).hex() if clau else ''
+
+
+def cd_clau(c):
+    if '_clau' in c:   # la prova de la finestreta, amb la clau que s'acaba d'escriure
+        return c['_clau']
+    try:
+        return _dpapi(bytes.fromhex(c['clau']), False).decode('utf-8') if c.get('clau') else ''
+    except Exception:
+        return ''
+
+
+def cd_base(c):
+    b = str(c.get('ip') or '').strip().rstrip('/')
+    return b if b.lower().startswith(('http://', 'https://')) else 'https://' + b
+
+
+def _cd_obridor():
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    ctx.check_hostname = False
+    ctx.verify_mode = ssl.CERT_NONE   # certificat propi del CashDro; només s'usa per a l'adreça configurada
+    try:
+        ctx.minimum_version = ssl.TLSVersion.TLSv1   # les màquines velles encara parlen TLS 1.0/1.1
+        ctx.set_ciphers('DEFAULT:@SECLEVEL=0')
+    except Exception:
+        pass
+    return urllib.request.build_opener(urllib.request.ProxyHandler({}), urllib.request.HTTPSHandler(context=ctx))
+
+
+def cd_crida(c, operacio, extra=None):
+    q = {'operation': operacio, 'name': c.get('usuari') or '', 'password': cd_clau(c)}
+    q.update(extra or {})
+    url = cd_base(c) + '/Cashdro3WS/index3.php?' + urllib.parse.urlencode(q)
+    rq = urllib.request.Request(url, headers={'Accept': 'application/json'})
+    try:
+        with _cd_obridor().open(rq, timeout=8) as r:
+            txt = r.read().decode('utf-8', 'replace')
+    except urllib.error.HTTPError as e:
+        txt = e.read().decode('utf-8', 'replace')
+    except Exception as e:
+        raise Exception('No es pot connectar amb el CashDro (%s): %s' % (cd_base(c), getattr(e, 'reason', None) or e))
+    try:
+        d = json.loads(txt)
+    except Exception:
+        raise Exception("El CashDro ha contestat una cosa que no s'entén: " + txt[:120])
+    if not isinstance(d, dict):
+        raise Exception('Resposta del CashDro buida.')
+    return d
+
+
+def _cd_codi(d):
+    try:
+        return int(str(d.get('code')).strip())
+    except Exception:
+        return -9999
+
+
+def _cd_des(v):
+    """Algunes versions tornen «operation» com un text amb JSON a dins."""
+    if isinstance(v, str) and v.lstrip().startswith('{'):
+        try:
+            return json.loads(v)
+        except Exception:
+            pass
+    return v
+
+
+def _cd_busca(o, clau):
+    """Busca una clau (sense majúscules) a tot el JSON (no dins de les llistes)."""
+    if not isinstance(o, dict):
+        return None
+    for k, v in o.items():
+        if str(k).lower() == clau.lower() and not isinstance(v, dict):
+            return v
+    for v in o.values():
+        r = _cd_busca(_cd_des(v), clau)
+        if r is not None:
+            return r
+    return None
+
+
+def _cd_error(d):
+    e = _cd_busca(d, 'errorMessage')
+    m = '' if e is None else str(e)
+    c = _cd_codi(d)
+    ml = m.lower()
+    cat = {-1: 'Usuari o clau del CashDro incorrectes',
+           -2: ("El CashDro està ocupat amb una altra operació" if 'queued' in ml else ("L'operació ja no s'està fent" if 'execution' in ml else 'Operació no trobada al CashDro')),
+           -3: ('Import incorrecte' if 'amount' in ml else 'Paràmetres incorrectes'),
+           -4: "L'usuari del CashDro no té permís per a aquesta operació",
+           -99: 'Paràmetres incorrectes',
+           -1900: "El CashDro s'està engegant o actualitzant",
+           -998: 'El CashDro està fora de servei: mira la pantalla de Diagnòstic de la màquina',
+           -999: 'El servei del CashDro està aturat'}.get(c, 'Error del CashDro')
+    return cat + ' (' + str(c) + (', ' + m if m and m != 'none' else '') + ')'
+
+
+def _cd_operacio(d):
+    """L'objecte de l'operació (response.operation.operation) on hi ha state, totalin, totalout... (i el pare, per withError i messages)."""
+    resp = _cd_des(d.get('response'))
+    if not isinstance(resp, dict):
+        return None, None
+    o1 = _cd_des(resp.get('operation'))
+    if not isinstance(o1, dict):
+        return None, None
+    o2 = _cd_des(o1.get('operation'))
+    return (o2, o1) if isinstance(o2, dict) else (o1, None)
+
+
+def _cd_num(v):
+    try:
+        s = str(v if v is not None else '0').strip() or '0'
+        return int(s) if re.match(r'^-?\d+$', s) else int(round(float(s)))
+    except Exception:
+        return 0
+
+
+def cd_atendre(ordre, q):
+    c = cd_llegeix()
+    if ordre in ('estat', ''):
+        return {'conf': c is not None, 'ip': (c or {}).get('ip', ''), 'versio': VERSIO, 'finestra': 1}
+    if c is None:
+        return {'error': "Aquest ordinador no té cap CashDro configurat (al programa fleca360, Ctrl+D)."}
+    ident = str(q.get('id') or '').strip()
+    if ordre not in ('prova', 'venda', 'pendents') and not (ident.isdigit() and int(ident) > 0):
+        return {'error': "Falta el número d'operació."}
+    pc = (os.environ.get('COMPUTERNAME') or '')[:50]
+    if ordre == 'prova':
+        r = cd_crida(c, 'doTest')
+        return {'ok': 1} if _cd_codi(r) == 1 else {'error': _cd_error(r)}
+    if ordre == 'venda':
+        imp = _cd_num(q.get('import'))
+        if imp <= 0 or imp > 10000000:
+            return {'error': 'Import incorrecte.'}
+        qui = str(q.get('qui') or '')[:50]
+        ex = {'type': '4', 'posid': pc, 'posuser': qui}
+        if q.get('alias'):
+            ex['aliasid'] = str(q['alias'])[:50]
+        ex['parameters'] = json.dumps({'amount': str(imp)}, separators=(',', ':'))
+        r = cd_crida(c, 'startOperation', ex)
+        if _cd_codi(r) != 1:
+            return {'error': _cd_error(r)}
+        sid = _cd_busca(r, 'operationId')
+        sid = '' if sid is None else str(sid).strip()
+        if not sid and r.get('data') is not None and not isinstance(r.get('data'), (dict, list)):
+            sid = str(r['data']).strip()
+        if not sid:
+            return {'error': "El CashDro no ha donat número d'operació."}
+        a = cd_crida(c, 'acknowledgeOperationId', {'operationId': sid})
+        if _cd_codi(a) != 1:
+            return {'error': _cd_error(a)}
+        cd_registre('venda %.2f € · operació %s · %s' % (imp / 100.0, sid, qui))
+        return {'ok': 1, 'id': sid}
+    if ordre == 'mira':
+        r = cd_crida(c, 'askOperation', {'operationId': ident})
+        if _cd_codi(r) != 1:
+            return {'error': _cd_error(r)}
+        o, pare = _cd_operacio(r)
+        if o is None:
+            return {'error': "El CashDro no ha tornat l'operació " + ident + '.'}
+        we = _cd_busca(o, 'withError')
+        if we is None and pare is not None:
+            we = _cd_busca(pare, 'withError')
+        ms = (pare or {}).get('messages') if isinstance(pare, dict) else None
+        if ms is None:
+            ms = o.get('messages')
+        msgs = []
+        if isinstance(ms, list):
+            for m in ms:
+                mv = m
+                if isinstance(m, dict):
+                    mv = _cd_busca(m, 'messageId')
+                    mv = mv if mv is not None else _cd_busca(m, 'id')
+                    mv = mv if mv is not None else _cd_busca(m, 'type')
+                if mv is not None and re.match(r'^-?\d+$', str(mv).strip()):
+                    msgs.append(int(str(mv).strip()))
+        return {'ok': 1, 'id': ident, 'state': str(_cd_busca(o, 'state') or '').strip().upper(),
+                'total': _cd_num(_cd_busca(o, 'total')), 'totalin': _cd_num(_cd_busca(o, 'totalin')),
+                'totalout': abs(_cd_num(_cd_busca(o, 'totalout'))), 'nodisp': abs(_cd_num(_cd_busca(o, 'amountchangenotavailable'))),
+                'witherror': str(we if we is not None else '').strip().lower() == 'true', 'msgs': msgs}
+    if ordre in ('cancela', 'acaba'):
+        r = cd_crida(c, 'finishOperation', {'operationId': ident, 'type': '2' if ordre == 'cancela' else '1'})
+        if _cd_codi(r) != 1:
+            return {'error': _cd_error(r)}
+        cd_registre(('cancel·lada' if ordre == 'cancela' else 'acabada') + " l'operació " + ident)
+        return {'ok': 1}
+    if ordre == 'importa':
+        r = cd_crida(c, 'setOperationImported', {'operationId': ident})
+        return {'ok': 1} if _cd_codi(r) == 1 else {'error': _cd_error(r)}
+    if ordre == 'pendents':
+        r = cd_crida(c, 'askPendingOperations', {'terminal': pc, 'importManualOperations': 'false'})
+        if _cd_codi(r) != 1:
+            return {'error': _cd_error(r)}
+        po = _cd_busca(r, 'pendingOperations')
+        o, _ = _cd_operacio(r)
+        if isinstance(o, dict) and 'pendingOperations' in o:
+            po = o['pendingOperations']
+        po = _cd_des(po)
+        ids = []
+        if isinstance(po, list):
+            for x in po:
+                v = _cd_busca(x, 'OperationId')
+                if v is not None:
+                    ids.append(str(v).strip())
+        return {'ok': 1, 'ids': ids}
+    return {'error': 'Ordre desconeguda: ' + ordre}
+
+
+class CdApi:
+    """La finestreta Ctrl+D. La clau desada no torna mai a la pantalla: si el camp es deixa buit, es queda la que hi havia."""
+    def dades(self):
+        c = cd_llegeix() or {}
+        return {'ip': c.get('ip', ''), 'usuari': c.get('usuari', ''), 'te_clau': bool(c.get('clau')), 'pc': os.environ.get('COMPUTERNAME', '')}
+
+    def _de_pantalla(self, d):
+        ip, usu, clau = str(d.get('ip') or '').strip(), str(d.get('usuari') or '').strip(), str(d.get('clau') or '')
+        if not ip or not usu:
+            raise Exception('Pon la dirección (IP) y el usuario de la CashDro.')
+        vell = cd_llegeix() or {}
+        c = {'ip': ip, 'usuari': usu}
+        if clau:
+            c['_clau'] = clau
+        else:
+            c['clau'] = vell.get('clau', '')
+        return c
+
+    def prova(self, d):
+        try:
+            r = cd_crida(self._de_pantalla(d), 'doTest')
+            return {'ok': 1} if _cd_codi(r) == 1 else {'error': _cd_error(r)}
+        except Exception as e:
+            return {'error': str(e)}
+
+    def desa(self, d):
+        try:
+            c = self._de_pantalla(d)
+            if '_clau' in c:
+                c['clau'] = cd_xifra(c.pop('_clau'))
+            os.makedirs(BASE, exist_ok=True)
+            with open(CD_CFG + '.nou', 'w', encoding='utf-8') as f:
+                json.dump(c, f, ensure_ascii=False)
+            os.replace(CD_CFG + '.nou', CD_CFG)
+            cd_registre('configurada ' + c['ip'] + ' (usuari ' + c['usuari'] + ')')
+            return {'ok': 1}
+        except Exception as e:
+            return {'error': str(e)}
+
+    def treu(self):
+        try:
+            os.remove(CD_CFG)
+        except Exception:
+            pass
+        cd_registre("treta d'aquest ordinador")
+        return {'ok': 1}
+
+    def tanca(self):
+        if CD_FIN is not None:
+            threading.Timer(0.1, CD_FIN.destroy).start()
+        return True
+
+
+CD_HTML = r"""<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>fleca360 · CashDro</title><style>
+body{font:16px system-ui,sans-serif;margin:0;padding:16px 22px;background:#f4f1ec;color:#000}
+h1{font-size:22px;margin:0 0 6px}p{margin:4px 0 12px}label{display:block;font-weight:700;margin:10px 0 3px}
+input{font:18px system-ui;padding:7px 9px;width:100%;box-sizing:border-box;border:2px solid #999;border-radius:8px;background:#fff;color:#000}
+.pwd{-webkit-text-security:disc}#msg{min-height:44px;margin:12px 0 6px;font-weight:700}.err{color:#b00000}.ok{color:#0a6b0a}
+.bt{display:flex;gap:10px;justify-content:space-between}.bt button{font:700 17px system-ui;padding:10px 16px;border-radius:10px;border:2px solid #999;background:linear-gradient(#fff,#e6e6e6);color:#000;cursor:pointer}
+.bsurt{background:#ffd6d1!important;border-color:#b3261e!important}
+</style></head><body>
+<h1>💶 CashDro de este ordenador</h1>
+<p>La Caixa de este ordenador cobrará el EFECTIVO con esta CashDro. El usuario tiene que ser un usuario de la CashDro con permiso de Venta.</p>
+<label>Dirección (IP)</label><input id="ip" placeholder="192.168.1.200" autocomplete="off" spellcheck="false">
+<label>Usuario CashDro</label><input id="usu" autocomplete="off" spellcheck="false">
+<label>Clave</label><input id="clau" class="pwd" autocomplete="off" spellcheck="false">
+<div id="msg"></div>
+<div class="bt"><span><button id="bp">Probar</button> <button id="bt">Quitar</button></span><span><button id="bd">Guardar</button> <button id="bs" class="bsurt">🚪 Salir</button></span></div>
+<script>
+var $ = function (i) { return document.getElementById(i); };
+function api() { return window.pywebview && window.pywebview.api && window.pywebview.api.dades ? window.pywebview.api : null; }
+function msg(t, k) { $('msg').textContent = t; $('msg').className = k || ''; }
+function dades() { return { ip: $('ip').value, usuari: $('usu').value, clau: $('clau').value }; }
+(function espera(n) { var a = api(); if (!a) { if (n < 50) setTimeout(function () { espera(n + 1); }, 200); return; }
+  a.dades().then(function (d) { $('ip').value = d.ip || ''; $('usu').value = d.usuari || '';
+    if (d.te_clau) $('clau').placeholder = '(guardada: déjala vacía para no cambiarla)'; ($('ip').value ? $('clau') : $('ip')).focus(); }); })(0);
+$('bp').onclick = function () { msg('Probando...'); api().prova(dades()).then(function (r) { r && r.ok ? msg('✔ Conectado con la CashDro. Pulsa «Guardar».', 'ok') : msg((r && r.error) || 'Sin respuesta', 'err'); }); };
+$('bd').onclick = function () { api().desa(dades()).then(function (r) { if (r && r.ok) { msg('✔ Guardado. Vuelve a entrar en la Caixa (o F5).', 'ok'); setTimeout(function () { api().tanca(); }, 1500); } else msg((r && r.error) || 'No se ha podido guardar', 'err'); }); };
+$('bt').onclick = function () { if (!confirm('La Caixa de este ordenador dejará de cobrar con la CashDro. ¿Seguir?')) return; api().treu().then(function () { $('ip').value = ''; $('usu').value = ''; $('clau').value = ''; msg('Quitada.', 'ok'); }); };
+$('bs').onclick = function () { api().tanca(); };
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') api().tanca(); if (e.key === 'Enter') $('bd').click(); });
+</script></body></html>"""
 
 
 # ---------------- 1.7: impressió directa des del programa ----------------
