@@ -12,7 +12,7 @@ declare(strict_types=1);
 const FRANGES = [
     'Vendes' => [
         'Previsió' => ['comanda.php?nou=1', 'generar_com.php', 'previsio.php', 'plantilles.php', 'llistplan.php'],
-        'Albarà' => ['albara.php?nou=1', 'generar.php', 'llistalb.php', 'comprova.php', 'ordre.php', 'nit.php'],
+        'Albarà' => ['albara.php?nou=1', 'generar.php', 'llistalb.php', 'comprova.php', 'ordre.php'],   // 2.634: nit.php, a Producció
         'Factura' => ['factura.php', 'generar_fac.php?m=pend', 'llistalb.php?doc=fac', 'cobrament.php']],
     'Botigues' => [
         'Botigues' => ['botigues.php', 'botiga.php', 'pantalles.php', 'imatges.php', 'informes_vendes.php?inf=stock', 'llistdesp.php', 'informes_vendes.php?inf=albmag', 'prevbotigues.php'],
@@ -25,7 +25,7 @@ const FRANGES = [
         'Albarà' => ['compra.php?t=alb', 'llistalb.php?doc=albc', 'incidencies.php'],
         'Factura' => ['compra.php?t=fac', 'llistalb.php?doc=facc']],
     'Producció' => [
-        'Producció' => ['produccio.php', 'fabricacio.php?m=info', 'llistfab.php', 'fabricacio.php?m=dev', 'fabricacio.php?m=inc', 'fabricacio.php?m=enc'],
+        'Producció' => ['produccio.php', 'fabricacio.php?m=info', 'llistfab.php', 'fabricacio.php?m=dev', 'fabricacio.php?m=inc', 'fabricacio.php?m=enc', 'nit.php'],   // 2.634 (l'usuari): Impressió de la nit, a Producció (al final: no canvien les dreceres)
         'Repartiment' => ['produccio.php?m=rep', 'fabricacio.php?m=car', 'repart.php?m=rep', 'repart.php?m=com'],
         'Fórmules' => ['formula.php', 'formula_llistat.php', 'formula_info.php', 'formula_despeses.php', 'formula_est.php', 'formula_grups.php', 'mesures.php'],
         'Etiquetes' => ['etiquetes.php'],

@@ -15,7 +15,7 @@ const MENUS = [
     'General' => [['Articles', 'articles.php'], ['Clients', 'clients.php'], ['Proveïdors', 'proveidors.php'], '-', ['Arxius Generals', 'fitxes_tpv.php', 'nova']],
     // 1.60: comanda → albarà → factura → cobrament, com les compres · 1.71: els cobraments, també a la icona «Cobrament Pagament»
     'Vendes' => [['Previsió', 'comanda.php?nou=1', 'nova'], ['Generar Previsió', 'generar_com.php', 'nova'], '-',   // 2.526 (l'usuari): Comandes pendents, fora del menú: icona a dalt de Comandes de Venda
-                 ['Albarans de Venda', 'albara.php?nou=1'], ['Generar Albarans', 'generar.php'], ['Proposta de previsió (botigues)', 'previsio.php', 'nova'], ['Llistat Albarans', 'llistalb.php'], ['Comprovació Albarans', 'comprova.php'], ['Ordre d\'Entrega', 'ordre.php'], ['Impressió de la nit', 'nit.php', 'nova'], '-',   // 2.567
+                 ['Albarans de Venda', 'albara.php?nou=1'], ['Generar Albarans', 'generar.php'], ['Proposta de previsió (botigues)', 'previsio.php', 'nova'], ['Llistat Albarans', 'llistalb.php'], ['Comprovació Albarans', 'comprova.php'], ['Ordre d\'Entrega', 'ordre.php'], '-',   // 2.634 (l'usuari): Impressió de la nit, ara a Producció
                  ['Plantilles i Viatges', 'plantilles.php'], ['Llistat Plantilles', 'llistplan.php', 'nova'], '-',
                  ['Factures Emeses', 'factura.php'], ['Generar Factures', 'generar_fac.php?m=pend', '', 'amagat'], ['Llistat Factures', 'llistalb.php?doc=fac', '', 'amagat'], '-',   // 2.529 (l'usuari): són icones a dalt de Factures Emeses (amagades: el permís segueix)
                  ['Llistat Cobrament', 'cobrament.php', '', 'amagat'],   // 2.535 (l'usuari: «cobraments i pagaments va al menú de Comptabilitat»): amagat aquí, pel permís
@@ -42,7 +42,7 @@ const MENUS = [
     // 2.360: Llistat de Producció obre l'Ordre de producció; el llistat d'abans és la icona Estadística (amb dos períodes)
     // 2.361 (l'usuari: «es pot anul·lar llistat d'estadístiques»): Estadística Producció (fabricacio.php?m=est) treta del menú
     'Producció' => [['Llistat de Producció', 'produccio.php'], ['Informació Article', 'fabricacio.php?m=info'], '-',
-                    ['Llistat de Repartiment', 'produccio.php?m=rep'], ['Llistat Càrrega Vehicle', 'fabricacio.php?m=car'], '-',
+                    ['Llistat de Repartiment', 'produccio.php?m=rep'], ['Llistat Càrrega Vehicle', 'fabricacio.php?m=car'], ['Impressió de la nit', 'nit.php', 'nova'], '-',   // 2.634 (l'usuari: «la impressió de nits ha d'anar a producció»)
                     ['Llistat Devolucions', 'fabricacio.php?m=dev'], ['Llistat Vendes/Dev. Setmana', 'setmana.php'], ['Llistat Encàrrecs amb Text', 'fabricacio.php?m=enc'], ['Llistat Incidències', 'fabricacio.php?m=inc'], '-',
                     ['Imprimir Etiqueta', 'etiquetes.php'], '-',
                     ['Llistat de Producció Setmana', null], ['Configuració Llistat Repartiment', null], ['Imprimir Fitxa Tècnica', null]],
