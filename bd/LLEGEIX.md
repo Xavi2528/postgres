@@ -43,6 +43,15 @@ gunzip -c gir001_pg.sql.gz | psql -d NOM_BASE -v ON_ERROR_STOP=1
 psql -d NOM_BASE -f gir001_tpv.sql
 ```
 
+## Al servidor (posgres.cangirabent.es, 11/12/2026)
+
+- Base PostgreSQL `fleca360_pg` de Plesk (és de l'usuari `posgresadmin`, que és el que va a `tpvweb/config.local.php`).
+- Les dades es pugen a `/var/www/vhosts/cangirabent.es/dades_pg` (fora de la web) com a `gir001_parts.zip` (fet amb `partir.py`)
+  i es carreguen amb `erpweb/pg_carregar.php` (llave maestra).
+- `erpweb/pg_provar.php` prova tot l'SQL del programa (`?v=0` només el que no porta variables) i `?log=1` ensenya
+  les consultes que han fallat fent servir el programa.
+- Plesk agafa sol els canvis de GitHub (webhook).
+
 ## Provat
 
 10/12/2026, PostgreSQL 16.16 en aquest PC (C:\pgsql-prova, port 5433, sense servei):
