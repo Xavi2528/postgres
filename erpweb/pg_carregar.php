@@ -67,7 +67,10 @@ $passos['gir001_tpv'] = ['fitxer', $arrel . '/bd/estructura/gir001_tpv.sql'];
 $estf = $dir . '/estat.json';
 $est = is_file($estf) ? (array)json_decode((string)file_get_contents($estf), true) : [];
 $fets = (array)($est['fets'] ?? []); $error = (string)($est['error'] ?? '');
-$desa = function () use ($estf, &$fets, &$error) { @file_put_contents($estf, json_encode(['fets' => $fets, 'error' => $error], JSON_UNESCAPED_UNICODE)); };
+// compat.sql (només CREATE OR REPLACE): si ha canviat des de l'última vegada, es torna a passar
+$compatMd5 = (string)@md5_file($arrel . '/bd/compat.sql');
+if ($compatMd5 !== (string)($est['compat_md5'] ?? '') && in_array('compat', $fets, true)) $fets = array_values(array_diff($fets, ['compat']));
+$desa = function () use ($estf, &$fets, &$error, $compatMd5) { @file_put_contents($estf, json_encode(['fets' => $fets, 'error' => $error, 'compat_md5' => in_array('compat', $fets, true) ? $compatMd5 : ''], JSON_UNESCAPED_UNICODE)); };
 
 $acc = $tokOk ? (string)($_REQUEST['a'] ?? '') : '';
 if ($acc === 'esborrar' && isset($_POST['si'])) {

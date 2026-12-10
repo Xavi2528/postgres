@@ -65,7 +65,7 @@ try {
             $w = "? = ''"; $p = [$q];
             if ($q !== '') { $w = 'CAST(a.alb_num AS CHAR) = ? OR a.alb_clave = ? OR CAST(a.alb_cli AS CHAR) = ? OR c.cli_raz LIKE ?'; $p = [$q, strtoupper($q), $q, $like];
                 if (preg_match('~^(\d{1,2})/(\d{1,2})$~', $q, $mm)) { $w .= ' OR a.alb_fec = ?'; $p[] = sprintf('%04d-%02d-%02d', any_actual(), $mm[2], $mm[1]); } }
-            $r = q("SELECT a.alb_clave c, CONCAT(a.alb_serie, '-', a.alb_num, ' · ', DATE_FORMAT(a.alb_fec, '%d/%m/%Y'), ' · ', COALESCE(c.cli_raz, a.alb_cli)) r, CONCAT(FORMAT(a.alb_pts, 2, 'de_DE'), ' €') n
+            $r = q("SELECT a.alb_clave c, CONCAT(a.alb_serie, '-', a.alb_num, ' · ', DATE_FORMAT(a.alb_fec, '%d/%m/%Y'), ' · ', COALESCE(c.cli_raz, CONCAT(a.alb_cli))) r, CONCAT(FORMAT(a.alb_pts, 2, 'de_DE'), ' €') n
                     FROM faccabc a LEFT JOIN clients c ON c.cli_cod = a.alb_cli WHERE a.`any` = ? AND ($w) ORDER BY a.alb_fec DESC, a.alb_num DESC LIMIT 60", array_merge([any_actual()], $p));
             json_out(['ok' => 1, 'files' => $r]);
         case 'preucompra':   // compres: preu del proveïdor (artprov) o el cost de compra de l'article, i l'IVA
@@ -200,7 +200,7 @@ try {
             $a = for_despesa((int)($_GET['c'] ?? 0)); if (!$a) json_out(['error' => t('Aquesta despesa no existeix.')]);
             json_out(['ok' => 1] + $a);
         case 'despeses':   // cerca de despeses de fórmula
-            $r = q("SELECT art_cod c, art_des r, CONCAT(COALESCE(pvc, ''), IF(dto IS NULL, '', CONCAT(' ', dto, '%'))) n FROM fordes WHERE ? = '' OR CAST(art_cod AS CHAR) = ? OR art_des LIKE ? ORDER BY art_cod LIMIT 100", [$q, $q, $like]);
+            $r = q("SELECT art_cod c, art_des r, CONCAT(COALESCE(CONCAT(pvc), ''), IF(dto IS NULL, '', CONCAT(' ', dto, '%'))) n FROM fordes WHERE ? = '' OR CAST(art_cod AS CHAR) = ? OR art_des LIKE ? ORDER BY art_cod LIMIT 100", [$q, $q, $like]);
             json_out(['ok' => 1, 'files' => $r]);
         case 'botigues':   // fitxa Botigues (t49ten): codi o nom
             $r = q("SELECT em_cod c, em_nom r, em_pob n FROM t49ten WHERE ? = '' OR CAST(em_cod AS CHAR) = ? OR em_nom LIKE ? OR em_pob LIKE ? ORDER BY em_cod LIMIT 60", [$q, $q, $like, $like]);
@@ -250,7 +250,7 @@ try {
                 if (preg_match('~^(\d{1,2})/(\d{1,2})$~', $q, $mm)) { $w .= ' OR a.alb_fec = ?'; $p[] = sprintf('%04d-%02d-%02d', any_actual(), $mm[2], $mm[1]); }
             }
             $com = ($_GET['d'] ?? '') === 'com';   // 1.60: comandes de venda (comcab; alb_fact = l'albarà on s'ha passat)
-            $r = q("SELECT a.alb_clave c, CONCAT(a.alb_serie, '-', a.alb_num, ' · ', DATE_FORMAT(a.alb_fec, '%d/%m/%Y'), ' · ', COALESCE(c.cli_raz, a.alb_cli)) r,
+            $r = q("SELECT a.alb_clave c, CONCAT(a.alb_serie, '-', a.alb_num, ' · ', DATE_FORMAT(a.alb_fec, '%d/%m/%Y'), ' · ', COALESCE(c.cli_raz, CONCAT(a.alb_cli))) r,
                            CONCAT(FORMAT(a.alb_pts, 2, 'de_DE'), ' €', IF(a.alb_fact IS NULL OR a.alb_fact = '', '', CONCAT(' · ', ?, ' ', a.alb_fact))) n
                     FROM `" . ($com ? 'comcab' : 'albcab') . "` a LEFT JOIN clients c ON c.cli_cod = a.alb_cli WHERE a.`any` = ? AND ($w) ORDER BY a.alb_fec DESC, a.alb_num DESC LIMIT 60",
                    array_merge([$com ? 'Alb.' : 'Fra.', any_actual()], $p));

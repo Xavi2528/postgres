@@ -92,11 +92,13 @@ $ok = 0; $mal = []; $salt = 0;
 $pdo->directe('BEGIN');
 foreach ($sqls as $k => [$fit, $lin, $s, $var]) {
     if ($filtre !== '' && stripos($fit, $filtre) === false) { $salt++; continue; }
-    $sql = pgp_omple($s, $esq); $sql = preg_replace('/\?/', 'NULL', $sql);
-    $sql = preg_replace('/:\w+\b(?!:)/', 'NULL', $sql);   // paràmetres amb nom
+    if (isset($_GET['v']) && $var > (int)$_GET['v']) { $salt++; continue; }
+    $sql = pgp_omple($s, $esq); $l = [$sql];
     try {
         $pdo->directe('SAVEPOINT p');
         $l = [$sql]; $l = f360_pg_sql($sql, $pdo);
+        // els ? i :nom com ho fa PDO: un valor (NULL) al seu lloc, fora dels textos
+        $l = array_map(fn($q) => preg_replace_callback("/'(?:[^']|'')*'|(?<![:\w])(\?|:[A-Za-z_]\w*)/", fn($m) => isset($m[1]) && $m[1] !== '' ? 'NULL' : $m[0], $q), $l);
         foreach ($l as $x => $q) {
             $ultim = $x === count($l) - 1;
             if ($ultim && preg_match('/^\s*(\(?\s*SELECT|INSERT|UPDATE|DELETE|WITH)\b/i', $q)) $pdo->directe('EXPLAIN ' . $q);
@@ -106,7 +108,7 @@ foreach ($sqls as $k => [$fit, $lin, $s, $var]) {
     } catch (Throwable $x) {
         try { $pdo->directe('ROLLBACK TO SAVEPOINT p'); } catch (Throwable $y) {}
         $msg = preg_replace('/^SQLSTATE\[\w+\]: [^:]*: \d+ ERROR:\s*/', '', $x->getMessage());
-        $mal[] = [$fit, $lin, $msg, $l[count($l) - 1] ?? $sql, $var];
+        $mal[] = [$fit, $lin, $msg, isset($l) ? end($l) : $sql, $var];
     }
 }
 try { $pdo->directe('ROLLBACK'); } catch (Throwable $x) {}

@@ -70,5 +70,29 @@ CREATE OR REPLACE FUNCTION f360_int(x double precision) RETURNS bigint LANGUAGE 
 CREATE OR REPLACE FUNCTION f360_int(x bigint) RETURNS bigint LANGUAGE sql IMMUTABLE AS $f$ SELECT x $f$;
 
 -- FORMAT(n, 2) de MySQL: 1,234.56
+-- (11/12/2026) amb ',' i '.' fixos: G i D depenen de l'idioma del servidor
 CREATE OR REPLACE FUNCTION format(n numeric, d integer) RETURNS text LANGUAGE sql IMMUTABLE AS $f$
-  SELECT CASE WHEN d > 0 THEN to_char(round(n, d), 'FM999G999G999G990D' || repeat('0', d)) ELSE to_char(round(n, 0), 'FM999G999G999G990') END $f$;
+  SELECT CASE WHEN d > 0 THEN to_char(round(n, d), 'FM999,999,999,990.' || repeat('0', d)) ELSE to_char(round(n, 0), 'FM999,999,999,990') END $f$;
+-- FORMAT(n, 2, 'de_DE'): 1.234,56 (el programa només fa servir de_DE i es_ES, que són iguals)
+CREATE OR REPLACE FUNCTION format(n numeric, d integer, loc text) RETURNS text LANGUAGE sql IMMUTABLE AS $f$
+  SELECT CASE WHEN loc ILIKE 'en%' OR loc IS NULL THEN format(n, d) ELSE translate(format(n, d), ',.', '.,') END $f$;
+
+-- SUM(condició): a MySQL una condició és 0 o 1 i es pot sumar
+CREATE OR REPLACE FUNCTION f360_sumb(s bigint, b boolean) RETURNS bigint LANGUAGE sql IMMUTABLE AS $f$ SELECT COALESCE(s, 0) + CASE WHEN b THEN 1 ELSE 0 END $f$;
+CREATE OR REPLACE AGGREGATE sum(boolean) (SFUNC = f360_sumb, STYPE = bigint);
+
+-- GET_LOCK / RELEASE_LOCK: bloqueig amb nom (1 = l'ha agafat, 0 = no). El temps d'espera no es fa: o ara o no.
+CREATE OR REPLACE FUNCTION get_lock(n text, t integer) RETURNS integer LANGUAGE sql VOLATILE AS $f$ SELECT CASE WHEN pg_try_advisory_lock(hashtext(n)) THEN 1 ELSE 0 END $f$;
+CREATE OR REPLACE FUNCTION release_lock(n text) RETURNS integer LANGUAGE sql VOLATILE AS $f$ SELECT CASE WHEN pg_advisory_unlock(hashtext(n)) THEN 1 ELSE 0 END $f$;
+
+-- FROM_BASE64 / TO_BASE64
+CREATE OR REPLACE FUNCTION from_base64(x text) RETURNS bytea LANGUAGE sql IMMUTABLE AS $f$ SELECT decode(x, 'base64') $f$;
+CREATE OR REPLACE FUNCTION to_base64(x bytea) RETURNS text LANGUAGE sql IMMUTABLE AS $f$ SELECT replace(encode(x, 'base64'), E'\n', '') $f$;
+CREATE OR REPLACE FUNCTION to_base64(x text) RETURNS text LANGUAGE sql IMMUTABLE AS $f$ SELECT replace(encode(convert_to(x, 'UTF8'), 'base64'), E'\n', '') $f$;
+
+-- TIME_FORMAT(hora, '%H:%i')
+CREATE OR REPLACE FUNCTION time_format(t time, f text) RETURNS text LANGUAGE sql IMMUTABLE AS $f$ SELECT date_format(('2000-01-01'::date + t)::timestamp, f) $f$;
+CREATE OR REPLACE FUNCTION time_format(t interval, f text) RETURNS text LANGUAGE sql IMMUTABLE AS $f$ SELECT date_format(('2000-01-01'::date + t)::timestamp, f) $f$;
+
+-- FIELD(x, 'a', 'b', ...): la posició de x a la llista (0 si no hi és)
+CREATE OR REPLACE FUNCTION field(x text, VARIADIC l text[]) RETURNS integer LANGUAGE sql IMMUTABLE AS $f$ SELECT COALESCE(array_position(l, x), 0) $f$;

@@ -73,7 +73,7 @@ function bw_botigues(bool $nomesTriades = true): array {
     $o = [];
     // 2.415 (l'usuari: «¿por qué en la web de encargos solo sale una tienda?»): la data de baixa buida del FACWIN (1899/1900, 0000-00-00) no és
     // baixa (com 2.271 a l'entrada); abans només passaven les botigues amb la data NULL
-    try { foreach (q("SELECT em_cod, em_nom FROM t49ten WHERE NOT (COALESCE(em_baja, '1000-01-01') > '1901-01-01' AND em_baja <= CURDATE()) ORDER BY em_cod") as $r) {
+    try { foreach (q("SELECT em_cod, em_nom FROM t49ten WHERE NOT (COALESCE(em_baja, 0) <> 0) ORDER BY em_cod") as $r) {
         $c = (int)$r['em_cod']; if ($c < 1 || ($nomesTriades && !in_array($c, $tri, true))) continue;
         $o[$c] = trim((string)$r['em_nom']) ?: 'Botiga ' . $c; } }
     catch (Throwable $e) { try { foreach (q('SELECT em_cod, em_nom FROM t49ten ORDER BY em_cod') as $r) { $c = (int)$r['em_cod']; if ($c > 0 && (!$nomesTriades || in_array($c, $tri, true))) $o[$c] = trim((string)$r['em_nom']) ?: 'Botiga ' . $c; } } catch (Throwable $x) {} }

@@ -12,7 +12,7 @@ ent_taules();
 $PROGS = ['tpv' => '🛒 Caixa', 'obr' => '🥖 Obrador', 'ofi' => '🗂️ Oficina'];
 $prog = (string)($_REQUEST['prog'] ?? ''); if (!isset($PROGS[$prog])) $prog = '';
 $pc = mb_substr(trim((string)preg_replace('/[^\w .-]/u', '', (string)($_REQUEST['pc'] ?? ''))), 0, 20);
-$botigues = []; try { $botigues = q("SELECT em_cod, em_nom FROM t49ten WHERE em_cod > 0 AND NOT (COALESCE(em_baja, '1000-01-01') > '1901-01-01' AND em_baja <= CURDATE()) ORDER BY em_cod"); } catch (Throwable $e) {}
+$botigues = []; try { $botigues = q("SELECT em_cod, em_nom FROM t49ten WHERE em_cod > 0 AND NOT (COALESCE(em_baja, 0) <> 0) ORDER BY em_cod"); } catch (Throwable $e) {}
 $empreses = ent_empreses();
 $emp = (string)preg_replace('/\D/', '', (string)($_POST['emp'] ?? ''));
 if (!isset($empreses[$emp])) $emp = isset($empreses[(string)cfg('empresa')]) ? (string)cfg('empresa') : (string)(array_key_first($empreses) ?? cfg('empresa'));

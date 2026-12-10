@@ -133,6 +133,8 @@ function f360_pg_sql(string $sql, ?F360Pdo $pdo = null): array {
     elseif (preg_match('/^CREATE\s+(UNIQUE\s+)?INDEX\s+("?\w+"?)\s+ON\s+([\w."]+)\s*(\(.*\))\s*;?\s*$/is', $t, $m))
         $l = ['CREATE ' . ($m[1] ? 'UNIQUE ' : '') . 'INDEX IF NOT EXISTS ' . f360_pg_index($m[3], $m[2]) . ' ON ' . $m[3] . ' ' . f360_pg_cols_index($m[4])];
     elseif (preg_match('/^DROP\s+INDEX\s+("?\w+"?)\s+ON\s+([\w."]+)/i', $t, $m)) $l = ['DROP INDEX IF EXISTS ' . f360_pg_index($m[2], $m[1], true)];
+    // 11/12/2026: SET NAMES, FOREIGN_KEY_CHECKS, SESSION sql_mode... són de MySQL: aquí no fan res
+    elseif (preg_match('/^SET\s+(NAMES|CHARACTER|FOREIGN_KEY_CHECKS|UNIQUE_CHECKS|SQL_MODE|SESSION|GLOBAL|LOCAL|AUTOCOMMIT|TIME_ZONE|@@|INNODB|GROUP_CONCAT|MAX_)/i', $t)) $l = ['SELECT 1'];
     elseif (preg_match('/^SET\s+@(\w+)\s*=\s*(.+?)(\s*,\s*@(\w+)\s*=\s*(.+))?$/is', $t, $m)) {
         $l = ['SELECT set_config(\'fleca.' . strtolower($m[1]) . '\', COALESCE((' . f360_pg_expr($m[2]) . ')::text, \'\'), false)' . (!empty($m[4]) ? ', set_config(\'fleca.' . strtolower($m[4]) . '\', COALESCE((' . f360_pg_expr($m[5]) . ')::text, \'\'), false)' : '')];
     }
@@ -207,8 +209,11 @@ function f360_pg_expr(string $s): string {
     // INTERVAL 7 DAY → (7) * INTERVAL '1 day'
     $s = preg_replace_callback('/\bINTERVAL\s+(\?|[-+]?\d+(?:\.\d+)?|\x01\d+\x01|[\w."]+|\((?:[^()]|\([^()]*\))*\))\s+(MICROSECOND|SECOND|MINUTE|HOUR|DAY|WEEK|MONTH|QUARTER|YEAR)S?\b/i',
         fn($m) => '((' . $m[1] . ') * INTERVAL \'1 ' . strtolower($m[2]) . '\')', $s);
-    $s = f360_pg_funcio($s, 'DATE_ADD|ADDDATE', fn($a) => count($a) === 2 ? '(' . $a[0] . ' + ' . (preg_match('/INTERVAL/i', $a[1]) ? $a[1] : '((' . $a[1] . ') * INTERVAL \'1 day\')') . ')' : null);
-    $s = f360_pg_funcio($s, 'DATE_SUB|SUBDATE', fn($a) => count($a) === 2 ? '(' . $a[0] . ' - ' . (preg_match('/INTERVAL/i', $a[1]) ? $a[1] : '((' . $a[1] . ') * INTERVAL \'1 day\')') . ')' : null);
+    // ? + INTERVAL / '2026-01-01' - INTERVAL: PostgreSQL no sap que el text és una data i el pren per un interval
+    $s = preg_replace('/(?<![\w."])(\?|\x01\d+\x01)(\s*[-+]\s*\(\((?:[^()]|\([^()]*\))*\) \* INTERVAL )/', '($1)::timestamp$2', $s);
+    $dt = fn($x) => preg_match('/^(\?|\x01\d+\x01)$/', trim($x)) ? '(' . trim($x) . ')::timestamp' : $x;
+    $s = f360_pg_funcio($s, 'DATE_ADD|ADDDATE', fn($a) => count($a) === 2 ? '(' . $dt($a[0]) . ' + ' . (preg_match('/INTERVAL/i', $a[1]) ? $a[1] : '((' . $a[1] . ') * INTERVAL \'1 day\')') . ')' : null);
+    $s = f360_pg_funcio($s, 'DATE_SUB|SUBDATE', fn($a) => count($a) === 2 ? '(' . $dt($a[0]) . ' - ' . (preg_match('/INTERVAL/i', $a[1]) ? $a[1] : '((' . $a[1] . ') * INTERVAL \'1 day\')') . ')' : null);
     $s = f360_pg_funcio($s, 'IF', fn($a) => count($a) === 3 ? '(CASE WHEN ' . $a[0] . ' THEN ' . $a[1] . ' ELSE ' . $a[2] . ' END)' : null);
     $s = f360_pg_funcio($s, 'ISNULL', fn($a) => count($a) === 1 ? '(' . $a[0] . ' IS NULL)' : null);
     $s = f360_pg_funcio($s, 'ROUND', fn($a) => count($a) === 2 ? 'round((' . $a[0] . ')::numeric, ' . $a[1] . ')' : (count($a) === 1 ? 'round((' . $a[0] . ')::numeric)' : null));
@@ -223,7 +228,21 @@ function f360_pg_expr(string $s): string {
     $s = f360_pg_funcio($s, 'GROUP_CONCAT', fn($a, $tot) => f360_pg_group_concat($tot));
     // LIMIT a, b → LIMIT b OFFSET a
     $s = preg_replace('/\bLIMIT\s+(\?|\d+)\s*,\s*(\?|\d+)/i', 'LIMIT $2 OFFSET $1', $s);
+    // FIND_IN_SET(...) tot sol és una condició (MySQL pren el número com a cert/fals; PostgreSQL vol un booleà)
+    $s = preg_replace('/(?<![\w."])FIND_IN_SET\s*\(([^()]*)\)(?!\s*(?:[=<>!+*\/-]|IS\b|BETWEEN\b|IN\b))/i', '(find_in_set($1) > 0)', $s);
+    $s = f360_pg_for_update($s);
     return str_replace(["\x02", "\x03"], ['', ''], $s);
+}
+/** FOR UPDATE: PostgreSQL no el vol amb COUNT/SUM/GROUP BY (es treu: MySQL tampoc bloquejava res de més) ni a la banda buida d'un LEFT JOIN (només la primera taula). */
+function f360_pg_for_update(string $s): string {
+    if (!preg_match('/\s+FOR\s+UPDATE\s*;?\s*$/i', $s, $m)) return $s;
+    $base = substr($s, 0, -strlen($m[0]));
+    if (preg_match('/\b(COUNT|SUM|MAX|MIN|AVG|string_agg)\s*\(|\bGROUP\s+BY\b|\bDISTINCT\b/i', $base)) return $base;
+    if (preg_match('/\bLEFT\s+(OUTER\s+)?JOIN\b/i', $base) && preg_match('/\bFROM\s+("?[\w.]+"?)(?:\s+(?:AS\s+)?(?!(?:LEFT|RIGHT|INNER|JOIN|WHERE|ORDER|GROUP|LIMIT|CROSS|NATURAL)\b)("?\w+"?))?/i', $base, $f)) {
+        $q = !empty($f[2]) ? $f[2] : preg_replace('/^.*\./', '', $f[1]);
+        return $base . ' FOR UPDATE OF ' . $q;
+    }
+    return $s;
 }
 function f360_pg_cast(string $tot): ?string {
     if (!preg_match('/^(.*)\s+AS\s+(.+)$/is', $tot, $m)) return null;

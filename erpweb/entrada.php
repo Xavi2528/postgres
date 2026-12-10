@@ -164,7 +164,7 @@ $espera = $sol && $sol['estat'] === 'P';
 if ($espera) $numPre = 0;   // 2.276: mentre espera, no surt el número de terminal d'abans (el donarà l'Oficina)
 // 2.271 (01/12/2026, l'usuari: «al entrar un nuevo terminal la tienda no sale en el desplegable; han de estar todas activas»): una data de baixa
 // buida, «0000-00-00» o de FACWIN (1899/1900) no és baixa; només ho és una data de veritat d'avui o d'abans
-$botigues = []; try { $botigues = q("SELECT em_cod, em_nom FROM t49ten WHERE em_cod > 0 AND NOT (COALESCE(em_baja, '1000-01-01') > '1901-01-01' AND em_baja <= CURDATE()) ORDER BY em_cod"); } catch (Throwable $e) { try { $botigues = q('SELECT em_cod, em_nom FROM t49ten ORDER BY em_cod'); } catch (Throwable $e2) {} }
+$botigues = []; try { $botigues = q("SELECT em_cod, em_nom FROM t49ten WHERE em_cod > 0 AND NOT (COALESCE(em_baja, 0) <> 0) ORDER BY em_cod"); } catch (Throwable $e) { try { $botigues = q('SELECT em_cod, em_nom FROM t49ten ORDER BY em_cod'); } catch (Throwable $e2) {} }
 $empreses = ent_empreses(); $centres = ent_centres($botigues);
 $empPre = (string)preg_replace('/\D/', '', (string)($_POST['emp'] ?? ($_SESSION['ent_emp'] ?? ($_COOKIE['f360_emp'] ?? ''))));
 if (!isset($empreses[$empPre])) $empPre = isset($empreses[(string)cfg('empresa')]) ? (string)cfg('empresa') : (string)(array_key_first($empreses) ?? '');
