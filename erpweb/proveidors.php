@@ -242,7 +242,7 @@ finestra_cerca('Cercar proveïdor', 'api.php?f=proveidors', 'proveidors.php?c=',
           $fl = !empty($r['g_baj']) && (string)$r['g_baj'] <= $avui ? ['baixa'] : ['act']; if (!empty($r['g_ob'])) $fl[] = 'ob';
           $llP[] = ['c' => (int)$r['g_cod'], 'n' => trim((string)($r['g_des'] ?: $r['g_nom'])), 'x' => trim($r['g_nom'] . ' ' . $r['g_dni'] . ' ' . $r['g_te1']), 'f' => $fl, 'cls' => !empty($r['obf']) ? 'llqverd' : '']; } }
   catch (Throwable $e) { echo '<p class="err">' . h(motivo_bd($e)) . '</p>'; }
-  llista_quadre(['items' => $llP, 'href' => 'proveidors.php?c=', 'nou' => ['proveidors.php?nou=1', 'Nou proveïdor'], 'buscar' => 'Buscar per nom, codi, CIF o telèfon...',
+  llista_quadre(['items' => $llP, 'href' => 'proveidors.php?c=', 'nou' => null, /* 2.633 (l'usuari): fora el botó «+ Nou»; un proveïdor nou es fa amb el codi en blanc + Intro */'buscar' => 'Buscar per nom, codi, CIF o telèfon...',
                  'filtres' => ['act' => ['✅', 'Actius'], 'ob' => ['🏭', 'Obradors'], 'baixa' => ['⛔', 'Baixes'], 'tots' => ['👥', 'Tots']]]);
 endif; ?>
 </form>
