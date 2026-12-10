@@ -51,3 +51,10 @@ body.franges.obert .frbar{display:none}
 header.titol .fresc{display:none;background:#fff;color:#000;border:1px solid #bdb4a2;padding:2px 10px;font-weight:700;margin-right:6px;white-space:nowrap}
 body.franges.obert header.titol .fresc{display:inline-block}
 @media (max-width:700px){.fr{grid-template-columns:1fr}.frnom{padding:10px 12px 2px}.frcar{padding-left:12px}.frops{grid-template-columns:1fr}.frmenu.sub .frc,.frmenu.sub .fro{width:calc(50% - 8px);min-height:130px}}
+/* 2.636: micròfon del Menú general (assets/veu.js) */
+.bveu{display:inline-flex;align-items:center;gap:6px;background:#e3f0ff;color:#0b3d75;border:2px solid #2f6db5;border-radius:10px;padding:3px 12px;font:700 16px system-ui,sans-serif;white-space:nowrap;cursor:pointer}
+.bveu:hover{background:#f0f7ff}
+.bveu.on{background:#b3261e;border-color:#7d1a14;color:#fff;animation:bveu 1s ease-in-out infinite}
+@keyframes bveu{50%{box-shadow:0 0 0 6px rgba(179,38,30,.25)}}
+.veuest{max-width:42vw;font-size:14px;color:#000;background:#fff6d6;border:1px solid #e0c86a;border-radius:8px;padding:2px 10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){.bveu.on{animation:none}}

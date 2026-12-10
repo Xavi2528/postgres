@@ -127,6 +127,7 @@ finestra($titol, 'estadistica', [['exit', 'Sortir', 'href:inici.php']]);
 <form class="fila" method="get">
   <label class="c"><span><?= h(t('Dia')) ?></span> <input type="date" name="d" value="<?= h($d) ?>" max="<?= date('Y-m-d') ?>" onchange="this.form.submit()"></label>
   <button type="button" class="bcopia" id="bresum"><?= icona_f('estadistica', 16) ?> <?= h(t('Fer el resum amb IA')) ?></button>
+  <button type="button" class="bcopia" id="bllegir"<?= $guardat ? '' : ' hidden' ?> title="<?= h(t('Llegir el resum en veu alta (un altre clic el fa callar)')) ?>">🔊 <?= h(t('Escoltar')) ?></button>
   <span class="mut" id="estat"><?= $guardat ? h(sprintf(t('Resum fet a les %s.'), $guardat['hora'])) : '' ?></span>
 </form>
 <?php if (!ia_disponible()): ?><p class="err"><?= h(t('Falta la clau de la IA al servidor (anthropic_api_key a config.local.php).')) ?></p><?php endif; ?>
@@ -154,15 +155,20 @@ finestra($titol, 'estadistica', [['exit', 'Sortir', 'href:inici.php']]);
   <?php endif; ?>
 <?php endif; ?>
 </div>
+<script src="assets/veu.js?v=<?= h(rawurlencode(ERP_VERSION)) ?>"></script>
 <script>
 (function () {
   var b = document.getElementById('bresum'), out = document.getElementById('text'), est = document.getElementById('estat'), fet = <?= $guardat ? 'true' : 'false' ?>;
+  // 2.636: llegir el resum en veu alta (assets/veu.js); si ja parla, el fa callar
+  var bl = document.getElementById('bllegir'), ll = <?= json_encode(idioma() === 'ca' ? 'ca-ES' : 'es-ES') ?>;
+  bl.addEventListener('click', function () { var S = window.speechSynthesis; if (S && (S.speaking || S.pending)) { S.cancel(); return; } window.erpParla(out.textContent, ll); });
+  if (!window.speechSynthesis) bl.hidden = true;
   b.addEventListener('click', function () {
     var fd = new FormData(); fd.append('csrf', <?= json_encode(csrf()) ?>); fd.append('d', <?= json_encode($d) ?>); if (fet) fd.append('nou', '1');
     b.disabled = true; est.textContent = <?= json_encode(t('La IA està escrivint el resum... (uns segons)')) ?>;
     fetch('resum_ia.php', { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (r) {
       if (r.error) { est.textContent = r.error; return; }
-      out.textContent = r.text; fet = true;
+      out.textContent = r.text; fet = true; if (window.speechSynthesis) bl.hidden = false;
       est.textContent = <?= json_encode(t('Resum fet a les %s.')) ?>.replace('%s', r.hora) + (r.cost ? ' · ' + <?= json_encode(t('Cost aproximat')) ?> + ': ' + String(r.cost).replace('.', ',') + ' $' : '');
     }).catch(function () { est.textContent = <?= json_encode(t('No s\'ha pogut fer el resum.')) ?>; }).finally(function () { b.disabled = false; });
   });

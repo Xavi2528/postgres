@@ -2037,4 +2037,12 @@ return [
         => 'La IA solo recibe las cifras de esta pantalla (sin nombres de trabajadores ni de clientes) y no cambia nada del programa. Léelo como una ayuda: las cifras buenas son las de abajo.',
     'comparat amb el mateix dia de la setmana passada' => 'comparado con el mismo día de la semana pasada', 'Tiquet mitjà' => 'Ticket medio', 'Fa una setmana' => 'Hace una semana',
     'Mitjana 4 setmanes' => 'Media 4 semanas', 'Z tancades' => 'Z cerradas', 'sense comptar' => 'sin contar', 'Amb vendes i sense Z tancada:' => 'Con ventas y sin Z cerrada:',
+    // 2.636: veu (micròfon del Menú general i llegir el resum)
+    'Veu' => 'Voz', 'Escoltar' => 'Escuchar', 'Llegir el resum en veu alta (un altre clic el fa callar)' => 'Leer el resumen en voz alta (otro clic lo hace callar)',
+    'T\'escolto... Digues «resum d\'ahir» o el nom d\'una opció.' => 'Te escucho... Di «resumen de ayer» o el nombre de una opción.',
+    'No t\'he entès: «%s». Digues «resum» o el nom d\'una opció del menú.' => 'No te he entendido: «%s». Di «resumen» o el nombre de una opción del menú.',
+    'No he sentit res.' => 'No he oído nada.', 'Cal deixar fer servir el micròfon (icona de la barra d\'adreces del navegador).' => 'Hay que permitir el micrófono (icono de la barra de direcciones del navegador).',
+    'Aquest navegador no pot escoltar: fes servir Chrome o Edge.' => 'Este navegador no puede escuchar: usa Chrome o Edge.', 'No ha funcionat. Torna-ho a provar.' => 'No ha funcionado. Vuelve a probarlo.',
+    'No tens permís per al Resum del dia.' => 'No tienes permiso para el Resumen del día.',
+    'Parlar amb el programa: «resum d\'ahir», «clients»... Si està parlant, el fa callar.' => 'Hablar con el programa: «resumen de ayer», «clientes»... Si está hablando, lo hace callar.',
 ];
