@@ -34,7 +34,8 @@ if (isset($_POST['mestra'])) {
     $in = trim((string)$_POST['mestra']); $ok = false;
     foreach ($claus as $k) if ($in !== '' && ((str_starts_with($k, '$2y$') || str_starts_with($k, '$argon')) ? password_verify($in, $k) : hash_equals($k, $in))) $ok = true;
     if ($ok) { setcookie('pgc', $tokAvui, ['path' => '/erpweb/', 'secure' => !empty($_SERVER['HTTPS']), 'httponly' => true, 'samesite' => 'Strict']); header('Location: pg_carregar.php'); exit; }
-    sleep(3); $avis = '<p class="ko">Llave maestra incorrecta.</p>';
+    sleep(3); $avis = '<p class="ko">Llave maestra incorrecta. Has escrit ' . mb_strlen($in) . ' caràcters; a config.local.php n\'hi ha ' . implode(' / ', array_map('mb_strlen', $claus))
+        . (array_filter($claus, fn($k) => str_starts_with($k, 'AQUI_')) ? ' (encara hi diu AQUI_...)' : '') . '.</p>';   // provisional, per trobar la diferència
 }
 $tok = hash_equals($tokAvui, (string)($_COOKIE['pgc'] ?? '')) ? $tokAvui : '';
 if ($tok === '') pgc_pagina($avis . '<form method="post"><p>Llave maestra: <input class="pwd" name="mestra" autocomplete="off" autofocus style="-webkit-text-security:disc"></p><button>Entrar</button></form>');
