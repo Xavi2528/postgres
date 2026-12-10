@@ -121,16 +121,7 @@ function marc_franges(string $p): void {
        . '<header class="titol"><b>' . h(empresa_actual() . ' - ' . ($f['em_nom'] ?? '(sense empresa)') . ' - ' . any_actual() . capcalera_qui()) . '</b>' . $avis . avis_web_boto() . avis_inc_boto() . '<span class="sp"></span><span class="ptitol" id="ptitol" hidden></span>'
        . '<button type="button" class="fresc" id="fresc"><kbd>Esc</kbd> ' . h(t('Enrere')) . '</button>'
        . '<span class="hbase" title="' . h(t('Base de dades amb què treballa aquesta Oficina') . ': ' . (string)cfg('base')) . '">' . h(base_nom()) . (web_real() ? '' : ' · ' . h(t('PROVES'))) . '</span></header>';
-    // 2.636 (l'usuari: «añade un botón en el menú general»): el micròfon (assets/veu.js): «resum d'ahir» o el nom d'una opció del menú
-    $veuMsg = ['escolto' => t('T\'escolto... Digues «resum d\'ahir» o el nom d\'una opció.'), 'fent' => t('La IA està escrivint el resum... (uns segons)'),
-               'noentes' => t('No t\'he entès: «%s». Digues «resum» o el nom d\'una opció del menú.'), 'res' => t('No he sentit res.'),
-               'micro' => t('Cal deixar fer servir el micròfon (icona de la barra d\'adreces del navegador).'), 'nonav' => t('Aquest navegador no pot escoltar: fes servir Chrome o Edge.'),
-               'error' => t('No ha funcionat. Torna-ho a provar.'), 'sensepermis' => t('No tens permís per al Resum del dia.')];
-    $veu = '<span class="veuest" id="veuest" role="status" hidden></span><button type="button" class="bveu" id="bveu" data-lang="' . (idioma() === 'ca' ? 'ca-ES' : 'es-ES') . '" data-resum="' . (pot_entrar('resum_ia.php') ? '1' : '') . '"'
-         . ' data-msg="' . h(json_encode($veuMsg, JSON_UNESCAPED_UNICODE)) . '" title="' . h(t('Parlar amb el programa: «resum d\'ahir», «clients»... Si està parlant, el fa callar.')) . '">'
-         . '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>'
-         . '<span>' . h(t('Veu')) . '</span></button>';
-    echo '<div class="frbar"><b>' . h(t('Menú general')) . '</b><small>Ctrl + ' . h(t('número')) . '</small><span class="sp"></span>' . $veu . boto_usuari()
+    echo '<div class="frbar"><b>' . h(t('Menú general')) . '</b><small>Ctrl + ' . h(t('número')) . '</small><span class="sp"></span>' . boto_usuari()
        . '<button type="button" class="bsurt" id="frsurt" title="' . h(t('Sortir')) . ' (Esc)">' . icona_f('sortir', 26) . '<span>' . h(t('Sortir')) . '</span></button>'   // 2.626 (l'usuari): a tots els menús, una icona de Sortir (fa el mateix que Esc)
        . '<form class="exercici" method="post" action="index.php" target="_top"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="p" id="pactual" value="' . h($p) . '"><label>' . h(t('Exercici')) . '<select name="cambiar_any" onchange="this.form.submit()">';
     $anys = []; try { $anys = anys_empresa(empresa_actual()); } catch (Throwable $e) {}
@@ -138,7 +129,6 @@ function marc_franges(string $p): void {
     foreach ($anys as $a) echo '<option' . ($a === any_actual() ? ' selected' : '') . '>' . $a . '</option>';
     echo '</select></label></form></div><iframe name="pantalla" id="pantalla" title="Pantalla" src="' . h($p) . '"></iframe>';
     peu();
-    echo '<script src="assets/veu.js?v=' . rawurlencode(ERP_VERSION) . '"></script>';
     echo '<script>document.getElementById("frsurt").addEventListener("click", function () { var f = null; try { f = document.getElementById("pantalla").contentWindow.erpMenuSortir; } catch (e) {} if (f) f(); else document.getElementById("busuari").click(); });</script>';
     marc_fi();
 }
