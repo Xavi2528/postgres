@@ -157,7 +157,9 @@ function f360_pg_sql(string $sql, ?F360Pdo $pdo = null): array {
         $l = ['CREATE ' . ($m[1] ? 'UNIQUE ' : '') . 'INDEX IF NOT EXISTS ' . f360_pg_index($m[3], $m[2]) . ' ON ' . $m[3] . ' ' . f360_pg_cols_index($m[4])];
     elseif (preg_match('/^DROP\s+INDEX\s+("?\w+"?)\s+ON\s+([\w."]+)/i', $t, $m)) $l = ['DROP INDEX IF EXISTS ' . f360_pg_index($m[2], $m[1], true)];
     // 11/12/2026: SET NAMES, FOREIGN_KEY_CHECKS, SESSION sql_mode... són de MySQL: aquí no fan res
-    elseif (preg_match('/^SET\s+(NAMES|CHARACTER|FOREIGN_KEY_CHECKS|UNIQUE_CHECKS|SQL_MODE|SESSION|GLOBAL|LOCAL|AUTOCOMMIT|TIME_ZONE|@@|INNODB|GROUP_CONCAT|MAX_)/i', $t)) $l = ['SELECT 1'];
+    // (si porten ?, el valor es fa servir igualment perquè quadri el nombre de paràmetres: SET time_zone = ? → SELECT ?; la zona ja la posa f360_pg_pdo)
+    elseif (preg_match('/^SET\s+(NAMES|CHARACTER|FOREIGN_KEY_CHECKS|UNIQUE_CHECKS|SQL_MODE|SESSION|GLOBAL|LOCAL|AUTOCOMMIT|TIME_ZONE|@@|INNODB|GROUP_CONCAT|MAX_)/i', $t))
+        $l = [str_contains($t, '?') ? 'SELECT ' . implode(', ', array_fill(0, substr_count($t, '?'), '?::text')) : 'SELECT 1'];
     elseif (preg_match('/^SET\s+@(\w+)\s*=\s*(.+?)(\s*,\s*@(\w+)\s*=\s*(.+))?$/is', $t, $m)) {
         $l = ['SELECT set_config(\'fleca.' . strtolower($m[1]) . '\', COALESCE((' . f360_pg_expr($m[2]) . ')::text, \'\'), false)' . (!empty($m[4]) ? ', set_config(\'fleca.' . strtolower($m[4]) . '\', COALESCE((' . f360_pg_expr($m[5]) . ')::text, \'\'), false)' : '')];
     }
