@@ -126,7 +126,7 @@ try {
             if ($q !== '') { $w = 'CAST(a.alb_num AS CHAR) = ? OR a.alb_clave = ? OR a.alb_veh = ? OR CAST(a.alb_cli AS CHAR) = ? OR v.g_des LIKE ?'; $p = [$q, strtoupper($q), $q, $q, $like]; }
             // (l'usuari, 2.21) la lupa només ensenya els documents de la SÈRIE de la pantalla (si és F, només els de F)
             $sS = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($_GET['s'] ?? ''))); if ($sS !== '') { $w = "($w) AND a.alb_serie = ?"; $p[] = $sS; }
-            $r = q("SELECT a.alb_clave c, CONCAT(a.alb_serie, '-', a.alb_num, ' · ', DATE_FORMAT(a.alb_fec, '%d/%m/%Y'), ' · ', COALESCE(v.g_des, a.alb_cli)) r, CONCAT(COALESCE(a.alb_veh, ''), ' · ', FORMAT(COALESCE(a.alb_pts, 0), 2, 'de_DE'), ' €') n
+            $r = q("SELECT a.alb_clave c, CONCAT(a.alb_serie, '-', a.alb_num, ' · ', DATE_FORMAT(a.alb_fec, '%d/%m/%Y'), ' · ', COALESCE(v.g_des, CONCAT(a.alb_cli))) r, CONCAT(COALESCE(a.alb_veh, ''), ' · ', FORMAT(COALESCE(a.alb_pts, 0), 2, 'de_DE'), ' €') n
                     FROM `$tc` a LEFT JOIN proveed v ON v.g_cod = a.alb_cli WHERE a.`any` = ? AND ($w) ORDER BY a.alb_fec DESC, a.alb_num DESC LIMIT 60", array_merge([any_actual()], $p));
             json_out(['ok' => 1, 'files' => $r]);
         case 'comandes_pend':   // albarà de compra: comandes del proveïdor encara no passades a albarà (alb_fact buit), com FACWIN (AlbCop)
