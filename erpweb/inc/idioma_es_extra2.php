@@ -2028,4 +2028,13 @@ return [
     'Se n\'ensenyen %d de %d: esborra aquests i torna a mirar.' => 'Se enseñan %d de %d: borra estos y vuelve a mirar.',
     'dev.' => 'dev.',
     'sense línies' => 'sin líneas',
+    // 2.635: Resum del dia amb IA (resum_ia.php)
+    'Resum del dia amb IA' => 'Resumen del día con IA', 'Fer el resum amb IA' => 'Hacer el resumen con IA', 'Resum fet a les %s.' => 'Resumen hecho a las %s.',
+    'La IA està escrivint el resum... (uns segons)' => 'La IA está escribiendo el resumen... (unos segundos)', 'Cost aproximat' => 'Coste aproximado',
+    'No s\'ha pogut fer el resum.' => 'No se ha podido hacer el resumen.', 'La IA no ha pogut fer el resum.' => 'La IA no ha podido hacer el resumen.',
+    'Aquest dia no hi ha tiquets: no hi ha res a resumir.' => 'Este día no hay tickets: no hay nada que resumir.',
+    'La IA només rep les xifres d\'aquesta pantalla (sense noms de treballadors ni de clients) i no canvia res del programa. Llegeix-ho com una ajuda: les xifres bones són les de sota.'
+        => 'La IA solo recibe las cifras de esta pantalla (sin nombres de trabajadores ni de clientes) y no cambia nada del programa. Léelo como una ayuda: las cifras buenas son las de abajo.',
+    'comparat amb el mateix dia de la setmana passada' => 'comparado con el mismo día de la semana pasada', 'Tiquet mitjà' => 'Ticket medio', 'Fa una setmana' => 'Hace una semana',
+    'Mitjana 4 setmanes' => 'Media 4 semanas', 'Z tancades' => 'Z cerradas', 'sense comptar' => 'sin contar', 'Amb vendes i sense Z tancada:' => 'Con ventas y sin Z cerrada:',
 ];

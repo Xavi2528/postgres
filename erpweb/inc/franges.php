@@ -15,7 +15,7 @@ const FRANGES = [
         'Albarà' => ['albara.php?nou=1', 'generar.php', 'llistalb.php', 'comprova.php', 'ordre.php'],   // 2.634: nit.php, a Producció
         'Factura' => ['factura.php', 'generar_fac.php?m=pend', 'llistalb.php?doc=fac', 'cobrament.php']],
     'Botigues' => [
-        'Botigues' => ['botigues.php', 'botiga.php', 'pantalles.php', 'imatges.php', 'informes_vendes.php?inf=stock', 'llistdesp.php', 'informes_vendes.php?inf=albmag', 'prevbotigues.php'],
+        'Botigues' => ['botigues.php', 'botiga.php', 'pantalles.php', 'imatges.php', 'informes_vendes.php?inf=stock', 'llistdesp.php', 'informes_vendes.php?inf=albmag', 'prevbotigues.php', 'resum_ia.php'],   // 2.635: Resum del dia amb IA
         'Encàrrecs' => ['encarrecs.php|Encàrrecs Botigues', 'encarrecs_display.php', 'encarrecs_llistat.php', 'diada_llistat.php', 'botiga_web.php'],
         'Caixa i Z' => ['llistz.php', 'informes_vendes.php?inf=locz', 'cobbotigues.php', 'tresoreria.php', 'tresoreria.php?m=des', 'informes_vendes.php?inf=mov', 'informes_vendes.php?inf=caixa', 'informes_vendes.php?inf=iva', 'informes_vendes.php?inf=tiq'],
         'Missatges' => ['missatges.php?nou=1', 'missatges.php', 'missatges.php?m=resp'],
@@ -60,7 +60,7 @@ const FRANGES_ICONES = [
     'formula.php' => 'article', 'formula_est.php' => 'estadistica', 'formula_despeses.php' => 'euro', 'formula_grups.php' => 'obrir', 'mesures.php' => 'eines', 'etiquetes.php' => 'etiqueta', 'materia.php' => 'article', 'inventari.php' => 'albara',
     'estoc.php' => 'estadistica', 'lots.php' => 'qr', 'appcc.php' => 'ok', 'apunts.php' => 'apunt', 'predefinits.php' => 'apunt', 'predefinits.php?llistat=1' => 'llistat', 'utilapunts.php' => 'eines', 'diari.php' => 'llibre_jornada',
     'comptes.php' => 'major', 'subcomptes.php' => 'major', 'doccompta.php' => 'copiar', 'extracte.php' => 'cobrament', 'informes.php' => 'tresoreria', 'analitica.php' => 'estadistica', 'tancament.php' => 'clau_term', 'cobpag.php' => 'cobrament',
-    'recollides.php' => 'euro', 'llibreiva.php' => 'llibre_jornada', 'modmajor.php' => 'major', 'conceptes.php' => 'concepte_jornada', 'resum.php' => 'estadistica', 'costos.php' => 'estadistica', 'infanu.php' => 'estadistica', 'vendev.php' => 'estadistica',
+    'recollides.php' => 'euro', 'llibreiva.php' => 'llibre_jornada', 'modmajor.php' => 'major', 'conceptes.php' => 'concepte_jornada', 'resum.php' => 'estadistica', 'costos.php' => 'estadistica', 'infanu.php' => 'estadistica', 'vendev.php' => 'estadistica', 'resum_ia.php' => 'estadistica',
     'compranu.php' => 'estadistica', 'setmana.php' => 'calendari', 'articles.php' => 'article', 'clients.php' => 'clients', 'proveidors.php' => 'proveidors', 'treballadors.php' => 'treb_actius', 'fitxes_tpv.php' => 'eines', 'empresa.php' => 'tresoreria',
     'actius.php' => 'treb_actius', 'avisos_inc.php' => 'incid_treb', 'treballs.php' => 'llibre_jornada', 'registre.php' => 'llibre_jornada', 'terminal.php' => 'pantalla', 'terminal.php?codiinst=1' => 'pc_nou', 'impressores.php' => 'imprimir', 'formats.php' => 'imprimir', 'menus_imp.php' => 'imprimir',
     'holding_ops.php' => 'cobrament', 'holding_grup.php' => 'tresoreria', 'holding_fiscal.php' => 'llibre_jornada', 'facwin.php' => 'refrescar', 'tpvwin.php' => 'ftp', 'pdfs.php' => 'pdf', 'espai.php' => 'eines',

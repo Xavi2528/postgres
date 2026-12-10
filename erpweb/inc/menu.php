@@ -25,7 +25,7 @@ const MENUS = [
     // 2.193 (l'usuari, captura del menú de FACWIN): Botigues Caixa amb submenús (›)
     'Botigues Caixa' => [['Botigues', 'botiga.php', 'nova'],   // 2.525 (l'usuari): fora Taules, ja és a General › Arxius Generals
                        ['Pantalla', [['Configuració Pantalla', 'pantalles.php', 'nova'], ['Imatges dels botons', 'imatges.php', 'nova']], 'nova'], '-',
-                       ['Informe Z', 'llistz.php'], ['Localitzar Z i Comanda forn', 'informes_vendes.php?inf=locz', 'nova'], ['Informe Venda-Devolucions', 'vendev.php'],
+                       ['Informe Z', 'llistz.php'], ['Resum del dia amb IA', 'resum_ia.php'], ['Localitzar Z i Comanda forn', 'informes_vendes.php?inf=locz', 'nova'], ['Informe Venda-Devolucions', 'vendev.php'],
                        ['Informes Vendes', [['Informe Articles', 'informes_vendes.php?inf=art', 'nova'], ['Informe Articles per dia', 'informes_vendes.php?inf=artdia', 'nova'], ['Informe Horari', 'informes_vendes.php?inf=hor', 'nova'], ['Informe Horari Setmanal', 'informes_vendes.php?inf=horset', 'nova'],
                                             ['Informe Caixa', 'informes_vendes.php?inf=caixa', 'nova'], ['Llistat d\'IVA', 'informes_vendes.php?inf=iva', 'nova'], ['Informe Moviments Caixa', 'informes_vendes.php?inf=mov', 'nova'], ['Informe Benefici', 'informes_vendes.php?inf=ben', 'nova'], ['Informe Anual Venda', 'informes_vendes.php?inf=anual', 'nova'], '-',
                                             ['Imprimir Tiquets', 'informes_vendes.php?inf=tiq', 'nova'], ['Estadística Tiquets', 'informes_vendes.php?inf=esttiq', 'nova'], ['Informe Caixer/a', 'informes_vendes.php?inf=caixer', 'nova']], 'nova'],

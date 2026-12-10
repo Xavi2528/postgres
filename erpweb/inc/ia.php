@@ -66,6 +66,46 @@ function ia_llegir_carrega(array $fotos): array {
     return ['km' => (int)round((float)($d['km'] ?? 0)), 'litres' => round((float)($d['litres'] ?? 0), 2), 'preu' => round((float)($d['preu_litre'] ?? 0), 3), 'total' => round((float)($d['total'] ?? 0), 2)];
 }
 
+/**
+ * 2.635 (10/12/2026, l'usuari: «Resumen del día»): Botigues › Resum del dia amb IA (resum_ia.php). Rep les xifres del dia ja calculades
+ * (vendes per botiga, hores, articles, Z i devolucions, comparades amb les setmanes anteriors) i en torna ['text' => resum, 'cost' => $].
+ * Només text: la IA no té cap eina per consultar ni gravar res.
+ */
+function ia_resum_dia(array $xifres, string $idioma): array {
+    $clau = ia_clau(); if ($clau === '') throw new RuntimeException('Falta la clau de la IA al servidor (anthropic_api_key a config.local.php).');
+    @set_time_limit(120);
+    $llengua = $idioma === 'ca' ? 'català' : 'castellà';
+    $cos = [
+        'model' => IA_MODEL, 'max_tokens' => 4000, 'fallbacks' => 'default',
+        'output_config' => ['effort' => 'medium'],
+        'system' => "Ets l'ajudant de l'oficina d'una empresa de fleques amb diverses botigues. Cada dia fas un resum breu de com han anat les botigues, per a l'encarregat. "
+                  . "Escriu en $llengua, en text pla, sense markdown (ni asteriscs, ni #, ni taules). Com a molt 250 paraules. "
+                  . "Comença amb una frase amb el total del dia comparat amb el mateix dia de la setmana passada. Després, en línies que comencin amb «- »: "
+                  . "les botigues que han anat clarament millor o pitjor (compara amb la setmana passada i amb la mitjana de 4 setmanes), les hores fortes o fluixes, "
+                  . "els articles que han canviat molt, i el que cal mirar: quadraments de caixa amb diferències (positiu = sobra, negatiu = falta; més de 5 € ja és per mirar), "
+                  . "caixes amb vendes i sense Z tancada, tiquets negatius i devolucions altes. Si un dia és festiu o especial, la comparació pot no servir: digues-ho. "
+                  . "Fes servir només les xifres que et donen; no te n'inventis cap ni facis càlculs que no puguis comprovar amb elles. Imports en euros amb coma decimal (12,50 €). "
+                  . "Si tot és normal, digues-ho en poques paraules: no omplis per omplir.",
+        'messages' => [['role' => 'user', 'content' => "Xifres del dia (JSON):\n" . json_encode($xifres, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]],
+    ];
+    [$codi, $r] = ia_post($cos, ['Content-Type: application/json', 'x-api-key: ' . $clau, 'anthropic-version: 2026-10-21', 'anthropic-beta: server-side-fallback-2026-07-01'], 110);
+    if ($codi !== 200 || !is_array($r)) {
+        $msg = (string)($r['error']['message'] ?? '');
+        error_log("erpweb ia resum: HTTP $codi " . (string)($r['error']['type'] ?? '') . " $msg");
+        if ($codi === 401) throw new RuntimeException('La clau de la IA no és correcta.');
+        if ($codi === 402 || stripos($msg, 'credit') !== false) throw new RuntimeException('No queda saldo al compte de la IA.');
+        if ($codi === 429 || $codi === 529) throw new RuntimeException('La IA està molt ocupada. Torna-ho a provar d\'aquí a un moment.');
+        throw new RuntimeException('La IA no ha pogut fer el resum.');
+    }
+    if (($r['stop_reason'] ?? '') === 'refusal') throw new RuntimeException('La IA no ha pogut fer el resum.');
+    $text = ''; foreach ((array)($r['content'] ?? []) as $b) if (($b['type'] ?? '') === 'text') $text .= (string)$b['text'];
+    $text = trim(str_replace(['**', '##'], '', $text));
+    if ($text === '') throw new RuntimeException('La IA no ha pogut fer el resum.');
+    $u = (array)($r['usage'] ?? []);
+    $ent = (int)($u['input_tokens'] ?? 0) + (int)($u['cache_creation_input_tokens'] ?? 0) + (int)($u['cache_read_input_tokens'] ?? 0); $sor = (int)($u['output_tokens'] ?? 0);
+    return ['text' => $text, 'cost' => round(($ent * IA_PREU_ENTRADA + $sor * IA_PREU_SORTIDA) / 1e6, 4)];
+}
+
 /** Llegeix una factura de proveïdor (PDF) i en torna les dades. Llença RuntimeException amb un text per a l'usuari. */
 // 2.374 (04/12/2026, l'usuari): també ALBARANS de compra i FOTOS (jpeg/png/webp) del document; punt verd per unitat (i IBEE) a part
 function ia_llegir_factura(string $pdf, string $mime = 'application/pdf'): array {
