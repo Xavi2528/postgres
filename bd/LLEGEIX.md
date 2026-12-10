@@ -43,6 +43,11 @@ gunzip -c gir001_pg.sql.gz | psql -d NOM_BASE -v ON_ERROR_STOP=1
 psql -d NOM_BASE -f gir001_tpv.sql
 ```
 
-## Encara no provat
+## Provat
 
-No s'ha carregat encara en cap PostgreSQL de veritat.
+10/12/2026, PostgreSQL 16.16 en aquest PC (C:\pgsql-prova, port 5433, sense servei):
+- `can_central` i l'estructura de `gir001`: sense errors (233 taules, 280 índexs, 59 triggers).
+- `gir001` amb totes les dades (volcat del 09/12/2026): sense cap error, 5.668.370 files (les mateixes que el volcat), en 6 minuts. Els accents hi són.
+- `tienda_actual()` torna el que es posa a `SET fleca.tienda`.
+
+Falta: `gir001_tpv` (les vistes) i adaptar el programa (PHP) a PostgreSQL.
