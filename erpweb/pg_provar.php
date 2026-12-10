@@ -18,6 +18,19 @@ if (!$claus || !hash_equals(hash_hmac('sha256', 'pgc|' . date('Ymd'), implode('|
 }
 date_default_timezone_set('Europe/Madrid');
 require_once $arrel . '/tpvweb/inc/pg.php';
+// ?log=1: les consultes que han fallat fent servir el programa (tpvweb/inc/pg.php les apunta a dades_pg/pg_errors.log) · ?log=buidar: comença de nou
+if (isset($_GET['log'])) {
+    $lf = dirname(rtrim(str_replace('\\', '/', (string)($_SERVER['DOCUMENT_ROOT'] ?? '')), '/')) . '/dades_pg/pg_errors.log';
+    if ($_GET['log'] === 'buidar') { @unlink($lf); header('Location: pg_provar.php?log=1'); exit; }
+    $ls = is_file($lf) ? array_filter(array_map(fn($x) => json_decode($x, true), (array)file($lf, FILE_IGNORE_NEW_LINES))) : [];
+    echo '<!doctype html><meta charset="utf-8"><title>Errors PostgreSQL</title><style>body{font:14px system-ui;margin:16px;color:#000}pre{white-space:pre-wrap;margin:2px 0 10px;background:#f4f4f4;padding:4px}h2{font-size:15px;margin:16px 0 2px}</style>';
+    echo '<h1>Consultes que han fallat</h1><p>' . count($ls) . ' apuntades · <a href="pg_provar.php?log=buidar">Buidar</a></p>';
+    $g = [];
+    foreach ($ls as $x) { $k = preg_replace(['/"[^"]*"/', '/\d+/', '/LINE.*$/s', '/^SQLSTATE\[\w+\]: [^:]*: \d+ ERROR:\s*/'], ['"…"', 'N', '', ''], strtok((string)$x['e'], "\n")) . ' · ' . $x['p']; $g[$k][] = $x; }
+    uasort($g, fn($a, $b) => strcmp((string)end($b)['t'], (string)end($a)['t']));
+    foreach ($g as $k => $xs) { $x = end($xs); echo '<h2>' . count($xs) . ' × ' . $h($k) . ' <small>(' . $h($x['t']) . ')</small></h2><pre>' . $h($x['e']) . "\n\n" . $h($x['o']) . "\n\n→ " . $h($x['q']) . '</pre>'; }
+    exit;
+}
 $esq = preg_match('/^\w+$/', (string)($_GET['esq'] ?? '')) ? (string)$_GET['esq'] : 'gir001';
 $pdo = f360_pg_pdo($c, $esq);
 

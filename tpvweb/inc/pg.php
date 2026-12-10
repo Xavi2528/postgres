@@ -30,6 +30,17 @@ function f360_pg_err(PDOException $e): PDOException {
     return new F360PdoErr($e->getMessage(), $estat, [$estat, $my, $e->getMessage()], $e);
 }
 
+/** 11/12/2026: cada consulta que falla s'apunta (amb l'SQL de MySQL i el traduït) a dades_pg/pg_errors.log, fora de la web, si la carpeta hi és.
+ *  Es mira a erpweb/pg_provar.php?log=1. Les que el programa ja espera (taula o columna que encara no hi és, repetit) també hi van: es veuen pel número. */
+function f360_pg_apunta(Throwable $e, string $orig, string $trad): void {
+    static $f = null;
+    if ($f === null) { $d = dirname(rtrim(str_replace('\\', '/', (string)($_SERVER['DOCUMENT_ROOT'] ?? '')), '/')) . '/dades_pg'; $f = ($d !== '/dades_pg' && is_dir($d) && is_writable($d)) ? $d . '/pg_errors.log' : ''; }
+    if ($f === '') return;
+    if (@filesize($f) > 5 * 1024 * 1024) @rename($f, $f . '.1');
+    $l = ['t' => date('Y-m-d H:i:s'), 'p' => (string)($_SERVER['SCRIPT_NAME'] ?? ''), 'e' => mb_substr($e->getMessage(), 0, 600), 'o' => mb_substr($orig, 0, 3000), 'q' => mb_substr($trad, 0, 3000)];
+    @file_put_contents($f, json_encode($l, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE) . "\n", FILE_APPEND | LOCK_EX);
+}
+
 final class F360Pdo extends PDO {
     private array $claus = []; private array $columnes = [];
     public function __construct(string $dsn, ?string $u = null, ?string $p = null, ?array $o = null) {
@@ -44,7 +55,9 @@ final class F360Pdo extends PDO {
     private function tradueix(string $sql): string { $l = f360_pg_sql($sql, $this); foreach (array_slice($l, 0, -1) as $x) $this->directe($x); return (string)end($l); }
     public function directe(string $sql): int { try { return (int)parent::exec($sql); } catch (PDOException $e) { throw f360_pg_err($e); } }
     public function prepare(string $query, array $options = []): PDOStatement|false {
-        try { return parent::prepare($this->tradueix($query), $options); } catch (PDOException $e) { throw f360_pg_err($e); }
+        $t = '';
+        try { $t = $this->tradueix($query); $s = parent::prepare($t, $options); if ($s instanceof F360Stmt) $s->f360_sql = [$query, $t]; return $s; }
+        catch (PDOException $e) { f360_pg_apunta($e, $query, $t); throw f360_pg_err($e); }
     }
     public function query(string $query, ?int $fetchMode = null, mixed ...$args): PDOStatement|false {
         $s = $this->prepare($query); $s->execute(); if ($fetchMode !== null) $s->setFetchMode($fetchMode, ...$args); return $s;
@@ -80,6 +93,7 @@ final class F360Pdo extends PDO {
 }
 
 final class F360Stmt extends PDOStatement {
+    public array $f360_sql = ['', ''];   // [el de MySQL, el traduït], per apuntar-lo si falla
     protected function __construct(private F360Pdo $pdo) {}
     /** A PostgreSQL, una sentència que falla dins d'una transacció l'espatlla tota; a MySQL no. Amb un punt de retorn es fa com MySQL. */
     public function execute(?array $params = null): bool {
@@ -92,6 +106,7 @@ final class F360Stmt extends PDOStatement {
             return $r;
         } catch (PDOException $e) {
             if ($tr) { try { $this->pdo->directe('ROLLBACK TO SAVEPOINT f360'); } catch (Throwable $x) {} }
+            f360_pg_apunta($e, $this->f360_sql[0], $this->f360_sql[1]);
             throw f360_pg_err($e);
         }
     }
