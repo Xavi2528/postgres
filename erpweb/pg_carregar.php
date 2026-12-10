@@ -4,7 +4,6 @@
 // (fora de la web), com a gir001_parts.zip (fet amb bd/partir.py). Ordre: compat.sql → can_central → trossos de gir001 → gir001_tpv.
 // Cada pas és una sola transacció: si en falla un, no queda a mitges i es pot tornar a provar.
 declare(strict_types=1);
-session_start();
 header('Content-Type: text/html; charset=utf-8'); header('Cache-Control: no-store'); header('X-Robots-Tag: noindex');
 @set_time_limit(600); @ini_set('memory_limit', '512M');
 
@@ -28,15 +27,17 @@ function pgc_pagina(string $cos, bool $seguir = false): never {
 if (strtolower((string)($c['motor'] ?? '')) !== 'pgsql') pgc_pagina('<p class="ko">Aquesta web no té \'motor\' => \'pgsql\' a tpvweb/config.local.php.</p>');
 if (!$claus) pgc_pagina('<p class="ko">No hi ha llave maestra a config.local.php.</p>');
 
-// entrar amb la llave maestra
+// entrar amb la llave maestra: galeta signada amb la mateixa llave (no depèn de les sessions de PHP), val fins a mitjanit
+$tokAvui = hash_hmac('sha256', 'pgc|' . date('Ymd'), implode('|', $claus));
+$avis = '';
 if (isset($_POST['mestra'])) {
     $in = trim((string)$_POST['mestra']); $ok = false;
-    foreach ($claus as $k) if ($in !== '' && (hash_equals($k, $in) || (str_starts_with($k, '$') && password_verify($in, $k)))) $ok = true;
-    if ($ok) { session_regenerate_id(true); $_SESSION['pgc'] = bin2hex(random_bytes(16)); header('Location: pg_carregar.php'); exit; }
-    sleep(3);
+    foreach ($claus as $k) if ($in !== '' && ((str_starts_with($k, '$2y$') || str_starts_with($k, '$argon')) ? password_verify($in, $k) : hash_equals($k, $in))) $ok = true;
+    if ($ok) { setcookie('pgc', $tokAvui, ['path' => '/erpweb/', 'secure' => !empty($_SERVER['HTTPS']), 'httponly' => true, 'samesite' => 'Strict']); header('Location: pg_carregar.php'); exit; }
+    sleep(3); $avis = '<p class="ko">Llave maestra incorrecta.</p>';
 }
-$tok = (string)($_SESSION['pgc'] ?? '');
-if ($tok === '') pgc_pagina('<form method="post"><p>Llave maestra: <input class="pwd" name="mestra" autocomplete="off" autofocus style="-webkit-text-security:disc"></p><button>Entrar</button></form>');
+$tok = hash_equals($tokAvui, (string)($_COOKIE['pgc'] ?? '')) ? $tokAvui : '';
+if ($tok === '') pgc_pagina($avis . '<form method="post"><p>Llave maestra: <input class="pwd" name="mestra" autocomplete="off" autofocus style="-webkit-text-security:disc"></p><button>Entrar</button></form>');
 $tokOk = hash_equals($tok, (string)($_REQUEST['t'] ?? ''));
 
 // connexió directa (sense el traductor: aquí l'SQL ja és de PostgreSQL)
