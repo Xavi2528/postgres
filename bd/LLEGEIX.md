@@ -1,0 +1,48 @@
+# Base de dades PostgreSQL de fleca360-postgres
+
+Començat el 10/12/2026 a partir del fleca360 de MariaDB (Oficina 2.634).
+
+## Com és
+
+Una sola base de PostgreSQL. Cada base de MariaDB passa a ser un **esquema**:
+
+| MariaDB | PostgreSQL |
+|---|---|
+| `can_central` (empreses, botigues, usuaris) | esquema `can_central` |
+| `gir001` (les dades de l'empresa) | esquema `gir001` |
+| `gir001_tpv` (vistes de cada botiga) | esquema `gir001_tpv` |
+
+Així el que el programa escriu `gir001`.`t11art` continua anant a `"gir001"."t11art"`.
+
+Les variables de MariaDB `@tienda` i `@any` passen a ser paràmetres de la connexió:
+
+```sql
+SET fleca.tienda = '3';
+SET fleca.any = '2026';
+```
+
+Les funcions `tienda_actual()` i `any_actual()` els llegeixen, i el trigger `trg_tienda()` posa la botiga a les files noves quan arriben amb `tienda = 0`.
+
+## Fitxers
+
+- `mysql_a_pg.py` — passa un volcat de phpMyAdmin (`.sql` o `.sql.gz`) a PostgreSQL.
+- `estructura/` — les estructures ja passades, sense dades: `can_central.sql`, `gir001.sql` (falta `gir001_tpv.sql`).
+
+Les dades **no** van al repositori (són de l'empresa i pesen 1 GB): es passen a `C:\fleca360-postgres-dades`.
+
+```powershell
+python -I bd\mysql_a_pg.py gir001.sql.gz C:\fleca360-postgres-dades\gir001_pg.sql.gz gir001
+python -I bd\mysql_a_pg.py gir001.sql.gz bd\estructura\gir001.sql gir001 --sense-dades
+```
+
+## Carregar-ho al servidor
+
+```bash
+psql -d NOM_BASE -f can_central.sql
+gunzip -c gir001_pg.sql.gz | psql -d NOM_BASE -v ON_ERROR_STOP=1
+psql -d NOM_BASE -f gir001_tpv.sql
+```
+
+## Encara no provat
+
+No s'ha carregat encara en cap PostgreSQL de veritat.
