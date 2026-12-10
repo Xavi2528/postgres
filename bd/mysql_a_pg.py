@@ -116,7 +116,8 @@ def rutina(bloc, out, esq, trig):
             continue
         m = re.search(r'CREATE TRIGGER `(\w+)` BEFORE INSERT ON `(\w+)` FOR EACH ROW SET NEW\.`tienda` = IF\(NEW\.`tienda` = 0, @tienda, NEW\.`tienda`\)', txt)
         if m:
-            trig.append((m.group(1), m.group(2))); continue
+            # 11/12/2026: 27 taules també hi posen l'any (NEW.`any` = IF(NEW.`any` = 0, @any, ...)): sense això el tiquet es desava amb any 0
+            trig.append((m.group(1), m.group(2), 'NEW.`any`' in txt)); continue
         avisos.append('rutina no entesa (s\'ha de fer a mà): ' + txt[:200])
 
 def converteix(ent, sort, esq, dades=True):
@@ -176,8 +177,12 @@ def converteix(ent, sort, esq, dades=True):
     if trig:
         out.write("CREATE OR REPLACE FUNCTION trg_tienda() RETURNS trigger LANGUAGE plpgsql AS $f$ BEGIN\n"
                   "  IF NEW.tienda = 0 THEN NEW.tienda := COALESCE(NULLIF(current_setting('fleca.tienda', true), '')::smallint, 0); END IF;\n  RETURN NEW;\nEND $f$;\n")
-        for nom, t in trig:
-            out.write(f'CREATE TRIGGER {ident(nom)} BEFORE INSERT ON {ident(t)} FOR EACH ROW EXECUTE FUNCTION trg_tienda();\n')
+        if any(a for _, _, a in trig):
+            out.write("CREATE OR REPLACE FUNCTION trg_tienda_any() RETURNS trigger LANGUAGE plpgsql AS $f$ BEGIN\n"
+                      "  IF NEW.tienda = 0 THEN NEW.tienda := COALESCE(NULLIF(current_setting('fleca.tienda', true), '')::smallint, 0); END IF;\n"
+                      "  IF NEW.\"any\" = 0 THEN NEW.\"any\" := COALESCE(NULLIF(current_setting('fleca.any', true), '')::smallint, 0); END IF;\n  RETURN NEW;\nEND $f$;\n")
+        for nom, t, amb_any in trig:
+            out.write(f'CREATE TRIGGER {ident(nom)} BEFORE INSERT ON {ident(t)} FOR EACH ROW EXECUTE FUNCTION {"trg_tienda_any" if amb_any else "trg_tienda"}();\n')
     fin.close(); out.close()
     print(f'{os.path.basename(ent)}: {n} línies llegides, {files} files de dades' + ('' if dades else ' (no copiades)') + f', {len(trig)} triggers')
     for a in avisos: print('  AVÍS:', a)

@@ -65,6 +65,9 @@ if (is_file($zipf) && class_exists('ZipArchive')) {
     foreach ($trossos as $n) $passos[$n] = ['zip', $n];
 }
 $passos['gir001_tpv'] = ['fitxer', $arrel . '/bd/estructura/gir001_tpv.sql'];
+// 11/12/2026: arreglos de la base ja carregada (bd/arreglos/NNN_*.sql), un pas cadascun i per ordre: es fan una sola vegada
+$arr = (array)glob($arrel . '/bd/arreglos/*.sql'); sort($arr);
+foreach ($arr as $fa) $passos['arreglo ' . basename($fa)] = ['fitxer', $fa];
 
 $estf = $dir . '/estat.json';
 $est = is_file($estf) ? (array)json_decode((string)file_get_contents($estf), true) : [];
