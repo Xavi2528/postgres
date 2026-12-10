@@ -109,6 +109,8 @@ $cos .= '<p>Fets: <b>' . count($fets) . '</b> de <b>' . count($passos) . '</b> p
 if ($error !== '') $cos .= '<p class="ko">' . $h(mb_substr($error, 0, 2000)) . '</p>';
 try {   // qui som i de qui és la base (si no és nostra, no es poden crear els esquemes)
     $qui = $pdo->query("SELECT current_user u, pg_get_userbyid(d.datdba) o, has_database_privilege(current_user, current_database(), 'CREATE') c, (SELECT rolsuper FROM pg_roles WHERE rolname = current_user) s FROM pg_database d WHERE d.datname = current_database()")->fetch(PDO::FETCH_ASSOC);
+    $cc = []; foreach (['empresas', 'tiendas', 'usuarios'] as $tc) { try { $cc[] = $tc . ' ' . (int)$pdo->query('SELECT COUNT(*) FROM can_central.' . $tc)->fetchColumn(); } catch (Throwable $x) { $cc[] = $tc . ' ?'; } }
+    $cos .= '<p>can_central: ' . $h(implode(' · ', $cc)) . ' · fitxer: ' . $h(basename($passos['can_central'][1])) . ' (' . (int)@filesize($passos['can_central'][1]) . ' bytes)</p>';
     $cos .= '<p>Usuari: <b>' . $h($qui['u']) . '</b> · la base és de <b>' . $h($qui['o']) . '</b> · pot crear esquemes: <b>' . ($qui['c'] ? 'sí' : 'no') . '</b>' . ($qui['s'] ? ' · administrador' : '') . '</p>';
 } catch (Throwable $x) {}
 $u = 'pg_carregar.php?t=' . urlencode($tok);
