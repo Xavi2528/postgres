@@ -309,36 +309,36 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
   $acc0 = trim((string)($f['g_acc'] ?? ''));
   if ($acc0 === '') { try { $acc0 = (string)(q1("SELECT g_acc FROM t13tra WHERE g_cod = ? AND COALESCE(g_acc, '') <> '' LIMIT 1", [(int)$f['g_cod']])['g_acc'] ?? ''); } catch (Throwable $e) { $acc0 = ''; } }   // el que ja tenia a la botiga
   $acc = str_pad(substr(strtoupper($acc0), 0, 38), 38, 'N');
+  // 2.631 (l'usuari: «tot ho posaria com Oficina amb el semàfor, la caixa també»): llista amb semàfor en lloc de les icones.
+  // Mateix ordre que les pantalles de la Caixa (tpvweb/funciones.php i gestion.php); les opcions amb el mateix permís canvien juntes.
   $mapa = [
-    'Funcions' => [['GESTIO', '🛠️', 37], ['COPIA SEGURETAT', '💾', 4], ['REBRE DADES', '⬇️', 5], ['ENVIAR DADES CENTRAL', '⬆️', 32], ['PREVISIO FORN', '🧺', 33], ['VALORACIO FULLA', '📄', 34],
-        ['ALBARA MAGATZEM', '🚚', 35], ['REGULARITZAR MAGATZEM', '📋', 35], ['RESUM FACTURES SIMPLIFICADES', '👥', 18], ['MODIFICAR CLIENTS', '🧑‍🤝‍🧑', 12], ['CANVI Torn/Calaix', '🗄️', 17], ['TANCAR CAIXA', '💰', 6],
-        ['TIQUETS ANTERIORS', '🎫', 22], ['DEVOLUCIONS', '🛒', 35], ['TANCAR Torn/Calaix', '🧰', 17], ['REPARAR', '🔧', 3], ['MODIFICAR ARTICLES', '🧮', 31], ['RESUM VENDES', '📊', 18], ['PRESENCIA', '🕒', 24]],
-    'Gestió' => [['CONFIGURACIO PROGRAMA', '⚙️', 1], ['CONFIGURACIO TICKET', '🎫', 2], ['GRUPS / TARIFES', '📒', 7], ['ARTICLES', '🧮', 8], ["LLISTAT D'ARTICLES", '📋', 9], ['CONFIGURACIO PANTALLA', '👆', 10],
-        ['TREBALLADORS', '👥', 11], ['TAULA', '🧑‍🍳', 25], ['TEXTES', '💬', 15], ['TIPUS MOVIMENTS', '👛', 14], ['UTILITATS', '🛠️', 27], ["CANVI D'ANY", '📂', 16], ['RESTAURAR COPIA', '🗄️', 13], ['INFORMES VENDES', '🗒️', 18],
-        ['CAIXA PARCIAL', '💰', 17], ['TERMINALS', '🖥️', 1]],
-    'Informes i altres' => [['INFORME Z', '🧾', 19], ['INFORME ARTICLES', '📦', 20], ['INFORME MOVIMENTS', '↔️', 21], ['INFORME CAIXERS', '👤', 23], ['INFORME HORARI', '⏰', 24], ['INFORME CAIXA', '💶', 26],
-        ['INFORME STOCK', '📊', 28], ['INFORME TRESORERIA', '🏦', 36], ['ANUL·LAR ENCÀRRECS / ESBORRAR LÍNIES CRÈDIT', '🗑️', 30], ['ADREÇA INTERNET', '🌐', 29], ['MANUAL', '📖', 38]],
-  ]; ?>
-  <fieldset class="caixeta mapatpv"><legend><b><?= h(t('Què pot fer a la botiga')) ?></b> <span class="mut"><?= h(t('(verd = pot, vermell = no; clica per canviar; es desa amb Desar)')) ?></span></legend>
-   <input type="hidden" name="g_acc" id="g_acc" value="<?= h($acc) ?>">
-   <div class="mapbot"><button type="button" data-pre="NNSSSSNNNNNSNNNNNNNNNNNNNNNNNNNSSSSNNN"><?= h(t('Caixer/a')) ?></button><button type="button" data-pre="<?= str_repeat('S', 38) ?>"><?= h(t('Tot verd (supervisor)')) ?></button><button type="button" data-pre="<?= str_repeat('N', 38) ?>"><?= h(t('Tot vermell')) ?></button></div>
-   <?php foreach ($mapa as $pant => $ics): ?>
-   <div class="mapt"><?= h(t($pant)) ?></div><div class="mapgrid">
-    <?php foreach ($ics as [$tx, $ic, $p]) echo '<button type="button" class="mapic ' . ($acc[$p - 1] === 'S' ? 'si' : 'no') . '" data-p="' . $p . '" title="' . h(t('Permís') . ' ' . $p) . '"><span class="ic">' . $ic . '</span>' . h($tx) . '</button>'; ?>
-   </div>
-   <?php endforeach; ?>
-  </fieldset>
-  <script>
-  (function () { var i = document.getElementById('g_acc'); if (!i) return;
-    function pinta() { document.querySelectorAll('.mapic').forEach(function (b) { var s = i.value.charAt(+b.dataset.p - 1) === 'S'; b.classList.toggle('si', s); b.classList.toggle('no', !s); }); }
-    function canvi() { i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); pinta(); }
-    document.querySelectorAll('.mapic').forEach(function (b) { b.addEventListener('click', function () { var k = +b.dataset.p - 1, v = i.value.split(''); v[k] = v[k] === 'S' ? 'N' : 'S'; i.value = v.join(''); canvi(); }); });
-    document.querySelectorAll('.mapbot [data-pre]').forEach(function (b) { b.addEventListener('click', function () { i.value = b.dataset.pre; canvi(); }); });
-  })();
-  </script>
-  <?= f_chk('g_caj', 'Caixer/a', $f) ?>
-  <?= f_radios('g_tra', 'Tipus', $f, ['1' => 'Caixer/a', '2' => 'Supervisor', '3' => 'Altres', '4' => 'Extern']) ?>
-  <?= f_num('g_preu', 'Preu hora extra', $f, 7) ?>
+    'Funcions' => [['GESTIO', 37], ['COPIA SEGURETAT', 4], ['REBRE DADES', 5], ['ENVIAR DADES CENTRAL', 32], ['PREVISIO FORN', 33], ['VALORACIO FULLA', 34],
+        ['ALBARA MAGATZEM', 35], ['REGULARITZAR MAGATZEM', 35], ['RESUM FACTURES SIMPLIFICADES', 18], ['MODIFICAR CLIENTS', 12], ['CANVI Torn/Calaix', 17], ['TANCAR CAIXA', 6],
+        ['TIQUETS ANTERIORS', 22], ['DEVOLUCIONS', 35], ['TANCAR Torn/Calaix', 17], ['REPARAR', 3], ['MODIFICAR ARTICLES', 31], ['RESUM VENDES', 18], ['PRESENCIA', 24],
+        ['PREVISIÓ OFICINA', 33], ['FABRICACIÓ', 35], ['COMPRES', 35]],
+    'Gestió' => [['CONFIGURACIO PROGRAMA', 1], ['CONFIGURACIO TICKET', 2], ['GRUPS', 7], ['TARIFES', 7], ['ARTICLES', 8], ["LLISTAT D'ARTICLES / CANVI PREUS", 9], ['CONFIGURACIO PANTALLA', 10],
+        ['TREBALLADORS', 11], ['TAULA', 25], ['TEXTES', 15], ['TEXTES ENCARRECS', 15], ['TIPUS MOVIMENTS', 14], ['UTILITATS', 27], ["CANVI D'ANY", 16], ['RESTAURAR COPIA', 13], ['INFORMES VENDES', 18],
+        ['CAIXA PARCIAL', 17], ['TERMINALS', 1], ['FITXA BOTIGA', 2]],
+    'Informes i altres' => [['INFORME Z', 19], ['INFORME ARTICLES', 20], ['INFORME MOVIMENTS', 21], ['INFORME CAIXERS', 23], ['INFORME HORARI', 24], ['INFORME CAIXA', 26],
+        ['INFORME STOCK', 28], ['INFORME TRESORERIA', 36], ['ANUL·LAR ENCÀRRECS / ESBORRAR LÍNIES CRÈDIT', 30], ['ADREÇA INTERNET', 29], ['MANUAL', 38]],
+  ];
+  $perNom = []; foreach ($mapa as $ics) foreach ($ics as [$tx, $p]) $perNom[$p][] = $tx; ?>
+  <input type="hidden" name="g_acc" id="g_acc" value="<?= h($acc) ?>">
+  <div class="dues"><div>
+   <p class="mut"><?= h(t('Què pot fer a la Caixa: verd = hi pot entrar, vermell = no. Es desa amb Desar.')) ?></p>
+   <div class="mapbot semprest"><button type="button" class="sec" data-pre="NNSSSSNNNNNSNNNNNNNNNNNNNNNNNNNSSSSNNN"><?= h(t('Caixer/a')) ?></button><button type="button" class="sec" data-pre="<?= str_repeat('S', 38) ?>"><?= h(t('Tot verd (supervisor)')) ?></button><button type="button" class="sec" data-pre="<?= str_repeat('N', 38) ?>"><?= h(t('Tot vermell')) ?></button></div>
+   <?= f_chk('g_caj', 'Caixer/a', $f) ?>
+   <?= f_radios('g_tra', 'Tipus', $f, ['1' => 'Caixer/a', '2' => 'Supervisor', '3' => 'Altres', '4' => 'Extern']) ?>
+   <?= f_num('g_preu', 'Preu hora extra', $f, 7) ?>
+  </div><div>
+   <div class="semafor-eines" id="semcEines"><button type="button" class="sec ssi">✔ <?= h(t('Sí')) ?></button><button type="button" class="sec sno">⛔ <?= h(t('No')) ?></button><span class="mut"><?= h(t('Tria una opció i prem Sí o No (o doble clic)')) ?></span></div>
+   <ul class="semafor semllarg" id="semcaixa" role="tree">
+   <?php foreach ($mapa as $pant => $ics) {
+       echo '<li role="treeitem" tabindex="-1" class="n0"><span class="llum"></span>' . h(t($pant)) . '</li>';
+       foreach ($ics as [$tx, $p]) { $amb = array_values(array_diff($perNom[$p], [$tx]));
+           echo '<li role="treeitem" tabindex="-1" class="n1' . ($acc[$p - 1] === 'S' ? '' : ' no') . '" data-p="' . $p . '"' . ($amb ? ' title="' . h(t('Va junt amb') . ': ' . implode(', ', $amb)) . '"' : '') . '><span class="llum"></span>' . h($tx) . '</li>'; } } ?>
+   </ul>
+  </div></div>
   <table class="jornada"><thead><tr><th></th><?php foreach ($dies as $d) echo '<th>' . h(t($d)) . '</th>'; ?></tr></thead><tbody>
     <tr><th><?= h(t('Total Hores jornada laboral')) ?></th><?php for ($i = 1; $i <= 7; $i++) echo '<td><input name="g_hor' . $i . '" class="n" value="' . h((string)($f["g_hor$i"] ?? '')) . '" style="width:7ch"></td>'; ?></tr>
     <tr><th><?= h(t('Jornada')) ?> · <?= h(t('Entrada')) ?></th><?php for ($i = 1; $i <= 7; $i++) echo '<td><input type="time" name="g_jore' . $i . '" value="' . h($hhmm($f["g_jore$i"] ?? '')) . '"></td>'; ?></tr>
@@ -371,23 +371,52 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
 <?php // 2.230 (l'usuari): Accés Obrador: els botons de la pantalla de l'Obrador, verd = hi pot entrar, vermell = no (g_acob: un '1' = no, per posició de BOTONS_OBRADOR)
   $acob = (string)($f['g_acob'] ?? ''); ?>
 <section id="tob" class="pest" role="tabpanel" hidden>
-  <fieldset class="caixeta mapatpv"><legend><b><?= h(t('Què pot fer a l\'Obrador')) ?></b> <span class="mut"><?= h(t('(verd = pot, vermell = no; clica per canviar; es desa amb Desar)')) ?></span></legend>
-   <input type="hidden" name="g_acob" id="g_acob" value="<?= h($acob) ?>">
-   <div class="mapbot"><button type="button" id="obtot"><?= h(t('Tot verd')) ?></button><button type="button" id="obres"><?= h(t('Tot vermell')) ?></button></div>
-   <div class="mapgrid">
-   <?php foreach (BOTONS_OBRADOR as $i => [$tx, $pg, $ic]) { if ($tx === '' || $tx === '__SORTIR__') continue;
-       echo '<button type="button" class="mapic obic ' . (($acob[$i] ?? '0') === '1' ? 'no' : 'si') . '" data-i="' . $i . '"' . ($pg ? '' : ' title="' . h(t('Encara no està fet')) . '"') . '><span class="ic">' . ($ic === 'etiqueta' || $ic === 'calendari' ? icona_f($ic, 26) : icono($ic, 26)) . '</span>' . h(t($tx)) . '</button>'; } ?>
-   </div>
+  <?php // 2.631 (l'usuari: «falta lo mismo que oficina»): llista amb semàfor com l'Oficina, en lloc de les icones ?>
+  <input type="hidden" name="g_acob" id="g_acob" value="<?= h($acob) ?>">
+  <div class="dues"><div>
+   <p class="mut"><?= h(t('Què pot fer a l\'Obrador: verd = hi pot entrar, vermell = no. Es desa amb Desar.')) ?></p>
+   <div class="mapbot semprest"><button type="button" class="sec" id="obtot"><?= h(t('Tot verd')) ?></button><button type="button" class="sec" id="obres"><?= h(t('Tot vermell')) ?></button></div>
    <p class="mut"><?= h(t('Per entrar a l\'Obrador s\'ha de tenir marcat «Obrador» a dalt. Els botons en vermell li surten apagats («Sense permís»).')) ?></p>
-  </fieldset>
+  </div><div>
+   <div class="semafor-eines" id="semoEines"><button type="button" class="sec ssi">✔ <?= h(t('Sí')) ?></button><button type="button" class="sec sno">⛔ <?= h(t('No')) ?></button><span class="mut"><?= h(t('Tria una opció i prem Sí o No (o doble clic)')) ?></span></div>
+   <ul class="semafor semllarg" id="semobrador" role="tree">
+    <li role="treeitem" tabindex="-1" class="n0"><span class="llum"></span><?= h(t('Obrador')) ?></li>
+   <?php foreach (BOTONS_OBRADOR as $i => [$tx, $pg, $ic]) { if ($tx === '' || $tx === '__SORTIR__') continue;
+       echo '<li role="treeitem" tabindex="-1" class="n1' . (($acob[$i] ?? '0') === '1' ? ' no' : '') . '" data-i="' . $i . '"' . ($pg ? '' : ' title="' . h(t('Encara no està fet')) . '"') . '><span class="llum"></span>' . h(t($tx)) . '</li>'; } ?>
+   </ul>
+  </div></div>
   <script>
-  (function () { var i = document.getElementById('g_acob'); if (!i) return; var N = <?= count(BOTONS_OBRADOR) ?>;
+  // 2.631: semàfor en llista per a la Caixa i l'Obrador (com el de l'Oficina): triar una línia i Sí/No, doble clic o espai; un títol canvia totes les seves línies
+  function semLlista(ul, eines, posa, llegeix) {
+    var sel = null;
+    function linies(li) { if (!li.classList.contains('n0')) return [li]; var r = [], x = li.nextElementSibling; while (x && x.classList.contains('n1')) { r.push(x); x = x.nextElementSibling; } return r; }
+    function pinta() { ul.querySelectorAll('li.n1').forEach(function (li) { li.classList.toggle('no', llegeix(li)); });
+      ul.querySelectorAll('li.n0').forEach(function (h) { var l = linies(h); h.classList.toggle('no', l.length > 0 && l.every(function (x) { return x.classList.contains('no'); })); }); }
+    function fes(no) { if (!sel) return; posa(linies(sel), no); pinta(); }
+    ul.addEventListener('click', function (ev) { var li = ev.target.closest('li'); if (!li) return; if (sel) sel.classList.remove('sel'); sel = li; li.classList.add('sel'); li.focus(); });
+    ul.addEventListener('dblclick', function (ev) { var li = ev.target.closest('li'); if (li) { sel = li; fes(!li.classList.contains('no')); } });
+    ul.addEventListener('keydown', function (ev) { if (!sel) return;
+      if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') { ev.preventDefault(); var n = ev.key === 'ArrowDown' ? sel.nextElementSibling : sel.previousElementSibling; if (n) n.click(); }
+      if (ev.key === ' ') { ev.preventDefault(); fes(!sel.classList.contains('no')); } });
+    eines.querySelector('.ssi').addEventListener('click', function () { fes(false); });
+    eines.querySelector('.sno').addEventListener('click', function () { fes(true); });
+    pinta(); return pinta;
+  }
+  function semAvisa(i) { i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); }
+  (function () { var i = document.getElementById('g_acc'), ul = document.getElementById('semcaixa'); if (!i || !ul) return;
+    var pinta = semLlista(ul, document.getElementById('semcEines'),
+      function (ls, no) { var v = i.value.split(''); ls.forEach(function (li) { v[+li.dataset.p - 1] = no ? 'N' : 'S'; }); i.value = v.join(''); semAvisa(i); },
+      function (li) { return i.value.charAt(+li.dataset.p - 1) !== 'S'; });
+    document.querySelectorAll('#tt .semprest [data-pre]').forEach(function (b) { b.addEventListener('click', function () { i.value = b.dataset.pre; semAvisa(i); pinta(); }); });
+  })();
+  (function () { var i = document.getElementById('g_acob'), ul = document.getElementById('semobrador'); if (!i || !ul) return; var N = <?= count(BOTONS_OBRADOR) ?>;
     var v = function () { var s = i.value.split(''); while (s.length < N) s.push('0'); return s; };
-    var pinta = function () { var s = v(); document.querySelectorAll('.obic').forEach(function (b) { var no = s[+b.dataset.i] === '1'; b.classList.toggle('no', no); b.classList.toggle('si', !no); }); };
-    var canvi = function (s) { i.value = s.join('').replace(/0+$/, ''); i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); pinta(); };
-    document.querySelectorAll('.obic').forEach(function (b) { b.addEventListener('click', function () { var s = v(), k = +b.dataset.i; s[k] = s[k] === '1' ? '0' : '1'; canvi(s); }); });
-    document.getElementById('obtot').addEventListener('click', function () { canvi([]); });
-    document.getElementById('obres').addEventListener('click', function () { var s = v(); document.querySelectorAll('.obic').forEach(function (b) { s[+b.dataset.i] = '1'; }); canvi(s); });
+    var desa = function (s) { i.value = s.join('').replace(/0+$/, ''); semAvisa(i); };
+    var pinta = semLlista(ul, document.getElementById('semoEines'),
+      function (ls, no) { var s = v(); ls.forEach(function (li) { s[+li.dataset.i] = no ? '1' : '0'; }); desa(s); },
+      function (li) { return v()[+li.dataset.i] === '1'; });
+    document.getElementById('obtot').addEventListener('click', function () { desa([]); pinta(); });
+    document.getElementById('obres').addEventListener('click', function () { var s = v(); ul.querySelectorAll('li[data-i]').forEach(function (li) { s[+li.dataset.i] = '1'; }); desa(s); pinta(); });
   })();
   </script>
 </section>
@@ -553,7 +582,7 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
    ['3. Nou treballador', "«Nou treballador» (a la llista, al costat del buscador) proposa el número següent; el pots canviar per un altre que no existeixi. Posa el nom i desa."],
    ['4. Capçalera de la fitxa', "Codi, Nom, Data alta, Data baixa i les caselles Tenda, Obrador, Oficina i Extern (on treballa). A la dreta, la foto: «Foto» per posar-la o canviar-la (es desa de seguida) i ✖ per treure-la. Les fletxes passen a l'anterior i al següent."],
    ['5. Extern', "Marcant Extern surt el Proveïdor: escriu el codi (surt el nom) o clica la casella buida (o F2) per cercar-lo. Sense proveïdor l'extern no es pot desar. Si treus Extern, pregunta si és una Baixa (posa la data d'avui) o un Canvi de categoria (tria el Tipus a la pestanya TPV)."],
-   ['6. Pestanyes', "Dades: nom complet, clau (de 4 a 7 xifres; per canviar-la s'escriu la nova), targeta RFID, adreça, DNI, telèfons, IBAN, botiga, centre de cost i comentaris. Caixa: què pot fer a la botiga (verd = pot, vermell = no; clica per canviar), Tipus, preu de l'hora extra i l'horari de cada dia. Oficina: els permisos de l'Oficina. TPV E-Mail: el correu."],
+   ['6. Pestanyes', "Dades: nom complet, clau (de 4 a 7 xifres; per canviar-la s'escriu la nova), targeta RFID, adreça, DNI, telèfons, IBAN, botiga, centre de cost i comentaris. Accés Caixa, Accés Oficina i Accés Obrador: el mateix semàfor, una llista de les opcions (verd = hi pot entrar, vermell = no); es tria una línia i Sí o No, o doble clic; un títol canvia totes les seves línies. A la Caixa també Tipus, preu de l'hora extra i l'horari de cada dia. E-mail: el correu."],
    ['Contrasenya', "Les contrasenyes es guarden xifrades: ningú no les pot veure. Si algú no la sap, se'n fa una de nova amb el mòbil a l'adreça de la web acabada en /contrasenya: hi posa el DNI i el telèfon de la fitxa i rep un número a l'E-mail personal. Si no té e-mail, prem «Número per activar la contrasenya» i dona-li el número."],
    ['7. Icones de dalt', "X: esborrar el treballador (pregunta i demana la contrasenya d'un administrador o la llau mestra; si té fitxatges dels últims 4 anys no es pot esborrar, posa-li la Data Baixa). ✓: desar (Ctrl+S). Persona amb rellotge: Treballadors actius (on són i a quina hora han entrat). Llibre amb rellotge: Llibre registre de jornada (un full per treballador i mes, amb les entrades, sortides, hores i les signatures; s'ha de guardar 4 anys). Franges de colors: Conceptes de jornada (general, diumenge, vacances...). Triangle groc: Incidències (concepte Urgent / Important / Avís / Informe; de qui és: treballador, client, proveïdor, tenda o oficina, amb el seu buscador; data inicial, data final o «Sense final» si és un problema del moment, la descripció i una foto). Porta: sortir (pregunta si vols desar)."],
  ] as [$tt, $tx]) echo '<p><b>' . h(t($tt)) . '</b><br>' . h(t($tx)) . '</p>'; ?>

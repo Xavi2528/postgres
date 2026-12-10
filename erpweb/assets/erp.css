@@ -338,6 +338,7 @@ ul.semafor li{display:flex;align-items:center;gap:6px;padding:1px 4px;cursor:poi
 ul.semafor li.n0{font-weight:600;margin-top:2px}ul.semafor li.n1{padding-left:26px}
 ul.semafor li.sel{background:#d6e2f8}
 ul.semafor .llum{width:12px;height:12px;border-radius:50%;background:#2e9e4f;box-shadow:0 0 0 1px #1b5e20 inset}
+ul.semafor.semllarg{max-height:min(560px,62vh)}.semprest{display:flex;gap:8px;flex-wrap:wrap}.semprest button{padding:3px 10px}   /* 2.631: Caixa i Obrador amb semàfor */
 ul.semafor li.no .llum{background:#d32f2f;box-shadow:0 0 0 1px #8a1c1c inset}ul.semafor li.no{color:#8a1c1c}
 /* Factures */
 .facestat{display:flex;justify-content:space-between;gap:30px;border:1px solid #9fb3d6;background:#dfe8f6;padding:6px 10px;margin-top:4px;color:#1d4fb8;font-size:15px}
