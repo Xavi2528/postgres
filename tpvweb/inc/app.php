@@ -251,6 +251,8 @@ function articles_oficina(bool $forcar = false): void {
 function nombre_base_ok(string $n): bool { return (bool)preg_match('/^[A-Za-z0-9_]{1,64}$/', $n); }
 /** Conexión MariaDB a una base ('' = sin base, para crearla). */
 function pdo_mysql(string $base): PDO {
+    // fleca360-postgres: amb 'motor' => 'pgsql', cada base d'abans és un esquema de la base de PostgreSQL ('' = cap esquema: les consultes diuen `base`.taula)
+    if (strtolower((string)cfg('motor')) === 'pgsql') { require_once __DIR__ . '/pg.php'; global $CFG; return f360_pg_pdo((array)$CFG, $base); }
     $dsn = 'mysql:host=' . cfg('host') . ';port=' . cfg('port') . ($base !== '' ? ';dbname=' . $base : '') . ';charset=utf8mb4';
     $pdo = new PDO($dsn, cfg('user'), cfg('password'));
     $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);

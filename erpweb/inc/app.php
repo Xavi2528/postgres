@@ -361,6 +361,8 @@ function nombre_base_ok(string $n): bool { return (bool)preg_match('/^[A-Za-z0-9
 function db(): PDO {
     static $pdo = null; if ($pdo) return $pdo;
     $b = (string)cfg('base'); if (!nombre_base_ok($b)) throw new RuntimeException('Base de dades no vàlida a la configuració.');
+    // fleca360-postgres: amb 'motor' => 'pgsql' la base d'abans (gir001) és un esquema de la base de PostgreSQL 'pg_base'
+    if (strtolower((string)cfg('motor')) === 'pgsql') { require_once __DIR__ . '/../../tpvweb/inc/pg.php'; global $ERP; return $pdo = f360_pg_pdo((array)$ERP, $b); }
     $pdo = new PDO('mysql:host=' . cfg('host') . ';port=' . (int)cfg('port') . ';dbname=' . $b . ';charset=utf8mb4', (string)cfg('user'), (string)cfg('password'),
         [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC, PDO::ATTR_EMULATE_PREPARES => false]);
     return $pdo;
