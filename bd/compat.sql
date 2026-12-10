@@ -94,5 +94,15 @@ CREATE OR REPLACE FUNCTION to_base64(x text) RETURNS text LANGUAGE sql IMMUTABLE
 CREATE OR REPLACE FUNCTION time_format(t time, f text) RETURNS text LANGUAGE sql IMMUTABLE AS $f$ SELECT date_format(('2000-01-01'::date + t)::timestamp, f) $f$;
 CREATE OR REPLACE FUNCTION time_format(t interval, f text) RETURNS text LANGUAGE sql IMMUTABLE AS $f$ SELECT date_format(('2000-01-01'::date + t)::timestamp, f) $f$;
 
+-- SUBSTRING_INDEX('a/b/c', '/', -1) = 'c' · ('a/b/c', '/', 2) = 'a/b'
+CREATE OR REPLACE FUNCTION substring_index(s text, d text, n integer) RETURNS text LANGUAGE sql IMMUTABLE AS $f$
+  SELECT CASE WHEN s IS NULL OR d IS NULL OR n IS NULL THEN NULL WHEN n = 0 OR d = '' THEN ''
+              WHEN n > 0 THEN array_to_string((string_to_array(s, d))[1:n], d)
+              ELSE array_to_string((string_to_array(s, d))[greatest(array_length(string_to_array(s, d), 1) + n + 1, 1):], d) END $f$;
+
+-- @tienda / @any (SET fleca.tienda / fleca.any) també des de l'esquema de les botigues (gir001_tpv), que no és al search_path de gir001
+CREATE OR REPLACE FUNCTION tienda_actual() RETURNS smallint LANGUAGE sql STABLE AS $f$ SELECT NULLIF(current_setting('fleca.tienda', true), '')::smallint $f$;
+CREATE OR REPLACE FUNCTION any_actual() RETURNS smallint LANGUAGE sql STABLE AS $f$ SELECT NULLIF(current_setting('fleca.any', true), '')::smallint $f$;
+
 -- FIELD(x, 'a', 'b', ...): la posició de x a la llista (0 si no hi és)
 CREATE OR REPLACE FUNCTION field(x text, VARIADIC l text[]) RETURNS integer LANGUAGE sql IMMUTABLE AS $f$ SELECT COALESCE(array_position(l, x), 0) $f$;

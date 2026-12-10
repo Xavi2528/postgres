@@ -64,7 +64,7 @@ function art_envas_defecte(int $art): ?array { foreach (art_envasos($art) as $e)
 /** L'«Envàs General» (art_cenv) dels articles que tenen aquest envàs per defecte = la seva quantitat (Caixa × Env. als albarans). */
 function env_sync_articles(int $envas): void {
     $q = (float)(q1('SELECT quantitat FROM envas WHERE codi = ?', [$envas])['quantitat'] ?? 0);
-    if ($q > 0) ex('UPDATE articles a JOIN art_envas x ON x.art = a.art_cod AND x.envas = ? AND x.defecte = 1 SET a.art_cenv = ?', [$envas, $q]);
+    if ($q > 0) ex('UPDATE articles SET art_cenv = ? WHERE art_cod IN (SELECT x.art FROM art_envas x WHERE x.envas = ? AND x.defecte = 1)', [$q, $envas]);   // fleca360-postgres: sense UPDATE ... JOIN
 }
 /** Envasos de COMPRA que es gasten en fer N envasos d'aquest tipus (i dels que conté): [art => quantitat]. */
 function env_consum(int $envas, float $n, int $nivell = 0): array {

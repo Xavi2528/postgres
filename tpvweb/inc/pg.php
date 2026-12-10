@@ -61,6 +61,14 @@ final class F360Pdo extends PDO {
         $r->execute([$t, $esq]); $x = $r->fetch(PDO::FETCH_ASSOC);
         return $this->claus[$taula] = $x ? explode(',', (string)$x['cols']) : [];
     }
+    /** El tipus que té ara una columna (format_type: integer, character varying(30), numeric(15,2)...); null si no hi és. */
+    public function f360_tipus(string $taula, string $col): ?string {
+        [$esq, $t] = f360_pg_nom($taula);
+        $r = parent::prepare('SELECT format_type(a.atttypid, a.atttypmod) FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid JOIN pg_namespace n ON n.oid = c.relnamespace
+            WHERE c.relname = ? AND n.nspname = COALESCE(?, current_schema()) AND a.attname = ? AND NOT a.attisdropped');
+        $r->execute([$t, $esq, strtolower($col)]); $x = $r->fetchColumn();
+        return $x === false ? null : (string)$x;
+    }
     /** Les columnes d'una taula (per a REPLACE INTO sense llista i per saber què és columna a ON DUPLICATE KEY). */
     public function f360_columnes(string $taula): array {
         if (isset($this->columnes[$taula])) return $this->columnes[$taula];
@@ -129,7 +137,7 @@ function f360_pg_sql(string $sql, ?F360Pdo $pdo = null): array {
     elseif (preg_match('/^USE\s+("?\w+"?)\s*;?\s*$/i', $t, $m)) $l = ['SET search_path TO ' . strtolower($m[1]) . ', public'];
     elseif (preg_match('/^(START\s+TRANSACTION|BEGIN|COMMIT|ROLLBACK)\b/i', $t)) $l = [$t];
     elseif (preg_match('/^CREATE\s+(TEMPORARY\s+)?TABLE\b/i', $t)) $l = f360_pg_create($t);
-    elseif (preg_match('/^ALTER\s+TABLE\b/i', $t)) $l = f360_pg_alter($t);
+    elseif (preg_match('/^ALTER\s+TABLE\b/i', $t)) $l = f360_pg_alter($t, $pdo);
     elseif (preg_match('/^CREATE\s+(UNIQUE\s+)?INDEX\s+("?\w+"?)\s+ON\s+([\w."]+)\s*(\(.*\))\s*;?\s*$/is', $t, $m))
         $l = ['CREATE ' . ($m[1] ? 'UNIQUE ' : '') . 'INDEX IF NOT EXISTS ' . f360_pg_index($m[3], $m[2]) . ' ON ' . $m[3] . ' ' . f360_pg_cols_index($m[4])];
     elseif (preg_match('/^DROP\s+INDEX\s+("?\w+"?)\s+ON\s+([\w."]+)/i', $t, $m)) $l = ['DROP INDEX IF EXISTS ' . f360_pg_index($m[2], $m[1], true)];
@@ -139,6 +147,7 @@ function f360_pg_sql(string $sql, ?F360Pdo $pdo = null): array {
         $l = ['SELECT set_config(\'fleca.' . strtolower($m[1]) . '\', COALESCE((' . f360_pg_expr($m[2]) . ')::text, \'\'), false)' . (!empty($m[4]) ? ', set_config(\'fleca.' . strtolower($m[4]) . '\', COALESCE((' . f360_pg_expr($m[5]) . ')::text, \'\'), false)' : '')];
     }
     elseif (preg_match('/^(INSERT|REPLACE)\b/i', $t)) $l = [f360_pg_insert($t, $pdo)];
+    elseif (preg_match('/^(UPDATE|DELETE)\b/i', $t)) $l = [f360_pg_expr(f360_pg_update($t))];
     else $l = [f360_pg_expr($t)];
     return array_map(fn($x) => f360_pg_posa_textos($x, $txt), $l);
 }
@@ -189,6 +198,17 @@ function f360_pg_funcio(string $s, string $nom, callable $f): string {
 
 /** Expressions i consultes normals. */
 function f360_pg_expr(string $s): string {
+    // 11/12/2026: variables de MySQL. @tienda / @any → les de la connexió (SET fleca.tienda); @@max_allowed_packet → 16 MB
+    $s = preg_replace('/@@(GLOBAL\.|SESSION\.)?max_allowed_packet\b/i', '16777216', $s);
+    $s = preg_replace('/@@[\w.]+/', 'NULL', $s);
+    $s = preg_replace('/(?<![\w@])@tienda\b/i', 'tienda_actual()', $s);
+    $s = preg_replace('/(?<![\w@])@any\b/i', 'any_actual()', $s);
+    $s = preg_replace_callback('/(?<![\w@])@(\w+)/', fn($m) => "NULLIF(current_setting('fleca." . strtolower($m[1]) . "', true), '')", $s);
+    // mida de les taules (information_schema.tables de MySQL): data_length, index_length, data_free, table_rows
+    if (stripos($s, 'information_schema.tables') !== false) $s = preg_replace_callback('/(?<![\w."])(data_length|index_length|data_free|table_rows)\b/i', fn($m) => match (strtolower($m[1])) {
+        'data_length' => "COALESCE(pg_total_relation_size(to_regclass(quote_ident(table_schema) || '.' || quote_ident(table_name))), 0)",
+        'table_rows' => '(SELECT GREATEST(pc.reltuples, 0)::bigint FROM pg_class pc JOIN pg_namespace pn ON pn.oid = pc.relnamespace WHERE pn.nspname = table_schema AND pc.relname = table_name)',
+        default => '0' }, $s);
     $s = preg_replace('/\bIFNULL\s*\(/i', 'COALESCE(', $s);
     $s = preg_replace('/\bCURDATE\s*\(\s*\)/i', 'CURRENT_DATE', $s);
     $s = preg_replace('/\b(CURTIME|CURRENT_TIME)\s*\(\s*\)/i', 'LOCALTIME(0)', $s);
@@ -305,6 +325,32 @@ function f360_pg_insert(string $s, ?F360Pdo $pdo): string {
     $s = preg_replace('/^INSERT\s+INTO\s+([\w."]+)/i', 'INSERT INTO $1 AS f360_t', $s, 1);
     return $s . ' ON CONFLICT (' . implode(', ', array_map($q, $clau)) . ') DO UPDATE SET ' . implode(', ', $set);
 }
+/** UPDATE / DELETE que PostgreSQL no té (11/12/2026):
+ *  UPDATE t a JOIN t2 x ON cond SET a.c = ... WHERE w → UPDATE t a SET c = ... FROM t2 x WHERE cond AND w (només amb un JOIN; els ? de l'ON passen després dels del SET:
+ *  per això no es fa si l'ON en porta)
+ *  UPDATE t SET ... WHERE w LIMIT n / DELETE FROM t WHERE w LIMIT n → ... WHERE ctid IN (SELECT ctid FROM t WHERE w LIMIT n) */
+function f360_pg_update(string $s): string {
+    $s = rtrim($s, " \t\r\n;");
+    if (preg_match('/^UPDATE\s+([\w."]+)(?:\s+(?:AS\s+)?(?!JOIN\b|INNER\b|LEFT\b|SET\b)("?\w+"?))?\s+(?:INNER\s+)?JOIN\s+([\w."]+)(?:\s+(?:AS\s+)?(?!ON\b)("?\w+"?))?\s+ON\s+(.+?)\s+SET\s+(.+?)(?:\s+WHERE\s+(.+))?$/is', $s, $m)
+        && !preg_match('/\bJOIN\b/i', $m[5]) && strpos($m[5], '?') === false) {
+        $al = $m[2] !== '' ? $m[2] : preg_replace('/^.*\./', '', $m[1]);
+        $sets = array_map(fn($p) => preg_replace('/^\s*' . preg_quote(trim($al, '"'), '/') . '\s*\.\s*/i', '', $p), f360_pg_parteix($m[6]));
+        return 'UPDATE ' . $m[1] . ($m[2] !== '' ? ' ' . $m[2] : '') . ' SET ' . implode(', ', $sets) . ' FROM ' . $m[3] . (($m[4] ?? '') !== '' ? ' ' . $m[4] : '')
+            . ' WHERE (' . $m[5] . ')' . (!empty($m[7]) ? ' AND (' . $m[7] . ')' : '');
+    }
+    if (preg_match('/^DELETE\s+FROM\s+([\w."]+)(\s+WHERE\s+.+?)?(\s+ORDER\s+BY\s+.+?)?\s+LIMIT\s+(\d+|\?)$/is', $s, $m))
+        return 'DELETE FROM ' . $m[1] . ' WHERE ctid IN (SELECT ctid FROM ' . $m[1] . ($m[2] ?? '') . ($m[3] ?? '') . ' LIMIT ' . $m[4] . ')';
+    if (preg_match('/^UPDATE\s+([\w."]+)\s+SET\s+(.+?)(\s+WHERE\s+(?:(?!\bSELECT\b).)+?)?(\s+ORDER\s+BY\s+.+?)?\s+LIMIT\s+(\d+|\?)$/is', $s, $m))
+        return 'UPDATE ' . $m[1] . ' SET ' . $m[2] . ' WHERE ctid IN (SELECT ctid FROM ' . $m[1] . ($m[3] ?? '') . ($m[4] ?? '') . ' LIMIT ' . $m[5] . ')';
+    return $s;
+}
+/** Un tipus escrit com el torna format_type() de PostgreSQL, per comparar-los. */
+function f360_pg_tipus_norm(string $t): string {
+    $t = strtolower(preg_replace('/\s+/', ' ', trim($t))); $t = preg_replace('/\s*\(\s*(\d+)\s*(?:,\s*(\d+)\s*)?\)/', '($1,$2)', $t); $t = str_replace(',)', ')', $t);
+    $t = preg_replace(['/^varchar\b/', '/^char\b/', '/^int\b/', '/^decimal\b/', '/^timestamp$/', '/^time$/', '/^bool(ean)?$/'],
+                      ['character varying', 'character', 'integer', 'numeric', 'timestamp without time zone', 'time without time zone', 'smallint'], $t);
+    return $t;
+}
 /** Parteix per les comes que no són dins de parèntesis. */
 function f360_pg_parteix(string $s): array {
     $o = []; $niv = 0; $ult = 0;
@@ -352,7 +398,7 @@ function f360_pg_create(string $s): array {
 }
 
 /** ALTER TABLE t ADD COLUMN ..., MODIFY ..., ADD INDEX ... → PostgreSQL (els índexs, a part). */
-function f360_pg_alter(string $s): array {
+function f360_pg_alter(string $s, ?F360Pdo $pdo = null): array {
     if (!preg_match('/^ALTER\s+TABLE\s+([\w."]+)\s+(.*)$/is', $s, $m)) return [f360_pg_expr($s)];
     $taula = $m[1]; $acc = []; $idx = []; $abans = [];
     foreach (f360_pg_parteix($m[2]) as $p) {
@@ -372,7 +418,9 @@ function f360_pg_alter(string $s): array {
             $tipus = trim($t[1]); $resta = $t[4];
             $tipus = preg_replace('/\s+(NOT|NULL|DEFAULT|GENERATED|PRIMARY|UNIQUE)\b.*$/i', '', $tipus);
             $resta = substr(trim($def), strlen($tipus));
-            $acc[] = 'ALTER COLUMN ' . $nou . ' TYPE ' . $tipus . ' USING ' . $nou . '::' . $tipus;
+            // si ja és d'aquest tipus no es toca (11/12/2026: PostgreSQL no deixa canviar-lo si una vista de les botigues fa servir la columna)
+            $ara = $pdo ? $pdo->f360_tipus($taula, trim($nou, '"')) : null;
+            if ($ara === null || $ara !== f360_pg_tipus_norm($tipus)) $acc[] = 'ALTER COLUMN ' . $nou . ' TYPE ' . $tipus . ' USING ' . $nou . '::' . $tipus;
             $acc[] = preg_match('/\bNOT\s+NULL\b/i', $resta) ? 'ALTER COLUMN ' . $nou . ' SET NOT NULL' : 'ALTER COLUMN ' . $nou . ' DROP NOT NULL';
             if (preg_match('/\bDEFAULT\s+(\x01\d+\x01|[-\w.()]+)/i', $resta, $x)) $acc[] = 'ALTER COLUMN ' . $nou . ' SET DEFAULT ' . $x[1];
             continue;

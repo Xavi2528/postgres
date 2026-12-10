@@ -98,7 +98,7 @@ function fw_env_paquet(int $tie, array $on, int $per, string $des, string $fin, 
         $cli = trim((string)($ten['em_cli'] ?? '')); $ser = trim((string)($ten['em_ser'] ?? ''));
         if ($cli === '') $avisos[] = 'Albarans FACWIN: la botiga no té client.';
         else {
-            $cab = q('SELECT alb_fec, alb_via, COUNT(*) n FROM albcab WHERE alb_fec >= ? AND alb_fec <= ? AND alb_serie = ? AND alb_cli = ? GROUP BY alb_fec, alb_via HAVING n > 1', [$des, $fin, $ser, $cli]);
+            $cab = q('SELECT alb_fec, alb_via, COUNT(*) n FROM albcab WHERE alb_fec >= ? AND alb_fec <= ? AND alb_serie = ? AND alb_cli = ? GROUP BY alb_fec, alb_via HAVING COUNT(*) > 1', [$des, $fin, $ser, $cli]);
             if ($cab) throw new RuntimeException('Albarans FACWIN: hi ha més d\'un albarà del mateix dia i viatge (a la caixa sortiria clau repetida). Botiga ' . $tie . '.');
             $ls = []; $ant = null; $num = 0;
             foreach (q('SELECT lin_clave, lin_fec, lin_num, lin_art, lin_des, lin_via, lin_can FROM alblin WHERE lin_fec >= ? AND lin_fec <= ? AND lin_serie = ? AND lin_cli = ? AND lin_can > 0 ORDER BY lin_clave, lin_num', [$des, $fin, $ser, $cli]) as $l) {
