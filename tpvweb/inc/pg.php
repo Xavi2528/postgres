@@ -420,7 +420,8 @@ function f360_pg_alter(string $s, ?F360Pdo $pdo = null): array {
             $resta = substr(trim($def), strlen($tipus));
             // si ja és d'aquest tipus no es toca (11/12/2026: PostgreSQL no deixa canviar-lo si una vista de les botigues fa servir la columna)
             $ara = $pdo ? $pdo->f360_tipus($taula, trim($nou, '"')) : null;
-            if ($ara === null || $ara !== f360_pg_tipus_norm($tipus)) $acc[] = 'ALTER COLUMN ' . $nou . ' TYPE ' . $tipus . ' USING ' . $nou . '::' . $tipus;
+            $enters = ['smallint', 'integer', 'bigint'];   // entre enters tampoc: les vistes de les botigues (gir001_tpv) no ho deixarien fer i el número hi cap igual
+            if ($ara === null || ($ara !== f360_pg_tipus_norm($tipus) && !(in_array($ara, $enters, true) && in_array(f360_pg_tipus_norm($tipus), $enters, true)))) $acc[] = 'ALTER COLUMN ' . $nou . ' TYPE ' . $tipus . ' USING ' . $nou . '::' . $tipus;
             $acc[] = preg_match('/\bNOT\s+NULL\b/i', $resta) ? 'ALTER COLUMN ' . $nou . ' SET NOT NULL' : 'ALTER COLUMN ' . $nou . ' DROP NOT NULL';
             if (preg_match('/\bDEFAULT\s+(\x01\d+\x01|[-\w.()]+)/i', $resta, $x)) $acc[] = 'ALTER COLUMN ' . $nou . ' SET DEFAULT ' . $x[1];
             continue;
