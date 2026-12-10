@@ -268,7 +268,7 @@ $blanques = [[], [], []];
                     'f' => $bx ? ['baixa'] : array_merge(['act'], $vn ? ['vendes'] : [], $cx ? ['caixa'] : []), 'cls' => $bx ? 'llqverm' : ($cx ? 'llqtar' : ($vn ? 'llqverd' : ''))]; }
       $llC = array_merge($llC, ccx_items($botC, $hiC)); }   // les botigues sense client no tenen codi: al final
   catch (Throwable $e) { echo '<p class="err">' . h(motivo_bd($e)) . '</p>'; }
-  llista_quadre(['items' => $llC, 'href' => 'clients.php?c=', 'nou' => ['clients.php?nou=1', 'Nou client'], 'buscar' => 'Buscar per nom, codi, NIF o telèfon...',
+  llista_quadre(['items' => $llC, 'href' => 'clients.php?c=', 'nou' => null, /* 2.632 (l'usuari): fora el botó «+ Nou»; un client nou es fa amb el codi en blanc + Intro */'buscar' => 'Buscar per nom, codi, NIF o telèfon...',
                  'filtres' => ['tots' => ['👥', 'Tots'], 'vendes' => ['🟢', t('Amb albarà o factura') . ' ' . date('Y')], 'caixa' => ['🟠', 'Clients de caixa'], 'baixa' => ['🔴', 'Baixes']]]);
 endif; ?>
 </form>

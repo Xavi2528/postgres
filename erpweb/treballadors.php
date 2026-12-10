@@ -511,7 +511,7 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
 ?>
 <div class="tllista">
  <div class="tlcap"><input type="search" id="tlfil" inputmode="search" enterkeyhint="search" placeholder="<?= h(t('Buscar per nom o codi...')) ?>" autocomplete="off" aria-label="<?= h(t('Buscar treballador')) ?>">
-  <a class="tlnou" href="treballadors.php?nou=1">➕ <?= h(t('Nou treballador')) ?></a></div>
+  <?php // 2.632 (l'usuari): fora el botó «+ Nou treballador»; un de nou es fa amb el codi en blanc + Intro ?></div>
  <div class="tlfiltres" id="tlfiltres" role="group" aria-label="<?= h(t('Quins treballadors')) ?>">
   <?php // 2.215 (l'usuari): 1 Actius, 2 Botiga, 3 Oficina, 4 Obrador, 5 Externs, 6 Baixes, 7 Tots, 8 Impressió
     foreach (['act' => ['✅', 'Actius'], 'tpv' => ['🏪', 'Botiga'], 'ofi' => ['🏢', 'Oficina'], 'ob' => ['🏭', 'Obrador'], 'ext' => ['🧑‍🔧', 'Externs'], 'baixa' => ['⛔', 'Baixes'], 'tots' => ['👥', 'Tots']] as $k => [$ic, $nm])
@@ -579,7 +579,7 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
  <?php foreach ([
    ['1. Entrar', "En entrar, el Codi és buit i a la dreta surt la llista dels treballadors en caselles (6 columnes x 12 files). Clica un nom per obrir la seva fitxa, o escriu el codi i prem Enter. Amb el buscador es troben pel nom o pel codi."],
    ['2. Botons de la llista', "Actius: els que treballen ara (amb presència a una botiga, a l'Obrador o a l'Oficina). Botiga, Oficina, Obrador, Externs: els d'aquell tipus. Baixes: només els de baixa. Tots: tots els de l'empresa, sense els de baixa. Impressió: Pantalla o Impressora, el llistat dels que es veuen amb on són ara, l'hora d'entrada i l'horari d'avui."],
-   ['3. Nou treballador', "«Nou treballador» (a la llista, al costat del buscador) proposa el número següent; el pots canviar per un altre que no existeixi. Posa el nom i desa."],
+   ['3. Nou treballador', "Amb el codi en blanc, prem Intro: proposa el número següent; el pots canviar per un altre que no existeixi. Posa el nom i desa."],
    ['4. Capçalera de la fitxa', "Codi, Nom, Data alta, Data baixa i les caselles Tenda, Obrador, Oficina i Extern (on treballa). A la dreta, la foto: «Foto» per posar-la o canviar-la (es desa de seguida) i ✖ per treure-la. Les fletxes passen a l'anterior i al següent."],
    ['5. Extern', "Marcant Extern surt el Proveïdor: escriu el codi (surt el nom) o clica la casella buida (o F2) per cercar-lo. Sense proveïdor l'extern no es pot desar. Si treus Extern, pregunta si és una Baixa (posa la data d'avui) o un Canvi de categoria (tria el Tipus a la pestanya TPV)."],
    ['6. Pestanyes', "Dades: nom complet, clau (de 4 a 7 xifres; per canviar-la s'escriu la nova), targeta RFID, adreça, DNI, telèfons, IBAN, botiga, centre de cost i comentaris. Accés Caixa, Accés Oficina i Accés Obrador: el mateix semàfor, una llista de les opcions (verd = hi pot entrar, vermell = no); es tria una línia i Sí o No, o doble clic; un títol canvia totes les seves línies. A la Caixa també Tipus, preu de l'hora extra i l'horari de cada dia. E-mail: el correu."],
