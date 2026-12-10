@@ -26,7 +26,7 @@ Les funcions `tienda_actual()` i `any_actual()` els llegeixen, i el trigger `trg
 ## Fitxers
 
 - `mysql_a_pg.py` — passa un volcat de phpMyAdmin (`.sql` o `.sql.gz`) a PostgreSQL.
-- `estructura/` — les estructures ja passades, sense dades: `can_central.sql`, `gir001.sql` (falta `gir001_tpv.sql`).
+- `estructura/` — les estructures ja passades, sense dades: `can_central.sql`, `gir001.sql`, `gir001_tpv.sql`.
 
 Les dades **no** van al repositori (són de l'empresa i pesen 1 GB): es passen a `C:\fleca360-postgres-dades`.
 
@@ -50,4 +50,6 @@ psql -d NOM_BASE -f gir001_tpv.sql
 - `gir001` amb totes les dades (volcat del 09/12/2026): sense cap error, 5.668.370 files (les mateixes que el volcat), en 6 minuts. Els accents hi són.
 - `tienda_actual()` torna el que es posa a `SET fleca.tienda`.
 
-Falta: `gir001_tpv` (les vistes) i adaptar el programa (PHP) a PostgreSQL.
+- `gir001_tpv`: les 59 vistes, sense errors. Amb `SET fleca.tienda = '1'` la vista `t11art` en veu 1.527 (les de la botiga 1) i amb '2', 1.526; una fila nova desada per la vista queda amb la botiga posada.
+
+Falta: adaptar el programa (PHP) a PostgreSQL.
