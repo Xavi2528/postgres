@@ -20,6 +20,7 @@ if (is_file(__DIR__ . '/../config.local.php')) $ERP = array_replace($ERP, (array
 $TPVCFG = is_file(__DIR__ . '/../../tpvweb/config.local.php') ? (array)require __DIR__ . '/../../tpvweb/config.local.php' : [];
 if (($cfgBrut = trim((string)ob_get_clean())) !== '') error_log('erpweb: text de més a config.php / config.local.php: ' . mb_substr($cfgBrut, 0, 200));
 foreach (['host' => 'localhost', 'port' => 3306, 'user' => 'root', 'password' => ''] as $k => $def) $ERP[$k] ??= $TPVCFG[$k] ?? $def;
+foreach (['motor', 'pg_base', 'pg_port', 'pg_user', 'pg_password'] as $k) if (!isset($ERP[$k]) && isset($TPVCFG[$k])) $ERP[$k] = $TPVCFG[$k];   // fleca360-postgres: la base PostgreSQL, la mateixa de la caixa
 $ERP['clave'] ??= $TPVCFG['admin_password'] ?? '';
 $ERP['clave_maestra'] ??= $TPVCFG['clave_maestra'] ?? '';                 // llave maestra: la misma del TPV (abre todo)
 require_once __DIR__ . '/empreses.php'; $EMPW = empw_triar(); if ($EMPW) $ERP = empw_conf($ERP, $EMPW);   // 2.623: diverses empreses a la mateixa web

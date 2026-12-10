@@ -19,6 +19,7 @@ function empw_cfg(): array {
     $a = dirname(__DIR__, 2); $ll = function (string $f) use ($a): array { $x = is_file($a . $f) ? include $a . $f : []; return is_array($x) ? $x : []; };
     ob_start(); $e = array_replace($ll('/erpweb/config.php'), $ll('/erpweb/config.local.php')); $t = $ll('/tpvweb/config.local.php'); ob_end_clean();
     foreach (['host' => 'localhost', 'port' => 3306, 'user' => 'root', 'password' => '', 'max_empresas' => 1] as $k => $d) $e[$k] ??= $t[$k] ?? $d;
+    foreach (['motor', 'pg_base', 'pg_port', 'pg_user', 'pg_password'] as $k) if (!isset($e[$k]) && isset($t[$k])) $e[$k] = $t[$k];   // fleca360-postgres
     $e['central'] = (string)($t['db_central'] ?? '') ?: 'tpvweb_central';
     return $c = $e;
 }
