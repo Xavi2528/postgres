@@ -97,6 +97,10 @@ if ($public) $falta[] = 'moure-la fora de la web';
 $cos = '<p>Carpeta de les dades (fora de la web): <b>' . $h($dir) . '</b>' . ($falta ? ' — <span class="ko">hi falta ' . $h(implode(', ', $falta)) . '</span>' : '') . '</p>';
 $cos .= '<p>Fets: <b>' . count($fets) . '</b> de <b>' . count($passos) . '</b> passos' . ($seguir ? ' · <b>continuant…</b>' : '') . '</p>';
 if ($error !== '') $cos .= '<p class="ko">' . $h(mb_substr($error, 0, 2000)) . '</p>';
+try {   // qui som i de qui és la base (si no és nostra, no es poden crear els esquemes)
+    $qui = $pdo->query("SELECT current_user u, pg_get_userbyid(d.datdba) o, has_database_privilege(current_user, current_database(), 'CREATE') c, (SELECT rolsuper FROM pg_roles WHERE rolname = current_user) s FROM pg_database d WHERE d.datname = current_database()")->fetch(PDO::FETCH_ASSOC);
+    $cos .= '<p>Usuari: <b>' . $h($qui['u']) . '</b> · la base és de <b>' . $h($qui['o']) . '</b> · pot crear esquemes: <b>' . ($qui['c'] ? 'sí' : 'no') . '</b>' . ($qui['s'] ? ' · administrador' : '') . '</p>';
+} catch (Throwable $x) {}
 $u = 'pg_carregar.php?t=' . urlencode($tok);
 if (!$seguir) {
     $cos .= '<p><a href="' . $h($u . '&a=auto') . '"><button>Carregar-ho tot</button></a> <a href="' . $h($u . '&a=seguent') . '"><button>Només el pas següent</button></a></p>';
