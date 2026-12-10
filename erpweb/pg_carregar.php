@@ -55,7 +55,9 @@ try {
 } catch (Throwable $x) { pgc_pagina('<p class="ko">No es pot connectar amb PostgreSQL: ' . $h($x->getMessage()) . '</p>'); }
 
 // els passos
-$passos = ['compat' => ['fitxer', $arrel . '/bd/compat.sql'], 'can_central' => ['fitxer', $arrel . '/bd/estructura/can_central.sql']];
+// can_central: amb les dades (dades_pg/can_central_pg.sql, fet amb bd/mysql_a_pg.py) si hi és; si no, només l'estructura
+$ccDades = $dir . '/can_central_pg.sql';
+$passos = ['compat' => ['fitxer', $arrel . '/bd/compat.sql'], 'can_central' => ['fitxer', is_file($ccDades) ? $ccDades : $arrel . '/bd/estructura/can_central.sql']];
 $zipf = $dir . '/gir001_parts.zip'; $zip = null; $trossos = [];
 if (is_file($zipf) && class_exists('ZipArchive')) {
     $zip = new ZipArchive();
@@ -70,7 +72,11 @@ $fets = (array)($est['fets'] ?? []); $error = (string)($est['error'] ?? '');
 // compat.sql (només CREATE OR REPLACE): si ha canviat des de l'última vegada, es torna a passar
 $compatMd5 = (string)@md5_file($arrel . '/bd/compat.sql');
 if ($compatMd5 !== (string)($est['compat_md5'] ?? '') && in_array('compat', $fets, true)) $fets = array_values(array_diff($fets, ['compat']));
-$desa = function () use ($estf, &$fets, &$error, $compatMd5) { @file_put_contents($estf, json_encode(['fets' => $fets, 'error' => $error, 'compat_md5' => in_array('compat', $fets, true) ? $compatMd5 : ''], JSON_UNESCAPED_UNICODE)); };
+// i can_central igual: si el fitxer ha canviat (p. ex. ara hi ha les dades), es torna a fer de nou (s'esborra l'esquema abans)
+$ccMd5 = (string)@md5_file($passos['can_central'][1]);
+if ($ccMd5 !== (string)($est['cc_md5'] ?? '') && in_array('can_central', $fets, true)) $fets = array_values(array_diff($fets, ['can_central']));
+$desa = function () use ($estf, &$fets, &$error, $compatMd5, $ccMd5) { @file_put_contents($estf, json_encode(['fets' => $fets, 'error' => $error, 'compat_md5' => in_array('compat', $fets, true) ? $compatMd5 : '',
+    'cc_md5' => in_array('can_central', $fets, true) ? $ccMd5 : ''], JSON_UNESCAPED_UNICODE)); };
 
 $acc = $tokOk ? (string)($_REQUEST['a'] ?? '') : '';
 if ($acc === 'esborrar' && isset($_POST['si'])) {
@@ -85,6 +91,7 @@ if ($acc === 'seguent' || $acc === 'auto') {
         if (in_array($nom, $fets, true)) continue;
         $sql = $tipus === 'zip' ? ($zip ? $zip->getFromName($on) : false) : @file_get_contents($on);
         if ($sql === false || $sql === '') { $error = $nom . ': no es pot llegir'; $desa(); break; }
+        if ($nom === 'can_central') $sql = "DROP SCHEMA IF EXISTS can_central CASCADE;\n" . $sql;   // de nou, amb el que porti el fitxer
         $t0 = microtime(true);
         try { $pdo->exec($sql); $fets[] = $nom; $est['temps'][$nom] = round(microtime(true) - $t0, 1); }   // tot el text en una sola transacció
         catch (Throwable $x) { $error = $nom . ': ' . $x->getMessage(); }
