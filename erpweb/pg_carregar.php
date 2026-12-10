@@ -1,0 +1,97 @@
+<?php
+// fleca360-postgres (10/12/2026): carrega la base PostgreSQL al servidor, pas a pas, des del navegador (no hi ha accés per consola).
+// Només amb la llave maestra. Les dades de l'empresa NO són a la web: es pugen amb Plesk a la carpeta «dades_pg», al costat de httpdocs
+// (fora de la web), com a gir001_parts.zip (fet amb bd/partir.py). Ordre: compat.sql → can_central → trossos de gir001 → gir001_tpv.
+// Cada pas és una sola transacció: si en falla un, no queda a mitges i es pot tornar a provar.
+declare(strict_types=1);
+session_start();
+header('Content-Type: text/html; charset=utf-8'); header('Cache-Control: no-store'); header('X-Robots-Tag: noindex');
+@set_time_limit(600); @ini_set('memory_limit', '512M');
+
+$arrel = dirname(__DIR__);
+$ll = function (string $f): array { if (!is_file($f)) return []; ob_start(); try { $r = (array)(require $f); } catch (Throwable $e) { $r = []; } ob_end_clean(); return $r; };
+$c = $ll($arrel . '/tpvweb/config.local.php'); $e = $ll($arrel . '/erpweb/config.local.php');
+$claus = array_values(array_filter([(string)($c['clave_maestra'] ?? ''), (string)($e['clave_maestra'] ?? '')], 'strlen'));
+$dir = dirname((string)($_SERVER['DOCUMENT_ROOT'] ?? $arrel)) . '/dades_pg';
+$h = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
+
+function pgc_pagina(string $cos, bool $seguir = false): never {
+    echo '<!doctype html><html lang="ca"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Carregar PostgreSQL</title>'
+        . ($seguir ? '<meta http-equiv="refresh" content="1">' : '')
+        . '<style>body{font:18px system-ui,sans-serif;margin:24px;color:#000;background:#f6f6f6}h1{font-size:26px}.ok{color:#0a6b0a}.ko{color:#b00000;white-space:pre-wrap}'
+        . 'button,input{font:inherit;padding:8px 14px;color:#000}button{background:#e6eef8;border:1px solid #889;border-radius:6px;cursor:pointer;margin:4px}'
+        . 'table{border-collapse:collapse;background:#fff}td{border:1px solid #ccc;padding:4px 10px}</style></head><body><h1>Carregar la base PostgreSQL</h1>'
+        . $cos . '</body></html>';
+    exit;
+}
+
+if (strtolower((string)($c['motor'] ?? '')) !== 'pgsql') pgc_pagina('<p class="ko">Aquesta web no té \'motor\' => \'pgsql\' a tpvweb/config.local.php.</p>');
+if (!$claus) pgc_pagina('<p class="ko">No hi ha llave maestra a config.local.php.</p>');
+
+// entrar amb la llave maestra
+if (isset($_POST['mestra'])) {
+    $in = trim((string)$_POST['mestra']); $ok = false;
+    foreach ($claus as $k) if ($in !== '' && (hash_equals($k, $in) || (str_starts_with($k, '$') && password_verify($in, $k)))) $ok = true;
+    if ($ok) { session_regenerate_id(true); $_SESSION['pgc'] = bin2hex(random_bytes(16)); header('Location: pg_carregar.php'); exit; }
+    sleep(3);
+}
+$tok = (string)($_SESSION['pgc'] ?? '');
+if ($tok === '') pgc_pagina('<form method="post"><p>Llave maestra: <input class="pwd" name="mestra" autocomplete="off" autofocus style="-webkit-text-security:disc"></p><button>Entrar</button></form>');
+$tokOk = hash_equals($tok, (string)($_REQUEST['t'] ?? ''));
+
+// connexió directa (sense el traductor: aquí l'SQL ja és de PostgreSQL)
+try {
+    $pdo = new PDO('pgsql:host=' . ($c['host'] ?? 'localhost') . ';port=' . (int)($c['pg_port'] ?? 5432) . ';dbname=' . ((string)($c['pg_base'] ?? '') ?: 'fleca360'),
+        (string)($c['pg_user'] ?? $c['user'] ?? ''), (string)($c['pg_password'] ?? $c['password'] ?? ''), [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+} catch (Throwable $x) { pgc_pagina('<p class="ko">No es pot connectar amb PostgreSQL: ' . $h($x->getMessage()) . '</p>'); }
+
+// els passos
+$passos = ['compat' => ['fitxer', $arrel . '/bd/compat.sql'], 'can_central' => ['fitxer', $arrel . '/bd/estructura/can_central.sql']];
+$zipf = $dir . '/gir001_parts.zip'; $zip = null; $trossos = [];
+if (is_file($zipf) && class_exists('ZipArchive')) {
+    $zip = new ZipArchive();
+    if ($zip->open($zipf) === true) { for ($i = 0; $i < $zip->numFiles; $i++) { $n = (string)$zip->getNameIndex($i); if (str_ends_with($n, '.sql')) $trossos[] = $n; } sort($trossos); }
+    foreach ($trossos as $n) $passos[$n] = ['zip', $n];
+}
+$passos['gir001_tpv'] = ['fitxer', $arrel . '/bd/estructura/gir001_tpv.sql'];
+
+$estf = $dir . '/estat.json';
+$est = is_file($estf) ? (array)json_decode((string)file_get_contents($estf), true) : [];
+$fets = (array)($est['fets'] ?? []); $error = (string)($est['error'] ?? '');
+$desa = function () use ($estf, &$fets, &$error) { @file_put_contents($estf, json_encode(['fets' => $fets, 'error' => $error], JSON_UNESCAPED_UNICODE)); };
+
+$acc = $tokOk ? (string)($_REQUEST['a'] ?? '') : '';
+if ($acc === 'esborrar' && isset($_POST['si'])) {
+    try { $pdo->exec('DROP SCHEMA IF EXISTS gir001_tpv CASCADE; DROP SCHEMA IF EXISTS gir001 CASCADE; DROP SCHEMA IF EXISTS can_central CASCADE'); $fets = []; $error = ''; $desa(); }
+    catch (Throwable $x) { $error = 'Esborrar: ' . $x->getMessage(); $desa(); }
+}
+$seguir = false;
+if ($acc === 'seguent' || $acc === 'auto') {
+    $error = '';
+    foreach ($passos as $nom => [$tipus, $on]) {
+        if (in_array($nom, $fets, true)) continue;
+        $sql = $tipus === 'zip' ? ($zip ? $zip->getFromName($on) : false) : @file_get_contents($on);
+        if ($sql === false || $sql === '') { $error = $nom . ': no es pot llegir'; $desa(); break; }
+        $t0 = microtime(true);
+        try { $pdo->exec($sql); $fets[] = $nom; $est['temps'][$nom] = round(microtime(true) - $t0, 1); }   // tot el text en una sola transacció
+        catch (Throwable $x) { $error = $nom . ': ' . $x->getMessage(); }
+        unset($sql); $desa();
+        $seguir = $error === '' && $acc === 'auto' && count($fets) < count($passos);
+        break;
+    }
+}
+
+// la pàgina
+$falta = []; if (!is_dir($dir)) $falta[] = 'la carpeta'; elseif (!$trossos) $falta[] = 'gir001_parts.zip';
+$cos = '<p>Carpeta de les dades (fora de la web): <b>' . $h($dir) . '</b>' . ($falta ? ' — <span class="ko">hi falta ' . $h(implode(', ', $falta)) . '</span>' : '') . '</p>';
+$cos .= '<p>Fets: <b>' . count($fets) . '</b> de <b>' . count($passos) . '</b> passos' . ($seguir ? ' · <b>continuant…</b>' : '') . '</p>';
+if ($error !== '') $cos .= '<p class="ko">' . $h(mb_substr($error, 0, 2000)) . '</p>';
+$u = 'pg_carregar.php?t=' . urlencode($tok);
+if (!$seguir) {
+    $cos .= '<p><a href="' . $h($u . '&a=auto') . '"><button>Carregar-ho tot</button></a> <a href="' . $h($u . '&a=seguent') . '"><button>Només el pas següent</button></a></p>';
+    $cos .= '<form method="post" action="' . $h($u . '&a=esborrar') . '" onsubmit="return confirm(\'Esborrar can_central, gir001 i gir001_tpv de PostgreSQL?\')"><input type="hidden" name="si" value="1"><button>Esborrar-ho i tornar a començar</button></form>';
+} else { $cos = str_replace('</h1>', '', $cos); header('Refresh: 1; url=' . $u . '&a=auto'); }
+$cos .= '<table><tr><td>Pas</td><td>Estat</td></tr>';
+foreach ($passos as $nom => $x) $cos .= '<tr><td>' . $h($nom) . '</td><td>' . (in_array($nom, $fets, true) ? '<span class="ok">fet' . (isset($est['temps'][$nom]) ? ' (' . $est['temps'][$nom] . ' s)' : '') . '</span>' : '') . '</td></tr>';
+$cos .= '</table>';
+pgc_pagina($cos);
