@@ -6,7 +6,7 @@
 // Només amb la llave maestra (la mateixa entrada que pg_carregar.php).
 declare(strict_types=1);
 header('Content-Type: text/html; charset=utf-8'); header('Cache-Control: no-store'); header('X-Robots-Tag: noindex');
-@set_time_limit(600); @ini_set('memory_limit', '512M'); date_default_timezone_set('Europe/Madrid');
+@set_time_limit(600); @ini_set('memory_limit', '512M');   // la zona horària, després de mirar la galeta (pg_carregar.php la fa amb la del servidor)
 
 $arrel = dirname(__DIR__);
 $ll = function (string $f): array { if (!is_file($f)) return []; ob_start(); try { $r = (array)(require $f); } catch (Throwable $e) { $r = []; } ob_end_clean(); return $r; };
@@ -16,6 +16,7 @@ $h = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'
 if (!$claus || !hash_equals(hash_hmac('sha256', 'pgc|' . date('Ymd'), implode('|', $claus)), (string)($_COOKIE['pgc'] ?? ''))) {
     http_response_code(403); echo 'Entra primer per <a href="pg_carregar.php">pg_carregar.php</a> amb la llave maestra.'; exit;
 }
+date_default_timezone_set('Europe/Madrid');
 require_once $arrel . '/tpvweb/inc/pg.php';
 $esq = preg_match('/^\w+$/', (string)($_GET['esq'] ?? '')) ? (string)$_GET['esq'] : 'gir001';
 $pdo = f360_pg_pdo($c, $esq);
