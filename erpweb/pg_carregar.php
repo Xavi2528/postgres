@@ -11,7 +11,15 @@ $arrel = dirname(__DIR__);
 $ll = function (string $f): array { if (!is_file($f)) return []; ob_start(); try { $r = (array)(require $f); } catch (Throwable $e) { $r = []; } ob_end_clean(); return $r; };
 $c = $ll($arrel . '/tpvweb/config.local.php'); $e = $ll($arrel . '/erpweb/config.local.php');
 $claus = array_values(array_filter([(string)($c['clave_maestra'] ?? ''), (string)($e['clave_maestra'] ?? '')], 'strlen'));
-$dir = dirname((string)($_SERVER['DOCUMENT_ROOT'] ?? $arrel)) . '/dades_pg';
+// la carpeta: al costat de la carpeta de la web, o a qualsevol carpeta de la subscripció de Plesk (/var/www/vhosts/<domini>/*/dades_pg)
+$docr = rtrim(str_replace('\\', '/', (string)(realpath((string)($_SERVER['DOCUMENT_ROOT'] ?? '')) ?: $arrel)), '/');
+$dir = dirname($docr) . '/dades_pg'; $public = false;
+if (!is_file($dir . '/gir001_parts.zip')) {
+    foreach (array_merge((array)glob(dirname($docr) . '/*/dades_pg', GLOB_ONLYDIR), (array)glob(dirname($docr) . '/*/*/dades_pg', GLOB_ONLYDIR)) as $d) {
+        if (is_file($d . '/gir001_parts.zip')) { $dir = rtrim(str_replace('\\', '/', (string)realpath($d)), '/'); break; }
+    }
+}
+$public = str_starts_with($dir . '/', $docr . '/');   // dins de la web: qualsevol el podria baixar
 $h = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
 
 function pgc_pagina(string $cos, bool $seguir = false): never {
@@ -34,8 +42,7 @@ if (isset($_POST['mestra'])) {
     $in = trim((string)$_POST['mestra']); $ok = false;
     foreach ($claus as $k) if ($in !== '' && ((str_starts_with($k, '$2y$') || str_starts_with($k, '$argon')) ? password_verify($in, $k) : hash_equals($k, $in))) $ok = true;
     if ($ok) { setcookie('pgc', $tokAvui, ['path' => '/erpweb/', 'secure' => !empty($_SERVER['HTTPS']), 'httponly' => true, 'samesite' => 'Strict']); header('Location: pg_carregar.php'); exit; }
-    sleep(3); $avis = '<p class="ko">Llave maestra incorrecta. Has escrit ' . mb_strlen($in) . ' caràcters; a config.local.php n\'hi ha ' . implode(' / ', array_map('mb_strlen', $claus))
-        . (array_filter($claus, fn($k) => str_starts_with($k, 'AQUI_')) ? ' (encara hi diu AQUI_...)' : '') . '.</p>';   // provisional, per trobar la diferència
+    sleep(3); $avis = '<p class="ko">Llave maestra incorrecta.</p>';
 }
 $tok = hash_equals($tokAvui, (string)($_COOKIE['pgc'] ?? '')) ? $tokAvui : '';
 if ($tok === '') pgc_pagina($avis . '<form method="post"><p>Llave maestra: <input class="pwd" name="mestra" autocomplete="off" autofocus style="-webkit-text-security:disc"></p><button>Entrar</button></form>');
@@ -68,6 +75,7 @@ if ($acc === 'esborrar' && isset($_POST['si'])) {
     catch (Throwable $x) { $error = 'Esborrar: ' . $x->getMessage(); $desa(); }
 }
 $seguir = false;
+if (($acc === 'seguent' || $acc === 'auto') && (!$trossos || $public || !is_writable($dir))) { $acc = ''; $error = !$trossos ? 'Falta gir001_parts.zip a la carpeta dades_pg.' : ($public ? 'La carpeta dades_pg és dins de la web: mou-la fora (al costat de httpdocs).' : 'No es pot escriure a la carpeta dades_pg.'); }
 if ($acc === 'seguent' || $acc === 'auto') {
     $error = '';
     foreach ($passos as $nom => [$tipus, $on]) {
@@ -85,6 +93,7 @@ if ($acc === 'seguent' || $acc === 'auto') {
 
 // la pàgina
 $falta = []; if (!is_dir($dir)) $falta[] = 'la carpeta'; elseif (!$trossos) $falta[] = 'gir001_parts.zip';
+if ($public) $falta[] = 'moure-la fora de la web';
 $cos = '<p>Carpeta de les dades (fora de la web): <b>' . $h($dir) . '</b>' . ($falta ? ' — <span class="ko">hi falta ' . $h(implode(', ', $falta)) . '</span>' : '') . '</p>';
 $cos .= '<p>Fets: <b>' . count($fets) . '</b> de <b>' . count($passos) . '</b> passos' . ($seguir ? ' · <b>continuant…</b>' : '') . '</p>';
 if ($error !== '') $cos .= '<p class="ko">' . $h(mb_substr($error, 0, 2000)) . '</p>';
