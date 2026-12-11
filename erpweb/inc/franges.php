@@ -94,8 +94,22 @@ function franges_menu(): void {
     $q = fn(int $n): string => '<small class="frq">' . $n . ' ' . h(t($n === 1 ? 'pantalla' : 'pantalles')) . '</small>';
     // 2.651 (11/12/2026, l'usuari: «si solo tiene pocos iconos en verde, la pantalla se hace a su medida con solo esos»): amb 1 a MENU_POCS opcions
     // permeses (el semàfor de la fitxa), només aquestes, en rajoles grosses que omplen la pantalla; amb més, el menú per franges de sempre
-    $pocs = []; $fi = 0;
-    foreach (franges() as $carpetes) { $fi++; foreach ($carpetes as $ops) foreach ($ops as [$txt, $p]) if (pot_entrar($p) && !isset($pocs[$p])) $pocs[$p] = [$txt, $fi]; }
+    // 2.652: es compten les línies en VERD del semàfor del treballador (g_ac), no pot_entrar(): les pantalles que no són al semàfor les pot obrir tothom
+    $pocs = [];
+    $jo = (int)($_SESSION['treb'] ?? 0);
+    if ($jo > 0 && empty($_SESSION['mestra'])) {
+        $ac = ''; try { $ac = (string)(q1('SELECT g_ac FROM trabajo WHERE g_cod = ?', [$jo])['g_ac'] ?? ''); } catch (Throwable $e) {}
+        $verd = pagines_verdes($ac);
+        if (count($verd) <= MENU_POCS * 2) {   // amb moltes en verd no cal mirar-ho (és el menú de sempre)
+            $ops = []; $fi = 0;
+            foreach (franges() as $carpetes) { $fi++; foreach ($carpetes as $oc) foreach ($oc as [$txt, $p]) $ops[$p] ??= [$txt, $fi]; }
+            foreach ($verd as $p => $tsem) {
+                $tria = isset($ops[$p]) ? $p : null;   // la mateixa opció del menú; si no, la primera de la mateixa pàgina; si no, el text del semàfor
+                if ($tria === null) foreach ($ops as $po => $x) if (strtok($po, '?') === strtok($p, '?')) { $tria = $po; break; }
+                if ($tria !== null) $pocs[$tria] ??= $ops[$tria]; else $pocs[$p] ??= [$tsem, 7];
+            }
+        }
+    }
     if ($pocs && count($pocs) <= MENU_POCS) {
         echo '<nav class="frmenu pocs" id="frmenu" data-n="' . count($pocs) . '" aria-label="' . h(t('Menú general')) . '">';
         $n = 0;
