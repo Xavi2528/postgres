@@ -413,6 +413,12 @@
       document.body.appendChild(d); d.showModal(); d.querySelector('.si').focus();
     });
   };
+  // 2.681 (l'usuari: «els botons de sortir, si no tenen res per gravar, que surtin com un Esc»): el Sortir només pregunta si s'ha tocat alguna cosa
+  //       o si hi ha un error de desar (com l'Esc, erpCanvis); sense saber-ho (fora del marc), pregunta com abans.
+  window.erpCalPreguntar = function () {
+    if (document.querySelector('.favis .err, .err[role=alert]')) return true;
+    return typeof window.erpCanvis === 'function' ? !!window.erpCanvis() : true;
+  };
   /** Documents (comandes, albarans, factures): Sortir i X sempre pregunten (Esc: escEnrere, 2.604). opc: { form, teContingut(), urlNou, potDesar }.
    *  Desar: desa i a la pantalla principal (camp sortir). Sortir: no es desa res. */
   window.erpSortidaDocument = function (opc) {
@@ -423,6 +429,8 @@
     function vesA(desti) { location = desti === 'nou' ? opc.urlNou : desti; }
     function surt(desti) {
       if (!opc.potDesar || !opc.teContingut()) { vesA(desti); return; }
+      var q = new URLSearchParams(location.search), nou = !q.get('k') && !q.get('n');   // 2.681: com l'Esc: un document nou amb contingut sempre pregunta; un de desat, només si s'ha canviat
+      if (!nou && !window.erpCalPreguntar()) { vesA(desti); return; }
       window.erpSortida().then(function (r) {
         if (r === 'desar') { var c = form.querySelector(desti === 'nou' ? 'input[name="seguent"]' : 'input[name="sortir"]'); if (c) c.value = '1'; form.submit(); }
         else if (r === 'sortir') vesA(desti);
@@ -498,6 +506,7 @@
       a.addEventListener('click', function (ev) {
         ev.preventDefault(); ev.stopImmediatePropagation();
         var desti = a.getAttribute('href') || 'inici.php';
+        if (!window.erpCalPreguntar()) { location = desti; return; }   // 2.681: res per desar → surt com l'Esc
         window.erpSortida().then(function (r) {
           if (r === 'sortir') { location = desti; return; }
           if (r !== 'desar') return;
