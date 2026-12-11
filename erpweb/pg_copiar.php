@@ -25,7 +25,7 @@ $claus = array_values(array_filter([(string)($c['clave_maestra'] ?? ''), (string
 $h = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
 
 function pgx_pagina(string $cos, bool $seguir = false): never {
-    echo '<!doctype html><html lang="ca"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Copiar MariaDB a PostgreSQL</title>'
+    echo '<!doctype html><html lang="ca" translate="no"><head><meta charset="utf-8"><meta name="google" content="notranslate"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Copiar MariaDB a PostgreSQL</title>'
         . ($seguir ? '<meta http-equiv="refresh" content="1;url=' . htmlspecialchars((string)($GLOBALS['pgx_seguir_url'] ?? ''), ENT_QUOTES) . '">' : '')
         . '<style>body{font:18px system-ui,sans-serif;margin:24px;color:#000;background:#f6f6f6}h1{font-size:26px}.ok{color:#0a6b0a}.ko{color:#b00000;white-space:pre-wrap}'
         . 'button,input{font:inherit;padding:8px 14px;color:#000}button{background:#e6eef8;border:1px solid #889;border-radius:6px;cursor:pointer;margin:4px}button.vermell{background:#f8e0e0}'
