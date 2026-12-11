@@ -67,6 +67,8 @@ session_start();
 
 set_exception_handler(function (Throwable $e) {
     error_log('erpweb: ' . get_class($e) . ': ' . $e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine());
+    // 11/12/2026 (PostgreSQL): també a dades_pg/pg_errors.log (pg_provar.php?log=1), amb el fitxer i la línia
+    if (function_exists('f360_pg_apunta')) f360_pg_apunta($e, 'PHP ' . get_class($e) . ' @ ' . basename($e->getFile()) . ':' . $e->getLine(), mb_substr($e->getTraceAsString(), 0, 2500));
     if (!headers_sent()) http_response_code(500);
     echo 'Error intern. El detall queda al registre del servidor.';
 });

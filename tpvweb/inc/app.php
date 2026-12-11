@@ -68,6 +68,7 @@ function err_msg(Throwable $e): string {
 }
 set_exception_handler(function (Throwable $e) {
     error_log('tpvweb: ' . get_class($e) . ': ' . $e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine());
+    if (function_exists('f360_pg_apunta')) f360_pg_apunta($e, 'PHP ' . get_class($e) . ' @ ' . basename($e->getFile()) . ':' . $e->getLine(), mb_substr($e->getTraceAsString(), 0, 2500));   // 11/12/2026
     if (!headers_sent()) http_response_code(500);
     if (str_contains($_SERVER['HTTP_ACCEPT'] ?? '', 'json') || basename($_SERVER['SCRIPT_NAME'] ?? '') === 'api.php') { if (!headers_sent()) header('Content-Type: application/json; charset=utf-8'); echo json_encode(['error' => 'Error interno (detalle en el registro del servidor).']); }
     else echo 'Error interno. El detalle queda en el registro del servidor.';
