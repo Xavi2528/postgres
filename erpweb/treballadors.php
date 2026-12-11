@@ -360,8 +360,12 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
   <input type="hidden" name="g_incid" id="g_incid" value="">
   <input type="hidden" name="g_ac" id="g_ac" value="<?= h((string)($f['g_ac'] ?? '')) ?>">
   <ul class="semafor" id="semafor" role="tree">
-  <?php $ac = (string)($f['g_ac'] ?? ''); foreach (menu_nodes() as $i => $nd) { $no = ($ac[$i] ?? '0') === '1';
-      echo '<li role="treeitem" tabindex="-1" class="n' . $nd['nivell'] . ($no ? ' no' : '') . '" data-i="' . $i . '"><span class="llum"></span>' . h(t($nd['t'])) . '</li>'; }
+  <?php $ac = (string)($f['g_ac'] ?? '');
+    // 2.653 (l'usuari: «por cuántos iconos están en verde»): data-k = la rajola de la pantalla a mida (com pagines_verdes + franges_rajola), per comptar-les
+    $fops = []; try { require_once __DIR__ . '/inc/franges.php'; $fops = franges_ops(); } catch (Throwable $e) { error_log('erpweb treb franges: ' . $e->getMessage()); }
+    foreach (menu_nodes() as $i => $nd) { $no = ($ac[$i] ?? '0') === '1';
+      $kk = $nd['nivell'] === 1 && $nd['p'] && !in_array((string)strtok($nd['p'], '?'), ['salir.php', 'inici.php'], true) ? ($fops ? franges_rajola($nd['p'], $fops) : $nd['p']) : '';
+      echo '<li role="treeitem" tabindex="-1" class="n' . $nd['nivell'] . ($no ? ' no' : '') . '" data-i="' . $i . '"' . ($kk !== '' ? ' data-k="' . h($kk) . '"' : '') . '><span class="llum"></span>' . h(t($nd['t'])) . '</li>'; }
     // 2.601 (l'usuari: «al semàfor hi ha d'haver les incidències: en verd li surten amb un avís parpellejant a l'Oficina, a l'Obrador o a la botiga»)
     $vInc = !empty($f['g_cod']) && incid_verd((int)$f['g_cod']);
     echo '<li role="treeitem" tabindex="-1" class="n0' . ($vInc ? '' : ' no') . '" data-incid="1" title="' . h(t('En verd, les incidències li surten amb un avís parpellejant a l\'Oficina, a l\'Obrador i a la Caixa. Les que van al seu nom li surten sempre.')) . '"><span class="llum"></span>⚠ ' . h(t('Incidències (avís parpellejant)')) . '</li>'; ?>
@@ -382,7 +386,7 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
    <ul class="semafor semllarg" id="semobrador" role="tree">
     <li role="treeitem" tabindex="-1" class="n0"><span class="llum"></span><?= h(t('Obrador')) ?></li>
    <?php foreach (BOTONS_OBRADOR as $i => [$tx, $pg, $ic]) { if ($tx === '' || $tx === '__SORTIR__') continue;
-       echo '<li role="treeitem" tabindex="-1" class="n1' . (($acob[$i] ?? '0') === '1' ? ' no' : '') . '" data-i="' . $i . '"' . ($pg ? '' : ' title="' . h(t('Encara no està fet')) . '"') . '><span class="llum"></span>' . h(t($tx)) . '</li>'; } ?>
+       echo '<li role="treeitem" tabindex="-1" class="n1' . (($acob[$i] ?? '0') === '1' ? ' no' : '') . '" data-i="' . $i . '"' . ($pg ? ' data-k="' . $i . '"' : ' title="' . h(t('Encara no està fet')) . '"') . '><span class="llum"></span>' . h(t($tx)) . '</li>'; } ?>
    </ul>
   </div></div>
   <script>
@@ -743,6 +747,22 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
   document.getElementById('pno').addEventListener('click', function () { posa(true); });
   desa();
 })();
+// 2.653 (l'usuari: «por cuántos iconos están en verde en la pantalla del semàfor, en Caixa, Oficina, Obrador»): el compte a cada pestanya, al moment.
+// Oficina i Obrador compten com la pantalla a mida (pagines_verdes + franges_rajola / obPocs): d'1 a <?= MENU_POCS ?>, botons grossos.
+(function () {
+  var T = <?= json_encode(['verd' => t('en verd'), 'gros' => t('veurà la pantalla amb només aquests botons, grossos'), 'menu' => t('veurà el menú de sempre'), 'cap' => t('no podrà entrar a res')], JSON_UNESCAPED_UNICODE) ?>, MAX = <?= MENU_POCS ?>;
+  function oficina(ul) { var k = {}, pareNo = false; ul.querySelectorAll('li').forEach(function (li) { if (li.classList.contains('n0')) { pareNo = li.classList.contains('no'); return; } if (li.dataset.k && !pareNo && !li.classList.contains('no')) k[li.dataset.k] = 1; }); return Object.keys(k).length; }
+  function simple(ul, sel) { return [].filter.call(ul.querySelectorAll(sel), function (li) { return !li.classList.contains('no'); }).length; }
+  var P = [['tt', 'semcaixa', function (ul) { return simple(ul, 'li.n1'); }, false], ['to', 'semafor', oficina, true, 'menu'], ['tob', 'semobrador', function (ul) { return simple(ul, 'li[data-k]'); }, true, 'cap']];
+  P.forEach(function (x) {
+    var ul = document.getElementById(x[1]), b = document.querySelector('.pestanyes [role="tab"][data-p="' + x[0] + '"]'); if (!ul || !b) return;
+    var base = b.textContent, pp = document.createElement('p'); pp.className = 'semcompte'; ul.parentNode.insertBefore(pp, ul.parentNode.firstChild);
+    function fes() { var n = x[2](ul); b.textContent = base + ' (' + n + ')';
+      pp.textContent = '🟢 ' + n + ' ' + T.verd + (x[3] ? ' → ' + (n === 0 ? T[x[4]] : n <= MAX ? T.gros : T.menu) : ''); }
+    new MutationObserver(fes).observe(ul, { subtree: true, attributes: true, attributeFilter: ['class'] }); fes();
+  });
+})();
 </script>
+<style>.semcompte{margin:0 0 6px;font-weight:700;font-size:17px;color:#000;background:#e9f7ea;border:2px solid #2e7d32;border-radius:8px;padding:4px 10px}</style>
 <?php endif; ?>
 <?php finestra_fi(); foot();

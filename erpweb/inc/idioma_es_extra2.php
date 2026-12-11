@@ -2051,4 +2051,8 @@ return [
     'Esborrar-ho tot i entrar l\'arxiu complet' => 'Borrarlo todo y entrar el archivo completo',
     'Per esborrar i entrar-ho tot de nou cal la llave maestra.' => 'Para borrar y entrarlo todo de nuevo hace falta la llave maestra.',
     'Amb VeriFactu no es pot esborrar i tornar a entrar: hi pot haver factures registrades.' => 'Con VeriFactu no se puede borrar y volver a entrar: puede haber facturas registradas.',
+    'en verd' => 'en verde',   // 2.653
+    'veurà la pantalla amb només aquests botons, grossos' => 'verá la pantalla solo con estos botones, grandes',
+    'veurà el menú de sempre' => 'verá el menú de siempre',
+    'no podrà entrar a res' => 'no podrá entrar en nada',
 ];

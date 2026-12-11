@@ -86,6 +86,19 @@ function franges(): array {
     foreach (array_diff_key($pg, $vistes) as $p => $txt) $m['General']['Altres'][] = [$txt, $p];
     return $m;
 }
+/** 2.653: totes les opcions del menú per franges: pàgina => [text, número de franja]. */
+function franges_ops(): array {
+    $ops = []; $fi = 0;
+    foreach (franges() as $carpetes) { $fi++; foreach ($carpetes as $oc) foreach ($oc as [$txt, $p]) $ops[$p] ??= [$txt, $fi]; }
+    return $ops;
+}
+/** 2.653: la rajola gran d'una pàgina del semàfor: la mateixa opció del menú; si no, la primera de la mateixa pàgina; si no, ella mateixa.
+ *  La fan servir la pantalla a mida (franges_menu) i el comptador de la fitxa del treballador, perquè comptin igual. */
+function franges_rajola(string $p, array $ops): string {
+    if (isset($ops[$p])) return $p;
+    foreach ($ops as $po => $x) if (strtok((string)$po, '?') === strtok($p, '?')) return (string)$po;
+    return $p;
+}
 /** El menú central (inici.php). */
 function franges_menu(): void {
     $k = fn(int $n): string => '<kbd>' . ($n <= 9 ? $n : '·') . '</kbd>';
@@ -101,13 +114,8 @@ function franges_menu(): void {
         $ac = ''; try { $ac = (string)(q1('SELECT g_ac FROM trabajo WHERE g_cod = ?', [$jo])['g_ac'] ?? ''); } catch (Throwable $e) {}
         $verd = pagines_verdes($ac);
         if (count($verd) <= MENU_POCS * 2) {   // amb moltes en verd no cal mirar-ho (és el menú de sempre)
-            $ops = []; $fi = 0;
-            foreach (franges() as $carpetes) { $fi++; foreach ($carpetes as $oc) foreach ($oc as [$txt, $p]) $ops[$p] ??= [$txt, $fi]; }
-            foreach ($verd as $p => $tsem) {
-                $tria = isset($ops[$p]) ? $p : null;   // la mateixa opció del menú; si no, la primera de la mateixa pàgina; si no, el text del semàfor
-                if ($tria === null) foreach ($ops as $po => $x) if (strtok($po, '?') === strtok($p, '?')) { $tria = $po; break; }
-                if ($tria !== null) $pocs[$tria] ??= $ops[$tria]; else $pocs[$p] ??= [$tsem, 7];
-            }
+            $ops = franges_ops();
+            foreach ($verd as $p => $tsem) { $k = franges_rajola($p, $ops); $pocs[$k] ??= $ops[$k] ?? [$tsem, 7]; }
         }
     }
     if ($pocs && count($pocs) <= MENU_POCS) {
