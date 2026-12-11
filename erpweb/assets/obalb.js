@@ -118,7 +118,8 @@
       else if (r === 'sortir') nouAlb(); });
   });
   $('vSortirE').addEventListener('click', function () {
-    if (!cli || !linies.length) { location = 'inici.php'; return; }
+    if (!cli || !linies.length || (kMod && !canvis))   // 2.683: un albarà desat sense tocar surt com l'Esc
+      { location = 'inici.php'; return; }
     window.erpSortida().then(function (r) {
       if (r === 'desar') desa().then(function (d) { if (d.error) { avis(d.error, true); return; } canvis = false; location = 'inici.php'; });
       else if (r === 'sortir') location = 'inici.php'; });

@@ -259,7 +259,7 @@
     // (l'usuari, 2.20) es pot desar a mitges (pesar en una o dues vegades): no es pregunta; la fabricació no comença fins que totes estan en verd
     fer(); }
   $('fSortirE').addEventListener('click', function () {
-    if (!fab || !fab.c || !linies.length) { location = 'inici.php'; return; }
+    if (!fab || !fab.c || !linies.length || (fab.k && !canvis)) { location = 'inici.php'; return; }   // 2.683: una fabricació desada sense tocar surt com l'Esc
     window.erpSortida().then(function (r) {
       if (r === 'desar') desa().then(function (d) { if (d.error) { avis(d.error, true); return; } canvis = false; if (!d.avisLot) { location = 'inici.php'; return; }
         window.erpPregunta('⚠ ' + d.avisLot, true).then(function () { location = 'inici.php'; }); });
