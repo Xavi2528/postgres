@@ -2037,4 +2037,14 @@ return [
         => 'La IA solo recibe las cifras de esta pantalla (sin nombres de trabajadores ni de clientes) y no cambia nada del programa. Léelo como una ayuda: las cifras buenas son las de abajo.',
     'comparat amb el mateix dia de la setmana passada' => 'comparado con el mismo día de la semana pasada', 'Tiquet mitjà' => 'Ticket medio', 'Fa una setmana' => 'Hace una semana',
     'Mitjana 4 setmanes' => 'Media 4 semanas', 'Z tancades' => 'Z cerradas', 'sense comptar' => 'sin contar', 'Amb vendes i sense Z tancada:' => 'Con ventas y sin Z cerrada:',
+    // 2.644 FACWIN: esborrar i entrar-ho tot de nou
+    'Esborrar i entrar-ho tot de nou' => 'Borrar y entrarlo todo de nuevo',
+    'Esborra el que porta el paquet i ho torna a entrar tot, sense comparar. Amb la llave maestra.' => 'Borra lo que trae el paquete y lo vuelve a entrar todo, sin comparar. Con la llave maestra.',
+    'S\'esborrarà tot el que porta el paquet i s\'hi tornarà a entrar sense comparar:' => 'Se borrará todo lo que trae el paquete y se volverá a entrar sin comparar:',
+    'Albarans, factures, diari i la resta de documents: els d\'aquest any (des de la data, si n\'hi ha).' => 'Albaranes, facturas, diario y el resto de documentos: los de este año (desde la fecha, si la hay).',
+    'Clients, articles, proveïdors i la resta de fitxers: sencers. El que s\'hagi fet només aquí es perdrà.' => 'Clientes, artículos, proveedores y el resto de ficheros: enteros. Lo que se haya hecho solo aquí se perderá.',
+    'Els treballadors no s\'esborren (contrasenyes i permisos).' => 'Los trabajadores no se borran (contraseñas y permisos).',
+    'Esborrant' => 'Borrando', 'files esborrades' => 'filas borradas',
+    'Per esborrar i entrar-ho tot de nou cal la llave maestra.' => 'Para borrar y entrarlo todo de nuevo hace falta la llave maestra.',
+    'Amb VeriFactu no es pot esborrar i tornar a entrar: hi pot haver factures registrades.' => 'Con VeriFactu no se puede borrar y volver a entrar: puede haber facturas registradas.',
 ];

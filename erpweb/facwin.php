@@ -384,6 +384,47 @@ if ($api) {
             if ($alt) registre('facwin_renum', $nomP . ': ' . $alt . ' apunts amb número nou');
             json_out(['ok' => 1, 'canviats' => $can, 'nous' => $alt, 'linies' => $lin, 'avisos' => $av]);
         }
+        // 2.644 (11/12/2026, l'usuari: «opción de borrar lo que hay y montar datos todo nuevo sin comparar, y después es solo rellenar lo que no está»):
+        // s'esborra el que porta el paquet (taula per taula) i després «entrar» amb tot=1 ho entra tot sense comparar. Només amb la llave maestra.
+        //   documents amb `any`: només els d'aquest any (i des de la data, si n'hi ha) · documents sense `any` (FW_DOCS): entre la data més petita i la
+        //   més gran del paquet · fitxers (clients, articles...): sencers · paquet de botiga: només els d'aquella botiga.
+        //   No es toquen: els treballadors (contrasenyes i permisos d'aquí), les taules buides al paquet i les desmarcades.
+        if ($a === 'esborrar_de_nou') {
+            $km = [$_POST['mestra_esb'] ?? '', rawurldecode((string)($_SERVER['HTTP_X_MESTRA'] ?? '')), $_POST['esb_mestra'] ?? '', $_POST['clau_esb'] ?? ''];
+            if (!array_filter($km, fn($k) => is_string($k) && $k !== '' && es_maestra($k))) throw new RuntimeException(t('Per esborrar i entrar-ho tot de nou cal la llave maestra.'));
+            require_once __DIR__ . '/inc/vf_docs.php'; if (VF_DISPONIBLE) throw new RuntimeException(t('Amb VeriFactu no es pot esborrar i tornar a entrar: hi pot haver factures registrades.'));
+            $any = (int)($_POST['any'] ?? 0); if ($any < 1990 || $any > 2100) throw new RuntimeException(t('Posa l\'any del paquet.'));
+            $des = (string)($_POST['des'] ?? ''); if ($des !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $des)) $des = '';
+            $fit = json_decode((string)($_POST['fitxers'] ?? ''), true); if (!is_array($fit) || !$fit) throw new RuntimeException(t('No has marcat res.'));
+            $fets = []; $vist = [];
+            db()->beginTransaction();
+            try {
+                foreach ($fit as $f) {
+                    $f = basename((string)$f); $rf = $carp . '/' . $f; if (!preg_match('/\.db$/i', $f) || !is_file($rf)) continue;
+                    $d = fw_desti($f, $botiga); if (!$d[0]) continue;
+                    [$q, $cols, $pk, $auto, $doc, $dc] = $d;
+                    if (isset(FW_NO_MATXACAR[$q]) || isset($vist[$q])) continue;
+                    $h = (string)@file_get_contents($rf, false, null, 0, 0x80); if (strlen($h) < 10 || (int)unpack('V', $h, 6)[1] === 0) continue;   // buida al paquet
+                    $w = []; $pp = [];
+                    if ($botiga !== null && isset($cols['tienda'])) { $w[] = '`tienda` = ?'; $pp[] = $botiga; }
+                    if (isset($cols['any'])) { $w[] = '`any` = ?'; $pp[] = $any; if ($des !== '' && $dc) { $w[] = "`$dc` >= ?"; $pp[] = $des; } }
+                    elseif ($doc) {
+                        if (!$dc) continue;   // document sense data: no se sap què esborrar
+                        $min = $max = null; $off = 0; $tros = fw_px_tros($rf);
+                        do { [$fs, $tot] = fw_px_files($rf, $off, $tros); foreach ($fs as $fl) { $v = $fl[$dc] ?? null; if ($v === null || $v === '') continue; $v = substr((string)$v, 0, 10); if ($min === null || $v < $min) $min = $v; if ($max === null || $v > $max) $max = $v; } $off += count($fs); } while ($fs && $off < $tot);
+                        if ($min === null) continue;
+                        if ($des !== '' && $des > $min) $min = $des;
+                        $w[] = "`$dc` >= ?"; $w[] = "`$dc` < ?"; array_push($pp, $min, date('Y-m-d', strtotime($max . ' +1 day')));
+                    }
+                    $n = ex("DELETE FROM `$q`" . ($w ? ' WHERE ' . implode(' AND ', $w) : ''), $pp);
+                    if ($q === 'diario') { fw_renum_taula(); ex('DELETE FROM fw_renum WHERE `any` = ?', [$any]); }
+                    $vist[$q] = true; $fets[] = ['t' => $q, 'n' => $n];
+                }
+                db()->commit();
+            } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); throw $e; }
+            registre('facwin_de_nou', $nomP . ' · ' . implode(', ', array_map(fn($x) => $x['t'] . ' ' . $x['n'], $fets)));
+            json_out(['ok' => 1, 'taules' => $fets]);
+        }
         if ($a === 'sobra' || $a === 'esborrar_sobra') {   // 2.629: albarans de venda que hi ha aquí i no són al paquet (esborrar_…: la contrasenya la demana csrf_check)
             if ($botiga !== null) throw new RuntimeException(t('El paquet no porta els albarans de venda.'));
             $fs = [];
@@ -420,7 +461,10 @@ if ($api) {
             }
             require_once __DIR__ . '/inc/vf_docs.php'; $bons = vf_treu_registrades(db(), (string)$q, $bons);   // 2.546: VeriFactu (apagat)
             $entrades = 0; $difK = [];
-            if ($q !== 'diario') $falten = fw_falten($d, $bons);
+            // 2.644: després d'«esborrar_de_nou», tot el del paquet entra sense comparar (els treballadors i els documents sense data, com sempre)
+            $deNou = $a === 'entrar' && !empty($_POST['tot']) && !isset(FW_NO_MATXACAR[$q]) && !($doc && !isset($cols['any']) && !$dc);
+            if ($deNou) $falten = $bons;
+            elseif ($q !== 'diario') $falten = fw_falten($d, $bons);
             else {
                 // 2.114: els apunts de FACWIN que ja s'han entrat amb número nou (taula fw_renum) van al seu número nou.
                 // 2.589: els que tenen el mateix número i dades diferents no entren aquí: tornen a la pantalla (difk) i es trien un per un (accions apunts i apunts_fer)
@@ -665,6 +709,7 @@ $dema = date('Y-m-d', strtotime('+1 day'));
   <label class="c"><span><?= h(t('Any del paquet')) ?></span><input type="number" id="fwany" min="1990" max="2100" style="width:9ch" value="<?= any_actual() ?>"></label>
   <button type="button" id="fwmirar" class="boto"><?= h(t('Mirar què falta')) ?></button>
   <button type="button" id="fwtraspas" class="boto fwtraspas" disabled title="<?= h(t('Primer cal mirar què falta')) ?>">⇄ <?= h(t('Traspassar')) ?></button><?php // 2.75 (l'usuari: «no tendría de poner letrero de traspasar») ?>
+  <button type="button" id="fwdenou" class="boto" style="background:#ffe0e0;border:2px solid #b3261e;color:#000" title="<?= h(t('Esborra el que porta el paquet i ho torna a entrar tot, sense comparar. Amb la llave maestra.')) ?>">🗑 <?= h(t('Esborrar i entrar-ho tot de nou')) ?></button>
   <span id="fwestat" class="fwestat" aria-live="polite"></span>
 </div>
 <p class="nota"><?= h(t('Només entra el que falta: el que ja hi és (mateixa clau) no es toca. Albarans, factures, diari i la resta de documents: només des de la data (buida = tots). Clients, articles i la resta de fitxers: tots els que falten.')) ?></p>
@@ -698,7 +743,7 @@ $dema = date('Y-m-d', strtotime('+1 day'));
   var pas = function (n) { pasAra = n; for (var i = 1; i <= 3; i++) { var li = document.getElementById('fwp' + i); li.classList.toggle('fet', i < n || n > 3); li.classList.toggle('actiu', i === n); } var bt = document.getElementById('fwtraspas'); if (bt) bt.disabled = n !== 3; };
   var ocupat = function (b) {
     f.classList.toggle('fwocupat', b); est.classList.toggle('treballa', b);
-    ['fwfit', 'fwdes', 'fwany', 'fwmirar', 'fwentrar', 'fwtraspas'].forEach(function (id) { var e = document.getElementById(id); if (e) e.disabled = b; });
+    ['fwfit', 'fwdes', 'fwany', 'fwmirar', 'fwentrar', 'fwtraspas', 'fwdenou'].forEach(function (id) { var e = document.getElementById(id); if (e) e.disabled = b; });
     ll.querySelectorAll('.fwtria').forEach(function (c) { c.disabled = b; });
     document.getElementById('fwtraspas').disabled = b || pasAra !== 3;   // només quan ja s'ha comprovat i falta alguna cosa
     document.querySelectorAll('.feines a.fb').forEach(function (a) { a.classList.toggle('fwbloc', b); });
@@ -818,18 +863,18 @@ $dema = date('Y-m-d', strtotime('+1 day'));
   post({ a: 'rec_llista' }).then(function (j) { pintaRebuts(j.llista); }).catch(function () {});
   // 2 i 3. Mirar (no canvia res) o entrar el que falta, taula per taula i a trossos
   // 2.589: t.difk = apunts de FACWIN amb un número que ja hi és i dades diferents (t.difap = quants): es trien a triaApunts()
-  async function recorre(accio, sobre) {
+  async function recorre(accio, sobre, tot) {   // tot (2.644): després d'esborrar, entren totes les taules sense comparar
     if (!paquets.length) { avisa(T.cap, true); return 0; }
     var des = document.getElementById('fwdes').value, any = document.getElementById('fwany').value, suma = 0;
     var fets = document.getElementById('fwfets'); if (accio === 'entrar') fets.innerHTML = '';
     for (var p of paquets) { var sumaP = 0; for (var t of p.taules) {
       if (!t.desti) continue;
-      if (accio === 'entrar' && ((!t.falten && !(sobre && t.rep)) || t.no)) continue;   // 2.71: les taules desmarcades no entren · 2.265: matxacar
+      if (accio === 'entrar' && (t.no || (!tot && !t.falten && !(sobre && t.rep)))) continue;   // 2.71: les taules desmarcades no entren · 2.265: matxacar
       var salta = JSON.stringify(t.difk || []); if (accio !== 'entrar') { t.difk = []; t.difap = 0; } t.filtrades = 0; t.falten = 0; t.rep = 0; if (accio === 'entrar') t.entrades = 0; t.estat = '…'; pinta();
       var off = 0, fi = false;
       while (!fi) {
         avisa((accio === 'entrar' ? T.entra : T.mira) + ' ' + t.nom + (off ? ' (' + off + ')' : '') + '…');
-        var j = await post({ a: accio, nom: p.nom, f: t.f, des: des, any: any, off: off, sobre: sobre ? 1 : 0, salta: accio === 'entrar' ? salta : '[]' });
+        var j = await post({ a: accio, nom: p.nom, f: t.f, des: des, any: any, off: off, sobre: sobre ? 1 : 0, tot: tot ? 1 : 0, salta: accio === 'entrar' ? salta : '[]' });
         t.filtrades += j.filtrades; t.falten += j.falten; t.rep += j.rep || 0; if (accio !== 'entrar') { (j.difk || []).forEach(function (k) { if (t.difk.indexOf(k) < 0) t.difk.push(k); }); t.difap = t.difk.length; } if (accio === 'entrar') t.entrades += j.entrades + (j.actualitzades || 0); off = j.off || 0; fi = !!j.fi;
       }
       t.estat = accio === 'entrar' ? 'fet' : (t.falten || t.difap || t.rep ? '' : 'aldia'); suma += accio === 'entrar' ? t.entrades : t.falten + (t.difap || 0) + (t.rep || 0); if (accio === 'entrar') sumaP += t.entrades; pinta();
@@ -887,6 +932,26 @@ $dema = date('Y-m-d', strtotime('+1 day'));
     ocupat(false);
   });
   document.getElementById('fwtraspas').addEventListener('click', function () { document.getElementById('fwentrar').click(); });
+  // 2.644 (l'usuari: «opción de borrar lo que hay y montar datos todo nuevo sin comparar, y después es solo rellenar lo que no está»)
+  document.getElementById('fwdenou').addEventListener('click', async function () {
+    if (!paquets.length) { avisa(T.cap, true); return; }
+    var pregunta = window.erpPregunta || function (x) { return Promise.resolve(confirm(x)); };
+    var si = await pregunta(<?= json_encode(t('S\'esborrarà tot el que porta el paquet i s\'hi tornarà a entrar sense comparar:') . "\n\n· " . t('Albarans, factures, diari i la resta de documents: els d\'aquest any (des de la data, si n\'hi ha).') . "\n· " . t('Clients, articles, proveïdors i la resta de fitxers: sencers. El que s\'hagi fet només aquí es perdrà.') . "\n· " . t('Els treballadors no s\'esborren (contrasenyes i permisos).') . "\n\n" . t('Continuar?'), JSON_UNESCAPED_UNICODE) ?>);
+    if (!si) return;
+    var anyP = document.getElementById('fwany').value, desP = document.getElementById('fwdes').value, n = 0;
+    ocupat(true);
+    try {
+      for (var p of paquets) {
+        var fit = p.taules.filter(function (t) { return t.desti && !t.no; }).map(function (t) { return t.f; }); if (!fit.length) continue;
+        avisa(<?= json_encode(t('Esborrant'), JSON_UNESCAPED_UNICODE) ?> + ' ' + p.nom + '…');
+        var j = await post({ a: 'esborrar_de_nou', nom: p.nom, any: anyP, des: desP, fitxers: JSON.stringify(fit) });
+        (j.taules || []).forEach(function (x) { n += x.n; });
+      }
+      pas(3); var s = await recorre('entrar', false, true); pas(4);
+      avisa('✔ ' + n + ' ' + <?= json_encode(t('files esborrades'), JSON_UNESCAPED_UNICODE) ?> + ' · ' + s + ' ' + <?= json_encode(t('files entrades'), JSON_UNESCAPED_UNICODE) ?>);
+    } catch (e) { avisa(e.message, true); }
+    ocupat(false);
+  });
   // 2.265: quadre «informació repetida»: true = matxacar, false = només noves, null = cancel·lar
   function triaRepetides(n) {
     return new Promise(function (ok) {
