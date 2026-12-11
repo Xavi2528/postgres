@@ -331,7 +331,7 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
    <?= f_radios('g_tra', 'Tipus', $f, ['1' => 'Caixer/a', '2' => 'Supervisor', '3' => 'Altres', '4' => 'Extern']) ?>
    <?= f_num('g_preu', 'Preu hora extra', $f, 7) ?>
   </div><div>
-   <div class="semafor-eines" id="semcEines"><button type="button" class="sec ssi">✔ <?= h(t('Sí')) ?></button><button type="button" class="sec sno">⛔ <?= h(t('No')) ?></button><span class="mut"><?= h(t('Tria una opció i prem Sí o No (o doble clic)')) ?></span></div>
+   <div class="semafor-eines" id="semcEines"><button type="button" class="sec ssi">✔ <?= h(t('Sí')) ?></button><button type="button" class="sec sno">⛔ <?= h(t('No')) ?></button><button type="button" class="sec semtot" data-tot="<?= str_repeat('S', 38) ?>">🟢 <?= h(t('Tot verd')) ?></button><button type="button" class="sec semtot" data-tot="<?= str_repeat('N', 38) ?>">🔴 <?= h(t('Tot vermell')) ?></button><span class="mut"><?= h(t('Tria una opció i prem Sí o No (o doble clic)')) ?></span></div>
    <ul class="semafor semllarg" id="semcaixa" role="tree">
    <?php foreach ($mapa as $pant => $ics) {
        echo '<li role="treeitem" tabindex="-1" class="n0"><span class="llum"></span>' . h(t($pant)) . '</li>';
@@ -356,7 +356,7 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
   <?php if (veu_serie()) echo f_chk('g_vser', 'Veu el filtre de sèrie als llistats (privat)', $f); ?>
   <?php // 2.230 (l'usuari): el correu de l'Oficina passa a la pestanya E-mail ?>
 </div><div>
-  <div class="semafor-eines"><button type="button" class="sec" id="psi">✔ <?= h(t('Sí')) ?></button><button type="button" class="sec" id="pno">⛔ <?= h(t('No')) ?></button><span class="mut"><?= h(t('Tria una opció i prem Sí o No (o doble clic)')) ?></span></div>
+  <div class="semafor-eines"><button type="button" class="sec" id="psi">✔ <?= h(t('Sí')) ?></button><button type="button" class="sec" id="pno">⛔ <?= h(t('No')) ?></button><?php // 2.653 (l'usuari: «pon el botón de todo en rojo o todo en verde») ?><button type="button" class="sec semtot" id="ptot">🟢 <?= h(t('Tot verd')) ?></button><button type="button" class="sec semtot" id="pres">🔴 <?= h(t('Tot vermell')) ?></button><span class="mut"><?= h(t('Tria una opció i prem Sí o No (o doble clic)')) ?></span></div>
   <input type="hidden" name="g_incid" id="g_incid" value="">
   <input type="hidden" name="g_ac" id="g_ac" value="<?= h((string)($f['g_ac'] ?? '')) ?>">
   <ul class="semafor" id="semafor" role="tree">
@@ -382,7 +382,7 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
    <div class="mapbot semprest"><button type="button" class="sec" id="obtot"><?= h(t('Tot verd')) ?></button><button type="button" class="sec" id="obres"><?= h(t('Tot vermell')) ?></button></div>
    <p class="mut"><?= h(t('Per entrar a l\'Obrador s\'ha de tenir marcat «Obrador» a dalt. Els botons en vermell li surten apagats («Sense permís»).')) ?></p>
   </div><div>
-   <div class="semafor-eines" id="semoEines"><button type="button" class="sec ssi">✔ <?= h(t('Sí')) ?></button><button type="button" class="sec sno">⛔ <?= h(t('No')) ?></button><span class="mut"><?= h(t('Tria una opció i prem Sí o No (o doble clic)')) ?></span></div>
+   <div class="semafor-eines" id="semoEines"><button type="button" class="sec ssi">✔ <?= h(t('Sí')) ?></button><button type="button" class="sec sno">⛔ <?= h(t('No')) ?></button><button type="button" class="sec semtot" onclick="document.getElementById('obtot').click()">🟢 <?= h(t('Tot verd')) ?></button><button type="button" class="sec semtot" onclick="document.getElementById('obres').click()">🔴 <?= h(t('Tot vermell')) ?></button><span class="mut"><?= h(t('Tria una opció i prem Sí o No (o doble clic)')) ?></span></div>
    <ul class="semafor semllarg" id="semobrador" role="tree">
     <li role="treeitem" tabindex="-1" class="n0"><span class="llum"></span><?= h(t('Obrador')) ?></li>
    <?php foreach (BOTONS_OBRADOR as $i => [$tx, $pg, $ic]) { if ($tx === '' || $tx === '__SORTIR__') continue;
@@ -412,6 +412,7 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
       function (ls, no) { var v = i.value.split(''); ls.forEach(function (li) { v[+li.dataset.p - 1] = no ? 'N' : 'S'; }); i.value = v.join(''); semAvisa(i); },
       function (li) { return i.value.charAt(+li.dataset.p - 1) !== 'S'; });
     document.querySelectorAll('#tt .semprest [data-pre]').forEach(function (b) { b.addEventListener('click', function () { i.value = b.dataset.pre; semAvisa(i); pinta(); }); });
+    document.querySelectorAll('#semcEines [data-tot]').forEach(function (b) { b.addEventListener('click', function () { i.value = b.dataset.tot; semAvisa(i); pinta(); }); });   // 2.653: tot verd / tot vermell
   })();
   (function () { var i = document.getElementById('g_acob'), ul = document.getElementById('semobrador'); if (!i || !ul) return; var N = <?= count(BOTONS_OBRADOR) ?>;
     var v = function () { var s = i.value.split(''); while (s.length < N) s.push('0'); return s; };
@@ -745,6 +746,10 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
   });
   document.getElementById('psi').addEventListener('click', function () { posa(false); });
   document.getElementById('pno').addEventListener('click', function () { posa(true); });
+  // 2.653: totes les línies del semàfor de cop (no l'avís d'incidències, que no és un accés)
+  function tot(no) { ul.querySelectorAll('li[data-i]').forEach(function (l) { l.classList.toggle('no', no); }); desa(); }
+  document.getElementById('ptot').addEventListener('click', function () { tot(false); });
+  document.getElementById('pres').addEventListener('click', function () { tot(true); });
   desa();
 })();
 // 2.653 (l'usuari: «por cuántos iconos están en verde en la pantalla del semàfor, en Caixa, Oficina, Obrador»): el compte a cada pestanya, al moment.
@@ -763,6 +768,6 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
   });
 })();
 </script>
-<style>.semcompte{margin:0 0 6px;font-weight:700;font-size:17px;color:#000;background:#e9f7ea;border:2px solid #2e7d32;border-radius:8px;padding:4px 10px}</style>
+<style>.semafor-eines .semtot{color:#000;font-weight:700}.semcompte{margin:0 0 6px;font-weight:700;font-size:17px;color:#000;background:#e9f7ea;border:2px solid #2e7d32;border-radius:8px;padding:4px 10px}</style>
 <?php endif; ?>
 <?php finestra_fi(); foot();
