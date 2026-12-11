@@ -463,7 +463,12 @@ function f360_pg_alter(string $s, ?F360Pdo $pdo = null): array {
 function f360_pg_show(string $s, array $txt): string {
     if (preg_match('/^SHOW\s+(FULL\s+)?(COLUMNS|FIELDS)\s+(FROM|IN)\s+([\w."]+)(\s+(FROM|IN)\s+([\w"]+))?(\s+LIKE\s+(\x01\d+\x01))?/i', $s, $m)) {
         [$esq, $t] = f360_pg_nom($m[4]); if (!empty($m[7])) $esq = strtolower(trim($m[7], '"'));
-        return "SELECT column_name AS \"Field\", data_type AS \"Type\", CASE WHEN is_nullable = 'YES' THEN 'YES' ELSE 'NO' END AS \"Null\", '' AS \"Key\", column_default AS \"Default\", '' AS \"Extra\""
+        // 11/12/2026 (importació de FACWIN): el tipus i l'Extra com els diu MySQL (decimal, datetime, varchar(n), auto_increment)
+        $tip = "CASE data_type WHEN 'numeric' THEN 'decimal(' || COALESCE(numeric_precision, 18) || ',' || COALESCE(numeric_scale, 0) || ')' WHEN 'real' THEN 'float' WHEN 'double precision' THEN 'double'"
+             . " WHEN 'timestamp without time zone' THEN 'datetime' WHEN 'timestamp with time zone' THEN 'datetime' WHEN 'time without time zone' THEN 'time' WHEN 'integer' THEN 'int'"
+             . " WHEN 'character varying' THEN 'varchar(' || COALESCE(character_maximum_length, 255) || ')' WHEN 'character' THEN 'char(' || COALESCE(character_maximum_length, 1) || ')' WHEN 'bytea' THEN 'blob' ELSE data_type END";
+        return "SELECT column_name AS \"Field\", $tip AS \"Type\", CASE WHEN is_nullable = 'YES' THEN 'YES' ELSE 'NO' END AS \"Null\", '' AS \"Key\", column_default AS \"Default\","
+            . " CASE WHEN COALESCE(column_default, '') LIKE 'nextval(%' OR is_identity = 'YES' THEN 'auto_increment' ELSE '' END AS \"Extra\""
             . " FROM information_schema.columns WHERE table_name = '" . $t . "' AND table_schema = " . ($esq ? "'" . $esq . "'" : 'current_schema()')
             . (!empty($m[9]) ? ' AND column_name ILIKE ' . $m[9] : '') . ' ORDER BY ordinal_position';
     }
@@ -477,7 +482,10 @@ function f360_pg_show(string $s, array $txt): string {
             . " k.o AS \"Seq_in_index\", a.attname AS \"Column_name\" FROM pg_index i JOIN pg_class c ON c.oid = i.indrelid JOIN pg_class ic ON ic.oid = i.indexrelid JOIN pg_namespace n ON n.oid = c.relnamespace"
             . " CROSS JOIN LATERAL unnest(i.indkey) WITH ORDINALITY k(att, o) JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum = k.att"
             . " WHERE c.relname = '" . $t . "' AND n.nspname = " . ($esq ? "'" . $esq . "'" : 'current_schema()') . ') x';
-        return $q . (!empty($m[5]) ? ' WHERE ' . f360_pg_expr($m[5]) : '') . ' ORDER BY "Key_name", "Seq_in_index"';
+        // 11/12/2026: les columnes de MySQL (Key_name, Column_name...) amb majúscules: sense cometes PostgreSQL les passa a minúscules (error 1054)
+        $w = !empty($m[5]) ? preg_replace('/(?<!["\w])(Table|Non_unique|Key_name|Seq_in_index|Column_name)(?!["\w])/i', '"$1"', f360_pg_expr($m[5])) : '';
+        $w = preg_replace_callback('/"(table|non_unique|key_name|seq_in_index|column_name)"/i', fn($x) => '"' . ['table' => 'Table', 'non_unique' => 'Non_unique', 'key_name' => 'Key_name', 'seq_in_index' => 'Seq_in_index', 'column_name' => 'Column_name'][strtolower($x[1])] . '"', $w);
+        return $q . ($w !== '' ? ' WHERE ' . $w : '') . ' ORDER BY "Key_name", "Seq_in_index"';
     }
     if (preg_match('/^SHOW\s+CREATE\s+TABLE\s+([\w."]+)/i', $s, $m)) {
         [$esq, $t] = f360_pg_nom($m[1]);
