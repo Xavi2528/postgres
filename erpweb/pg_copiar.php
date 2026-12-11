@@ -87,6 +87,7 @@ if (!$bases) pgx_pagina('<p class="ko">No trobo cap base de MariaDB (central «'
 
 // on es desa per on va: una taula a PostgreSQL (així no cal cap carpeta)
 $pg->exec('CREATE TABLE IF NOT EXISTS public.f360_copia (pas varchar(200) PRIMARY KEY, fet smallint NOT NULL DEFAULT 0, n bigint NOT NULL DEFAULT 0, total bigint NOT NULL DEFAULT 0, error text)');
+$pg->exec('ALTER TABLE public.f360_copia ADD COLUMN IF NOT EXISTS clau text');   // l'última clau copiada de cada taula
 $estat = []; foreach ($pg->query('SELECT * FROM public.f360_copia') as $r) $estat[$r['pas']] = $r;
 $desa = function (string $pas, int $fet, int $n, int $total, string $err = '') use ($pg, &$estat) {
     $pg->prepare('INSERT INTO public.f360_copia (pas, fet, n, total, error) VALUES (?, ?, ?, ?, ?) ON CONFLICT (pas) DO UPDATE SET fet = EXCLUDED.fet, n = EXCLUDED.n, total = EXCLUDED.total, error = EXCLUDED.error')
@@ -251,9 +252,19 @@ $fer = function (array $pas, string $nom, float $fins) use ($pg, $my, $arrel, $i
             $selC = implode(', ', array_map($bt, $cols)); $insC = implode(', ', array_map($id, $cols));
             // sense clau a MariaDB: s'ordena per les columnes (si no, els trossos amb OFFSET podrien repetir files)
             $ord = ' ORDER BY ' . ($pk ? implode(', ', array_map($bt, $pk)) : implode(', ', range(1, min(16, count($cols)))));
+            // 11/12/2026 (cangirabent.es, milions de files): amb clau, cada tros continua des de l'última clau copiada (amb OFFSET cada tros anava més lent)
+            $pkI = []; foreach ($pk as $kc) { $ix = array_search($kc, $cols, true); if ($ix === false) { $pkI = []; break; } $pkI[] = $ix; }
+            $clau = $n > 0 && $pkI ? json_decode((string)($estat[$nom]['clau'] ?? ''), true) : null;
+            $fi = false;
             while ($n < $total && microtime(true) < $fins) {
-                $files = $my->query('SELECT ' . $selC . ' FROM ' . $bt($b) . '.' . $bt($t) . $ord . ' LIMIT ' . $tros . ' OFFSET ' . $n)->fetchAll(PDO::FETCH_NUM);
-                if (!$files) break;
+                if ($pkI && $n > 0 && is_array($clau) && count($clau) === count($pkI)) {
+                    $or = []; $par = [];
+                    foreach ($pk as $j => $kc) { $and = []; for ($k = 0; $k < $j; $k++) { $and[] = $bt($pk[$k]) . ' = ?'; $par[] = $clau[$k]; } $and[] = $bt($kc) . ' > ?'; $par[] = $clau[$j]; $or[] = '(' . implode(' AND ', $and) . ')'; }
+                    $sq = $my->prepare('SELECT ' . $selC . ' FROM ' . $bt($b) . '.' . $bt($t) . ' WHERE ' . implode(' OR ', $or) . $ord . ' LIMIT ' . $tros); $sq->execute($par);
+                    $files = $sq->fetchAll(PDO::FETCH_NUM);
+                } else $files = $my->query('SELECT ' . $selC . ' FROM ' . $bt($b) . '.' . $bt($t) . $ord . ' LIMIT ' . $tros . ' OFFSET ' . $n)->fetchAll(PDO::FETCH_NUM);
+                if (!$files) { $fi = true; break; }
+                if ($pkI) { $ult = end($files); $clau = array_map(fn($ix) => $ult[$ix], $pkI); }
                 $vals = []; $tipus = [];
                 foreach ($files as $f) foreach ($cols as $i => $cn) {
                     $v = $f[$i]; $dt = $tpg[strtolower($cn)];
@@ -273,8 +284,9 @@ $fer = function (array $pas, string $nom, float $fins) use ($pg, $my, $arrel, $i
                 foreach ($vals as $i => $v) $st->bindValue($i + 1, $v, $tipus[$i]);
                 $st->execute();
                 $n += count($files); $desa($nom, 0, $n, $total);
+                if ($pkI) $pg->prepare('UPDATE public.f360_copia SET clau = ? WHERE pas = ?')->execute([json_encode($clau), $nom]);
             }
-            if ($n >= $total) {
+            if ($n >= $total || $fi) {
                 $dins = (int)$pg->query('SELECT COUNT(*) FROM ' . $T)->fetchColumn();
                 $desa($nom, 1, $n, $total, $dins < $total ? ($total - $dins) . ' files repetides per la clau de PostgreSQL (' . implode(', ', $pkPg) . '): no copiades' : '');
                 return true;
