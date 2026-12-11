@@ -227,6 +227,10 @@ function f360_pg_expr(string $s): string {
         'table_rows' => '(SELECT GREATEST(pc.reltuples, 0)::bigint FROM pg_class pc JOIN pg_namespace pn ON pn.oid = pc.relnamespace WHERE pn.nspname = table_schema AND pc.relname = table_name)',
         default => '0' }, $s);
     $s = preg_replace('/\bIFNULL\s*\(/i', 'COALESCE(', $s);
+    // 11/12/2026: CHAR(10) / CHAR(13,10) com a FUNCIÓ (salt de línia) → (chr(13) || chr(10)). Només just després de «(» o «,»:
+    // el tipus de columna (x CHAR(1)) va després d'un nom i el CAST (AS CHAR(n)) després d'AS, i no es toquen
+    $s = preg_replace_callback('/([(,]\s*)CHAR\s*\(\s*(\d+(?:\s*,\s*\d+)*)\s*\)/i',
+        fn($m) => $m[1] . '(' . implode(' || ', array_map(fn($n) => 'chr(' . (int)$n . ')', explode(',', $m[2]))) . ')', $s);
     $s = preg_replace('/\bCURDATE\s*\(\s*\)/i', 'CURRENT_DATE', $s);
     $s = preg_replace('/\b(CURTIME|CURRENT_TIME)\s*\(\s*\)/i', 'LOCALTIME(0)', $s);
     $s = preg_replace('/\b(NOW|SYSDATE|CURRENT_TIMESTAMP|LOCALTIMESTAMP)\s*\(\s*\)/i', 'LOCALTIMESTAMP(0)', $s);
