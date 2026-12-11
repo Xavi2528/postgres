@@ -23,6 +23,7 @@ const NIT_TIPUS = [
     'rdor' => ['Vendes', 'repart.php?m=rep', 'vms', 'repart_imp.php', ['m' => 'rep'], 'r'],
     'com'  => ['Vendes', 'repart.php?m=com', 'kc', 'repart_imp.php', ['m' => 'com']],
     'prod' => ['Producció', 'produccio.php', 'gods', 'produccio_imp.php', ['m' => 'ord'], 'r', '1'],
+    'lprod' => ['Producció', 'produccio.php?m=prod', 'km', 'produccio_imp.php', ['m' => 'prod'], 'l'],   // 2.681 (l'usuari, amb captura: «aquest és el llistat de producció»): el de la icona Estadística
     'info' => ['Producció', 'fabricacio.php?m=info', 'gkcvms', 'fabricacio_imp.php', ['m' => 'info'], 'l'],
     'rep'  => ['Producció', 'produccio.php?m=rep', 'gkcvms', 'produccio_imp.php', ['m' => 'rep', 'total' => '1'], 'l'],
     'car'  => ['Producció', 'fabricacio.php?m=car', 'gkcvms', 'fabricacio_imp.php', ['m' => 'car'], 'l'],
@@ -36,7 +37,7 @@ const NIT_TIPUS = [
 // 2.573 (l'usuari, dues captures amb dotze llistats tapats: «els que tenen marca negra no han d'estar»): aquests no es poden triar (només surten a una línia que ja el tingués desat)
 const NIT_FORA = ['lalb', 'plan', 'lfac', 'resv', 'cos', 'rcos', 'info', 'dev', 'set', 'inca', 'ince', 'incv'];
 // 2.572: els noms que fa servir l'usuari per a aquests tres
-const NIT_NOMS = ['prod' => 'Ordre de producció', 'ent' => "Ordre d'Entrega", 'alb' => "Impressió d'albarans"];
+const NIT_NOMS = ['lprod' => 'Llistat de Producció', 'prod' => 'Ordre de producció', 'ent' => "Ordre d'Entrega", 'alb' => "Impressió d'albarans"];
 /** El nom d'un tipus (dels altres, el de la seva opció al menú). */
 function nit_nom(string $k): string {
     if (isset(NIT_NOMS[$k])) return t(NIT_NOMS[$k]);
@@ -119,7 +120,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             [$ag, $im] = explode('|', (string)($r['impr'] ?? ''), 2) + [1 => '']; $im = mb_substr(trim($im), 0, 120); $v[] = (int)$ag > 0 && $im !== '' ? (int)$ag : null; $v[] = (int)$ag > 0 && $im !== '' ? $im : null;
             // 2.676: els filtres triats a la pantalla del llistat (parells nom/valor, sense les dates) i el seu resum
             $j = json_decode((string)($r['par'] ?? ''), true); $pp = [];
-            if (is_array($j) && is_array($j['p'] ?? null)) foreach (array_slice($j['p'], 0, 200) as $x) if (is_array($x) && count($x) === 2 && preg_match('/^[A-Za-z0-9_]{1,20}(\[\])?$/', (string)$x[0]) && !in_array($x[0], ['des', 'fin', 'f1', 'f2', 'n1', 'n2', 'csrf'], true)) $pp[] = [(string)$x[0], mb_substr((string)$x[1], 0, 60)];
+            if (is_array($j) && is_array($j['p'] ?? null)) foreach (array_slice($j['p'], 0, 200) as $x) if (is_array($x) && count($x) === 2 && preg_match('/^[A-Za-z0-9_]{1,20}(\[\])?$/', (string)$x[0]) && !in_array($x[0], ['des', 'fin', 'des2', 'fin2', 'f1', 'f2', 'n1', 'n2', 'csrf'], true)) $pp[] = [(string)$x[0], mb_substr((string)$x[1], 0, 60)];
             $v[] = is_array($j) ? json_encode(['p' => $pp, 't' => mb_substr((string)($j['t'] ?? ''), 0, 600)], JSON_UNESCAPED_UNICODE) : null;
             if ($id) ex('UPDATE nit_lin SET ordre = ?, actiu = ?, tipus = ?, c1 = ?, c2 = ?, v1 = ?, v2 = ?, gart = ?, pob = ?, gcli = ?, pdep = ?, cam = ?, sers = ?, imp_ag = ?, impr = ?, par = ? WHERE id = ?', [...$v, $id]);
             else ex('INSERT INTO nit_lin (ordre, actiu, tipus, c1, c2, v1, v2, gart, pob, gcli, pdep, cam, sers, imp_ag, impr, par) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', $v);

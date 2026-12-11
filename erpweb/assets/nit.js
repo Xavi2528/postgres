@@ -61,7 +61,7 @@
   }
   // ---- 2.676 (l'usuari: «lo que pide la línea es lo que tiene el listado que pedimos»): «Filtres» obre la MATEIXA pantalla del llistat en una finestra,
   //      sense les seves icones ni les dates (són les de dalt); «Acceptar» desa els seus camps a la línia. Impressió d'albarans: la finestra de la icona Imprimir.
-  var AMAGA = ['des', 'fin', 'n1', 'n2', 'f1', 'f2'];
+  var AMAGA = ['des', 'fin', 'des2', 'fin2', 'n1', 'n2', 'f1', 'f2'];   // 2.681: el Període 2 del Llistat de Producció (per comparar) tampoc
   var text = function (n) { if (!n) return ''; var c = n.cloneNode(true); c.querySelectorAll('input,select,button,small').forEach(function (x) { x.remove(); }); return c.textContent.replace(/\s+/g, ' ').trim(); };
   /** El resum que surt a la línia: «Client: Inicial 5, Final 9 · Grup Article: 01 - PA · Sense «Treure els clients de baixa»». */
   function resum(form) {
