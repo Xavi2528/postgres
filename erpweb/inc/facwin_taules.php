@@ -86,7 +86,9 @@ function fw_falten(array $d, array $files): array {
     $pd->setAttribute($buf, false);
     try {
         $st = $pd->prepare('SELECT ' . implode(',', array_map(fn($c) => "`$c`", $cs)) . " FROM `$q`" . ($w ? ' WHERE ' . implode(' AND ', $w) : '')); $st->execute($pp);
-        while ($r = $st->fetch(PDO::FETCH_ASSOC)) { $k = $sig($r); if (isset($meves[$k])) $hi[$k] = true; }
+        $nDb = 0; $mDb = [];
+        while ($r = $st->fetch(PDO::FETCH_ASSOC)) { $k = $sig($r); $nDb++; if (count($mDb) < 2) $mDb[] = $k; if (isset($meves[$k])) $hi[$k] = true; }
+        $GLOBALS['fw_dbg'] = ['cols' => $cs, 'tipus' => array_map(fn($c) => $cols[$c], $cs), 'paquet' => array_slice(array_keys($meves), 0, 2), 'base' => $mDb, 'nbase' => $nDb, 'sql' => $st->queryString, 'pp' => $pp];   // provisional (11/12/2026)
         $st->closeCursor();
     } finally { $pd->setAttribute($buf, true); }
     $out = [];
