@@ -129,9 +129,11 @@ html,body{height:100%;margin:0}body.docv{display:flex;flex-direction:column;back
 <input type="text" name="mestra" class="pwd" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore placeholder="<?= h(t('Clau mestra')) ?>" style="-webkit-text-security:disc;padding:5px;font:inherit" required> <button type="submit" class="bt"><?= h(t('Treure el bloqueig')) ?></button></form></details><?php endif; ?>
 <?php if ($sig && $sigAvis === ''): ?>
 <?php if (!$compte): ?><p class="sko">⚠ <?= h(t('Falta el compte de correu: posa\'l a Treballadors › Oficina (servidor, port, compte i contrasenya).')) ?></p>
-<?php else: ?><form method="post" action="efactura.php?k=<?= h(rawurlencode($k)) ?>" autocomplete="off" onsubmit="return confirm(<?= h(json_encode(t('Enviar la factura signada? Després ja no es podrà modificar.'))) ?>)"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="acc" value="email">
+<?php else: // 2.665 (l'usuari): a dalt, qui l'envia (el treballador que ha entrat) i des de quin correu ?>
+<p style="margin:10px 0 4px"><b><?= h(t('L\'envia')) ?>:</b> <?= h($compte['nom'] !== '' ? $compte['nom'] : t('Botiga web')) ?> · <?= h($compte['de']) ?></p>
+<form method="post" action="efactura.php?k=<?= h(rawurlencode($k)) ?>" autocomplete="off" onsubmit="return confirm(<?= h(json_encode(t('Enviar la factura signada? Després ja no es podrà modificar.'))) ?>)"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="acc" value="email">
 <?= h(t('E-mail del client')) ?> <input type="email" name="email" value="<?= h($mailCli) ?>" autocomplete="off" required placeholder="<?= h(t('Escriu el correu')) ?>" style="width:min(320px,70vw);padding:5px;font:inherit"> <button type="submit" class="bt">✉ <?= h(t($env ? 'Tornar a enviar' : 'Enviar per e-mail')) ?></button>
-<br><small><?= h($mailCli !== '' ? t('És el correu de la fitxa del client.') : t('El client no té correu a la fitxa: escriu-lo aquí.')) ?> <?= h(sprintf(t('Surt des de %s.'), $compte['de'])) ?></small></form><?php endif; ?>
+<br><small><?= h($mailCli !== '' ? t('És el correu de la fitxa del client.') : t('El client no té correu a la fitxa: escriu-lo aquí.')) ?></small></form><?php endif; ?>
 <?php endif; ?></div>
 <div class="efac" id="inf" hidden><ol style="margin:0">
   <li><?= h(t('Comprova la factura i toca «Baixar l\'XML».')) ?></li>

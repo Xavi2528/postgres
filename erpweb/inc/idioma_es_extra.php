@@ -385,6 +385,7 @@ return [
     'Llistat Vendes/Dev. Setmana' => 'Listado Ventas/Dev. Semana', 'Lot Vendes' => 'Lote Ventas', 'Modificar el Major' => 'Modificar el Mayor',
     'Proveïdors' => 'Proveedores', 'Seleccionar' => 'Seleccionar', 'Series' => 'Series', 'Terminal' => 'Terminal', 'Viatge Plantilla' => 'Viaje Plantilla',
     'Exercici' => 'Ejercicio', 'Usuari' => 'Usuario', 'Tancar l\'Oficina' => 'Cerrar la Oficina', 'Encara no està fet' => 'Todavía no está hecho', 'Primer obre una factura desada (fletxes, F2 o Llistat)' => 'Primero abre una factura ya grabada (flechas, F2 o Listado)',
+    'L\'envia' => 'Lo envía', 'Botiga web' => 'Tienda web',
     // 2.663 provar el compte de correu (Treballadors)
     'Has canviat el servidor o el compte del correu: torna a escriure el Password.' => 'Has cambiado el servidor o la cuenta del correo: vuelve a escribir el Password.',
     'Provar el compte' => 'Probar la cuenta', 'Provant...' => 'Probando...', 'No s\'ha pogut provar.' => 'No se ha podido probar.', 'No funciona.' => 'No funciona.',
