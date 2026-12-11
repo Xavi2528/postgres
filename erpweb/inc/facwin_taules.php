@@ -74,6 +74,8 @@ function fw_falten(array $d, array $files): array {
     // 2.74 (T42MOV anava molt lent fila per fila): es llegeix d'un cop el que ja hi ha (de la mateixa botiga/any i des de la data més antiga del tros)
     // i es compara a la memòria
     $cs = []; foreach ($files[0] as $c => $v) if ($c !== $auto && isset($cols[$c]) && !str_starts_with((string)$cols[$c], 'double') && !str_starts_with((string)$cols[$c], 'decimal') && !str_starts_with((string)$cols[$c], 'float')) $cs[] = $c;
+    // 2.643: una taula només amb números (FORDOC: id + decimals) entrava sencera cada vegada: aleshores es comparen també els decimals (fw_val: 1 = 1.00)
+    if (!$cs) foreach ($files[0] as $c => $v) if ($c !== $auto && isset($cols[$c])) $cs[] = $c;
     if (!$cs) return $files;
     $sig = fn(array $f) => implode("\x1f", array_map(fn($c) => ($f[$c] ?? null) === null ? "\0" : fw_val($f[$c]), $cs));
     $w = []; $pp = [];
