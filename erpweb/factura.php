@@ -88,6 +88,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['util'] ?? '') === 
         fac_no_registrada($any, $k);
         if (!$rect && ($mr = fac_rect_motiu($any, $k)) !== null) throw new RuntimeException($mr);   // 2.564
         if (fac_bloquejada($any, $k, $cab)) throw new RuntimeException('Aquesta factura ja està comptabilitzada: no es pot modificar.');
+        if (fac_enviada($any, $k)) throw new RuntimeException('Aquesta factura ja s\'ha enviat signada al client: no es pot modificar. Fes una rectificativa.');   // 2.661
         $teAlb = (bool)q1('SELECT 1 x FROM albcab WHERE `any` = ? AND alb_fact = ? LIMIT 1', [$any, $k]);
         $set = ['alb_fec' => $fec, 'alb_dto' => $N($_POST['alb_dto'] ?? 0), 'alb_ref' => mb_substr(trim((string)($_POST['alb_ref'] ?? '')), 0, 40) ?: null];
         if (!$teAlb && (int)($_POST['alb_cli'] ?? 0)) {                       // sense albarans, el client es pot canviar
@@ -158,7 +159,8 @@ if (!$nou && !$esRect && !$rects && !fac_registrada($any, $k)) {
 }
 // Comptabilitzada (marcada, o ja té l'apunt de comptabilitat): només consulta, i als albarans no s'hi pot anar
 $blocC = !$nou && fac_bloquejada($any, $k, $cab);   // 2.88: l'assentament automàtic no bloqueja (es refà en desar)
-$bloc = $blocC || $esRect || $rects;   // 2.564: la rectificativa i la factura que ja en té, només consulta
+$env = $nou ? null : fac_enviada($any, $k);   // 2.661: enviada signada per correu = no modificable
+$bloc = $blocC || $esRect || $rects || $env;   // 2.564: la rectificativa i la factura que ja en té, només consulta
 $reg = !$nou && fac_registrada($any, $k);
 $albs = !$nou ? q('SELECT alb_clave, alb_serie, alb_num, alb_fec, alb_pts FROM albcab WHERE `any` = ? AND alb_fact = ? ORDER BY alb_fec, alb_num', [$any, $k]) : [];
 $ant = !$nou ? q1('SELECT alb_clave k FROM faccabc WHERE `any` = ? AND alb_serie = ? AND alb_num < ? ORDER BY alb_num DESC LIMIT 1', [$any, $cab['alb_serie'], $cab['alb_num']]) : null;
@@ -170,7 +172,7 @@ finestra('Factures Emeses', 'factura', [
     ['menys', 'Esborrar línia (F8)', $bloc ? null : 'id:bf8'], ['mes', 'Inserir línia (Ins)', $bloc ? null : 'id:bins'], ['txt', 'Envàs SÍ', 'id:bcxenv'], '|',
     ['albara', 'Generar Factures', 'href:generar_fac.php?m=pend'], ['llistat', 'Llistat Factures', 'href:llistalb.php?doc=fac&torna=' . rawurlencode('factura.php' . ($nou ? '' : '?k=' . $k))], '|',
     ['imprimir', 'Imprimir', 'id:bimprang'], ['facxml', 'Factura electrònica (XML)', $nou ? null : 'pdf:efactura.php?k=' . rawurlencode($k), 'Primer obre una factura desada (fletxes, F2 o Llistat)'],   // 2.563; 2.658 avís
-    ['esborrar', 'Esborrar la factura', !$nou && !$blocC && !$rects ? 'id:besb' : null],
+    ['esborrar', 'Esborrar la factura', !$nou && !$blocC && !$rects && !$env ? 'id:besb' : null],
     ...(!$nou && !$esRect && (float)$cab['alb_pts'] > 0 && strtoupper(trim((string)$cab['alb_serie'])) !== SERIE_PRIVADA ? [['txt', 'Rectificar', 'href:factura.php?nou=1&rect=' . $any . '.' . rawurlencode($k)]] : []),
     ['desar', 'Desar (Ctrl+S)', $bloc ? null : 'submit:desar'], ['cercar', 'Cercar factura (F2)', 'id:bcerca'], ['sortir', 'Sortir', 'href:inici.php'],
 ], $avis);
@@ -203,7 +205,7 @@ document.addEventListener('DOMContentLoaded', function () {
   d.addEventListener('click', function (ev) { if (ev.target === d) d.close(); });
 });
 </script><?php endif; ?>
-<?php if (!$nou && !$blocC && !$rects): ?><form method="post" id="fesb" action="factura.php?k=<?= h(rawurlencode($k)) ?>"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="util" value="esborrar"></form><?php endif; ?>
+<?php if (!$nou && !$blocC && !$rects && !$env): ?><form method="post" id="fesb" action="factura.php?k=<?= h(rawurlencode($k)) ?>"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="util" value="esborrar"></form><?php endif; ?>
 <form method="post" id="fitxa" class="fitxa factura albara facvenda"<?= !empty($senseFl) ? ' data-sensefl="1"' : '' ?> data-tip="<?= h((string)(($cab['alb_tip'] ?? '') ?: 'T')) ?>" action="factura.php<?= $nou ? '' : '?k=' . h(rawurlencode($k)) ?>" data-num="<?= h((string)$cab['alb_num']) ?>" data-k="<?= h($nou ? '' : $k) ?>"
   data-msg-esb="<?= h(t('Esborrar la factura') . ' ' . $cab['alb_serie'] . '-' . $cab['alb_num'] . '? ' . t('Els seus albarans tornaran a estar pendents.')) ?>"
   data-msg-alta="<?= h(t('La factura %s no existeix. La vols donar d\'alta?')) ?>" data-msg-treu="<?= h(t('Esborrar la línia «%s». És correcte?')) ?>"
@@ -240,6 +242,9 @@ document.addEventListener('DOMContentLoaded', function () {
         data-tit="<?= h(t('Apunt') . ' ' . $ac . ($a['fec'] ? ' · ' . date('d/m/Y', strtotime((string)$a['fec'])) : '')) ?>" data-motiu="<?= h($mot !== null ? t($mot) : '') ?>"
         data-msg="<?= h(t('Esborrar l\'apunt') . ' ' . $ac . ' ' . t('de comptabilitat? La factura tornarà a quedar pendent de comptabilitzar.')) ?>" title="<?= h(t('Veure o esborrar l\'apunt')) ?>"><?= h($ac) ?></button>
       <?php endforeach; ?></span>
+    <?php endif; ?>
+    <?php if ($env): // 2.661: enviada signada per correu → no modificable ?>
+    <span class="comptab si" title="<?= h(t('Per corregir-la, fes una rectificativa.')) ?>">🔒 <?= h(sprintf(t('Enviada signada el %s a %s: no modificable'), date('d/m/Y H:i', (int)strtotime((string)$env['data'])), (string)$env['email'])) ?></span>
     <?php endif; ?>
   </div>
  </div>

@@ -30,10 +30,13 @@ $nomSig = $cab ? 'FV_' . preg_replace('/[^A-Za-z0-9]/', '', (string)$cab['alb_se
 $fitxerSig = $cab ? 'Factura_' . preg_replace('/[^A-Za-z0-9]/', '', (string)$cab['alb_serie']) . '-' . (int)$cab['alb_num'] . '_' . $any . '.xsig' : '';
 $sigMsg = ''; $sigOk = false; $sig = null; $sigAvis = '';
 $llegirSig = function (array $f): string { ob_start(); pdf_enviar(['id' => (int)$f['id'], 'mida' => (int)$f['mida']]); return (string)ob_get_clean(); };
-if ($vista !== '' && $_SERVER['REQUEST_METHOD'] === 'POST') {
-    csrf_check();
+$env = $vista !== '' ? fac_enviada($any, $k) : null;   // 2.661: ja enviada per correu = no es pot canviar la signada
+$acc = (string)($_POST['acc'] ?? '');
+if ($vista !== '' && $_SERVER['REQUEST_METHOD'] === 'POST') csrf_check();
+if ($vista !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && $acc === 'pujar') {
     $u = $_FILES['sig'] ?? null;
-    if (!$u || ($u['error'] ?? 1) !== UPLOAD_ERR_OK || !is_uploaded_file((string)$u['tmp_name'])) $sigMsg = t('No s\'ha pogut pujar el fitxer.');
+    if ($env) $sigMsg = t('Aquesta factura ja s\'ha enviat signada al client: no es pot canviar. Fes una rectificativa.');
+    elseif (!$u || ($u['error'] ?? 1) !== UPLOAD_ERR_OK || !is_uploaded_file((string)$u['tmp_name'])) $sigMsg = t('No s\'ha pogut pujar el fitxer.');
     elseif ((int)$u['size'] > EFAC_MAX) $sigMsg = t('El fitxer és massa gran (màxim 10 MB).');
     else {
         try { $ls = efac_llegir((string)file_get_contents((string)$u['tmp_name'])); } catch (RuntimeException $e) { $ls = null; $sigMsg = t($e->getMessage()); }
@@ -56,6 +59,29 @@ if ($vista !== '') {
     // si la factura s'ha canviat després de signar-la, la signada ja no hi coincideix: s'avisa
     if ($sig) try { $ls = efac_llegir($llegirSig($sig)); if (abs((float)$ls['total'] - (float)$ll['total']) >= 0.005) $sigAvis = t('La factura s\'ha canviat després de signar-la: la signada desada ja no hi coincideix. Torna a baixar l\'XML, signa\'l i puja\'l.'); } catch (Throwable $e) {}
 }
+// 2.661 (l'usuari: pas 3 «la envías por email», pas 4 «queda bloqueada»): s'envia la signada desada, tal com és, adjunta al correu del client.
+// Si s'envia bé, queda anotat (fac_env) i la factura ja no es pot modificar ni esborrar (factura.php). Es pot tornar a enviar (a una altra adreça).
+$envMsg = ''; $envOk = false;
+if ($vista !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && $acc === 'email') {
+    $a = trim((string)($_POST['email'] ?? ''));
+    if (!$sig) $envMsg = t('Primer puja la factura signada.');
+    elseif ($sigAvis !== '') $envMsg = $sigAvis;
+    else {
+        require_once __DIR__ . '/inc/llistat.php';
+        $num = trim((string)$cab['alb_serie']) . '-' . (int)$cab['alb_num'];
+        $em = ficha_empresa() ?? [];
+        [$envOk, $envMsg] = correu_envia($a, t('Factura') . ' ' . $num . (!empty($em['em_nom']) ? ' · ' . $em['em_nom'] : ''),
+            sprintf(t('Adjunta la factura %s del %s, de %s €, en format electrònic (Facturae) signada.'), $num, date('d/m/Y', (int)strtotime((string)$cab['alb_fec'])), number_format((float)$ll['total'], 2, ',', '.')),
+            [[$fitxerSig, 'application/xml', $llegirSig($sig)]]);
+        if ($envOk) {
+            try { fac_env_taula(); ex('INSERT INTO fac_env (`any`, alb_clave, data, email, usuari) VALUES (?, ?, NOW(), ?, ?)', [$any, $k, mb_substr($a, 0, 200), mb_substr((string)($_SESSION['usuari'] ?? ''), 0, 60) ?: null]); }
+            catch (Throwable $e) { error_log('erpweb fac_env: ' . $e->getMessage()); }
+            registre('factura_signada_email', $k . ' (' . $any . ') → ' . $a);
+            $env = fac_enviada($any, $k);
+        }
+    }
+}
+$mailCli = trim((string)($cli['cli_mail'] ?? ''));
 
 if ($x && $vista !== '' && !empty($_GET['raw'])) {
     $nom = 'Factura_' . preg_replace('/[^A-Za-z0-9]/', '', (string)$cab['alb_serie']) . '-' . (int)$cab['alb_num'] . '_' . $any . '.xml';
@@ -86,8 +112,12 @@ html,body{height:100%;margin:0}body.docv{display:flex;flex-direction:column;back
 <?php if ($sigAvis !== ''): ?><p class="sko">⚠ <?= h($sigAvis) ?></p><?php endif; ?>
 <?php if ($sig): ?><p><?= h(sprintf(t('Desada el %s.'), date('d/m/Y H:i', (int)strtotime((string)$sig['data'])))) ?> <a class="bt" href="efactura.php?k=<?= h(rawurlencode($k)) ?>&amp;sig=1" download>⬇ <?= h(t('Baixar la signada (.xsig)')) ?></a></p>
 <?php else: ?><p><?= h(t('Encara no hi ha la factura signada. Quan l\'hagis signat amb Autofirma, puja-la aquí i quedarà desada amb la factura.')) ?></p><?php endif; ?>
-<form method="post" enctype="multipart/form-data" action="efactura.php?k=<?= h(rawurlencode($k)) ?>"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
-<input type="file" name="sig" accept=".xsig,.xml" required> <button type="submit" class="bt"><?= h(t($sig ? 'Canviar la signada' : 'Desar la signada')) ?></button></form></div>
+<?php if (!$env): ?><form method="post" enctype="multipart/form-data" action="efactura.php?k=<?= h(rawurlencode($k)) ?>"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="acc" value="pujar">
+<input type="file" name="sig" accept=".xsig,.xml" required> <button type="submit" class="bt"><?= h(t($sig ? 'Canviar la signada' : 'Desar la signada')) ?></button></form><?php endif; ?>
+<?php if ($envMsg !== ''): ?><p class="<?= $envOk ? 'sok' : 'sko' ?>"><?= h(($envOk ? '✔ ' : '✗ ') . $envMsg) ?></p><?php endif; ?>
+<?php if ($env): ?><p class="sok">🔒 <?= h(sprintf(t('Enviada signada el %s a %s. La factura ja no es pot modificar: per corregir-la, fes una rectificativa.'), date('d/m/Y H:i', (int)strtotime((string)$env['data'])), (string)$env['email'])) ?></p><?php endif; ?>
+<?php if ($sig && $sigAvis === ''): ?><form method="post" action="efactura.php?k=<?= h(rawurlencode($k)) ?>" onsubmit="return confirm(<?= h(json_encode(t('Enviar la factura signada? Després ja no es podrà modificar.'))) ?>)"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="acc" value="email">
+<?= h(t('E-mail')) ?> <input type="email" name="email" value="<?= h($mailCli) ?>" required style="width:min(320px,70vw);padding:5px;font:inherit"> <button type="submit" class="bt">✉ <?= h(t($env ? 'Tornar a enviar' : 'Enviar per e-mail')) ?></button></form><?php endif; ?></div>
 <div class="efac" id="inf" hidden><ol style="margin:0">
   <li><?= h(t('Comprova la factura i toca «Baixar l\'XML».')) ?></li>
   <li><?= h(t('Signa el fitxer amb el teu certificat: obre\'l amb Autofirma, el programa gratuït de l\'Administració. El certificat no surt del teu ordinador.')) ?></li>

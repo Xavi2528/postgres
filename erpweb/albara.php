@@ -27,6 +27,7 @@ function fac_modificable(int $any, string $f): bool {
     if ($f === '') return false;
     require_once __DIR__ . '/inc/vf_docs.php'; if (vf_registrat(db(), '', vf_origen_fac($any, $f))) return false;   // 2.546: VeriFactu (apagat)
     require_once __DIR__ . '/inc/factura.php'; if (fac_rect_motiu($any, $f) !== null) return false;   // 2.564: la factura té una rectificativa
+    if (fac_enviada($any, $f)) return false;   // 2.661: la factura ja s'ha enviat signada al client
     $fc = q1('SELECT alb_cont FROM faccabc WHERE `any` = ? AND alb_clave = ?', [$any, $f]); if (!$fc || strtoupper((string)$fc['alb_cont']) === 'S') return false;
     // 2.88: l'assentament automàtic (alb_cont 'A', lin_tras exacte '3/clau') no bloqueja: es refà en desar la factura
     if (strtoupper((string)$fc['alb_cont']) === 'A') return !q1('SELECT 1 x FROM diario WHERE `any` = ? AND lin_tras LIKE ? LIMIT 1', [$any, '3/' . $f . '-%']);

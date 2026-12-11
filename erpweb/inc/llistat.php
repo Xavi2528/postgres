@@ -75,16 +75,24 @@ function llistat_sortida(array $pagines, string $titol, string $cssExtra = '', f
 }
 /** Envia el llistat per correu (adjunt HTML, que s'obre i s'imprimeix amb qualsevol navegador). Torna [bé?, missatge]. */
 function llistat_email(string $a, string $titol, string $html): array {
+    $fitxer = preg_replace('/[^A-Za-z0-9 _.-]/', '', iconv('UTF-8', 'ASCII//TRANSLIT', $titol) ?: 'llistat') . ' ' . date('Y-m-d') . '.html';
+    return correu_envia($a, $titol, $titol . "\r\n" . t('Adjunt el llistat (obre\'l amb el navegador per veure\'l o imprimir-lo).'), [[$fitxer, 'text/html; charset=UTF-8', $html]]);
+}
+/** 2.661: envia un correu amb fitxers adjunts ([[nom, tipus MIME, contingut], ...]), amb el compte del treballador que ha entrat
+ *  (Treballadors > Oficina) o, si no en té, pel correu del servidor. Torna [bé?, missatge]. */
+function correu_envia(string $a, string $titol, string $text, array $adjunts): array {
     if (!filter_var($a, FILTER_VALIDATE_EMAIL) || preg_match('/[\r\n]/', $a)) return [false, t('Adreça de correu no vàlida.')];
     $emp = ficha_empresa();
     $de = (string)(cfg('mail_from') ?: 'oficina@' . preg_replace('/^www\./', '', (string)($_SERVER['HTTP_HOST'] ?? 'fleca360.com')));
     $nomDe = mb_encode_mimeheader((string)($emp['em_nom'] ?? 'fleca360'), 'UTF-8');
     $limit = '=_fleca360_' . bin2hex(random_bytes(8));
-    $fitxer = preg_replace('/[^A-Za-z0-9 _.-]/', '', iconv('UTF-8', 'ASCII//TRANSLIT', $titol) ?: 'llistat') . ' ' . date('Y-m-d') . '.html';
     $cos = '--' . $limit . "\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit\r\n\r\n"
-         . $titol . "\r\n" . t('Adjunt el llistat (obre\'l amb el navegador per veure\'l o imprimir-lo).') . "\r\n\r\n" . ($emp['em_nom'] ?? '') . "\r\n"
-         . '--' . $limit . "\r\nContent-Type: text/html; charset=UTF-8; name=\"$fitxer\"\r\nContent-Disposition: attachment; filename=\"$fitxer\"\r\nContent-Transfer-Encoding: base64\r\n\r\n"
-         . chunk_split(base64_encode($html)) . '--' . $limit . "--\r\n";
+         . $text . "\r\n\r\n" . ($emp['em_nom'] ?? '') . "\r\n";
+    foreach ($adjunts as [$fitxer, $mime, $dades]) {
+        $fitxer = str_replace(['"', "\r", "\n"], '', (string)$fitxer);
+        $cos .= '--' . $limit . "\r\nContent-Type: $mime; name=\"$fitxer\"\r\nContent-Disposition: attachment; filename=\"$fitxer\"\r\nContent-Transfer-Encoding: base64\r\n\r\n" . chunk_split(base64_encode((string)$dades));
+    }
+    $cos .= '--' . $limit . "--\r\n";
     // Amb el correu del treballador que ha entrat (Treballadors > Oficina), com FACWIN; si no en té, pel correu del servidor
     $tr = null; try { if (!empty($_SESSION['treb'])) $tr = q1('SELECT g_mail, g_smtp, g_port, g_cta, g_pw, g_au, g_cco, g_con FROM trabajo WHERE g_cod = ?', [(int)$_SESSION['treb']]); } catch (Throwable $e) {}
     if ($tr && trim((string)$tr['g_smtp']) !== '' && trim((string)$tr['g_cta']) !== '') {

@@ -385,6 +385,16 @@ return [
     'Llistat Vendes/Dev. Setmana' => 'Listado Ventas/Dev. Semana', 'Lot Vendes' => 'Lote Ventas', 'Modificar el Major' => 'Modificar el Mayor',
     'Proveïdors' => 'Proveedores', 'Seleccionar' => 'Seleccionar', 'Series' => 'Series', 'Terminal' => 'Terminal', 'Viatge Plantilla' => 'Viaje Plantilla',
     'Exercici' => 'Ejercicio', 'Usuari' => 'Usuario', 'Tancar l\'Oficina' => 'Cerrar la Oficina', 'Encara no està fet' => 'Todavía no está hecho', 'Primer obre una factura desada (fletxes, F2 o Llistat)' => 'Primero abre una factura ya grabada (flechas, F2 o Listado)',
+    // 2.661 factura signada enviada per correu i bloquejada
+    'Aquesta factura ja s\'ha enviat signada al client: no es pot canviar. Fes una rectificativa.' => 'Esta factura ya se ha enviado firmada al cliente: no se puede cambiar. Haz una rectificativa.',
+    'Aquesta factura ja s\'ha enviat signada al client: no es pot modificar. Fes una rectificativa.' => 'Esta factura ya se ha enviado firmada al cliente: no se puede modificar. Haz una rectificativa.',
+    'Aquesta factura ja s\'ha enviat signada al client: no es pot esborrar. Fes una rectificativa.' => 'Esta factura ya se ha enviado firmada al cliente: no se puede borrar. Haz una rectificativa.',
+    'Primer puja la factura signada.' => 'Primero sube la factura firmada.',
+    'Adjunta la factura %s del %s, de %s €, en format electrònic (Facturae) signada.' => 'Adjunta la factura %s del %s, de %s €, en formato electrónico (Facturae) firmada.',
+    'Enviada signada el %s a %s. La factura ja no es pot modificar: per corregir-la, fes una rectificativa.' => 'Enviada firmada el %s a %s. La factura ya no se puede modificar: para corregirla, haz una rectificativa.',
+    'Enviar la factura signada? Després ja no es podrà modificar.' => '¿Enviar la factura firmada? Después ya no se podrá modificar.',
+    'Tornar a enviar' => 'Volver a enviar', 'Enviar per e-mail' => 'Enviar por e-mail',
+    'Enviada signada el %s a %s: no modificable' => 'Enviada firmada el %s a %s: no modificable', 'Per corregir-la, fes una rectificativa.' => 'Para corregirla, haz una rectificativa.',
     // 2.659 factura signada (efactura.php)
     'Factura signada' => 'Factura firmada', 'Factura signada desada.' => 'Factura firmada guardada.', 'Desada el %s.' => 'Guardada el %s.',
     'Baixar la signada (.xsig)' => 'Descargar la firmada (.xsig)', 'Canviar la signada' => 'Cambiar la firmada', 'Desar la signada' => 'Guardar la firmada',

@@ -143,6 +143,19 @@ function fac_rect_desa(int $any, string $k, array $o, string $causa, string $mot
     $s = array_sum(array_map(fn($r) => (float)$r['alb_pts'], fac_rects_de($oa, $ok)));
     if ((float)$o['alb_pts'] + $s < -0.01) throw new RuntimeException('Es rectifica més del que val la factura (' . number_format((float)$o['alb_pts'], 2, ',', '.') . ' €, comptant les rectificatives que ja té).');
 }
+/** 2.661 (11/12/2026, l'usuari: «la sacas 1, la firmas i la subes 2, la envías por email 3, queda bloqueada 4»): enviaments de la factura
+ *  signada per correu (efactura.php). Una factura enviada ja no es pot modificar ni esborrar: es corregeix amb una rectificativa. */
+function fac_env_taula(): void {
+    static $fet = false; if ($fet) return;
+    ex('CREATE TABLE IF NOT EXISTS fac_env (id INT NOT NULL AUTO_INCREMENT, `any` INT NOT NULL, alb_clave VARCHAR(20) NOT NULL, data DATETIME NOT NULL,
+        email VARCHAR(200) NOT NULL, usuari VARCHAR(60) NULL, PRIMARY KEY (id), KEY k_fac_env (`any`, alb_clave)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+    $fet = true;
+}
+/** L'últim enviament per correu de la factura signada (['data', 'email']) o null si no s'ha enviat mai. */
+function fac_enviada(int $any, string $k): ?array {
+    try { fac_env_taula(); return q1('SELECT data, email FROM fac_env WHERE `any` = ? AND alb_clave = ? ORDER BY data DESC, id DESC LIMIT 1', [$any, $k]); }
+    catch (Throwable $e) { error_log('erpweb fac_env: ' . $e->getMessage()); return null; }
+}
 /** La factura està passada a comptabilitat? (no es pot tocar) */
 function fac_comptabilitzada(array $cab): bool { return strtoupper((string)($cab['alb_cont'] ?? '')) === 'S'; }
 /** 2.88: la factura no es pot tocar? Comptabilitzada per FACWIN (alb_cont 'S'), o amb apunts fets a mà / de FACWIN.
@@ -253,6 +266,7 @@ function fac_esborrar(int $any, string $k): void {
     $cab = q1('SELECT * FROM faccabc WHERE `any` = ? AND alb_clave = ? FOR UPDATE', [$any, $k]);
     if (!$cab) throw new RuntimeException('Aquesta factura no existeix.');
     if (fac_comptabilitzada($cab)) throw new RuntimeException('Aquesta factura ja està comptabilitzada: no es pot esborrar.');
+    if (fac_enviada($any, $k)) throw new RuntimeException('Aquesta factura ja s\'ha enviat signada al client: no es pot esborrar. Fes una rectificativa.');   // 2.661
     $esR = (bool)fac_rect($any, $k); if (!$esR && fac_rects_de($any, $k)) throw new RuntimeException('Aquesta factura té una rectificativa: no es pot canviar ni esborrar.');   // 2.564
     venc_esborrar($any, $k, false);
     require_once __DIR__ . '/comptabilitat.php'; cont_esborrar($any, '3/' . $k);   // 2.88: i el seu assentament automàtic
