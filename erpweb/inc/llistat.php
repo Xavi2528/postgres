@@ -5,9 +5,16 @@ declare(strict_types=1);
 require_once __DIR__ . '/qr2.php';
 serie_privada();                                                                  // filtre de sèrie només amb permís
 
+/** 2.684 (l'usuari: «es pot posar la mida de la lletra amb cada llistat, posa el número que té i si el podem fer més gros»): ?lletra= punts
+ *  (6 a 20; el de sempre, 8,6). Amb una lletra més grossa les files són més altes i n'hi caben menys a cada full. */
+const LLETRA_LLISTAT = 8.6;
+function llistat_lletra(): float {
+    $v = (float)str_replace(',', '.', (string)($_GET['lletra'] ?? ''));
+    return $v >= 6 && $v <= 20 ? round($v, 1) : LLETRA_LLISTAT;
+}
 /** Reparteix les files (HTML de <tr>) en pàgines amb la capçalera ($cap(numPàgina) torna l'HTML fins a <tbody>). */
 function llistat_pagines(callable $cap, array $files, int $perPag = 50): array {
-    $pagines = [];
+    $pagines = []; $ll = llistat_lletra(); if ($ll > LLETRA_LLISTAT) $perPag = max(5, (int)floor($perPag * LLETRA_LLISTAT / $ll));   // 2.684
     foreach (array_chunk($files, $perPag) ?: [[]] as $n => $tros) $pagines[] = '<div class="lfull">' . $cap($n + 1) . implode('', $tros) . '</tbody></table></div>';
     return $pagines;
 }
@@ -19,7 +26,13 @@ function llistat_css(string $extra = ''): string {
          . '.ll .n{text-align:right}.ll tr.lgrup td{font-weight:700;padding-top:2mm}.ll tr.lsub td{font-weight:700;border-top:.2mm solid #888}.ll tr.ltot td{font-weight:700;border-top:.3mm solid #000;padding-top:1mm}'
          . '.avis{position:sticky;top:42px;z-index:5;margin:0 auto;width:max-content;background:#e8f5e9;border:1px solid #2e7d32;color:#1b5e20;padding:6px 14px;font:13px Arial}.avis.err{background:#fdecea;border-color:#b3261e;color:#b3261e}'
          . '.eines>button,.eines .lgua{margin-left:6px}.lgua{position:relative;display:inline-block}.lgmenu{position:absolute;right:0;top:100%;margin-top:3px;display:grid;min-width:100%;background:#fff;border:1px solid #888;border-radius:6px;overflow:hidden;box-shadow:0 4px 14px rgba(0,0,0,.4)}.lgmenu[hidden]{display:none}.eines .lgmenu button{border:0;border-bottom:1px solid #ddd;background:#fff;color:#000;text-align:left;padding:10px 16px;white-space:nowrap}.eines .lgmenu button:hover,.eines .lgmenu button:focus{background:#fff3d6}.dlmail{border:1px solid #888;border-radius:8px;padding:16px 18px;font:15px Arial;color:#000}.dlmail::backdrop{background:rgba(0,0,0,.35)}.dlmail b{display:block;margin-bottom:10px}.dlmail input{font:16px Arial;padding:7px 9px;width:34ch;box-sizing:border-box}.dlmail{width:min(560px,92vw)}.dlqui{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}.dlqui button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:10px 6px;border:1px solid #c9a46b;border-radius:8px;background:#fbf5ea;font:600 15px Arial}.dlqui button.on{background:#fff;border:2px solid #2e7d32}.dlqui button[disabled]{opacity:.45;cursor:default}.dlqui small{font:400 11px Arial;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#lmq{font:15px Arial;padding:6px 8px;width:100%;box-sizing:border-box}.lmres{max-height:220px;overflow:auto;margin:6px 0 10px;border:1px solid #ddd;border-radius:6px}.lmres button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid #eee;background:#fff;padding:6px 8px;font:14px Arial}.lmres button:hover,.lmres button:focus{background:#fff3d6}.lmres b{display:inline;margin:0 6px 0 0}.lmres small{display:block;color:#000;opacity:.7}.lmres p{margin:8px;font:13px Arial}.lmad{display:block;font:13px Arial}.lmad input{display:block;width:100%;margin-top:3px}.dlmail .dlbt{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}.dlmail button{font:15px Arial;padding:6px 14px;color:#000;cursor:pointer}'
-         . $extra . '</style>';
+         . $extra . llistat_lletra_css() . '</style>';
+}
+/** 2.684: la mida de lletra triada, per damunt de la de cada llistat; les xifres no es tallen. */
+function llistat_lletra_css(): string {
+    $ll = llistat_lletra(); if ($ll == LLETRA_LLISTAT) return '';
+    $pt = number_format($ll, 1, '.', ''); $alt = number_format(4.4 * $ll / LLETRA_LLISTAT, 2, '.', '');
+    return '.lfull,.ll td,.ll th{font-size:' . $pt . 'pt}.ll td{height:' . $alt . 'mm}.ll td.n,.ll th.n{overflow:visible;text-overflow:clip}';
 }
 /** Mostra el llistat (pantalla / impressora) o l'envia per e-mail si s'ha premut «Enviar» (POST email, amb el token).
  *  2.548: abans anava a l'adreça (?email=): un enllaç preparat feia enviar el llistat a fora a qui l'obria. */

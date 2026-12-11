@@ -708,6 +708,16 @@
 
   // ---- Llistats: Impressora / Pantalla / E-mail amb els filtres del formulari (form#fitxa[data-llistat]) ----
   var fl = document.querySelector('form[data-llistat]');
+  // 2.684 (l'usuari: «es pot posar la mida de la lletra amb cada llistat, posa el número que té i si el podem fer més gros»): a cada pantalla de llistat,
+  //      «Mida de lletra» amb el número de sempre (8,6); es recorda per a cada llistat en aquest aparell; va al llistat com ?lletra= (inc/llistat.php)
+  if (fl && !fl.elements.lletra) {
+    var esL = document.documentElement.lang === 'es', clauL = 'erp_lletra_' + location.pathname.replace(/^.*\//, '') + location.search.replace(/[?&](nou|k)=[^&]*/g, '');
+    var lb = document.createElement('label'); lb.className = 'c llletra'; lb.style.cssText = 'display:flex;align-items:center;gap:8px;margin-top:10px';
+    lb.innerHTML = '<span>' + (esL ? 'Tamaño de letra' : 'Mida de lletra') + '</span><input type="number" name="lletra" min="6" max="20" step="0.5" value="8.6" style="width:7ch" class="n"><small>' + (esL ? 'normal: 8,6' : 'normal: 8,6') + '</small>';
+    var col = fl.querySelector('.col') || fl; col.appendChild(lb);
+    var il = lb.querySelector('input'); try { var gl = localStorage.getItem(clauL); if (gl) il.value = gl; } catch (e) {}
+    il.addEventListener('change', function () { var v = parseFloat(String(il.value).replace(',', '.')); if (!(v >= 6 && v <= 20)) v = 8.6; il.value = v; try { if (v === 8.6) localStorage.removeItem(clauL); else localStorage.setItem(clauL, String(v)); } catch (e) {} });
+  }
   if (fl) {
     var obreLl = function (extra) {
       var url = fl.dataset.llistat + '?' + new URLSearchParams(new FormData(fl)).toString() + (extra || '');

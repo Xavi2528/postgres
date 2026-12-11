@@ -72,7 +72,7 @@
       if (el.type === 'checkbox') { if (el.checked === el.defaultChecked) return; if (!el.checked) { o.push(T.sense + ' «' + text(l) + '»'); return; } v = text(l); }
       else if (el.type === 'radio') { if (!el.checked || el.defaultChecked) return; v = text(l); }
       else if (el.tagName === 'SELECT') { if (!el.value) return; v = el.selectedOptions[0].textContent.trim(); if (!cap) cap = text(sp); }
-      else { if (!String(el.value).trim()) return; v = (sp ? text(sp) + ' ' : '') + String(el.value).trim(); }
+      else { if (!String(el.value).trim() || (el.name === 'lletra' && +el.value === 8.6)) return; v =(sp ? text(sp) + ' ' : '') + String(el.value).trim(); }
       if (!(cap in g)) { g[cap] = []; ord.push(cap); } g[cap].push(v);
     });
     return ord.map(function (k) { return (k ? k + ': ' : '') + g[k].join(', '); }).concat(o).join(' · ');
@@ -85,6 +85,7 @@
       if (!el.name || el.type === 'hidden' || el.tagName === 'BUTTON' || AMAGA.indexOf(el.name) >= 0) return; var vs = vals(el.name);
       if (el.type === 'checkbox') el.checked = vs.indexOf(el.value) >= 0;
       else if (el.type === 'radio') { if (vs.length) el.checked = vs.indexOf(el.value) >= 0; }
+      else if (el.name === 'lletra') { el.value = vs[0] || '8.6'; }   // 2.684: línia desada abans de la mida de lletra = la de sempre
       else { var i = n[el.name] = (n[el.name] || 0); n[el.name]++; el.value = vs[i] || ''; }
     });
     [].forEach.call(form.elements, function (el) { if (el.tagName === 'SELECT' || el.type === 'checkbox') el.dispatchEvent(new Event('change', { bubbles: true })); });   // els seus scripts (obrador → departaments, Totes)
