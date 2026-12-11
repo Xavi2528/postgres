@@ -110,6 +110,21 @@ final class F360Stmt extends PDOStatement {
             throw f360_pg_err($e);
         }
     }
+    // 11/12/2026: les columnes bytea (els BLOB de MySQL: documents PDF, fotos, adjunts) arriben com a «stream»; MySQL les dona com a text.
+    // Sense això, (string)$fila['dades'] era «Resource id #9» i els PDF de la base sortien buits.
+    private static function f360_bin(mixed $f): mixed {
+        if (is_resource($f)) return (string)stream_get_contents($f);
+        if (is_array($f)) { foreach ($f as $k => $v) if (is_resource($v)) $f[$k] = (string)stream_get_contents($v); return $f; }
+        if (is_object($f)) { foreach (get_object_vars($f) as $k => $v) if (is_resource($v)) $f->$k = (string)stream_get_contents($v); return $f; }
+        return $f;
+    }
+    public function fetch(int $mode = PDO::FETCH_DEFAULT, int $cursorOrientation = PDO::FETCH_ORI_NEXT, int $cursorOffset = 0): mixed {
+        return self::f360_bin(parent::fetch($mode, $cursorOrientation, $cursorOffset));
+    }
+    public function fetchAll(int $mode = PDO::FETCH_DEFAULT, mixed ...$args): array {
+        return array_map(fn($f) => self::f360_bin($f), parent::fetchAll($mode, ...$args));
+    }
+    public function fetchColumn(int $column = 0): mixed { return self::f360_bin(parent::fetchColumn($column)); }
 }
 
 /** Connexió a la base de PostgreSQL treballant a l'esquema $esquema (el nom de la base de MariaDB d'abans). */
