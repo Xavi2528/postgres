@@ -335,7 +335,7 @@ table.jornada input[type=time]{width:9ch}
 .semafor-eines{display:flex;gap:10px;align-items:center;margin-bottom:4px}
 ul.semafor{list-style:none;margin:0;padding:4px;border:1px solid var(--line);background:#fff;max-height:360px;overflow:auto}
 ul.semafor li{display:flex;align-items:center;gap:6px;padding:1px 4px;cursor:pointer;border-radius:3px;user-select:none}
-ul.semafor li.n0{font-weight:600;margin-top:2px}ul.semafor li.n1{padding-left:26px}ul.semafor li.n2{padding-left:48px}ul.semafor li.n1.tit{font-weight:600}   /* 2.675: submenús */
+ul.semafor li.n0{font-weight:700;margin-top:8px;font-size:1.08em}ul.semafor li.n1{margin-left:34px;padding-left:6px}ul.semafor li.n2{margin-left:70px;padding-left:12px;border-left:2px solid #c8c8c8;border-radius:0}ul.semafor li.n1.tit{font-weight:600;margin-top:3px}   /* 2.678: cada nivell més a la dreta, amb una ratlla per veure de qui penja */   /* 2.675: submenús */
 ul.semafor li.sel{background:#d6e2f8}
 ul.semafor .llum{width:12px;height:12px;border-radius:50%;background:#2e9e4f;box-shadow:0 0 0 1px #1b5e20 inset}
 ul.semafor.semllarg{max-height:min(560px,62vh)}.semprest{display:flex;gap:8px;flex-wrap:wrap}.semprest button{padding:3px 10px}   /* 2.631: Caixa i Obrador amb semàfor */
