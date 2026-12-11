@@ -472,7 +472,8 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
    if (!$docs) echo '<tr><td colspan="4" class="mut">' . h(t('Encara no hi ha cap document.')) . '</td></tr>'; ?>
  </tbody></table></div>
 </section>
-<form id="thcap" hidden onsubmit="return false"></form>
+<?php // 2.664: el <form id="thcap"> era aquí, DINS de la fitxa: el navegador tancava la fitxa en aquest </form> i la pestanya E-mail
+      // (i tot el que venia després) ja no s'enviava en desar (l'usuari: «no me está grabando el email»). Ara és a fora, després de la fitxa. ?>
 <script>
 (function () {
   var fit = document.getElementById('thFit'); if (!fit) return;
@@ -603,6 +604,7 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
 })();
 </script><?php endif; ?>
 </form>
+<form id="thcap" hidden onsubmit="return false"></form>
 <?php // 2.232 (l'usuari): impressora: de treballador a treballador, Fitxa o Llistat, per Pantalla o per Impressora
   $maxT = 0; try { $maxT = (int)(q1('SELECT MAX(g_cod) m FROM trabajo')['m'] ?? 0); } catch (Throwable $e) {} ?>
 <dialog id="dtimp" class="dpregunta dtimp"><form method="dialog">
