@@ -98,7 +98,7 @@ if ($api) {
             $cie = $sal ? null : q1('SELECT num_fec, num_hor, tic_zant, num_ape, tic_sal, tic_can, tic_cua, tot_cai FROM t24cie WHERE tienda = ? AND `any` = ? AND num_z = ?', [$tda, $y, $z]);
             $cab = $cie ?? $sal ?? [];
             $ini = round((float)($cab['tic_zant'] ?? 0), 2);
-            $v = q1('SELECT COUNT(*) n, SUM(' . tic_tot('h.') . ' < 0) neg, MIN(h.tpv_fec) f1, MIN(h.tpv_hor) h1, COALESCE(SUM(' . tic_tot('h.') . '),0) tot, COALESCE(SUM(' . EFE_TIC . '),0) efe
+            $v = q1('SELECT COUNT(*) n, SUM(CASE WHEN ' . tic_tot('h.') . ' < 0 THEN 1 ELSE 0 END) neg, MIN(h.tpv_fec) f1, MIN(h.tpv_hor) h1, COALESCE(SUM(' . tic_tot('h.') . '),0) tot, COALESCE(SUM(' . EFE_TIC . '),0) efe
                      FROM t21cab h WHERE h.tienda = ? AND h.`any` = ? AND h.tpv_z = ?', [$tda, $y, $z]);
             // suma de cada tipus de moviment de tresoreria de la Z; 'efe' = mou efectiu de caixa (entrada/sortida), si no, només informa (targeta, facturació...)
             $tipus = q('SELECT m.g_cod c, MAX(m.g_des) d, m.g_tip t, (m.g_tip IN (0,1) AND NOT ' . MOV_NO_EFE . ') efe, COUNT(*) n, SUM(COALESCE(m.g_imp,0)) i FROM t42mov m
