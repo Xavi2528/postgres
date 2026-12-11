@@ -108,15 +108,20 @@ function franges_menu(): void {
     // 2.651 (11/12/2026, l'usuari: «si solo tiene pocos iconos en verde, la pantalla se hace a su medida con solo esos»): amb 1 a MENU_POCS opcions
     // permeses (el semàfor de la fitxa), només aquestes, en rajoles grosses que omplen la pantalla; amb més, el menú per franges de sempre
     // 2.652: es compten les línies en VERD del semàfor del treballador (g_ac), no pot_entrar(): les pantalles que no són al semàfor les pot obrir tothom
-    $pocs = [];
+    $pocs = []; $diag = '';
     $jo = (int)($_SESSION['treb'] ?? 0);
     if ($jo > 0 && empty($_SESSION['mestra'])) {
-        $ac = ''; try { $ac = (string)(q1('SELECT g_ac FROM trabajo WHERE g_cod = ?', [$jo])['g_ac'] ?? ''); } catch (Throwable $e) {}
+        $ac = ''; try { $ac = (string)(q1('SELECT g_ac FROM trabajo WHERE g_cod = ?', [$jo])['g_ac'] ?? ''); } catch (Throwable $e) { $diag = ' · ' . t('error en llegir el semàfor') . ': ' . $e->getMessage(); error_log('erpweb franges g_ac: ' . $e->getMessage()); }
         $verd = pagines_verdes($ac);
+        // 2.656 (l'usuari: «con su contraseña sale igual todo»): sobre el menú de sempre es diu què ha comptat, per saber per què no surten els botons grossos
+        $diag = '🟢 ' . ($_SESSION['usuari'] ?? '') . ': ' . count($verd) . ' ' . t('en verd') . ' (' . t('Accés Oficina') . ', ' . strlen($ac) . ' ' . t('xifres') . ', ' . substr_count($ac, '1') . ' ' . t('en vermell') . ')' . $diag;
+    } else $diag = '🔑 ' . ($_SESSION['usuari'] ?? '') . ': ' . (!empty($_SESSION['mestra']) ? t('llave maestra, sense límits') : t('sense treballador')) . ' → ' . t('veurà el menú de sempre');
+    if ($jo > 0 && empty($_SESSION['mestra'])) {
         if (count($verd) <= MENU_POCS * 2) {   // amb moltes en verd no cal mirar-ho (és el menú de sempre)
             $ops = franges_ops();
             foreach ($verd as $p => $tsem) { $raj = franges_rajola($p, $ops); $pocs[$raj] ??= $ops[$raj] ?? [$tsem, 7]; }   // 2.655: $raj (amb $k es trepitjava la funció dels números i la pantalla no sortia)
         }
+        $diag .= ' → ' . count($pocs) . ' ' . t('botons') . ' · v' . ERP_VERSION;
     }
     if ($pocs && count($pocs) <= MENU_POCS) {
         echo '<nav class="frmenu pocs" id="frmenu" data-n="' . count($pocs) . '" aria-label="' . h(t('Menú general')) . '">';
@@ -125,6 +130,7 @@ function franges_menu(): void {
         echo '</nav><script src="assets/franges.js?v=' . rawurlencode(ERP_VERSION) . '"></script>';
         return;
     }
+    if ($diag !== '') echo '<p style="margin:4px 0;font:700 15px system-ui;color:#000">' . h($diag) . '</p>';
     echo '<nav class="frmenu" id="frmenu" aria-label="' . h(t('Menú general')) . '">';
     $i = 0;
     foreach (franges() as $franja => $carpetes) {

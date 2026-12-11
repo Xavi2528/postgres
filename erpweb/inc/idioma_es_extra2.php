@@ -2055,4 +2055,11 @@ return [
     'veurà la pantalla amb només aquests botons, grossos' => 'verá la pantalla solo con estos botones, grandes',
     'veurà el menú de sempre' => 'verá el menú de siempre',
     'no podrà entrar a res' => 'no podrá entrar en nada',
+    'error en llegir el semàfor' => 'error al leer el semáforo',   // 2.656
+    'xifres' => 'cifras',
+    'en vermell' => 'en rojo',
+    'llave maestra, sense límits' => 'llave maestra, sin límites',
+    'sense treballador' => 'sin trabajador',
+    'botons' => 'botones',
+    'Accés Oficina' => 'Acceso Oficina',
 ];
