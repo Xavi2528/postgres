@@ -39,6 +39,9 @@
       if (app || document.fullscreenElement || !document.documentElement.requestFullscreen) return;
       try { if (sessionStorage.getItem('erp_nofs')) return; } catch (x) {}
       if (window.innerWidth >= screen.width - 2 && window.innerHeight >= screen.height - 2) return;
+      // 2.691 (l'usuari: «con Windows 11 se divide la pantalla en dos, y ahora no se puede»): amb la finestra a mitja pantalla (Windows + ← / →)
+      //   o més petita, no es torna a posar sola la pantalla completa; només quan la finestra torna a ocupar tota l'amplada
+      try { var tp = window.top; if (tp.outerWidth < screen.availWidth - 40 || tp.outerHeight < screen.availHeight - 80) return; } catch (x) {}
       if (e.type === 'keydown' && (e.key === 'Escape' || e.key === 'F11')) return;
       document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(function () {}, function () {});
       if (e.type === 'pointerdown') { menjaClic = true; setTimeout(function () { menjaClic = false; }, 1000); }
