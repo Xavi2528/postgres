@@ -80,7 +80,9 @@ function pgp_omple(string $s, string $esq): string {
 }
 
 // recollir
-$fun = ['q', 'q1', 'ex', 'empw_q', 'empw_q1', 'empw_ex', 'qa', 'q_all'];
+$fun = ['q', 'q1', 'ex', 'empw_q', 'empw_q1', 'empw_ex', 'empw_qt', 'qa', 'q_all', 'ctot_q', 'ctot_ex', 'fac_rect_q', 'fw_env_q', 'f_rejilla_q', 'qc', 'qc1', 'exc', 'envio_q',
+        'prv_q', 'prv_q1', 'vf_q', 'albt_q1', 'albt_ex'];
+$funPdo = ['prv_q', 'prv_q1', 'vf_q', 'albt_q1', 'albt_ex'];   // el primer argument és la connexió: l'SQL és el segon
 $met = ['prepare', 'query', 'exec'];
 $sqls = [];
 $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($arrel, FilesystemIterator::SKIP_DOTS));
@@ -94,6 +96,10 @@ foreach ($it as $f) {
         if (!$esMet && !(in_array($nom, $fun, true) && !(is_array($t[$i - 1] ?? null) && in_array($t[$i - 1][0], [T_FUNCTION, T_OBJECT_OPERATOR], true)))) continue;
         $j = $i + 1; while (is_array($t[$j] ?? null) && $t[$j][0] === T_WHITESPACE) $j++;
         if (($t[$j] ?? null) !== '(') continue;
+        if (!$esMet && in_array($nom, $funPdo, true)) {   // salta fins a la primera coma del primer nivell
+            $niv = 0; for ($j++; $j < $n; $j++) { $v = is_array($t[$j]) ? $t[$j][1] : $t[$j];
+                if (!is_array($t[$j]) && ($v === '(' || $v === '[')) $niv++; elseif (!is_array($t[$j]) && ($v === ')' || $v === ']')) { if (!$niv--) break; } elseif ($v === ',' && !$niv && !is_array($t[$j])) break; }
+        }
         [$s, $lit, $var] = pgp_arg($t, $j + 1);
         if ($lit === 0 || !preg_match('/^\s*(\(?\s*SELECT|INSERT|UPDATE|DELETE|REPLACE|CREATE|ALTER|DROP|SHOW|WITH|SET|TRUNCATE|RENAME)\b/i', $s)) continue;
         $sqls[] = [$rel, $t[$i][2], $s, $var];
