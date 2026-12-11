@@ -2,6 +2,18 @@
 (function () {
   'use strict';
   var M = document.getElementById('frmenu'); if (!M) return;
+  // 2.651 (l'usuari): pocs permisos = només les seves rajoles grosses; Ctrl + número obre la rajola, Esc = sortir del programa
+  if (M.classList.contains('pocs')) {
+    var surtP = function () { var u = null; try { u = parent.document.getElementById('busuari'); } catch (e) {} if (u) u.click(); };
+    window.erpMenuSortir = surtP;
+    window.erpMenuTecla = function (ev) {
+      if (ev.altKey || ev.metaKey) return false;
+      if (ev.ctrlKey) { if (!/^[1-9]$/.test(ev.key)) return false; var a = M.querySelector('.frp[data-o="' + ev.key + '"]'); if (a && !ev.repeat) a.click(); return true; }
+      if (ev.key === 'Escape') { if (!ev.repeat) surtP(); return true; }
+      return false;
+    };
+    return;
+  }
   var f = 0, c = 0, anant = false;
   function franja(n) { return M.querySelector('.fr[data-f="' + n + '"]'); }
   function pinta() {

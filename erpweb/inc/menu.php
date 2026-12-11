@@ -696,6 +696,8 @@ function marc_fi(): void {
 })();</script>';
     echo '</body></html>';
 }
+// 2.651 (11/12/2026, l'usuari): fins a quantes icones en verd la pantalla d'inici es fa a mida, només amb aquestes (Oficina: inc/franges.php; Obrador: marc_obrador)
+const MENU_POCS = 6;
 // ---- Mode obrador (com FACWIN quan el terminal té Botiga): sense menús, botons grans com un TPV ----
 const BOTONS_OBRADOR = [   // com la pantalla d'obrador de FACWIN (3 columnes; null = encara no fet; '' = forat)
     ['Presencia', 'obpres.php', 'clients'], ['APPCC', 'appcc.php', 'apunt'], ['Fabricació', 'obfab.php', 'article'],   // 25/11/2026: APPCC fet · 2.54: Fabricació havia quedat dins el comentari
@@ -745,7 +747,7 @@ header.titol .obcur{display:flex;align-items:center;gap:6px;margin-left:10px;bac
   function posaCur(c) { cur = c; if (window.obTreb !== c) { window.obTreb = c; if (window.erpIncid) window.erpIncid.mira(); } var x = llista.filter(function (y) { return y.c === c; })[0]; B.textContent = "👤 " + (x ? x.n : "—"); }
   function carrega() { return fetch("obpres.php?dins=1", { credentials: "same-origin" }).then(function (r) { return r.json(); }).then(function (d) { if (d && d.l) { llista = d.l; posaCur(d.cur); } return llista; }).catch(function () { return llista; }); }
   function tria(c) { var fd = new FormData(); fd.append("a", "tria"); fd.append("csrf", B.dataset.csrf); fd.append("c", c);
-    return fetch("obpres.php", { method: "POST", body: fd, credentials: "same-origin" }).then(function (r) { return r.json(); }).then(function (d) { if (d.ok) { posaCur(d.cur); if (typeof d.acob === "string") document.querySelectorAll(".obbotons .obt[data-i]").forEach(function (b) { b.classList.toggle("nop", d.acob.charAt(+b.dataset.i) === "1"); }); } else if (d.error) window.erpPregunta(d.error, true); return d; }); }
+    return fetch("obpres.php", { method: "POST", body: fd, credentials: "same-origin" }).then(function (r) { return r.json(); }).then(function (d) { if (d.ok) { posaCur(d.cur); if (typeof d.acob === "string") document.querySelectorAll(".obbotons .obt[data-i]").forEach(function (b) { b.classList.toggle("nop", d.acob.charAt(+b.dataset.i) === "1"); }); if (window.obPocs) window.obPocs(); } else if (d.error) window.erpPregunta(d.error, true); return d; }); }
   function pintaTria() {
     TL.innerHTML = ""; document.getElementById("obTriaT").textContent = obligat ? TXT.qui : TXT.actius;
     document.getElementById("obTriaX").hidden = obligat;
@@ -832,10 +834,17 @@ header.titol .obcur{display:flex;align-items:center;gap:6px;margin-left:10px;bac
         // 25/11/2026 (l'usuari): en sortir de l'obrador es pregunta qui surt (fitxa la sortida de presència) i després se surt
         if ($t === '__SORTIR__') { echo '<a class="obt sortir" href="obpres.php?sortir=1" target="_top">' . icona_f('sortir', 56) . '<span>' . h(t('SORTIR')) . '</span></a>'; continue; }
         $in = ($ic ? ($ic === 'etiqueta' || $ic === 'calendari' ? icona_f($ic, 56) : icono($ic, 56)) : '') . '<span>' . h(t($t)) . '</span>';
-        if ($pg && !pot_entrar($pg)) { echo '<span class="obt off" title="' . h(t('Sense permís')) . '">' . $in . '</span>'; continue; }
+        if ($pg && !pot_entrar($pg)) { echo '<span class="obt off nega" title="' . h(t('Sense permís')) . '">' . $in . '</span>'; continue; }
         echo $pg ? '<a class="obt' . ($nop ? ' nop' : '') . '" data-i="' . $bi . '" href="' . h($pg) . '" target="pantalla">' . $in . '</a>' : '<span class="obt off" title="' . h(t('Encara no està fet')) . '">' . $in . '</span>';
     }
-    echo '</div><style>.obbotons .obt.nop{opacity:.4;pointer-events:none;filter:grayscale(1)}</style>';
+    echo '</div><style>.obbotons .obt.nop,.obbotons .obt.nega{display:none}'
+       // 2.651 (11/12/2026, l'usuari: «si solo le dejamos hacer comandas y albaranes, tendrá dos iconos»): amb 1 a MENU_POCS botons en verd, només aquests, grossos, omplint la pantalla
+       . '.obbotons.pocs{grid-template-columns:repeat(var(--obc,3),1fr);grid-auto-rows:1fr;align-content:stretch;justify-content:stretch;gap:clamp(12px,2.4vh,28px);padding:clamp(12px,2.4vh,28px)}'
+       . '.obbotons.pocs .obt:not(.si){display:none}.obbotons.pocs .obt{font-size:clamp(26px,min(5.5vh,3.2vw),60px);border-radius:24px;border:4px solid #8a5a1e;background:#fffaf0;min-height:0}'
+       . '.obbotons.pocs .obt svg{width:clamp(80px,min(24vh,15vw),280px);height:clamp(80px,min(24vh,15vw),280px)}</style>'
+       . '<script>window.obPocs = function () { var c = document.querySelector(".obbotons"); if (!c) return; var s = c.querySelectorAll("a.obt[data-i]:not(.nop)"), n = s.length;'
+       . ' c.querySelectorAll(".obt").forEach(function (b) { b.classList.remove("si"); }); s.forEach(function (b) { b.classList.add("si"); });'
+       . ' c.classList.toggle("pocs", n > 0 && n <= ' . MENU_POCS . '); c.style.setProperty("--obc", n === 1 ? 1 : (n === 2 || n === 4) ? 2 : 3); }; obPocs();</script>';
     echo '<iframe name="pantalla" id="pantalla" title="Pantalla" src="' . h($p) . '"></iframe>';
     peu();
     echo '<script>(function () { var fr = document.getElementById("pantalla"); fr.addEventListener("load", function () { var u = ""; try { u = fr.contentWindow.location.pathname; } catch (e) {} document.body.classList.toggle("obert", !/inici\.php$/.test(u)); }); })();</script>';

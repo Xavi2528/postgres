@@ -92,6 +92,17 @@ function franges_menu(): void {
     $carp = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M2 6h7l2 2h11v12H2z" fill="#f3cf7a" stroke="#8a5a1f" stroke-width="1.3" stroke-linejoin="round"/></svg>';
     echo '<link rel="stylesheet" href="assets/franges.css?v=' . rawurlencode(ERP_VERSION) . '"><nav class="frmenu" id="frmenu" aria-label="' . h(t('Menú general')) . '">';
     $q = fn(int $n): string => '<small class="frq">' . $n . ' ' . h(t($n === 1 ? 'pantalla' : 'pantalles')) . '</small>';
+    // 2.651 (11/12/2026, l'usuari: «si solo tiene pocos iconos en verde, la pantalla se hace a su medida con solo esos»): amb 1 a MENU_POCS opcions
+    // permeses (el semàfor de la fitxa), només aquestes, en rajoles grosses que omplen la pantalla; amb més, el menú per franges de sempre
+    $pocs = []; $fi = 0;
+    foreach (franges() as $carpetes) { $fi++; foreach ($carpetes as $ops) foreach ($ops as [$txt, $p]) if (pot_entrar($p) && !isset($pocs[$p])) $pocs[$p] = [$txt, $fi]; }
+    if ($pocs && count($pocs) <= MENU_POCS) {
+        echo '<nav class="frmenu pocs" id="frmenu" data-n="' . count($pocs) . '" aria-label="' . h(t('Menú general')) . '">';
+        $n = 0;
+        foreach ($pocs as $p => [$txt, $fi]) echo '<a class="frp" data-o="' . ++$n . '" data-f="' . $fi . '" href="' . h($p) . '">' . $k($n) . icona_f(FRANGES_ICONES[$p] ?? FRANGES_ICONES[(string)strtok($p, '?')] ?? 'llistat', 160) . '<span>' . h(t($txt)) . '</span></a>';
+        echo '</nav><script src="assets/franges.js?v=' . rawurlencode(ERP_VERSION) . '"></script>';
+        return;
+    }
     $i = 0;
     foreach (franges() as $franja => $carpetes) {
         $i++; $j = 0; $caps = ''; $cos = '';
