@@ -39,8 +39,18 @@ function fw_desti(string $fitxer, ?int $botiga = null): array {   // $botiga: pa
 
 /** Clau d'una fila (per comparar): els valors de la clau en text. */
 function fw_clau(array $f, array $pk): ?string {
-    $v = []; foreach ($pk as $c) { if (!isset($f[$c]) || $f[$c] === '') return null; $x = $f[$c]; $v[] = is_float($x) && floor($x) == $x ? (string)(int)$x : (string)$x; }
+    $v = []; foreach ($pk as $c) { if (!isset($f[$c]) || $f[$c] === '') return null; $v[] = fw_val($f[$c]); }
     return implode("\x1f", $v);
+}
+
+/** 2.641 (PostgreSQL): un valor en text per comparar el del paquet amb el de la base: 1.0 / «1.00» → «1», «1.50» → «1.5»,
+ *  els espais del final fora (CHAR(n) de PostgreSQL els torna) i el booleà com a 0/1. */
+function fw_val($x): string {
+    if (is_bool($x)) return $x ? '1' : '0';
+    if (is_float($x)) return floor($x) == $x && abs($x) < 1e15 ? (string)(int)$x : rtrim(rtrim(sprintf('%.6F', $x), '0'), '.');
+    $s = rtrim((string)$x, ' ');
+    if (preg_match('/^-?\d+\.\d+$/', $s)) $s = rtrim(rtrim($s, '0'), '.');
+    return $s;
 }
 
 /** Les files d'aquest tros que falten a la base (ja filtrades per data i amb l'any posat). */
@@ -65,7 +75,7 @@ function fw_falten(array $d, array $files): array {
     // i es compara a la memòria
     $cs = []; foreach ($files[0] as $c => $v) if ($c !== $auto && isset($cols[$c]) && !str_starts_with((string)$cols[$c], 'double') && !str_starts_with((string)$cols[$c], 'decimal') && !str_starts_with((string)$cols[$c], 'float')) $cs[] = $c;
     if (!$cs) return $files;
-    $sig = fn(array $f) => implode("\x1f", array_map(fn($c) => ($f[$c] ?? null) === null ? "\0" : (is_float($f[$c]) && floor($f[$c]) == $f[$c] ? (string)(int)$f[$c] : (string)$f[$c]), $cs));
+    $sig = fn(array $f) => implode("\x1f", array_map(fn($c) => ($f[$c] ?? null) === null ? "\0" : fw_val($f[$c]), $cs));
     $w = []; $pp = [];
     foreach (['tienda', 'any'] as $c) if (isset($cols[$c]) && isset($files[0][$c])) { $w[] = "`$c` = ?"; $pp[] = $files[0][$c]; }
     $dc = null; foreach (FW_DATES as $d) if (isset($cols[$d]) && in_array($d, $cs, true)) { $dc = $d; break; }
