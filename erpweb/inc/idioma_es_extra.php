@@ -384,7 +384,7 @@ return [
     'Llistat Repartidor' => 'Listado Repartidor', 'Llistat Subcomptes' => 'Listado Subcuentas', 'Llistat Traçabilitat' => 'Listado Trazabilidad',
     'Llistat Vendes/Dev. Setmana' => 'Listado Ventas/Dev. Semana', 'Lot Vendes' => 'Lote Ventas', 'Modificar el Major' => 'Modificar el Mayor',
     'Proveïdors' => 'Proveedores', 'Seleccionar' => 'Seleccionar', 'Series' => 'Series', 'Terminal' => 'Terminal', 'Viatge Plantilla' => 'Viaje Plantilla',
-    'Exercici' => 'Ejercicio', 'Usuari' => 'Usuario', 'Tancar l\'Oficina' => 'Cerrar la Oficina', 'Encara no està fet' => 'Todavía no está hecho',
+    'Exercici' => 'Ejercicio', 'Usuari' => 'Usuario', 'Tancar l\'Oficina' => 'Cerrar la Oficina', 'Encara no està fet' => 'Todavía no está hecho', 'Primer obre una factura desada (fletxes, F2 o Llistat)' => 'Primero abre una factura ya grabada (flechas, F2 o Listado)',
     '(pendent)' => '(pendiente)', 'Oficina' => 'Oficina', 'Inici' => 'Inicio', 'Pantalla' => 'Pantalla', 'Menú' => 'Menú',
     // Etiquetes de les fitxes (Empresa, Clients, Articles, Albarans)
     'al' => 'al', 'Anterior' => 'Anterior', 'Article de Fabricació' => 'Artículo de Fabricación', 'Article de Producció' => 'Artículo de Producción',

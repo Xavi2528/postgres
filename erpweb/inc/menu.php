@@ -211,7 +211,8 @@ function finestra(string $titol, string $icona, array $botons, string $avis = ''
         if ($ic === 'txt' || $ic === 'inf') $in = '<b class="ftxt">' . $tt . '</b>';   // botó de text (com «Norma 34» a FACWIN)
         // 2.66 (l'usuari): «EXIT» verd en lloc de Sortir a les pantalles on sortir NO pregunta (no treballen com les altres)
         if ($ic === 'exit') $in = '<b class="fexit">EXIT</b>';
-        if ($acc === null) { echo '<span class="fb off" title="' . $tt . ' - ' . h(t('Encara no està fet')) . '">' . $in . '</span>'; continue; }
+        // 2.658 (l'usuari: «me dice que aún no está hecha»): un 4t element diu per què l'icona està apagada (si no, «Encara no està fet»)
+        if ($acc === null) { echo '<span class="fb off" title="' . $tt . ' - ' . h(t($b[3] ?? 'Encara no està fet')) . '">' . $in . '</span>'; continue; }
         [$tipus, $v] = explode(':', $acc, 2);
         // 2.94 (l'usuari, NORMA GENERAL): l'icona Sortir pregunta sempre (Desar / Sortir sense desar), vagi on vagi; EXIT no pregunta (erp.js)
         if ($tipus === 'href') echo '<a class="fb' . ($ic === 'sortir' ? ' fsortir' : '') . '" href="' . h($v) . '" title="' . $tt . '">' . $in . '</a>';

@@ -169,7 +169,7 @@ $avis = ($msg ? '<span class="okmsg">' . ($dk !== '' && $dk !== $k ? '<a href="f
 finestra('Factures Emeses', 'factura', [
     ['menys', 'Esborrar línia (F8)', $bloc ? null : 'id:bf8'], ['mes', 'Inserir línia (Ins)', $bloc ? null : 'id:bins'], ['txt', 'Envàs SÍ', 'id:bcxenv'], '|',
     ['albara', 'Generar Factures', 'href:generar_fac.php?m=pend'], ['llistat', 'Llistat Factures', 'href:llistalb.php?doc=fac&torna=' . rawurlencode('factura.php' . ($nou ? '' : '?k=' . $k))], '|',
-    ['imprimir', 'Imprimir', 'id:bimprang'], ['facxml', 'Factura electrònica (XML)', $nou ? null : 'pdf:efactura.php?k=' . rawurlencode($k)],   // 2.563
+    ['imprimir', 'Imprimir', 'id:bimprang'], ['facxml', 'Factura electrònica (XML)', $nou ? null : 'pdf:efactura.php?k=' . rawurlencode($k), 'Primer obre una factura desada (fletxes, F2 o Llistat)'],   // 2.563; 2.658 avís
     ['esborrar', 'Esborrar la factura', !$nou && !$blocC && !$rects ? 'id:besb' : null],
     ...(!$nou && !$esRect && (float)$cab['alb_pts'] > 0 && strtoupper(trim((string)$cab['alb_serie'])) !== SERIE_PRIVADA ? [['txt', 'Rectificar', 'href:factura.php?nou=1&rect=' . $any . '.' . rawurlencode($k)]] : []),
     ['desar', 'Desar (Ctrl+S)', $bloc ? null : 'submit:desar'], ['cercar', 'Cercar factura (F2)', 'id:bcerca'], ['sortir', 'Sortir', 'href:inici.php'],
