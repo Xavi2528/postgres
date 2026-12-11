@@ -344,17 +344,22 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
   $acc = str_pad(substr(strtoupper($acc0), 0, 38), 38, 'N');
   // 2.631 (l'usuari: «tot ho posaria com Oficina amb el semàfor, la caixa també»): llista amb semàfor en lloc de les icones.
   // Mateix ordre que les pantalles de la Caixa (tpvweb/funciones.php i gestion.php); les opcions amb el mateix permís canvien juntes.
-  $mapa = [
-    'Funcions' => [['GESTIO', 37], ['COPIA SEGURETAT', 4], ['REBRE DADES', 5], ['ENVIAR DADES CENTRAL', 32], ['PREVISIO FORN', 33], ['VALORACIO FULLA', 34],
+  // 2.680 (l'usuari: «la caixa té el mateix problema d'organització de menús»): com les pantalles de la Caixa, cada cosa penjant d'on surt:
+  //   Funcions › GESTIO › (pantalla Gestió) › INFORMES VENDES › informes. Cada línia: [text, permís (null = títol), nivell].
+  $G = [['CONFIGURACIO PROGRAMA', 1], ['CONFIGURACIO TICKET', 2], ['GRUPS', 7], ['TARIFES', 7], ['ARTICLES', 8], ["LLISTAT D'ARTICLES / CANVI PREUS", 9], ['CONFIGURACIO PANTALLA', 10],
+        ['TREBALLADORS', 11], ['TAULA', 25], ['TEXTES', 15], ['TEXTES ENCARRECS', 15], ['TIPUS MOVIMENTS', 14], ['UTILITATS', 27], ["CANVI D'ANY", 16], ['RESTAURAR COPIA', 13]];
+  $G2 = [['CAIXA PARCIAL', 17], ['TERMINALS', 1], ['FITXA BOTIGA', 2]];
+  $INF = [['INFORME Z', 19], ['INFORME ARTICLES', 20], ['INFORME MOVIMENTS', 21], ['INFORME CAIXERS', 23], ['INFORME HORARI', 24], ['INFORME CAIXA', 26], ['INFORME STOCK', 28], ['INFORME TRESORERIA', 36]];
+  $FUN = [['COPIA SEGURETAT', 4], ['REBRE DADES', 5], ['ENVIAR DADES CENTRAL', 32], ['PREVISIO FORN', 33], ['VALORACIO FULLA', 34],
         ['ALBARA MAGATZEM', 35], ['REGULARITZAR MAGATZEM', 35], ['RESUM FACTURES SIMPLIFICADES', 18], ['MODIFICAR CLIENTS', 12], ['CANVI Torn/Calaix', 17], ['TANCAR CAIXA', 6],
         ['TIQUETS ANTERIORS', 22], ['DEVOLUCIONS', 35], ['TANCAR Torn/Calaix', 17], ['REPARAR', 3], ['MODIFICAR ARTICLES', 31], ['RESUM VENDES', 18], ['PRESENCIA', 24],
-        ['PREVISIÓ OFICINA', 33], ['FABRICACIÓ', 35], ['COMPRES', 35]],
-    'Gestió' => [['CONFIGURACIO PROGRAMA', 1], ['CONFIGURACIO TICKET', 2], ['GRUPS', 7], ['TARIFES', 7], ['ARTICLES', 8], ["LLISTAT D'ARTICLES / CANVI PREUS", 9], ['CONFIGURACIO PANTALLA', 10],
-        ['TREBALLADORS', 11], ['TAULA', 25], ['TEXTES', 15], ['TEXTES ENCARRECS', 15], ['TIPUS MOVIMENTS', 14], ['UTILITATS', 27], ["CANVI D'ANY", 16], ['RESTAURAR COPIA', 13], ['INFORMES VENDES', 18],
-        ['CAIXA PARCIAL', 17], ['TERMINALS', 1], ['FITXA BOTIGA', 2]],
-    'Informes i altres' => [['INFORME Z', 19], ['INFORME ARTICLES', 20], ['INFORME MOVIMENTS', 21], ['INFORME CAIXERS', 23], ['INFORME HORARI', 24], ['INFORME CAIXA', 26],
-        ['INFORME STOCK', 28], ['INFORME TRESORERIA', 36], ['ANUL·LAR ENCÀRRECS / ESBORRAR LÍNIES CRÈDIT', 30], ['ADREÇA INTERNET', 29], ['MANUAL', 38]],
-  ];
+        ['PREVISIÓ OFICINA', 33], ['FABRICACIÓ', 35], ['COMPRES', 35], ['ADREÇA INTERNET', 29], ['MANUAL', 38]];
+  $nodes = [['Pantalla de venda', null, 0], ['ANUL·LAR ENCÀRRECS / ESBORRAR LÍNIES CRÈDIT', 30, 1], ['Funcions', null, 0], ['GESTIO', 37, 1]];
+  foreach ($G as [$tx, $pp]) $nodes[] = [$tx, $pp, 2];
+  $nodes[] = ['INFORMES VENDES', 18, 2]; foreach ($INF as [$tx, $pp]) $nodes[] = [$tx, $pp, 3];
+  foreach ($G2 as [$tx, $pp]) $nodes[] = [$tx, $pp, 2];
+  foreach ($FUN as [$tx, $pp]) $nodes[] = [$tx, $pp, 1];
+  $mapa = ['x' => array_map(fn($n) => [$n[0], $n[1]], array_filter($nodes, fn($n) => $n[1] !== null))];
   $perNom = []; foreach ($mapa as $ics) foreach ($ics as [$tx, $p]) $perNom[$p][] = $tx; ?>
   <input type="hidden" name="g_acc" id="g_acc" value="<?= h($acc) ?>">
   <div class="dues"><div>
@@ -366,10 +371,10 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
   </div><div>
    <div class="semafor-eines" id="semcEines"><button type="button" class="sec ssi">✔ <?= h(t('Sí')) ?></button><button type="button" class="sec sno">⛔ <?= h(t('No')) ?></button><button type="button" class="sec semtot" data-tot="<?= str_repeat('S', 38) ?>">🟢 <?= h(t('Tot verd')) ?></button><button type="button" class="sec semtot" data-tot="<?= str_repeat('N', 38) ?>">🔴 <?= h(t('Tot vermell')) ?></button><span class="mut"><?= h(t('Tria una opció i prem Sí o No (o doble clic)')) ?></span></div>
    <ul class="semafor semllarg" id="semcaixa" role="tree">
-   <?php foreach ($mapa as $pant => $ics) {
-       echo '<li role="treeitem" tabindex="-1" class="n0"><span class="llum"></span>' . h(t($pant)) . '</li>';
-       foreach ($ics as [$tx, $p]) { $amb = array_values(array_diff($perNom[$p], [$tx]));
-           echo '<li role="treeitem" tabindex="-1" class="n1' . ($acc[$p - 1] === 'S' ? '' : ' no') . '" data-p="' . $p . '"' . ($amb ? ' title="' . h(t('Va junt amb') . ': ' . implode(', ', $amb)) . '"' : '') . '><span class="llum"></span>' . h($tx) . '</li>'; } } ?>
+   <?php $num = []; foreach ($nodes as [$tx, $p, $nv]) { $num[$nv] = ($num[$nv] ?? 0) + 1; foreach ($num as $k => $x) if ($k > $nv) unset($num[$k]);
+       $amb = $p ? array_values(array_diff($perNom[$p] ?? [], [$tx])) : [];
+       echo '<li role="treeitem" tabindex="-1" class="n' . $nv . ($p ? ($acc[$p - 1] === 'S' ? '' : ' no') : ' tit') . '" data-niv="' . $nv . '"' . ($p ? ' data-p="' . $p . '"' : '') . ($amb ? ' title="' . h(t('Va junt amb') . ': ' . implode(', ', $amb)) . '"' : '')
+          . '><span class="llum"></span><b class="snum">' . $num[$nv] . '</b> ' . h($p ? $tx : t($tx)) . '</li>'; } ?>
    </ul>
   </div></div>
   <table class="jornada"><thead><tr><th></th><?php foreach ($dies as $d) echo '<th>' . h(t($d)) . '</th>'; ?></tr></thead><tbody>
@@ -420,18 +425,20 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
   </div><div>
    <div class="semafor-eines" id="semoEines"><button type="button" class="sec ssi">✔ <?= h(t('Sí')) ?></button><button type="button" class="sec sno">⛔ <?= h(t('No')) ?></button><button type="button" class="sec semtot" onclick="document.getElementById('obtot').click()">🟢 <?= h(t('Tot verd')) ?></button><button type="button" class="sec semtot" onclick="document.getElementById('obres').click()">🔴 <?= h(t('Tot vermell')) ?></button><span class="mut"><?= h(t('Tria una opció i prem Sí o No (o doble clic)')) ?></span></div>
    <ul class="semafor semllarg" id="semobrador" role="tree">
-    <li role="treeitem" tabindex="-1" class="n0"><span class="llum"></span><?= h(t('Obrador')) ?></li>
-   <?php foreach (BOTONS_OBRADOR as $i => [$tx, $pg, $ic]) { if ($tx === '' || $tx === '__SORTIR__') continue;
-       echo '<li role="treeitem" tabindex="-1" class="n1' . (($acob[$i] ?? '0') === '1' ? ' no' : '') . '" data-i="' . $i . '"' . ($pg ? ' data-k="' . $i . '"' : ' title="' . h(t('Encara no està fet')) . '"') . '><span class="llum"></span>' . h(t($tx)) . '</li>'; } ?>
+    <li role="treeitem" tabindex="-1" class="n0 tit" data-niv="0"><span class="llum"></span><?= h(t('Obrador')) ?></li>
+   <?php $obn = 0; foreach (BOTONS_OBRADOR as $i => [$tx, $pg, $ic]) { if ($tx === '' || $tx === '__SORTIR__') continue; $obn++;   // 2.680: amb el número de la pantalla (fila a fila)
+       echo '<li role="treeitem" tabindex="-1" class="n1' . (($acob[$i] ?? '0') === '1' ? ' no' : '') . '" data-niv="1" data-i="' . $i . '"' . ($pg ? ' data-k="' . $i . '"' : ' title="' . h(t('Encara no està fet')) . '"') . '><span class="llum"></span><b class="snum">' . $obn . '</b> ' . h(t($tx)) . ($pg ? '' : ' <small class="mut">(' . h(t('encara no està fet')) . ')</small>') . '</li>'; } ?>
    </ul>
   </div></div>
   <script>
   // 2.631: semàfor en llista per a la Caixa i l'Obrador (com el de l'Oficina): triar una línia i Sí/No, doble clic o espai; un títol canvia totes les seves línies
   function semLlista(ul, eines, posa, llegeix) {
     var sel = null;
-    function linies(li) { if (!li.classList.contains('n0')) return [li]; var r = [], x = li.nextElementSibling; while (x && x.classList.contains('n1')) { r.push(x); x = x.nextElementSibling; } return r; }
-    function pinta() { ul.querySelectorAll('li.n1').forEach(function (li) { li.classList.toggle('no', llegeix(li)); });
-      ul.querySelectorAll('li.n0').forEach(function (h) { var l = linies(h); h.classList.toggle('no', l.length > 0 && l.every(function (x) { return x.classList.contains('no'); })); }); }
+    // 2.680: nivells (data-niv); una línia porta les de sota (GESTIO › INFORMES VENDES › informes)
+    function fills(li) { var r = [], n = +li.dataset.niv, x = li.nextElementSibling; while (x && +x.dataset.niv > n) { r.push(x); x = x.nextElementSibling; } return r; }
+    function linies(li) { return [li].concat(fills(li)).filter(function (x) { return !x.classList.contains('tit'); }); }
+    function pinta() { ul.querySelectorAll('li:not(.tit)').forEach(function (li) { li.classList.toggle('no', llegeix(li)); });
+      [].slice.call(ul.querySelectorAll('li.tit')).reverse().forEach(function (h) { var l = fills(h); h.classList.toggle('no', l.length > 0 && l.every(function (x) { return x.classList.contains('no'); })); }); }
     function fes(no) { if (!sel) return; posa(linies(sel), no); pinta(); }
     ul.addEventListener('click', function (ev) { var li = ev.target.closest('li'); if (!li) return; if (sel) sel.classList.remove('sel'); sel = li; li.classList.add('sel'); li.focus(); });
     ul.addEventListener('dblclick', function (ev) { var li = ev.target.closest('li'); if (li) { sel = li; fes(!li.classList.contains('no')); } });
@@ -818,7 +825,7 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
   var T = <?= json_encode(['verd' => t('en verd'), 'gros' => t('veurà la pantalla amb només aquests botons, grossos'), 'menu' => t('veurà el menú de sempre'), 'cap' => t('no podrà entrar a res')], JSON_UNESCAPED_UNICODE) ?>, MAX = <?= MENU_POCS ?>;
   function oficina(ul) { var k = {}; ul.querySelectorAll('li[data-k]').forEach(function (li) { if (!li.classList.contains('no')) k[li.dataset.k] = 1; }); return Object.keys(k).length; }   // 2.657: mana cada línia, no el títol
   function simple(ul, sel) { return [].filter.call(ul.querySelectorAll(sel), function (li) { return !li.classList.contains('no'); }).length; }
-  var P = [['tt', 'semcaixa', function (ul) { return simple(ul, 'li.n1'); }, false], ['to', 'semafor', oficina, true, 'menu'], ['tob', 'semobrador', function (ul) { return simple(ul, 'li[data-k]'); }, true, 'cap']];
+  var P = [['tt', 'semcaixa', function (ul) { return simple(ul, 'li[data-p]'); }, false], ['to', 'semafor', oficina, true, 'menu'], ['tob', 'semobrador', function (ul) { return simple(ul, 'li[data-k]'); }, true, 'cap']];
   P.forEach(function (x) {
     var ul = document.getElementById(x[1]), b = document.querySelector('.pestanyes [role="tab"][data-p="' + x[0] + '"]'); if (!ul || !b) return;
     var base = b.textContent, pp = document.createElement('p'); pp.className = 'semcompte'; ul.parentNode.insertBefore(pp, ul.parentNode.firstChild);
