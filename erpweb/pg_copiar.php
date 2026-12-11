@@ -287,6 +287,11 @@ $acabat = $totes && $fets === count($passos);
 if ($acabat) $seguir = false;
 $GLOBALS['pgx_seguir_url'] = 'pg_copiar.php?t=' . urlencode($tok) . '&a=auto&r=' . time();
 $cos = '<p>MariaDB → PostgreSQL «<b>' . $h($c['pg_base']) . '</b>» · bases: <b>' . $h(implode(', ', array_keys($bases))) . '</b></p>';
+try {   // qui som i de qui és la base: sense permís per crear esquemes no es pot fer res (a Plesk, l'usuari bo és el propietari de la base)
+    $qui = $pg->query("SELECT current_user u, pg_get_userbyid(d.datdba) o, has_database_privilege(current_user, current_database(), 'CREATE') c FROM pg_database d WHERE d.datname = current_database()")->fetch();
+    $cos .= '<p>Usuari: <b>' . $h($qui['u']) . '</b> · la base és de <b>' . $h($qui['o']) . '</b> · pot crear esquemes: <b>' . ($qui['c'] ? 'sí' : '<span class="ko">no</span>') . '</b></p>';
+    if (!$qui['c']) $cos .= '<p class="ko">Aquest usuari no pot crear esquemes. A tpvweb/config.local.php posa \'pg_user\' => \'' . $h($qui['o']) . '\' i la contrasenya d\'aquest usuari (a Plesk: Bases de dades › ' . $h($c['pg_base']) . ' › Usuaris).</p>';
+} catch (Throwable $x) {}
 $cos .= '<p>Fets: <b>' . $fets . '</b> de <b>' . count($passos) . '</b> passos' . ($acabat ? ' · <span class="ok"><b>✔ Copiat tot.</b></span> Ara ja es pot posar \'motor\' => \'pgsql\' a tpvweb/config.local.php.' : '') . '</p>';
 if ($error !== '') $cos .= '<p class="ko">' . $h(mb_substr($error, 0, 2000)) . '</p>';
 $u = 'pg_copiar.php?t=' . urlencode($tok);
