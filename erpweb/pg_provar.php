@@ -13,7 +13,8 @@ $ll = function (string $f): array { if (!is_file($f)) return []; ob_start(); try
 $c = $ll($arrel . '/tpvweb/config.local.php'); $e = $ll($arrel . '/erpweb/config.local.php');
 $claus = array_values(array_filter([(string)($c['clave_maestra'] ?? ''), (string)($e['clave_maestra'] ?? '')], 'strlen'));
 $h = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-if (!$claus || !hash_equals(hash_hmac('sha256', 'pgc|' . date('Ymd'), implode('|', $claus)), (string)($_COOKIE['pgc'] ?? ''))) {
+if (!$claus || !(hash_equals(hash_hmac('sha256', 'pgc|' . date('Ymd'), implode('|', $claus)), (string)($_COOKIE['pgc'] ?? ''))
+                 || hash_equals(hash_hmac('sha256', 'pgc|' . date('Ymd', time() - 86400), implode('|', $claus)), (string)($_COOKIE['pgc'] ?? '')))) {   // 11/12/2026: també la d'ahir
     http_response_code(403); echo 'Entra primer per <a href="pg_carregar.php">pg_carregar.php</a> amb la llave maestra.'; exit;
 }
 date_default_timezone_set('Europe/Madrid');

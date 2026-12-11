@@ -44,7 +44,10 @@ if (isset($_POST['mestra'])) {
     if ($ok) { setcookie('pgc', $tokAvui, ['path' => '/erpweb/', 'secure' => !empty($_SERVER['HTTPS']), 'httponly' => true, 'samesite' => 'Strict']); header('Location: pg_carregar.php'); exit; }
     sleep(3); $avis = '<p class="ko">Llave maestra incorrecta.</p>';
 }
-$tok = hash_equals($tokAvui, (string)($_COOKIE['pgc'] ?? '')) ? $tokAvui : '';
+// 11/12/2026: també val la d'ahir (el servidor canvia de dia a l'hora UTC, a mitja tarda de feina de nit)
+$tokAhir = hash_hmac('sha256', 'pgc|' . date('Ymd', time() - 86400), implode('|', $claus));
+$galeta = (string)($_COOKIE['pgc'] ?? '');
+$tok = (hash_equals($tokAvui, $galeta) || hash_equals($tokAhir, $galeta)) ? $galeta : '';
 if ($tok === '') pgc_pagina($avis . '<form method="post"><p>Llave maestra: <input class="pwd" name="mestra" autocomplete="off" autofocus style="-webkit-text-security:disc"></p><button>Entrar</button></form>');
 $tokOk = hash_equals($tok, (string)($_REQUEST['t'] ?? ''));
 
