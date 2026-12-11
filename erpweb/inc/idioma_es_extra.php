@@ -385,6 +385,15 @@ return [
     'Llistat Vendes/Dev. Setmana' => 'Listado Ventas/Dev. Semana', 'Lot Vendes' => 'Lote Ventas', 'Modificar el Major' => 'Modificar el Mayor',
     'Proveïdors' => 'Proveedores', 'Seleccionar' => 'Seleccionar', 'Series' => 'Series', 'Terminal' => 'Terminal', 'Viatge Plantilla' => 'Viaje Plantilla',
     'Exercici' => 'Ejercicio', 'Usuari' => 'Usuario', 'Tancar l\'Oficina' => 'Cerrar la Oficina', 'Encara no està fet' => 'Todavía no está hecho', 'Primer obre una factura desada (fletxes, F2 o Llistat)' => 'Primero abre una factura ya grabada (flechas, F2 o Listado)',
+    // 2.659 factura signada (efactura.php)
+    'Factura signada' => 'Factura firmada', 'Factura signada desada.' => 'Factura firmada guardada.', 'Desada el %s.' => 'Guardada el %s.',
+    'Baixar la signada (.xsig)' => 'Descargar la firmada (.xsig)', 'Canviar la signada' => 'Cambiar la firmada', 'Desar la signada' => 'Guardar la firmada',
+    'Encara no hi ha la factura signada. Quan l\'hagis signat amb Autofirma, puja-la aquí i quedarà desada amb la factura.' => 'Todavía no está la factura firmada. Cuando la hayas firmado con Autofirma, súbela aquí y quedará guardada con la factura.',
+    'Aquest fitxer no porta signatura. Puja el que ha fet Autofirma (acaba en .xsig).' => 'Este archivo no lleva firma. Sube el que ha hecho Autofirma (acaba en .xsig).',
+    'Aquest fitxer és la factura %s de %s €, no aquesta.' => 'Este archivo es la factura %s de %s €, no esta.',
+    'No s\'ha pogut desar la factura signada al servidor.' => 'No se ha podido guardar la factura firmada en el servidor.',
+    'La factura s\'ha canviat després de signar-la: la signada desada ja no hi coincideix. Torna a baixar l\'XML, signa\'l i puja\'l.' => 'La factura se ha cambiado después de firmarla: la firmada guardada ya no coincide. Vuelve a descargar el XML, fírmalo y súbelo.',
+    'Puja el fitxer signat a «Factura signada»: queda desat amb la factura i el pots tornar a baixar quan vulguis.' => 'Sube el archivo firmado en «Factura firmada»: queda guardado con la factura y lo puedes volver a descargar cuando quieras.',
     '(pendent)' => '(pendiente)', 'Oficina' => 'Oficina', 'Inici' => 'Inicio', 'Pantalla' => 'Pantalla', 'Menú' => 'Menú',
     // Etiquetes de les fitxes (Empresa, Clients, Articles, Albarans)
     'al' => 'al', 'Anterior' => 'Anterior', 'Article de Fabricació' => 'Artículo de Fabricación', 'Article de Producció' => 'Artículo de Producción',

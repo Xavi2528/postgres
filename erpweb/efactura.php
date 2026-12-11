@@ -22,6 +22,41 @@ try {
 } catch (EfacFalta $e) { $falta = $e->motius; }
 catch (Throwable $e) { if (!$e instanceof RuntimeException || $e instanceof PDOException) error_log('erpweb efactura: ' . $e->getMessage()); $err = $e instanceof PDOException ? motivo_bd($e) : ($e instanceof RuntimeException ? t($e->getMessage()) : t('No s\'ha pogut fer la factura electrònica.')); }
 
+// 2.659 (11/12/2026, l'usuari: «ya la he firmado i va bien, esa factura cómo la guarda el programa?» → «Sí, hazlo»): la factura SIGNADA amb
+// Autofirma (.xsig) es puja aquí i es desa a la base (doc_pdf, com els PDF de compra) sense tocar-ne ni un byte, amb el nom FV_<sèrie><número>.XSIG.
+// Només s'accepta si porta signatura i és aquesta factura (mateix número i total). Pujar-ne una altra la substitueix (no s'esborra res).
+require_once __DIR__ . '/inc/pdf.php';
+$nomSig = $cab ? 'FV_' . preg_replace('/[^A-Za-z0-9]/', '', (string)$cab['alb_serie']) . (int)$cab['alb_num'] . '.XSIG' : '';
+$fitxerSig = $cab ? 'Factura_' . preg_replace('/[^A-Za-z0-9]/', '', (string)$cab['alb_serie']) . '-' . (int)$cab['alb_num'] . '_' . $any . '.xsig' : '';
+$sigMsg = ''; $sigOk = false; $sig = null; $sigAvis = '';
+$llegirSig = function (array $f): string { ob_start(); pdf_enviar(['id' => (int)$f['id'], 'mida' => (int)$f['mida']]); return (string)ob_get_clean(); };
+if ($vista !== '' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_check();
+    $u = $_FILES['sig'] ?? null;
+    if (!$u || ($u['error'] ?? 1) !== UPLOAD_ERR_OK || !is_uploaded_file((string)$u['tmp_name'])) $sigMsg = t('No s\'ha pogut pujar el fitxer.');
+    elseif ((int)$u['size'] > EFAC_MAX) $sigMsg = t('El fitxer és massa gran (màxim 10 MB).');
+    else {
+        try { $ls = efac_llegir((string)file_get_contents((string)$u['tmp_name'])); } catch (RuntimeException $e) { $ls = null; $sigMsg = t($e->getMessage()); }
+        if ($ls && !$ls['signada']) $sigMsg = t('Aquest fitxer no porta signatura. Puja el que ha fet Autofirma (acaba en .xsig).');
+        elseif ($ls && (trim((string)$ls['numero_factura']) !== trim((string)$ll['numero_factura']) || abs((float)$ls['total'] - (float)$ll['total']) >= 0.005))
+            $sigMsg = sprintf(t('Aquest fitxer és la factura %s de %s €, no aquesta.'), (string)$ls['numero_factura'], number_format((float)$ls['total'], 2, ',', '.'));
+        elseif ($ls) {
+            try { pdf_guardar($any, $nomSig, (string)$u['tmp_name']); registre('factura_signada', $k . ' (' . $any . ')'); $sigMsg = t('Factura signada desada.'); $sigOk = true; }
+            catch (Throwable $e) { error_log('erpweb xsig desar: ' . $e->getMessage()); $sigMsg = t('No s\'ha pogut desar la factura signada al servidor.'); }
+        }
+    }
+}
+if ($vista !== '') {
+    try { $sig = pdf_fila($any, $nomSig); if ($sig && ((int)$sig['tret'] || (int)$sig['mida'] <= 0)) $sig = null; } catch (Throwable $e) { error_log('erpweb xsig: ' . $e->getMessage()); $sig = null; }
+    if ($sig && !empty($_GET['sig'])) {
+        registre('factura_signada_baixar', $k . ' (' . $any . ')');
+        header('Content-Type: application/octet-stream'); header('Content-Disposition: attachment; filename="' . $fitxerSig . '"'); header('Content-Length: ' . (int)$sig['mida']); header('X-Content-Type-Options: nosniff'); header('Cache-Control: no-store');
+        pdf_enviar(['id' => (int)$sig['id'], 'mida' => (int)$sig['mida']]); exit;
+    }
+    // si la factura s'ha canviat després de signar-la, la signada ja no hi coincideix: s'avisa
+    if ($sig) try { $ls = efac_llegir($llegirSig($sig)); if (abs((float)$ls['total'] - (float)$ll['total']) >= 0.005) $sigAvis = t('La factura s\'ha canviat després de signar-la: la signada desada ja no hi coincideix. Torna a baixar l\'XML, signa\'l i puja\'l.'); } catch (Throwable $e) {}
+}
+
 if ($x && $vista !== '' && !empty($_GET['raw'])) {
     $nom = 'Factura_' . preg_replace('/[^A-Za-z0-9]/', '', (string)$cab['alb_serie']) . '-' . (int)$cab['alb_num'] . '_' . $any . '.xml';
     registre('factura_electronica', $k . ' (' . $any . ')');
@@ -36,6 +71,7 @@ html,body{height:100%;margin:0}body.docv{display:flex;flex-direction:column;back
 .docb a,.docb button,.efac a.bt{display:inline-flex;align-items:center;gap:5px;padding:6px 12px;border:1px solid #9fb3d6;border-radius:6px;background:#fff;color:#000;font:inherit;font-weight:600;cursor:pointer;text-decoration:none}.docb a.ok{background:#d7f5d9;border-color:#2e7d32}
 .efw{flex:1;overflow:auto;padding:12px}.efac{max-width:900px;margin:0 auto 12px;background:#fff;padding:20px;border-radius:8px;color:#000}.efc{display:flex;flex-wrap:wrap;gap:24px;margin-bottom:16px}.efc>div{flex:1;min-width:180px}.efc small{display:block;color:#555}
 .eft{overflow-x:auto}.efac table{border-collapse:collapse;width:100%}.efac th,.efac td{padding:5px 8px;border-bottom:1px solid #ddd;text-align:left}.efac .n{text-align:right;white-space:nowrap}.efac table.eftot{width:auto;margin:14px 0 14px auto}.efac tr.g td{font-weight:700;font-size:1.1em}
+.efsig{padding:12px 20px}.efsig p{margin:8px 0}.efsig .sok{background:#d7f5d9;padding:6px 10px;border-radius:6px}.efsig .sko{background:#ffe1dc;padding:6px 10px;border-radius:6px}.efsig button.bt{display:inline-flex;padding:6px 12px;border:1px solid #2e7d32;border-radius:6px;background:#d7f5d9;color:#000;font:inherit;font-weight:600;cursor:pointer}
 .efav{max-width:900px;margin:0 auto 10px;background:#fff3b0;padding:8px 12px;border-radius:6px;box-sizing:border-box}.efac li{margin:6px 0}
 </style></head><body class="docv">
 <div class="docb"><b><?= h(t('Factura electrònica (XML)') . ($cab ? ' · ' . $cab['alb_serie'] . '-' . $cab['alb_num'] : '')) ?></b>
@@ -45,10 +81,18 @@ html,body{height:100%;margin:0}body.docv{display:flex;flex-direction:column;back
 <?php elseif ($falta): ?><div class="efac"><h2 style="margin-top:0"><?= h(t('Abans s\'ha d\'arreglar això:')) ?></h2>
 <?php foreach ($on as $qui => [$u, $txt]): $ms = array_filter($falta, fn($f) => $f[0] === $qui); if (!$ms) continue; ?><ul><?php foreach ($ms as $f) echo '<li>' . h(t($f[1])) . '</li>'; ?></ul><p><a class="bt" href="<?= h($u) ?>" target="_top"><?= h(t($txt)) ?></a></p><?php endforeach; ?></div>
 <?php else: ?>
+<div class="efac efsig"><b><?= h(t('Factura signada')) ?></b>
+<?php if ($sigMsg !== ''): ?><p class="<?= $sigOk ? 'sok' : 'sko' ?>"><?= h(($sigOk ? '✔ ' : '✗ ') . $sigMsg) ?></p><?php endif; ?>
+<?php if ($sigAvis !== ''): ?><p class="sko">⚠ <?= h($sigAvis) ?></p><?php endif; ?>
+<?php if ($sig): ?><p><?= h(sprintf(t('Desada el %s.'), date('d/m/Y H:i', (int)strtotime((string)$sig['data'])))) ?> <a class="bt" href="efactura.php?k=<?= h(rawurlencode($k)) ?>&amp;sig=1" download>⬇ <?= h(t('Baixar la signada (.xsig)')) ?></a></p>
+<?php else: ?><p><?= h(t('Encara no hi ha la factura signada. Quan l\'hagis signat amb Autofirma, puja-la aquí i quedarà desada amb la factura.')) ?></p><?php endif; ?>
+<form method="post" enctype="multipart/form-data" action="efactura.php?k=<?= h(rawurlencode($k)) ?>"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
+<input type="file" name="sig" accept=".xsig,.xml" required> <button type="submit" class="bt"><?= h(t($sig ? 'Canviar la signada' : 'Desar la signada')) ?></button></form></div>
 <div class="efac" id="inf" hidden><ol style="margin:0">
   <li><?= h(t('Comprova la factura i toca «Baixar l\'XML».')) ?></li>
   <li><?= h(t('Signa el fitxer amb el teu certificat: obre\'l amb Autofirma, el programa gratuït de l\'Administració. El certificat no surt del teu ordinador.')) ?></li>
   <li><?= h(t('Envia al client el fitxer signat (.xsig), no el que has baixat.')) ?></li>
+  <li><?= h(t('Puja el fitxer signat a «Factura signada»: queda desat amb la factura i el pots tornar a baixar quan vulguis.')) ?></li>
   <li><?= h(t('Si després canvies la factura, torna a baixar i a signar l\'XML.')) ?></li></ol></div>
 <?php foreach ($x['avisos'] as $a) echo '<p class="efav">⚠ ' . h(t($a)) . '</p>'; echo $vista; ?>
 <?php endif; ?></div></body></html>
