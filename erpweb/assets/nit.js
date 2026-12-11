@@ -68,7 +68,7 @@
     var o = [], g = {}, ord = [];
     [].forEach.call(form.elements, function (el) {
       if (!el.name || el.type === 'hidden' || el.tagName === 'BUTTON' || AMAGA.indexOf(el.name) >= 0 || el.closest('[hidden]')) return;
-      var l = el.closest('label'), fs = el.closest('fieldset'), sc = el.closest('section'), cap = text(fs && fs.querySelector('legend')) || text(sc && sc.querySelector('h4')), sp = l && l.querySelector('span'), v;
+      var l = el.closest('label'), fs = el.closest('fieldset'), sc = el.closest('section'); if (sc && !form.contains(sc)) sc = null; var cap = text(fs && fs.querySelector('legend')) || text(sc && sc.querySelector('h4')), sp = l && l.querySelector('span'), v;
       if (el.type === 'checkbox') { if (el.checked === el.defaultChecked) return; if (!el.checked) { o.push(T.sense + ' «' + text(l) + '»'); return; } v = text(l); }
       else if (el.type === 'radio') { if (!el.checked || el.defaultChecked) return; v = text(l); }
       else if (el.tagName === 'SELECT') { if (!el.value) return; v = el.selectedOptions[0].textContent.trim(); if (!cap) cap = text(sp); }
@@ -100,12 +100,17 @@
     d.addEventListener('cancel', function (e) { e.preventDefault(); fi(false); });
     ifr.addEventListener('load', function () {
       var w = ifr.contentWindow, doc = ifr.contentDocument; if (!doc || !doc.body) return;
-      var st = doc.createElement('style'); st.textContent = '.finestra > .ftitol, .finestra > .feines { display: none !important; }'; doc.head.appendChild(st);
+      var st = doc.createElement('style'); st.textContent = '.finestra > .ftitol, .finestra > .feines { display: none !important; }'
+        // 2.678 (l'usuari: «el llistat d'albarans surt sobre la pantalla d'albarans»): només la finestra d'imprimir, sense l'albarà a sota
+        + (alb ? ' body > :not(dialog) { display: none !important; } html, body { background: #fff !important; } dialog.dimpnou::backdrop { background: #fff; } dialog.dimpnou { box-shadow: none !important; margin: 0 auto !important; top: 0 !important; }' : '');
+      doc.head.appendChild(st);
       // Esc dins de la pantalla: tanca aquesta finestra (sense desar), no la pantalla del llistat (Esc = una pantalla enrere)
       w.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !doc.querySelector('dialog[open]:not(.dimpnou)')) { e.preventDefault(); e.stopPropagation(); fi(false); } }, true);
       var prepara = function (fr) {
         form = fr; fr.addEventListener('submit', function (e) { e.preventDefault(); }, true);
-        AMAGA.forEach(function (k) { var e = fr.elements[k]; if (!e || !e.closest) return; var c = e.closest('fieldset') || e.closest('section') || e.closest('label'); if (c) c.hidden = true, c.style.display = 'none'; });
+        // 2.678 (l'usuari: «el llistat de producció no surt»): a l'Ordre de producció la data no és dins de cap caixa i el <section> trobat era tota la finestra
+        AMAGA.forEach(function (k) { var e = fr.elements[k]; if (!e || !e.closest) return; var dins = function (n) { return n && fr.contains(n) ? n : null; };
+          var c = dins(e.closest('fieldset')) || dins(e.closest('section')) || dins(e.closest('label')); if (c) { c.hidden = true; c.style.display = 'none'; } });
         if (alb) { fr.querySelectorAll('input[type=checkbox]').forEach(function (c) { c.defaultChecked = false; }); omple(fr, j.p); } else if (j.p.length) omple(fr, j.p);
         bs[0].disabled = false;
       };
