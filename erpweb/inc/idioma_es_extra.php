@@ -385,6 +385,13 @@ return [
     'Llistat Vendes/Dev. Setmana' => 'Listado Ventas/Dev. Semana', 'Lot Vendes' => 'Lote Ventas', 'Modificar el Major' => 'Modificar el Mayor',
     'Proveïdors' => 'Proveedores', 'Seleccionar' => 'Seleccionar', 'Series' => 'Series', 'Terminal' => 'Terminal', 'Viatge Plantilla' => 'Viaje Plantilla',
     'Exercici' => 'Ejercicio', 'Usuari' => 'Usuario', 'Tancar l\'Oficina' => 'Cerrar la Oficina', 'Encara no està fet' => 'Todavía no está hecho', 'Primer obre una factura desada (fletxes, F2 o Llistat)' => 'Primero abre una factura ya grabada (flechas, F2 o Listado)',
+    // 2.662 compte de correu
+    'Falta el compte de correu: posa\'l a Treballadors › Oficina (servidor, port, compte i contrasenya).' => 'Falta la cuenta de correo: ponla en Trabajadores › Oficina (servidor, puerto, cuenta y contraseña).',
+    'E-mail del client' => 'E-mail del cliente', 'Escriu el correu' => 'Escribe el correo', 'És el correu de la fitxa del client.' => 'Es el correo de la ficha del cliente.',
+    'El client no té correu a la fitxa: escriu-lo aquí.' => 'El cliente no tiene correo en la ficha: escríbelo aquí.', 'Surt des de %s.' => 'Sale desde %s.',
+    'Treure el bloqueig (clau mestra)' => 'Quitar el bloqueo (llave maestra)', 'Treure el bloqueig' => 'Quitar el bloqueo', 'Clau mestra' => 'Llave maestra',
+    'La clau mestra no és correcta.' => 'La llave maestra no es correcta.', 'Bloqueig tret: la factura es torna a poder modificar.' => 'Bloqueo quitado: la factura se vuelve a poder modificar.',
+    'des de' => 'desde', 'pel correu del servidor web: pot ser que no arribi o que vagi a correu brossa. Posa el compte de correu a Treballadors › Oficina.' => 'por el correo del servidor web: puede que no llegue o que vaya a correo no deseado. Pon la cuenta de correo en Trabajadores › Oficina.',
     // 2.661 factura signada enviada per correu i bloquejada
     'Aquesta factura ja s\'ha enviat signada al client: no es pot canviar. Fes una rectificativa.' => 'Esta factura ya se ha enviado firmada al cliente: no se puede cambiar. Haz una rectificativa.',
     'Aquesta factura ja s\'ha enviat signada al client: no es pot modificar. Fes una rectificativa.' => 'Esta factura ya se ha enviado firmada al cliente: no se puede modificar. Haz una rectificativa.',

@@ -93,22 +93,36 @@ function correu_envia(string $a, string $titol, string $text, array $adjunts): a
         $cos .= '--' . $limit . "\r\nContent-Type: $mime; name=\"$fitxer\"\r\nContent-Disposition: attachment; filename=\"$fitxer\"\r\nContent-Transfer-Encoding: base64\r\n\r\n" . chunk_split(base64_encode((string)$dades));
     }
     $cos .= '--' . $limit . "--\r\n";
-    // Amb el correu del treballador que ha entrat (Treballadors > Oficina), com FACWIN; si no en té, pel correu del servidor
-    $tr = null; try { if (!empty($_SESSION['treb'])) $tr = q1('SELECT g_mail, g_smtp, g_port, g_cta, g_pw, g_au, g_cco, g_con FROM trabajo WHERE g_cod = ?', [(int)$_SESSION['treb']]); } catch (Throwable $e) {}
-    if ($tr && trim((string)$tr['g_smtp']) !== '' && trim((string)$tr['g_cta']) !== '') {
+    // Amb el compte de correu (servidor SMTP amb clau): el del treballador que ha entrat (Treballadors > Oficina), com FACWIN, o el de la
+    // Botiga web (2.662). Si no n'hi ha cap, pel correu del servidor web: no dona error però sovint no arriba o va a correu brossa.
+    $c = correu_compte();
+    if ($c) {
         require_once __DIR__ . '/smtp.php';
-        $deT = filter_var(trim((string)$tr['g_mail']), FILTER_VALIDATE_EMAIL) ? trim((string)$tr['g_mail']) : trim((string)$tr['g_cta']);
-        $cc = filter_var(trim((string)$tr['g_cco']), FILTER_VALIDATE_EMAIL) ? trim((string)$tr['g_cco']) : '';
+        $deT = $c['de']; $cc = $c['cc'];
         $cap = "Date: " . date('r') . "\r\nFrom: $nomDe <$deT>\r\nTo: <$a>\r\n" . ($cc ? "Cc: <$cc>\r\n" : '') . 'Subject: ' . mb_encode_mimeheader($titol, 'UTF-8') . "\r\nMessage-ID: <" . bin2hex(random_bytes(12)) . '@' . (explode('@', $deT)[1] ?? 'fleca360.com') . ">\r\n"
-             . (!empty($tr['g_con']) ? "Disposition-Notification-To: <$deT>\r\n" : '') . "MIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=\"$limit\"";
-        $e = smtp_envia((string)$tr['g_smtp'], (int)($tr['g_port'] ?? 0), trim((string)$tr['g_cta']), (string)$tr['g_pw'], $deT, array_values(array_filter([$a, $cc])), $cap, $cos, (bool)($tr['g_au'] ?? 1));
+             . ($c['con'] ? "Disposition-Notification-To: <$deT>\r\n" : '') . "MIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=\"$limit\"";
+        $e = smtp_envia($c['host'], $c['port'], $c['cta'], $c['pw'], $deT, array_values(array_filter([$a, $cc])), $cap, $cos, $c['auth']);
         if ($e !== '') { error_log('erpweb email: ' . $e); return [false, t('No s\'ha pogut enviar el correu.') . ' ' . $e]; }
-        return [true, t('Enviat per correu a') . ' ' . $a . ($cc ? ' (CC ' . $cc . ')' : '')];
+        return [true, t('Enviat per correu a') . ' ' . $a . ($cc ? ' (CC ' . $cc . ')' : '') . ' · ' . t('des de') . ' ' . $deT];
     }
     $caps = "From: $nomDe <$de>\r\nReply-To: " . (filter_var((string)($emp['em_mail'] ?? ''), FILTER_VALIDATE_EMAIL) ? $emp['em_mail'] : $de) . "\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=\"$limit\"";
     $ok = @mail($a, mb_encode_mimeheader($titol, 'UTF-8'), $cos, $caps, '-f' . $de);
     if (!$ok) error_log('erpweb email: no s\'ha pogut enviar a ' . $a);
-    return $ok ? [true, t('Enviat per correu a') . ' ' . $a] : [false, t('No s\'ha pogut enviar el correu.')];
+    return $ok ? [true, t('Enviat per correu a') . ' ' . $a . ' · ' . t('pel correu del servidor web: pot ser que no arribi o que vagi a correu brossa. Posa el compte de correu a Treballadors › Oficina.')] : [false, t('No s\'ha pogut enviar el correu.')];
+}
+/** 2.662 (l'usuari: «el enviar email no da errores pero parece que no funciona»): el compte de correu amb què surten els correus.
+ *  1) el del treballador que ha entrat (Treballadors > Oficina), 2) el de la Botiga web (Més opcions). null = cap (correu del servidor web). */
+function correu_compte(): ?array {
+    $tr = null; try { if (!empty($_SESSION['treb'])) $tr = q1('SELECT g_mail, g_smtp, g_port, g_cta, g_pw, g_au, g_cco, g_con FROM trabajo WHERE g_cod = ?', [(int)$_SESSION['treb']]); } catch (Throwable $e) {}
+    if ($tr && trim((string)$tr['g_smtp']) !== '' && trim((string)$tr['g_cta']) !== '')
+        return ['host' => trim((string)$tr['g_smtp']), 'port' => (int)($tr['g_port'] ?? 0), 'cta' => trim((string)$tr['g_cta']), 'pw' => (string)$tr['g_pw'], 'auth' => (bool)($tr['g_au'] ?? 1),
+                'de' => filter_var(trim((string)$tr['g_mail']), FILTER_VALIDATE_EMAIL) ? trim((string)$tr['g_mail']) : trim((string)$tr['g_cta']),
+                'cc' => filter_var(trim((string)$tr['g_cco']), FILTER_VALIDATE_EMAIL) ? trim((string)$tr['g_cco']) : '', 'con' => !empty($tr['g_con']), 'via' => 'treballador'];
+    $w = []; try { foreach (q("SELECT clau, valor FROM web_conf WHERE clau IN ('smtp_host', 'smtp_port', 'smtp_cta', 'smtp_pw', 'email_de')") as $r) $w[(string)$r['clau']] = $r['clau'] === 'smtp_pw' ? (string)$r['valor'] : trim((string)$r['valor']); } catch (Throwable $e) {}
+    if (($w['smtp_host'] ?? '') !== '' && ($w['smtp_cta'] ?? '') !== '')
+        return ['host' => $w['smtp_host'], 'port' => (int)($w['smtp_port'] ?? 587), 'cta' => $w['smtp_cta'], 'pw' => (string)($w['smtp_pw'] ?? ''), 'auth' => true,
+                'de' => filter_var($w['email_de'] ?? '', FILTER_VALIDATE_EMAIL) ? $w['email_de'] : $w['smtp_cta'], 'cc' => '', 'con' => false, 'via' => 'botiga web'];
+    return null;
 }
 
 /**

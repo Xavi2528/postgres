@@ -62,12 +62,21 @@ if ($vista !== '') {
 // 2.661 (l'usuari: pas 3 «la envías por email», pas 4 «queda bloqueada»): s'envia la signada desada, tal com és, adjunta al correu del client.
 // Si s'envia bé, queda anotat (fac_env) i la factura ja no es pot modificar ni esborrar (factura.php). Es pot tornar a enviar (a una altra adreça).
 $envMsg = ''; $envOk = false;
+// 2.662 (l'usuari: «no da errores pero parece que no funciona»): sense compte de correu (Treballadors › Oficina o Botiga web) el correu sortia
+// pel del servidor web, que no dona error però no arriba. Ara la factura signada només s'envia amb compte de correu, i diu des de quin.
+require_once __DIR__ . '/inc/llistat.php';
+$compte = $vista !== '' ? correu_compte() : null;
+if ($vista !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && $acc === 'desbloquejar') {
+    // 2.662: treure el bloqueig d'enviada (p. ex. un enviament que no ha arribat), només amb la llave maestra
+    if (!es_maestra((string)($_POST['mestra'] ?? ''))) $envMsg = t('La clau mestra no és correcta.');
+    else { fac_env_taula(); ex('DELETE FROM fac_env WHERE `any` = ? AND alb_clave = ?', [$any, $k]); registre('factura_signada_desbloq', $k . ' (' . $any . ')'); $env = null; $envOk = true; $envMsg = t('Bloqueig tret: la factura es torna a poder modificar.'); }
+}
 if ($vista !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && $acc === 'email') {
     $a = trim((string)($_POST['email'] ?? ''));
     if (!$sig) $envMsg = t('Primer puja la factura signada.');
     elseif ($sigAvis !== '') $envMsg = $sigAvis;
+    elseif (!$compte) $envMsg = t('Falta el compte de correu: posa\'l a Treballadors › Oficina (servidor, port, compte i contrasenya).');
     else {
-        require_once __DIR__ . '/inc/llistat.php';
         $num = trim((string)$cab['alb_serie']) . '-' . (int)$cab['alb_num'];
         $em = ficha_empresa() ?? [];
         [$envOk, $envMsg] = correu_envia($a, t('Factura') . ' ' . $num . (!empty($em['em_nom']) ? ' · ' . $em['em_nom'] : ''),
@@ -115,9 +124,15 @@ html,body{height:100%;margin:0}body.docv{display:flex;flex-direction:column;back
 <?php if (!$env): ?><form method="post" enctype="multipart/form-data" action="efactura.php?k=<?= h(rawurlencode($k)) ?>"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="acc" value="pujar">
 <input type="file" name="sig" accept=".xsig,.xml" required> <button type="submit" class="bt"><?= h(t($sig ? 'Canviar la signada' : 'Desar la signada')) ?></button></form><?php endif; ?>
 <?php if ($envMsg !== ''): ?><p class="<?= $envOk ? 'sok' : 'sko' ?>"><?= h(($envOk ? '✔ ' : '✗ ') . $envMsg) ?></p><?php endif; ?>
-<?php if ($env): ?><p class="sok">🔒 <?= h(sprintf(t('Enviada signada el %s a %s. La factura ja no es pot modificar: per corregir-la, fes una rectificativa.'), date('d/m/Y H:i', (int)strtotime((string)$env['data'])), (string)$env['email'])) ?></p><?php endif; ?>
-<?php if ($sig && $sigAvis === ''): ?><form method="post" action="efactura.php?k=<?= h(rawurlencode($k)) ?>" onsubmit="return confirm(<?= h(json_encode(t('Enviar la factura signada? Després ja no es podrà modificar.'))) ?>)"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="acc" value="email">
-<?= h(t('E-mail')) ?> <input type="email" name="email" value="<?= h($mailCli) ?>" required style="width:min(320px,70vw);padding:5px;font:inherit"> <button type="submit" class="bt">✉ <?= h(t($env ? 'Tornar a enviar' : 'Enviar per e-mail')) ?></button></form><?php endif; ?></div>
+<?php if ($env): ?><p class="sok">🔒 <?= h(sprintf(t('Enviada signada el %s a %s. La factura ja no es pot modificar: per corregir-la, fes una rectificativa.'), date('d/m/Y H:i', (int)strtotime((string)$env['data'])), (string)$env['email'])) ?></p>
+<details><summary><?= h(t('Treure el bloqueig (clau mestra)')) ?></summary><form method="post" action="efactura.php?k=<?= h(rawurlencode($k)) ?>" autocomplete="off"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="acc" value="desbloquejar">
+<input type="text" name="mestra" class="pwd" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore placeholder="<?= h(t('Clau mestra')) ?>" style="-webkit-text-security:disc;padding:5px;font:inherit" required> <button type="submit" class="bt"><?= h(t('Treure el bloqueig')) ?></button></form></details><?php endif; ?>
+<?php if ($sig && $sigAvis === ''): ?>
+<?php if (!$compte): ?><p class="sko">⚠ <?= h(t('Falta el compte de correu: posa\'l a Treballadors › Oficina (servidor, port, compte i contrasenya).')) ?></p>
+<?php else: ?><form method="post" action="efactura.php?k=<?= h(rawurlencode($k)) ?>" autocomplete="off" onsubmit="return confirm(<?= h(json_encode(t('Enviar la factura signada? Després ja no es podrà modificar.'))) ?>)"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="acc" value="email">
+<?= h(t('E-mail del client')) ?> <input type="email" name="email" value="<?= h($mailCli) ?>" autocomplete="off" required placeholder="<?= h(t('Escriu el correu')) ?>" style="width:min(320px,70vw);padding:5px;font:inherit"> <button type="submit" class="bt">✉ <?= h(t($env ? 'Tornar a enviar' : 'Enviar per e-mail')) ?></button>
+<br><small><?= h($mailCli !== '' ? t('És el correu de la fitxa del client.') : t('El client no té correu a la fitxa: escriu-lo aquí.')) ?> <?= h(sprintf(t('Surt des de %s.'), $compte['de'])) ?></small></form><?php endif; ?>
+<?php endif; ?></div>
 <div class="efac" id="inf" hidden><ol style="margin:0">
   <li><?= h(t('Comprova la factura i toca «Baixar l\'XML».')) ?></li>
   <li><?= h(t('Signa el fitxer amb el teu certificat: obre\'l amb Autofirma, el programa gratuït de l\'Administració. El certificat no surt del teu ordinador.')) ?></li>
