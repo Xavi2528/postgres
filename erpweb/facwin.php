@@ -709,7 +709,6 @@ $dema = date('Y-m-d', strtotime('+1 day'));
   <label class="c"><span><?= h(t('Any del paquet')) ?></span><input type="number" id="fwany" min="1990" max="2100" style="width:9ch" value="<?= any_actual() ?>"></label>
   <button type="button" id="fwmirar" class="boto"><?= h(t('Mirar què falta')) ?></button>
   <button type="button" id="fwtraspas" class="boto fwtraspas" disabled title="<?= h(t('Primer cal mirar què falta')) ?>">⇄ <?= h(t('Traspassar')) ?></button><?php // 2.75 (l'usuari: «no tendría de poner letrero de traspasar») ?>
-  <button type="button" id="fwdenou" class="boto" style="background:#ffe0e0;border:2px solid #b3261e;color:#000" title="<?= h(t('Esborra el que porta el paquet i ho torna a entrar tot, sense comparar. Amb la llave maestra.')) ?>">🗑 <?= h(t('Esborrar i entrar-ho tot de nou')) ?></button>
   <span id="fwestat" class="fwestat" aria-live="polite"></span>
 </div>
 <p class="nota"><?= h(t('Només entra el que falta: el que ja hi és (mateixa clau) no es toca. Albarans, factures, diari i la resta de documents: només des de la data (buida = tots). Clients, articles i la resta de fitxers: tots els que falten.')) ?></p>
@@ -743,7 +742,7 @@ $dema = date('Y-m-d', strtotime('+1 day'));
   var pas = function (n) { pasAra = n; for (var i = 1; i <= 3; i++) { var li = document.getElementById('fwp' + i); li.classList.toggle('fet', i < n || n > 3); li.classList.toggle('actiu', i === n); } var bt = document.getElementById('fwtraspas'); if (bt) bt.disabled = n !== 3; };
   var ocupat = function (b) {
     f.classList.toggle('fwocupat', b); est.classList.toggle('treballa', b);
-    ['fwfit', 'fwdes', 'fwany', 'fwmirar', 'fwentrar', 'fwtraspas', 'fwdenou'].forEach(function (id) { var e = document.getElementById(id); if (e) e.disabled = b; });
+    ['fwfit', 'fwdes', 'fwany', 'fwmirar', 'fwentrar', 'fwtraspas'].forEach(function (id) { var e = document.getElementById(id); if (e) e.disabled = b; });
     ll.querySelectorAll('.fwtria').forEach(function (c) { c.disabled = b; });
     document.getElementById('fwtraspas').disabled = b || pasAra !== 3;   // només quan ja s'ha comprovat i falta alguna cosa
     document.querySelectorAll('.feines a.fb').forEach(function (a) { a.classList.toggle('fwbloc', b); });
@@ -804,7 +803,7 @@ $dema = date('Y-m-d', strtotime('+1 day'));
       if (paquets.length) { avisa(''); pas(2); }
     } catch (e) { avisa(T.error + ': ' + e.message, true); ocupat(false); return; }
     ocupat(false);
-    if (paquets.length) document.getElementById('fwmirar').click();   // 2.265: es mira què falta i s'atura (es desmarca el que no interessa)
+    if (paquets.length) desPas1();   // 2.265: es mira què falta i s'atura · 2.644: abans, es tria Traspassar o Esborrar-ho tot
   }
   // 2.265: D'ON ES RECULL + Acceptar: Internet (FTP) → es recullen de l'FTP i surt la llista marcada; xarxa → es trien els fitxers
   document.getElementById('fworiok').addEventListener('click', function () {
@@ -837,8 +836,8 @@ $dema = date('Y-m-d', strtotime('+1 day'));
     } catch (e) { avisa(T.error + ': ' + e.message, true); ocupat(false); return; }
     ocupat(false);
     // (l'usuari: «al recibir sale el selector de lo que llega y eliges lo que quieres entrar»): es mira què falta i s'atura;
-    // a la llista es desmarquen les taules que no s'han d'entrar i es prem ⇄ Traspassar
-    document.getElementById('fwmirar').click();
+    // a la llista es desmarquen les taules que no s'han d'entrar i es prem ⇄ Traspassar · 2.644: abans, es tria Traspassar o Esborrar-ho tot
+    desPas1();
   }
   rb.addEventListener('change', function (e) { if (e.target.id === 'fwrball') rb.querySelectorAll('.fwrb').forEach(function (c) { c.checked = e.target.checked; }); });
   rb.addEventListener('click', async function (e) {
@@ -933,11 +932,29 @@ $dema = date('Y-m-d', strtotime('+1 day'));
   });
   document.getElementById('fwtraspas').addEventListener('click', function () { document.getElementById('fwentrar').click(); });
   // 2.644 (l'usuari: «opción de borrar lo que hay y montar datos todo nuevo sin comparar, y después es solo rellenar lo que no está»)
-  document.getElementById('fwdenou').addEventListener('click', async function () {
+  // després del pas 1 (paquet copiat, en verd) es pregunta: ⇄ Traspassar (només el que falta: Comprovar i Entrar com sempre) o
+  // 🗑 Esborrar-ho tot i entrar l'arxiu complet (sense comparar, amb la llave maestra)
+  function triaEntrada() {
+    return new Promise(function (resol) {
+      var d = document.createElement('dialog'); d.className = 'dpregunta';
+      d.innerHTML = '<p style="white-space:pre-line"></p><div class="botons"><button type="button" class="si" data-v="1"></button><button type="button" data-v="2" style="background:#ffe0e0;border:2px solid #b3261e;color:#000"></button><button type="button" class="no sec" data-v="0"></button></div>';
+      d.querySelector('p').textContent = <?= json_encode(t('Paquet copiat. Què en fem?') . "\n\n⇄ " . t('Traspassar: només entra el que falta (es comprova primer).') . "\n🗑 " . t('Esborrar-ho tot i entrar l\'arxiu complet, sense comparar (llave maestra):') . "\n   · " . t('Albarans, factures, diari i la resta de documents: els d\'aquest any (des de la data, si n\'hi ha).') . "\n   · " . t('Clients, articles, proveïdors i la resta de fitxers: sencers. El que s\'hagi fet només aquí es perdrà.') . "\n   · " . t('Els treballadors no s\'esborren (contrasenyes i permisos).'), JSON_UNESCAPED_UNICODE) ?>;
+      d.querySelector('[data-v="1"]').textContent = '⇄ ' + <?= json_encode(t('Traspassar'), JSON_UNESCAPED_UNICODE) ?>;
+      d.querySelector('[data-v="2"]').textContent = '🗑 ' + <?= json_encode(t('Esborrar-ho tot i entrar l\'arxiu complet'), JSON_UNESCAPED_UNICODE) ?>;
+      d.querySelector('[data-v="0"]').textContent = <?= json_encode(t('Cancel·lar'), JSON_UNESCAPED_UNICODE) ?>;
+      var fet = false; function fi(v) { if (fet) return; fet = true; d.close(); d.remove(); resol(v); }
+      d.querySelectorAll('button').forEach(function (b) { b.addEventListener('click', function () { fi(+b.dataset.v); }); });
+      d.addEventListener('cancel', function (e) { e.preventDefault(); fi(0); });
+      document.body.appendChild(d); d.showModal(); d.querySelector('.si').focus();
+    });
+  }
+  async function desPas1() {
+    var v = await triaEntrada();
+    if (v === 1) document.getElementById('fwmirar').click();
+    else if (v === 2) await deNou();
+  }
+  async function deNou() {
     if (!paquets.length) { avisa(T.cap, true); return; }
-    var pregunta = window.erpPregunta || function (x) { return Promise.resolve(confirm(x)); };
-    var si = await pregunta(<?= json_encode(t('S\'esborrarà tot el que porta el paquet i s\'hi tornarà a entrar sense comparar:') . "\n\n· " . t('Albarans, factures, diari i la resta de documents: els d\'aquest any (des de la data, si n\'hi ha).') . "\n· " . t('Clients, articles, proveïdors i la resta de fitxers: sencers. El que s\'hagi fet només aquí es perdrà.') . "\n· " . t('Els treballadors no s\'esborren (contrasenyes i permisos).') . "\n\n" . t('Continuar?'), JSON_UNESCAPED_UNICODE) ?>);
-    if (!si) return;
     var anyP = document.getElementById('fwany').value, desP = document.getElementById('fwdes').value, n = 0;
     ocupat(true);
     try {
@@ -951,7 +968,7 @@ $dema = date('Y-m-d', strtotime('+1 day'));
       avisa('✔ ' + n + ' ' + <?= json_encode(t('files esborrades'), JSON_UNESCAPED_UNICODE) ?> + ' · ' + s + ' ' + <?= json_encode(t('files entrades'), JSON_UNESCAPED_UNICODE) ?>);
     } catch (e) { avisa(e.message, true); }
     ocupat(false);
-  });
+  }
   // 2.265: quadre «informació repetida»: true = matxacar, false = només noves, null = cancel·lar
   function triaRepetides(n) {
     return new Promise(function (ok) {

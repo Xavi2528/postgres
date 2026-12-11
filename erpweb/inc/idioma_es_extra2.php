@@ -2045,6 +2045,10 @@ return [
     'Clients, articles, proveïdors i la resta de fitxers: sencers. El que s\'hagi fet només aquí es perdrà.' => 'Clientes, artículos, proveedores y el resto de ficheros: enteros. Lo que se haya hecho solo aquí se perderá.',
     'Els treballadors no s\'esborren (contrasenyes i permisos).' => 'Los trabajadores no se borran (contraseñas y permisos).',
     'Esborrant' => 'Borrando', 'files esborrades' => 'filas borradas',
+    'Paquet copiat. Què en fem?' => 'Paquete copiado. ¿Qué hacemos?',
+    'Traspassar: només entra el que falta (es comprova primer).' => 'Traspasar: solo entra lo que falta (se comprueba primero).',
+    'Esborrar-ho tot i entrar l\'arxiu complet, sense comparar (llave maestra):' => 'Borrarlo todo y entrar el archivo completo, sin comparar (llave maestra):',
+    'Esborrar-ho tot i entrar l\'arxiu complet' => 'Borrarlo todo y entrar el archivo completo',
     'Per esborrar i entrar-ho tot de nou cal la llave maestra.' => 'Para borrar y entrarlo todo de nuevo hace falta la llave maestra.',
     'Amb VeriFactu no es pot esborrar i tornar a entrar: hi pot haver factures registrades.' => 'Con VeriFactu no se puede borrar y volver a entrar: puede haber facturas registradas.',
 ];
