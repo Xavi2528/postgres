@@ -5,7 +5,7 @@
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/llistat.php';
 require_login();
-$g = $_GET; $rep = ($g['m'] ?? '') === 'rep'; $titol = t($rep ? 'Llistat de Repartiment' : 'Llistat de Producció');
+$g = $_GET; $rep = ($g['m'] ?? '') === 'rep'; $titol = t($rep ? 'Llistat de Repartiment' : 'Ordre de producció');   // 2.688
 $des = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($g['des'] ?? '')) ? $g['des'] : date('Y-m-d');
 $fin = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($g['fin'] ?? '')) ? $g['fin'] : $des;
 // 2.359 ORDRE DE PRODUCCIÓ (l'usuari: «data, grup d'article i obrador; en blanc és tot» · «en columnes: envasos, kg i unitats»):
