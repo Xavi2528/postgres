@@ -401,7 +401,7 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
     foreach (sem_nodes() as $nd) { $no = $nd['p'] && isset($vm[$nd['p']]);
       $kk = $nd['p'] && empty($nd['amagat']) ? ($fops ? franges_rajola($nd['p'], $fops) : $nd['p']) : '';
       echo '<li role="treeitem" tabindex="-1" class="n' . $nd['niv'] . ($nd['p'] ? '' : ' tit') . ($no ? ' no' : '') . '" data-niv="' . $nd['niv'] . '"' . ($nd['p'] ? ' data-p="' . h($nd['p']) . '"' : '') . ($kk !== '' ? ' data-k="' . h($kk) . '"' : '')
-         . (!empty($nd['amagat']) ? ' title="' . h(t('No surt al menú: és una icona dins d\'una altra pantalla')) . '"' : '') . '><span class="llum"></span>' . h(t($nd['t'])) . (!empty($nd['amagat']) ? ' <small class="mut">(' . h(t('icona')) . ')</small>' : '') . '</li>'; }
+         . (!empty($nd['amagat']) ? ' title="' . h(t('No surt al menú: és una icona dins d\'una altra pantalla')) . '"' : '') . '><span class="llum"></span>' . (isset($nd['num']) ? '<b class="snum">' . h($nd['num']) . '</b> ' : '') . h(t($nd['t'])) . (!empty($nd['amagat']) ? ' <small class="mut">(' . h(t('icona')) . ')</small>' : '') . '</li>'; }
     // 2.601 (l'usuari: «al semàfor hi ha d'haver les incidències: en verd li surten amb un avís parpellejant a l'Oficina, a l'Obrador o a la botiga»)
     $vInc = !empty($f['g_cod']) && incid_verd((int)$f['g_cod']);
     echo '<li role="treeitem" tabindex="-1" class="n0' . ($vInc ? '' : ' no') . '" data-incid="1" title="' . h(t('En verd, les incidències li surten amb un avís parpellejant a l\'Oficina, a l\'Obrador i a la Caixa. Les que van al seu nom li surten sempre.')) . '"><span class="llum"></span>⚠ ' . h(t('Incidències (avís parpellejant)')) . '</li>'; ?>

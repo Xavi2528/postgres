@@ -304,6 +304,22 @@ function menu_nodes(): array {
  *  d'un submenú), p (pàgina; null als títols), amagat (opció que no surt al menú però és una icona d'una pantalla). Les grises (encara no fetes) i Sortir, fora. */
 function sem_nodes(): array {
     static $o = null; if ($o !== null) return $o;
+    // 2.677 (l'usuari: «ahora están con listas pero las estás poniendo mal»): el semàfor surt del MENÚ PER FRANGES (el que es veu des de la 2.625):
+    //   franja (niv 0) › carpeta (niv 1) › opció (niv 2), amb el mateix ordre i els mateixos números (Ctrl + número). Es desa per pàgina com a la 2.675.
+    try {
+        require_once __DIR__ . '/franges.php';
+        $amag = []; $marca = function (array $ops) use (&$marca, &$amag) { foreach ($ops as $x) { if (!is_array($x)) continue; if (is_array($x[1] ?? null)) { $marca($x[1]); continue; } if (is_string($x[1] ?? null) && ($x[3] ?? '') === 'amagat') $amag[$x[1]] = true; } };
+        foreach (menus() as $ops) $marca($ops);
+        $o = []; $fi = 0;
+        foreach (franges() as $franja => $carpetes) {
+            $fi++; $o[] = ['t' => $franja, 'niv' => 0, 'p' => null, 'num' => (string)$fi]; $ci = 0;
+            foreach ($carpetes as $carpeta => $ops) {
+                $ci++; $o[] = ['t' => $carpeta, 'niv' => 1, 'p' => null, 'num' => (string)$ci]; $oi = 0;
+                foreach ($ops as [$txt, $p]) { $oi++; if (in_array((string)strtok($p, '?'), ['salir.php', 'inici.php'], true)) continue; $o[] = ['t' => $txt, 'niv' => 2, 'p' => $p, 'amagat' => isset($amag[$p]), 'num' => (string)$oi]; }
+            }
+        }
+        if ($o) return $o;
+    } catch (Throwable $e) { error_log('erpweb sem_nodes franges: ' . $e->getMessage()); }
     $o = [];
     $afegeix = function (array $ops, int $niv) use (&$afegeix, &$o) {
         foreach ($ops as $x) {
