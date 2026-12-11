@@ -114,6 +114,34 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['doc_accio']))
     } catch (Throwable $e) { error_log('erpweb treb doc: ' . $e->getMessage()); json_out(['error' => $e->getMessage()], 400); }
 }
 
+// 2.663 (11/12/2026, l'usuari: «tendría de haber un botón de probar la cuenta cuando la ponemos en el trabajador»): pestanya Oficina ›
+// «Provar el compte». Envia un correu de prova AL MATEIX COMPTE amb el que hi ha escrit a la pantalla (encara que no s'hagi desat).
+// Password en blanc = el desat, però només amb el mateix servidor i compte (2.548: la contrasenya desada no va a un servidor nou).
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['accio'] ?? '') === 'provar_correu') {
+    csrf_check();
+    try {
+        $v = $cod > 0 ? (q1('SELECT g_smtp, g_port, g_cta, g_pw FROM trabajo WHERE g_cod = ?', [$cod]) ?: []) : [];
+        $host = trim((string)($_POST['g_smtp'] ?? '')); $port = (int)($_POST['g_port'] ?? 0); $cta = trim((string)($_POST['g_cta'] ?? '')); $pw = (string)($_POST['g_pw'] ?? '');
+        if ($host === '' || $cta === '') throw new RuntimeException(t('Posa el servidor SMTP i el compte.'));
+        if ($pw === '') {
+            if (seg_canvi_servidor(['host' => $v['g_smtp'] ?? '', 'puerto' => $v['g_port'] ?? '', 'usuario' => $v['g_cta'] ?? '', 'clave' => $v['g_pw'] ?? ''], ['host' => $host, 'puerto' => $port, 'usuario' => $cta]))
+                throw new RuntimeException(t('Has canviat el servidor o el compte del correu: torna a escriure el Password.'));
+            $pw = (string)($v['g_pw'] ?? '');
+        }
+        $mail = trim((string)($_POST['g_mail'] ?? ''));
+        $de = filter_var($mail, FILTER_VALIDATE_EMAIL) ? $mail : $cta;
+        if (!filter_var($de, FILTER_VALIDATE_EMAIL)) throw new RuntimeException(t('Posa l\'E-Mail (o un compte que sigui una adreça de correu).'));
+        require_once __DIR__ . '/inc/smtp.php';
+        $emp = ficha_empresa() ?? []; $nomDe = mb_encode_mimeheader((string)($emp['em_nom'] ?? 'fleca360'), 'UTF-8');
+        $tit = t('Prova del correu de fleca360');
+        $cap = 'Date: ' . date('r') . "\r\nFrom: $nomDe <$de>\r\nTo: <$de>\r\nSubject: " . mb_encode_mimeheader($tit, 'UTF-8') . "\r\nMessage-ID: <" . bin2hex(random_bytes(12)) . '@' . (explode('@', $de)[1] ?? 'fleca360.com') . ">\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit";
+        $e = smtp_envia($host, $port, $cta, $pw, $de, [$de], $cap, $tit . "\r\n\r\n" . t('Si llegeixes això, el compte de correu funciona: les factures i els llistats sortiran per aquí.') . "\r\n", (string)($_POST['g_au'] ?? '1') !== '0');
+        registre('treb_provar_correu', $cod . ' ' . $host . ($e === '' ? ' OK' : ' ERROR'));
+        if ($e !== '') json_out(['error' => t('No funciona.') . ' ' . $e]);
+        json_out(['ok' => 1, 'msg' => sprintf(t('Funciona: s\'ha enviat un correu de prova a %s. Mira que hi hagi arribat.'), $de)]);
+    } catch (Throwable $e) { json_out(['error' => $e->getMessage()]); }
+}
+
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     csrf_check();
     try {
@@ -500,6 +528,24 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
   <?= f_txt('g_cco', 'C.C', $f, 50, 34) ?>
   <?= f_chk('g_au', 'Servidor amb Autentificació', $f) ?><?= f_chk('g_con', 'El destinatari confirma la recepció', $f) ?><?= f_chk('g_md', 'Permís per enviar per un altre Mail', $f) ?>
   <p class="mut" style="max-width:44ch"><?= h(t('Aquest correu és el que fa servir el botó E-mail dels llistats quan entra aquest treballador.')) ?></p>
+  <?php // 2.663: provar el compte amb el que hi ha escrit (envia un correu de prova al mateix compte) ?>
+  <p><button type="button" id="bprovcorreu" class="bcopia" style="color:#000">✉ <?= h(t('Provar el compte')) ?></button></p>
+  <p id="provcorreu" role="status" style="max-width:44ch;margin:0;padding:6px 10px;border-radius:6px;color:#000" hidden></p>
+  <script>
+  (function () {
+    var b = document.getElementById('bprovcorreu'), o = document.getElementById('provcorreu'); if (!b) return;
+    var v = function (n) { var e = document.querySelector('[name="' + n + '"]'); return e ? (e.type === 'checkbox' ? (e.checked ? '1' : '0') : e.value) : ''; };
+    b.addEventListener('click', function () {
+      var fd = new FormData(); fd.append('csrf', <?= json_encode(csrf()) ?>); fd.append('accio', 'provar_correu');
+      ['g_mail', 'g_smtp', 'g_port', 'g_cta', 'g_pw', 'g_au'].forEach(function (n) { fd.append(n, v(n)); });
+      b.disabled = true; o.hidden = false; o.style.background = '#eee'; o.textContent = '⏳ ' + <?= json_encode(t('Provant...'), JSON_HEX_TAG | JSON_HEX_APOS) ?>;
+      fetch('treballadors.php?c=<?= (int)$cod ?>', { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json(); })
+        .then(function (j) { o.style.background = j.ok ? '#d7f5d9' : '#ffe1dc'; o.textContent = (j.ok ? '✔ ' + j.msg : '✗ ' + (j.error || '?')); })
+        .catch(function () { o.style.background = '#ffe1dc'; o.textContent = '✗ ' + <?= json_encode(t('No s\'ha pogut provar.'), JSON_HEX_TAG | JSON_HEX_APOS) ?>; })
+        .then(function () { b.disabled = false; });
+    });
+  })();
+  </script>
  </fieldset>
  <fieldset class="caixeta"><legend><b><?= h(t('Correu de la Caixa')) ?></b></legend>
   <?= f_txt('g_mail1', 'E-Mail', $f, 50, 34) ?><?= f_txt('g_smtp1', 'SMTP', $f, 50, 30) ?><?= f_txt('g_pop', 'POP', $f, 50, 30) ?><?= f_txt('g_cta1', 'Compta', $f, 50, 40) ?>

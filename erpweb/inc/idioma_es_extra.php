@@ -385,6 +385,12 @@ return [
     'Llistat Vendes/Dev. Setmana' => 'Listado Ventas/Dev. Semana', 'Lot Vendes' => 'Lote Ventas', 'Modificar el Major' => 'Modificar el Mayor',
     'Proveïdors' => 'Proveedores', 'Seleccionar' => 'Seleccionar', 'Series' => 'Series', 'Terminal' => 'Terminal', 'Viatge Plantilla' => 'Viaje Plantilla',
     'Exercici' => 'Ejercicio', 'Usuari' => 'Usuario', 'Tancar l\'Oficina' => 'Cerrar la Oficina', 'Encara no està fet' => 'Todavía no está hecho', 'Primer obre una factura desada (fletxes, F2 o Llistat)' => 'Primero abre una factura ya grabada (flechas, F2 o Listado)',
+    // 2.663 provar el compte de correu (Treballadors)
+    'Has canviat el servidor o el compte del correu: torna a escriure el Password.' => 'Has cambiado el servidor o la cuenta del correo: vuelve a escribir el Password.',
+    'Provar el compte' => 'Probar la cuenta', 'Provant...' => 'Probando...', 'No s\'ha pogut provar.' => 'No se ha podido probar.', 'No funciona.' => 'No funciona.',
+    'Posa el servidor SMTP i el compte.' => 'Pon el servidor SMTP y la cuenta.', 'Posa l\'E-Mail (o un compte que sigui una adreça de correu).' => 'Pon el E-Mail (o una cuenta que sea una dirección de correo).',
+    'Prova del correu de fleca360' => 'Prueba del correo de fleca360', 'Si llegeixes això, el compte de correu funciona: les factures i els llistats sortiran per aquí.' => 'Si lees esto, la cuenta de correo funciona: las facturas y los listados saldrán por aquí.',
+    'Funciona: s\'ha enviat un correu de prova a %s. Mira que hi hagi arribat.' => 'Funciona: se ha enviado un correo de prueba a %s. Mira que haya llegado.',
     // 2.662 compte de correu
     'Falta el compte de correu: posa\'l a Treballadors › Oficina (servidor, port, compte i contrasenya).' => 'Falta la cuenta de correo: ponla en Trabajadores › Oficina (servidor, puerto, cuenta y contraseña).',
     'E-mail del client' => 'E-mail del cliente', 'Escriu el correu' => 'Escribe el correo', 'És el correu de la fitxa del client.' => 'Es el correo de la ficha del cliente.',
