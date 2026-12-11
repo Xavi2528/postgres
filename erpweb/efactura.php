@@ -77,17 +77,9 @@ if ($vista !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && $acc === 'email') 
     elseif ($sigAvis !== '') $envMsg = $sigAvis;
     elseif (!$compte) $envMsg = t('Falta el compte de correu: posa\'l a Treballadors › Oficina (servidor, port, compte i contrasenya).');
     else {
-        $num = trim((string)$cab['alb_serie']) . '-' . (int)$cab['alb_num'];
-        $em = ficha_empresa() ?? [];
-        [$envOk, $envMsg] = correu_envia($a, t('Factura') . ' ' . $num . (!empty($em['em_nom']) ? ' · ' . $em['em_nom'] : ''),
-            sprintf(t('Adjunta la factura %s del %s, de %s €, en format electrònic (Facturae) signada.'), $num, date('d/m/Y', (int)strtotime((string)$cab['alb_fec'])), number_format((float)$ll['total'], 2, ',', '.')),
-            [[$fitxerSig, 'application/xml', $llegirSig($sig)]]);
-        if ($envOk) {
-            try { fac_env_taula(); ex('INSERT INTO fac_env (`any`, alb_clave, data, email, usuari) VALUES (?, ?, NOW(), ?, ?)', [$any, $k, mb_substr($a, 0, 200), mb_substr((string)($_SESSION['usuari'] ?? ''), 0, 60) ?: null]); }
-            catch (Throwable $e) { error_log('erpweb fac_env: ' . $e->getMessage()); }
-            registre('factura_signada_email', $k . ' (' . $any . ') → ' . $a);
-            $env = fac_enviada($any, $k);
-        }
+        require_once __DIR__ . '/inc/efactura_env.php';   // 2.666: el mateix enviament que la impressió de factures (client amb factura XML)
+        [$envOk, $envMsg] = efac_envia_signada($any, $k, $a);
+        if ($envOk) $env = fac_enviada($any, $k);
     }
 }
 $mailCli = trim((string)($cli['cli_mail'] ?? ''));

@@ -385,6 +385,12 @@ return [
     'Llistat Vendes/Dev. Setmana' => 'Listado Ventas/Dev. Semana', 'Lot Vendes' => 'Lote Ventas', 'Modificar el Major' => 'Modificar el Mayor',
     'Proveïdors' => 'Proveedores', 'Seleccionar' => 'Seleccionar', 'Series' => 'Series', 'Terminal' => 'Terminal', 'Viatge Plantilla' => 'Viaje Plantilla',
     'Exercici' => 'Ejercicio', 'Usuari' => 'Usuario', 'Tancar l\'Oficina' => 'Cerrar la Oficina', 'Encara no està fet' => 'Todavía no está hecho', 'Primer obre una factura desada (fletxes, F2 o Llistat)' => 'Primero abre una factura ya grabada (flechas, F2 o Listado)',
+    // 2.666 client amb factura electrònica
+    'Factura electrònica (XML)' => 'Factura electrónica (XML)',
+    'La factura %s encara no està signada: obre-la, toca XML, signa-la amb Autofirma i puja-la.' => 'La factura %s todavía no está firmada: ábrela, toca XML, fírmala con Autofirma y súbela.',
+    'La factura signada %s no es pot llegir.' => 'La factura firmada %s no se puede leer.',
+    'La factura %s s\'ha canviat després de signar-la: torna a baixar l\'XML, signa\'l i puja\'l.' => 'La factura %s se ha cambiado después de firmarla: vuelve a descargar el XML, fírmalo y súbelo.',
+    'Hi ha factures de clients amb factura electrònica (XML): envia-les d\'una en una.' => 'Hay facturas de clientes con factura electrónica (XML): envíalas de una en una.',
     'L\'envia' => 'Lo envía', 'Botiga web' => 'Tienda web',
     // 2.663 provar el compte de correu (Treballadors)
     'Has canviat el servidor o el compte del correu: torna a escriure el Password.' => 'Has cambiado el servidor o la cuenta del correo: vuelve a escribir el Password.',

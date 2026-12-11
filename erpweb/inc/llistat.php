@@ -23,13 +23,14 @@ function llistat_css(string $extra = ''): string {
 }
 /** Mostra el llistat (pantalla / impressora) o l'envia per e-mail si s'ha premut «Enviar» (POST email, amb el token).
  *  2.548: abans anava a l'adreça (?email=): un enllaç preparat feia enviar el llistat a fora a qui l'obria. */
-function llistat_sortida(array $pagines, string $titol, string $cssExtra = '', float $ample = 210, float $alt = 297): void {
+/** 2.666: $enviaMail (opcional) envia el correu en lloc del llistat: rep l'adreça i torna [bé?, missatge] (factura electrònica signada). */
+function llistat_sortida(array $pagines, string $titol, string $cssExtra = '', float $ample = 210, float $alt = 297, ?callable $enviaMail = null): void {
     if (!empty($_GET['excel']) || !empty($_GET['csv'])) { llistat_excel($pagines, $titol, !empty($_GET['csv'])); return; }
     $html = str_replace('</head>', llistat_css($cssExtra) . '</head>', qr2_pagina(['pagines' => $pagines, 'ample' => $ample, 'alt' => $alt], $titol . ' - ' . count($pagines) . ' ' . t('Pag')));
     $email = ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && is_string($_POST['email'] ?? null) ? trim($_POST['email']) : '';
     if ($email !== '') {
         csrf_check();
-        $avis = llistat_email($email, $titol, $html);
+        $avis = $enviaMail ? $enviaMail($email) : llistat_email($email, $titol, $html);
         $html = str_replace('<div class="eines">', '<div class="avis' . ($avis[0] ? '' : ' err') . '">' . h($avis[1]) . '</div><div class="eines">', $html);
     }
     // E-mail des de la pantalla: es veu el llistat i s'envia el mateix que es veu

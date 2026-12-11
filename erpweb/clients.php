@@ -7,6 +7,7 @@ require __DIR__ . '/inc/rejilles.php';   // rejilles editables: Descompte, Agend
 require __DIR__ . '/inc/client_tot.php';   // i clients_sensenom.php
 require __DIR__ . '/inc/clients_caixa.php';   // 2.537: colors del quadre; 2.539: client de caixa = botiga
 require_login();
+require __DIR__ . '/inc/efactura_env.php'; cli_efac_col();   // 2.666: casella «Factura electrònica (XML)» (columna cli_efac)
 if (isset($_GET['sensenom'])) { clients_sense_nom(); exit; }   // 2.532: esborrar els clients sense nom
 if (isset($_GET['botiga'])) { client_botiga((int)$_GET['botiga']); exit; }   // 2.539: botiga sense client
 
@@ -19,7 +20,7 @@ const CAMPS_CLI = [
     'cli_dom1' => ['t', 60], 'cli_pos1' => ['t', 10], 'cli_pob1' => ['t', 60], 'cli_pro1' => ['t', 40], 'cli_com1' => ['t', 60],
     // vendes
     'cli_tar' => ['k'], 'cli_esp' => ['k'], 'cli_serie' => ['k'], 'cli_dto' => ['m'], 'cli_dtot' => ['b'], 'cli_dtog' => ['b'], 'g_ctd' => ['t', 9],
-    'cli_req' => ['b'], 'cli_inc' => ['b'], 'cli_ob' => ['b'], 'cli_gru' => ['k'], 'cli_gcli' => ['k'], 'cli_ven' => ['k'], 'cli_max' => ['m'],
+    'cli_req' => ['b'], 'cli_inc' => ['b'], 'cli_ob' => ['b'], 'cli_efac' => ['b'], 'cli_gru' => ['k'], 'cli_gcli' => ['k'], 'cli_ven' => ['k'], 'cli_max' => ['m'],
     // albarà
     'cli_alb' => ['b'], 'cli_ialb' => ['b'], 'cli_albc' => ['b'], 'cli_porm' => ['b'], 'cli_rep' => ['k'], 'cli_rut' => ['k'], 'cli_veh' => ['k'], 'cli_repr' => ['k'],
     'cli_fes' => ['l', [0, 1, 2, 3, 4, 5, 6, 7]], 'cli_vai' => ['t', 5], 'cli_any' => ['n'], 'cli_vaf' => ['t', 5], 'cli_any1' => ['n'],
@@ -175,6 +176,7 @@ echo f_pestanyes(['v' => 'Vendes', 'gr' => 'Estadística', 'a' => 'Albarà', 'b'
 </div><div>
   <?= f_chk('cli_req', 'Recàrrec d\'Equivalència', $f) ?><?= f_chk('cli_dtot', 'Descompte sobre Tarifa', $f) ?><?= f_chk('cli_dtog', 'Descompte per Grup', $f) ?>
   <?= f_chk('cli_inc', 'Incloure (inc)', $f) ?><?= f_chk('cli_ob', 'Obrador', $f) ?>
+  <?= f_chk('cli_efac', 'Factura electrònica (XML)', $f) ?><?php // 2.666: per e-mail només se li envia la factura signada (.xsig) ?>
   <?= f_sel('cli_gru', 'Grup Facturació', $f, f_opciones('gfact')) ?><?= f_sel('cli_gcli', 'Grup Client', $f, f_opciones('gclien')) ?><?= f_sel('cli_ven', 'Grup Venda', $f, f_opciones('gcliven')) ?>
 </div></div></section>
 

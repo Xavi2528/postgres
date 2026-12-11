@@ -50,4 +50,13 @@ foreach ($claus as $k) {
     $pagines = array_merge($pagines, llistat_pagines($cap, $files, $vfQr !== '' ? 32 : 40));
 }
 if (!$pagines) $pagines = ['<div class="lfull"><p>' . h(t('Aquesta factura no existeix.')) . '</p></div>'];
-llistat_sortida($pagines, t('Factura') . ' ' . implode(', ', $claus), '.fcap{display:flex;justify-content:space-between;margin-bottom:6mm}.fcli{border:.3mm solid #000;padding:2mm 4mm;min-width:80mm}', $ample, $alt);
+// 2.666 (l'usuari: «si es una factura marcada como XML ha de enviar la oficial» → «enviar solo la firmada»): si el client té «Factura
+// electrònica (XML)», el botó E-mail no envia la impresa: envia la signada (.xsig) i la factura queda bloquejada, com a Factura › XML.
+require_once __DIR__ . '/inc/efactura_env.php';
+$efac = [];
+foreach ($claus as $kk) { [$a2, $k2] = imp_any_clau($anyTreball, $kk); $c2 = q1('SELECT alb_cli FROM faccabc WHERE `any` = ? AND alb_clave = ?', [$a2, $k2]); if ($c2 && cli_efac((int)$c2['alb_cli'])) $efac[] = [(int)$a2, $k2]; }
+$enviaMail = !$efac ? null : function (string $a) use ($efac, $claus): array {
+    if (count($claus) > 1) return [false, t('Hi ha factures de clients amb factura electrònica (XML): envia-les d\'una en una.')];
+    return efac_envia_signada($efac[0][0], $efac[0][1], $a);
+};
+llistat_sortida($pagines, t('Factura') . ' ' . implode(', ', $claus), '.fcap{display:flex;justify-content:space-between;margin-bottom:6mm}.fcli{border:.3mm solid #000;padding:2mm 4mm;min-width:80mm}', $ample, $alt, $enviaMail);
