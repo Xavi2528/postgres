@@ -463,7 +463,13 @@ if ($api) {
             $entrades = 0; $difK = [];
             // 2.644: després d'«esborrar_de_nou», tot el del paquet entra sense comparar (els treballadors i els documents sense data, com sempre)
             $deNou = $a === 'entrar' && !empty($_POST['tot']) && !isset(FW_NO_MATXACAR[$q]) && !($doc && !isset($cols['any']) && !$dc);
-            if ($deNou) $falten = $bons;
+            if ($deNou) {   // 2.646: com fw_falten, sense les files amb la clau buida; i les columnes obligatòries buides, amb 0 o '' (com INSERT IGNORE de MySQL; a PostgreSQL error 1048)
+                $falten = $pk ? array_values(array_filter($bons, fn($f) => fw_clau($f, $pk) !== null)) : $bons;
+                $oblig = []; foreach (q("SHOW COLUMNS FROM `$q`") as $c) if ($c['Null'] === 'NO' && $c['Field'] !== $auto && ($c['Default'] === null || $c['Default'] === '')) $oblig[$c['Field']] = strtolower((string)$c['Type']);
+                if ($oblig) foreach ($falten as &$fl) foreach ($oblig as $c => $tp) if (array_key_exists($c, $fl) && ($fl[$c] === null || ($fl[$c] === '' && !preg_match('/char|text/', $tp))))
+                    $fl[$c] = preg_match('/char|text/', $tp) ? '' : (preg_match('/^date/', $tp) ? '1900-01-01' . (str_starts_with($tp, 'datetime') ? ' 00:00:00' : '') : (str_starts_with($tp, 'time') ? '00:00:00' : 0));
+                unset($fl);
+            }
             elseif ($q !== 'diario') $falten = fw_falten($d, $bons);
             else {
                 // 2.114: els apunts de FACWIN que ja s'han entrat amb número nou (taula fw_renum) van al seu número nou.
