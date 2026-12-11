@@ -29,23 +29,27 @@
     // 25/11/2026 (l'usuari: «quan toquem una icona es veu malament»): abans la pantalla completa es posava al primer toc, a mig fer
     //   el que tocaves. Ara, en entrar, surt AL MIG un botó gran «Pantalla completa». Si se'n surt (Esc llarg), torna a sortir.
     //   «Continuar sense pantalla completa» = no es torna a oferir en aquesta sessió (com el botó de la barra de títol).
-    var ofereixPC = function () {
-      if (app || document.fullscreenElement || !document.documentElement.requestFullscreen || document.getElementById('pcOferta')) return;
-      try { if (sessionStorage.getItem('erp_nofs') || sessionStorage.getItem('erp_pc_vist')) return; sessionStorage.setItem('erp_pc_vist', '1'); } catch (x) {}   // 2.79 (l'usuari): només la primera vegada que s'entra; dins (llistats, menús) ja no torna a sortir
-      if (window.innerWidth >= screen.width - 2 && window.innerHeight >= screen.height - 2) return;   // ja ocupa tota la pantalla (mode quiosc)
-      var es = document.documentElement.lang === 'es', d = document.createElement('div'); d.id = 'pcOferta';
-      d.style.cssText = 'position:fixed;inset:0;z-index:2000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:rgba(0,0,0,.55)';
-      var b = document.createElement('button'); b.type = 'button';
-      b.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:10px;padding:28px 48px;font-size:26px;font-weight:700;color:#fff;background:#8a5a1f;border:3px solid #fff;border-radius:14px;box-shadow:0 10px 40px rgba(0,0,0,.45);cursor:pointer';
-      b.innerHTML = '<svg viewBox="0 0 24 24" width="72" height="72" aria-hidden="true" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9V3h6M21 9V3h-6M3 15v6h6M21 15v6h-6"/></svg><span>Pantalla completa</span>';
-      var n = document.createElement('button'); n.type = 'button'; n.textContent = es ? 'Continuar sin pantalla completa' : 'Continuar sense pantalla completa';
-      n.style.cssText = 'background:none;border:0;color:#fff;text-decoration:underline;font-size:16px;cursor:pointer';
-      b.addEventListener('click', function () { d.remove(); document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(function () {}); });
-      n.addEventListener('click', function () { try { sessionStorage.setItem('erp_nofs', '1'); } catch (x) {} d.remove(); });
-      d.appendChild(b); d.appendChild(n); document.body.appendChild(d); b.focus();
+    // 2.660 (11/12/2026, l'usuari: «ya se tendría de poner pantalla completa siempre cuando entramos»): fora el botó gran «Pantalla completa».
+    //   El navegador no deixa posar-la sense un toc o una tecla, així que es posa SOLA amb el primer toc o la primera tecla, a qualsevol lloc
+    //   (també dins de la pantalla de l'iframe). Aquell primer clic NO fa res més: en créixer la pantalla tot es mou i podria tocar una altra
+    //   icona (el que l'usuari va trobar el 25/11). Si se'n surt (Esc llarg), el toc següent la torna a posar, llevat que s'hagi tret amb el
+    //   botó de la barra de títol (erp_nofs) o que ja ocupi tota la pantalla (quiosc, F11): així no surt el rètol del navegador.
+    var menjaClic = false;
+    var posaPC = function (e) {
+      if (app || document.fullscreenElement || !document.documentElement.requestFullscreen) return;
+      try { if (sessionStorage.getItem('erp_nofs')) return; } catch (x) {}
+      if (window.innerWidth >= screen.width - 2 && window.innerHeight >= screen.height - 2) return;
+      if (e.type === 'keydown' && (e.key === 'Escape' || e.key === 'F11')) return;
+      document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(function () {}, function () {});
+      if (e.type === 'pointerdown') { menjaClic = true; setTimeout(function () { menjaClic = false; }, 1000); }
     };
-    ofereixPC();
-    document.addEventListener('fullscreenchange', function () { if (!document.fullscreenElement) setTimeout(ofereixPC, 300); });
+    var menja = function (e) { if (!menjaClic) return; menjaClic = false; e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); };
+    var escoltaPC = function (doc) {
+      if (!doc || doc.__pcEscolta) return; doc.__pcEscolta = 1;
+      doc.addEventListener('pointerdown', posaPC, true); doc.addEventListener('keydown', posaPC, true); doc.addEventListener('click', menja, true);
+    };
+    escoltaPC(document);
+    document.querySelectorAll('iframe').forEach(function (f) { try { escoltaPC(f.contentDocument); } catch (x) {} f.addEventListener('load', function () { try { escoltaPC(f.contentDocument); } catch (x) {} }); });
   }
   // ---- 2.604 (08/12/2026, l'usuari: «la tecla escape en todas las pantallas tira una pantalla hacia atrás. Si hay algo para grabar, pregunta
   //      sí o no y sale. Todas las pantallas con el escape funcionan igual»): amb qualsevol menú, a l'Oficina i a l'Obrador.
