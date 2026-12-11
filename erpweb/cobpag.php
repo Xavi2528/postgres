@@ -15,8 +15,8 @@ if (isset($_GET['f'])) {
     try {
         if ($f === 'tcli') {   // clients d'una botiga: primer els que deuen (tiquets fiats)
             $s = trim((string)($_GET['q'] ?? '')); $tie = (int)($_GET['tie'] ?? 0); $l = '%' . str_replace(['%', '_'], ['\\%', '\\_'], $s) . '%';
-            json_out(['ok' => 1, 'files' => q("SELECT c.cli_cod c, c.cli_nom n, c.cli_te1 tel, COALESCE((SELECT SUM(g_sal) FROM t44cre r WHERE r.tienda = c.tienda AND r.g_cli = c.cli_cod AND (r.g_pag IS NULL OR r.g_pag <> 'C')), 0) deu
-                FROM t12cli c WHERE c.tienda = ? AND (? = '' OR c.cli_nom LIKE ? OR CAST(c.cli_cod AS CHAR) = ? OR REPLACE(COALESCE(c.cli_te1, ''), ' ', '') LIKE ?) ORDER BY (deu > 0) DESC, c.cli_nom LIMIT 80", [$tie, $s, $l, $s, $l])]);
+            json_out(['ok' => 1, 'files' => q("SELECT * FROM (SELECT c.cli_cod c, c.cli_nom n, c.cli_te1 tel, COALESCE((SELECT SUM(g_sal) FROM t44cre r WHERE r.tienda = c.tienda AND r.g_cli = c.cli_cod AND (r.g_pag IS NULL OR r.g_pag <> 'C')), 0) deu
+                FROM t12cli c WHERE c.tienda = ? AND (? = '' OR c.cli_nom LIKE ? OR CAST(c.cli_cod AS CHAR) = ? OR REPLACE(COALESCE(c.cli_te1, ''), ' ', '') LIKE ?)) z ORDER BY (deu > 0) DESC, n LIMIT 80", [$tie, $s, $l, $s, $l])]);
         }
         if ($f === 'nomcli') { // existeix? (T: client de la botiga per codi o telèfon · A / F: client de facturació · P: proveïdor)
             $t = (string)($_GET['t'] ?? ''); $c = trim((string)($_GET['c'] ?? '')); $r = null;

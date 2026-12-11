@@ -9,7 +9,7 @@ require_once __DIR__ . '/grafic_anys.php';
 /** Les botigues: [codi => fila], amb bx = de baixa. */
 function ccx_botigues(): array {
     $o = [];
-    foreach (q("SELECT em_cod, em_nom, em_dir, em_pos, em_pob, em_pro, em_te1, em_te2, em_cli, (COALESCE(em_baja, '1000-01-01') > '1901-01-01' AND em_baja <= CURDATE()) bx FROM t49ten WHERE em_cod > 0 ORDER BY em_cod") as $r) $o[(int)$r['em_cod']] = $r;
+    foreach (q("SELECT em_cod, em_nom, em_dir, em_pos, em_pob, em_pro, em_te1, em_te2, em_cli, (COALESCE(em_baja, 0) <> 0) bx FROM t49ten WHERE em_cod > 0 ORDER BY em_cod") as $r) $o[(int)$r['em_cod']] = $r;
     return $o;
 }
 function ccx_nom(array $r): string { return trim((string)$r['em_nom']) ?: t('Botiga') . ' ' . (int)$r['em_cod']; }

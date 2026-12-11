@@ -73,7 +73,7 @@ function bw_botigues(bool $nomesTriades = true): array {
     $o = [];
     // 2.415 (l'usuari: «¿por qué en la web de encargos solo sale una tienda?»): la data de baixa buida del FACWIN (1899/1900, 0000-00-00) no és
     // baixa (com 2.271 a l'entrada); abans només passaven les botigues amb la data NULL
-    try { foreach (q("SELECT em_cod, em_nom FROM t49ten WHERE NOT (COALESCE(em_baja, '1000-01-01') > '1901-01-01' AND em_baja <= CURDATE()) ORDER BY em_cod") as $r) {
+    try { foreach (q("SELECT em_cod, em_nom FROM t49ten WHERE NOT (COALESCE(em_baja, 0) <> 0) ORDER BY em_cod") as $r) {
         $c = (int)$r['em_cod']; if ($c < 1 || ($nomesTriades && !in_array($c, $tri, true))) continue;
         $o[$c] = trim((string)$r['em_nom']) ?: 'Botiga ' . $c; } }
     catch (Throwable $e) { try { foreach (q('SELECT em_cod, em_nom FROM t49ten ORDER BY em_cod') as $r) { $c = (int)$r['em_cod']; if ($c > 0 && (!$nomesTriades || in_array($c, $tri, true))) $o[$c] = trim((string)$r['em_nom']) ?: 'Botiga ' . $c; } } catch (Throwable $x) {} }
@@ -457,7 +457,7 @@ function bw_hola(string $tel): ?array {
     if (!preg_match('/^[6789]\d{8}$/', $tel)) return null;
     $ip = mb_substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45);
     $fa = date('Y-m-d H:i:s', time() - 3600);
-    $k = q1('SELECT COUNT(*) n, SUM(ok = 0) f FROM web_hola WHERE ip = ? AND creat > ?', [$ip, $fa]);
+    $k = q1('SELECT COUNT(*) n, SUM(CASE WHEN ok = 0 THEN 1 ELSE 0 END) f FROM web_hola WHERE ip = ? AND creat > ?', [$ip, $fa]);
     if ((int)($k['f'] ?? 0) >= 10) return ['fora' => 1];
     if ((int)($k['n'] ?? 0) >= 20) return null;
     if (random_int(1, 200) === 1) ex('DELETE FROM web_hola WHERE creat < ?', [date('Y-m-d H:i:s', time() - 86400)]);

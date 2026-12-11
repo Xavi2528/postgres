@@ -152,7 +152,7 @@ $registre = ''; foreach ($lin as $l) if (!empty($l['lin_tras'])) { $registre = (
 
 // 2.148 (l'usuari: «als apunts pots posar un inici, final, endavant, enrere»): primer, anterior, següent i darrer apunt de la sèrie
 $nav = q1("SELECT MIN(lin_doc) pri, MAX(lin_doc) dar, MAX(CASE WHEN lin_doc < ? THEN lin_doc END) ant, MIN(CASE WHEN lin_doc > ? THEN lin_doc END) seg FROM diario WHERE `any` = ? AND lin_ser = ?",
-          [$nou ? PHP_INT_MAX : $n, $nou ? PHP_INT_MAX : $n, $any, $ser]) ?? [];
+          [$nou ? 2147483647 : $n, $nou ? 2147483647 : $n, $any, $ser]) ?? [];   // PostgreSQL: el màxim d'un INT (PHP_INT_MAX no hi cap)
 $navUrl = fn($x) => $x !== null && $x !== '' && (!$nou ? (int)$x !== (int)$n : true) ? 'href:apunts.php?s=' . $ser . '&n=' . (int)$x : null;
 // 2.513 (l'usuari: la impressora proposa «el apunte que acabamos de hacer o el que tenemos en pantalla»): l'últim fet en aquesta sessió
 $ult = ['', '']; $u = $_SESSION['apunt_ult'] ?? null;

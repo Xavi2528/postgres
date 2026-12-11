@@ -19,6 +19,7 @@ function empw_cfg(): array {
     $a = dirname(__DIR__, 2); $ll = function (string $f) use ($a): array { $x = is_file($a . $f) ? include $a . $f : []; return is_array($x) ? $x : []; };
     ob_start(); $e = array_replace($ll('/erpweb/config.php'), $ll('/erpweb/config.local.php')); $t = $ll('/tpvweb/config.local.php'); ob_end_clean();
     foreach (['host' => 'localhost', 'port' => 3306, 'user' => 'root', 'password' => '', 'max_empresas' => 1] as $k => $d) $e[$k] ??= $t[$k] ?? $d;
+    foreach (['motor', 'pg_base', 'pg_port', 'pg_user', 'pg_password'] as $k) if (!isset($e[$k]) && isset($t[$k])) $e[$k] = $t[$k];   // fleca360-postgres
     $e['central'] = (string)($t['db_central'] ?? '') ?: 'tpvweb_central';
     return $c = $e;
 }
@@ -27,6 +28,7 @@ function empw_max(): int { return max(1, min(99, (int)empw_cfg()['max_empresas']
 function empw_base_ok(string $b): bool { return preg_match('/^[A-Za-z0-9_]{1,64}$/D', $b) === 1; }
 function empw_pdo(): PDO {
     static $p = null; if ($p) return $p; $c = empw_cfg();
+    if (strtolower((string)($c['motor'] ?? '')) === 'pgsql') { require_once __DIR__ . '/../../tpvweb/inc/pg.php'; return $p = f360_pg_pdo($c, ''); }   // fleca360-postgres
     return $p = new PDO('mysql:host=' . $c['host'] . ';port=' . (int)$c['port'] . ';charset=utf8mb4', (string)$c['user'], (string)$c['password'],
         [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC, PDO::ATTR_EMULATE_PREPARES => false]);
 }

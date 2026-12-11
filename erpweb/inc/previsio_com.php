@@ -60,7 +60,7 @@ function prv_calcul(PDO $pd, string $emp, int $tda, string $dia, string $gru, st
         $u1 = date('Y-m-d', strtotime($dia . ' -7 days')); $v1 = date('Y-m-d', strtotime($dia . ' -' . (7 * PRV_DEV) . ' days'));
         $ult = $nMax ? $u1 : null; $ndev = PRV_DEV;
         if ($nMax) {
-            foreach (prv_q($pd, "SELECT tpv_art a, MAX(tpv_des) d$cq, SUM(CASE WHEN tpv_fec >= ? THEN COALESCE(tpv_can,0) ELSE 0 END) u, MAX(ABS(COALESCE(tpv_can,0) - ROUND(COALESCE(tpv_can,0))) > 0.0001) dc FROM t21lin
+            foreach (prv_q($pd, "SELECT tpv_art a, MAX(tpv_des) d$cq, SUM(CASE WHEN tpv_fec >= ? THEN COALESCE(tpv_can,0) ELSE 0 END) u, MAX(CASE WHEN ABS(COALESCE(tpv_can,0) - ROUND(COALESCE(tpv_can,0))) > 0.0001 THEN 1 ELSE 0 END) dc FROM t21lin
                         WHERE tienda = ? AND `any` BETWEEN ? AND ? AND tpv_fec BETWEEN ? AND ? AND COALESCE(tpv_imp,0) <> 0 AND COALESCE(tpv_art,0) > 0 GROUP BY tpv_art",
                         array_merge($pq, [$u1, $tda, $y1, $y2, $des, $fin])) as $r) $src[(int)$r['a']] = $fila($r);
             foreach (prv_q($pd, 'SELECT tpv_art a, MAX(tpv_des) d, SUM(COALESCE(tpv_can,0)) q FROM t73albl WHERE tienda = ? AND tpv_cli = -1 AND tpv_fec BETWEEN ? AND ? AND COALESCE(tpv_art,0) > 0 GROUP BY tpv_art',
@@ -75,7 +75,7 @@ function prv_calcul(PDO $pd, string $emp, int $tda, string $dia, string $gru, st
         $n = $nn[0]; $ult = $dies[0] ?? null; $dev4 = array_slice($dies, 0, PRV_DEV); $ndev = count($dev4);
         // sumes per l'article venut: q = total dels dies (q2, q3 les altres columnes), u = l'últim dia, v = devolucions dels 4 últims
         if ($dies) {
-            foreach (prv_q($pd, "SELECT tpv_art a, MAX(tpv_des) d$cq, SUM(CASE WHEN tpv_fec = ? THEN COALESCE(tpv_can,0) ELSE 0 END) u, MAX(ABS(COALESCE(tpv_can,0) - ROUND(COALESCE(tpv_can,0))) > 0.0001) dc FROM t21lin
+            foreach (prv_q($pd, "SELECT tpv_art a, MAX(tpv_des) d$cq, SUM(CASE WHEN tpv_fec = ? THEN COALESCE(tpv_can,0) ELSE 0 END) u, MAX(CASE WHEN ABS(COALESCE(tpv_can,0) - ROUND(COALESCE(tpv_can,0))) > 0.0001 THEN 1 ELSE 0 END) dc FROM t21lin
                         WHERE tienda = ? AND `any` BETWEEN ? AND ? AND tpv_fec BETWEEN ? AND ? AND DAYOFWEEK(tpv_fec) = ? AND COALESCE(tpv_imp,0) <> 0 AND COALESCE(tpv_art,0) > 0 GROUP BY tpv_art",
                         array_merge($pq, [$ult, $tda, $y1, $y2, $des, $fin, $w])) as $r) $src[(int)$r['a']] = $fila($r);
             $ph = implode(',', array_fill(0, count($dev4), '?'));

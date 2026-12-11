@@ -99,7 +99,7 @@ function fw_repetits(int $any): array {
     }
     ex('SET SESSION group_concat_max_len = 1000000');   // un apunt llarg no es pot tallar: sortirien iguals dos que no ho són
     $gs = q("SELECT GROUP_CONCAT(k ORDER BY doc SEPARATOR ',') ks FROM (SELECT lin_clave k, MIN(lin_doc) doc, MIN(lin_ser) ser,
-                MD5(GROUP_CONCAT(CONCAT_WS('|', COALESCE(lin_fec, ''), COALESCE(lin_cta, ''), ROUND(COALESCE(lin_deb, 0), 2), ROUND(COALESCE(lin_hab, 0), 2)) ORDER BY lin_cta, lin_deb, lin_hab SEPARATOR ';')) sig
+                MD5(GROUP_CONCAT(CONCAT_WS('|', COALESCE(CONCAT(lin_fec), ''), COALESCE(lin_cta, ''), ROUND(COALESCE(lin_deb, 0), 2), ROUND(COALESCE(lin_hab, 0), 2)) ORDER BY lin_cta, lin_deb, lin_hab SEPARATOR ';')) sig
                 FROM diario WHERE `any` = ? AND COALESCE(lin_tip, 0) NOT IN (9, 10, 11) GROUP BY lin_clave HAVING SUM(ABS(COALESCE(lin_deb, 0)) + ABS(COALESCE(lin_hab, 0))) > 0) x
              GROUP BY ser, sig HAVING COUNT(*) > 1 ORDER BY MIN(doc)", [$any]);
     $ks = array_map(fn($g) => explode(',', (string)$g['ks']), $gs); $b = $ks ? fw_apunts_base($any, array_merge(...$ks)) : [];

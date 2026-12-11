@@ -32,11 +32,12 @@ if ($api) {
         $mixt = !empty($_GET['mixt']);
         $w = 'h.tpv_fec BETWEEN ? AND ? AND h.tpv_cob IS NOT NULL AND ' . tic_tot('h.') . ' > 0' . ($tda ? ' AND h.tienda = ?' : ' AND h.tienda > 0');
         $p = $tda ? [$d1, $d2, $tda] : [$d1, $d2];
-        $l = q('SELECT h.tienda t, h.`any` y, h.tpv_z z, h.tpv_doc d, h.tpv_fec f, h.tpv_hor h, h.tpv_nom nom, h.tpv_cli cli, c.cli_nom clin, h.tpv_cob cob, p.g_des forma,
+        // (PostgreSQL: «HAVING efe > 0» sense GROUP BY no val; es filtra per fora de la subconsulta)
+        $l = q('SELECT * FROM (SELECT h.tienda t, h.`any` y, h.tpv_z z, h.tpv_doc d, h.tpv_fec f, h.tpv_hor h, h.tpv_nom nom, h.tpv_cli cli, c.cli_nom clin, h.tpv_cob cob, p.g_des forma,
                        ' . tic_tot('h.') . ' tot, ' . EFE . ' efe
                 FROM t21cab h LEFT JOIN t12cli c ON c.tienda = h.tienda AND c.cli_cod = h.tpv_cli
                 LEFT JOIN (SELECT tienda, g_cod, MAX(g_des) g_des FROM t41tip GROUP BY tienda, g_cod) p ON p.tienda = h.tienda AND p.g_cod = h.tpv_cob
-                WHERE ' . $w . ($mixt ? ' HAVING efe > 0 AND efe < tot' : '') . ' ORDER BY h.tpv_fec, h.tienda, h.tpv_z, h.tpv_doc LIMIT 3000', $p);
+                WHERE ' . $w . ') x' . ($mixt ? ' WHERE efe > 0 AND efe < tot' : '') . ' ORDER BY f, t, z, d LIMIT 3000', $p);
         foreach ($l as &$r) {
             $r['tot'] = round((float)$r['tot'], 2); $r['efe'] = round((float)$r['efe'], 2); $resta = round($r['tot'] - $r['efe'], 2);
             $r['fiat'] = (int)$r['cob'] === 1 ? $resta : 0.0; $r['alt'] = (int)$r['cob'] === 1 ? 0.0 : $resta;

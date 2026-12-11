@@ -78,8 +78,9 @@ function ua_prev_recalc(int $any): array {
     }
     ksort($dif, SORT_STRING);
     $lin = (int)(q1('SELECT COUNT(*) n FROM diario WHERE `any` = ?' . ua_ws('lin_ser'), [$any])['n'] ?? 0);
-    $desq = q("SELECT lin_clave k, MIN(lin_doc) doc, MIN(lin_fec) f, SUM(COALESCE(lin_deb, 0)) - SUM(COALESCE(lin_hab, 0)) dif FROM diario WHERE `any` = ?" . ua_ws('lin_ser')
-              . ' GROUP BY lin_clave HAVING ABS(dif) >= 0.005 ORDER BY f, doc LIMIT 30', [$any]);
+    // (PostgreSQL: el HAVING no veu els àlies; es filtra per fora)
+    $desq = q("SELECT * FROM (SELECT lin_clave k, MIN(lin_doc) doc, MIN(lin_fec) f, SUM(COALESCE(lin_deb, 0)) - SUM(COALESCE(lin_hab, 0)) dif FROM diario WHERE `any` = ?" . ua_ws('lin_ser')
+              . ' GROUP BY lin_clave) z WHERE ABS(dif) >= 0.005 ORDER BY f, doc LIMIT 30', [$any]);
     return ['lin' => $lin, 'comptes' => count($calc), 'files' => count($act), 'buides' => $buides, 'dif' => $dif, 'desq' => $desq,
             'llargues' => array_values(array_filter(array_keys($calc), fn($k) => mb_strlen($k) > 10))];
 }
