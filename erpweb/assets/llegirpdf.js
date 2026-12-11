@@ -370,8 +370,31 @@
   }
 
   var ambIA = false, ACC = inp.accept;
+  // ---- 2.647 (l'usuari): document de la CARPETA DE DOCUMENTS DE COMPRA (bustia_compra.php): s'obre aquí sol, es llegeix gratis (PDF) o amb la IA,
+  //      i els botons «Llegir PDF» / «Llegir amb IA» el tornen a llegir (sense demanar cap fitxer). En desar, queda com a document de l'albarà o la factura.
+  var fitxerBustia = null;
+  var llegides = function (c) { return Array.prototype.filter.call(c.tbody.rows, function (tr) { return /\bpdf(ok|dubte|sense)\b/.test(tr.className); }); };
+  function rellegeix(ia) {
+    var c = C(); if (!c) return;
+    if (ia === true && !inp.dataset.ia) { c.pregunta(M.iasenseclau, true); return; }
+    if (ia !== true && esFoto(fitxerBustia)) { c.pregunta(M.foto || M.iasenseclau, true); return; }
+    var ls = llegides(c);
+    (ls.length ? c.pregunta(M.rellegir) : Promise.resolve(true)).then(function (si) {
+      if (!si) return; ls.forEach(function (tr) { tr.remove(); }); ambIA = ia; processa(fitxerBustia, ia); });
+  }
+  if (inp.dataset.bustia) window.addEventListener('load', function () {
+    fetch('bustia_compra.php?f=' + encodeURIComponent(inp.dataset.bustia), { credentials: 'same-origin' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); }).then(function (b) {
+      var f = new File([b], inp.dataset.bustianom || 'document.pdf', { type: b.type || 'application/pdf' });
+      try { var dt = new DataTransfer(); dt.items.add(f); inp.files = dt.files; } catch (e) {}   // es desa amb el document en gravar-lo
+      fitxerBustia = f;
+      var ia = !!inp.dataset.bustiaia || esFoto(f), c = C();
+      if (ia && !inp.dataset.ia) { if (c) c.pregunta(M.foto || M.iasenseclau, true); return; }
+      ambIA = ia; processa(f, ia);
+    }).catch(function (e) { if (window.console) console.error(e); var c = C(); if (c) c.pregunta(M.nobustia, true); });
+  });
   function obre(ia) {
     var c = C(); if (!c) return;
+    if (fitxerBustia && ia !== 'xml') { rellegeix(ia); return; }
     if (ia === true && !inp.dataset.ia) { c.pregunta(M.iasenseclau, true); return; }
     var te = Array.prototype.some.call(c.tbody.rows, function (tr) { return !c.buida(tr); });
     (te ? c.pregunta(M.jahiha) : Promise.resolve(true)).then(function (si) { if (si) { ambIA = ia; inp.accept = ia === 'xml' ? '.xml,.xsig,application/xml,text/xml' : ACC; inp.value = ''; inp.click(); } });

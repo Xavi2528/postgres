@@ -224,3 +224,26 @@ function compra_crear_comanda(int $any, string $serie, int $prov, string $fec, a
            [$any, $k, $i + 1, $serie, $num, $l['art'] ?: null, $l['numc'], $l['des'], $l['uni'], $l['env'], $l['can'], $l['pre'], $l['iva'], $l['dto'], $l['imp'], $fec, $prov, $l['gru'], $l['alm'], $l['ten'], $l['pv'] ?: null]);
     return ['k' => $k, 'nom' => "$serie-$num", 'nlin' => count($ls), 'tot' => $tot['alb_pts']];
 }
+
+// ---- 2.647: alta de fila de proveïdor i d'article de compra (compra_alta.php i Articles pendents, compra_pendents.php) ----
+/** Article nou de COMPRA (no de venda ni del TPV) amb la descripció, l'IVA i el preu de la línia. Torna el codi. Dins d'una transacció. */
+function compra_article_nou(string $des, ?float $iva, ?float $pre): int {
+    $des = mb_substr(trim($des), 0, 27); if ($des === '') throw new RuntimeException('La línia no té descripció.');
+    $tiva = $iva !== null ? q1('SELECT g_cod FROM tiva WHERE tpci = ? ORDER BY g_cod LIMIT 1', [$iva]) : null;
+    $art = (int)(q1('SELECT COALESCE(MAX(art_cod), 0) + 1 m FROM articles FOR UPDATE')['m'] ?? 1);
+    ex("INSERT INTO articles (art_cod, art_des, art_tip, art_tipc, art_tie, art_car, art_enc, art_env, art_alm, art_iva, art_pcom) VALUES (?,?,0,1,0,'N','N','N',1,?,?)",
+       [$art, $des, $tiva['g_cod'] ?? null, $pre]);
+    return $art;
+}
+/** Fila nova del proveïdor per a l'article; la comptabilitat es copia d'una altra fila de l'article o, si no n'hi ha, de la darrera del proveïdor. Torna el número de fila. */
+function compra_fila_nova(int $art, int $prov, string $des, ?string $cfab, ?float $pre, ?float $env, ?float $dto): int {
+    if ($des === '') $des = (string)(q1('SELECT art_des FROM articles WHERE art_cod = ?', [$art])['art_des'] ?? '');
+    $com = q1('SELECT art_cta, art_va, art_irc, art_ir, art_cen FROM artprov WHERE art_cod = ? AND COALESCE(art_cta, \'\') <> \'\' ORDER BY art_num DESC LIMIT 1', [$art])
+        ?? q1('SELECT art_cta, art_va, art_irc, art_ir, art_cen FROM artprov WHERE art_prov = ? AND COALESCE(art_cta, \'\') <> \'\' ORDER BY art_al DESC, art_num DESC LIMIT 1', [$prov]) ?? [];
+    $num = (int)(q1('SELECT COALESCE(MAX(art_num), 0) + 1 n FROM artprov WHERE art_cod = ? FOR UPDATE', [$art])['n'] ?? 1);
+    ex('INSERT INTO artprov (art_cod, art_num, art_prov, art_des, art_en, art_cenv, art_dto, art_cfab, art_al, art_uc, art_uv, art_cta, art_va, art_irc, art_ir, art_cen)
+        VALUES (?,?,?,?,?,?,?,?,CURDATE(),1,1,?,?,?,?,?)',
+       [$art, $num, $prov, mb_substr($des, 0, 40), $pre, $env, $dto, $cfab !== null && $cfab !== '' ? mb_substr($cfab, 0, 20) : null,
+        $com['art_cta'] ?? null, $com['art_va'] ?? null, $com['art_irc'] ?? null, $com['art_ir'] ?? null, $com['art_cen'] ?? null]);
+    return $num;
+}

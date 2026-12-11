@@ -16,6 +16,10 @@ if ($t === 'fac') { require_once __DIR__ . '/inc/compres.php'; furgo_columnes();
 if ($t === 'alb') { require_once __DIR__ . '/inc/compres.php'; compra_pv_columna(); }   // 2.374: P. Verd amb 6 decimals
 require_once __DIR__ . '/inc/compres.php';   // 2.376: compra_fila_mu (preu per caixa)
 if ($t === 'alb') { require_once __DIR__ . '/inc/lots.php'; lot_taules(); }   // 2.628: lot i caducitat de cada línia (matèria primera) i etiqueta dels sacs
+// 2.647 (l'usuari): carpeta de documents de compra i articles pendents (les taules es fan aquí, fora de cap transacció: a MariaDB un CREATE la tancaria)
+require_once __DIR__ . '/inc/bustia.php';
+if ($t !== 'com') try { bustia_taules(); } catch (Throwable $e) { error_log('erpweb compra bustia: ' . $e->getMessage()); }
+$bustiaId = $t !== 'com' ? (int)($_POST['bustia'] ?? $_GET['bustia'] ?? 0) : 0;
 $k = preg_replace('/[^A-Za-z0-9]/', '', (string)($_GET['k'] ?? ''));
 if ($k === '' && isset($_GET['n'])) { $sn = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($_GET['s'] ?? 'A'))) ?: 'A'; $r = q1("SELECT alb_clave k FROM `$tc` WHERE `any` = ? AND alb_serie = ? AND alb_num = ?", [$any, $sn, (int)$_GET['n']]); $k = $r ? (string)$r['k'] : ''; }
 $msg = ''; $err = '';
@@ -155,6 +159,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['util'] ?? '') === 
         foreach ($ls as $l) ex("INSERT INTO `$tl` (`any`, lin_clave, lin_num, lin_serie, lin_doc, lin_art, lin_numc, lin_des, lin_uni, lin_env, lin_can, lin_pre, lin_iva, lin_dto, lin_imp, lin_fec, lin_cli, lin_gru1, lin_alm, lin_ten, lin_pv, lin_imp2)
                                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", [$any, $k, $l['num'], $cab['alb_serie'], $cab['alb_num'], $l['art'], $l['numc'], $l['des'], $l['uni'], $l['env'], $l['can'], $l['pre'], $l['iva'], $l['dto'], $l['imp'], $fec, $prov, $l['gru'], $l['alm'], $l['ten'], $l['pv'], $l['irpf'] ?: null]);
         if ($t === 'alb') lot_desa_compra($any, $k, $ls);
+        if ($t !== 'com') pendent_desar($t, (int)$any, $k, $prov, $ls);   // 2.647: línies del document sense article nostre → Articles pendents (botó vermell)
         if ($t === 'fac') venc_crear($any, q1("SELECT * FROM `$tc` WHERE `any` = ? AND alb_clave = ?", [$any, $k]), true);   // venciments (Gestió Pagament) i entregues a compte
         if ($t === 'alb')   // comandes passades a l'albarà: queden marcades amb l'albarà (alb_fact), com FACWIN, i ja no surten com a pendents
             foreach (array_filter(explode(',', preg_replace('/[^A-Za-z0-9,]/', '', (string)($_POST['comandes'] ?? '')))) as $kc)
@@ -188,6 +193,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['util'] ?? '') === 
             if ($t === 'fac' && efac_es_xml((string)file_get_contents((string)$u['tmp_name'], false, null, 0, 200))) $e = pdf_desar_xml($u, (int)$any, $cab);
             else $e = pdf_desar_pujat($u, (int)$any, ($t === 'fac' ? pdf_noms_factura_compra($cab) : pdf_noms_albara_compra($cab))[0], false);
             if ($e !== '') { error_log('erpweb compra: document de ' . $k . ': ' . $e); $avisCont = trim($avisCont . ' ' . t('La factura s\'ha desat, però el document no') . ': ' . $e); }
+            // 2.647: venia de la Carpeta de documents de compra: allà queda com a entrat (i el fitxer ja és el document d'aquest albarà o factura)
+            elseif ($bustiaId > 0) try { bustia_entrat($bustiaId, $t, (int)$any, $k); } catch (Throwable $e2) { error_log('erpweb compra bustia entrat: ' . $e2->getMessage()); }
         }
         // 2.628 (l'usuari: «toda la materia prima debe entrar con lote y caducidad»): s'avisa del que falta, sense aturar res
         if ($t === 'alb' && !$obr) { $mp = array_flip(lot_materies()); $sl = count(array_filter($ls, fn($l) => $l['art'] && $l['can'] > 0 && isset($mp[$l['art']]) && (trim($l['lot']) === '' || !lot_data($l['cad']))));
@@ -263,7 +270,9 @@ if ($difs) {
   data-tt="<?= h(json_encode(['brut' => t('Total Brut'), 'base' => t('Base Imp.'), 'dte' => t('Descompte'), 'iva' => t('I.V.A.'), 'req' => t('R. Equiv.'), 'tot' => t('Total')], JSON_UNESCAPED_UNICODE)) ?>"
   <?php if ($t === 'alb') echo 'data-mp="' . h(json_encode(lot_materies())) . '" data-msg-mp="' . h(t('Matèria primera: falta el lot o la caducitat')) . '"'; ?> data-msg-nocodi="<?= h(t('No hi ha codi d\'article.')) ?>" data-msg-si="<?= h(t('Sí')) ?>" data-msg-no="<?= h(t('No')) ?>" data-msg-artp="<?= h(t('Articles del proveïdor')) ?>" data-msg-arts="<?= h(t('Tots els articles')) ?>">
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="comandes" id="comandes" value=""><input type="hidden" name="num_nou" value="<?= $numNou ?: '' ?>"><input type="hidden" name="seguent" id="seguent" value=""><input type="hidden" name="sortir" id="sortir" value="">
-<?php if ($t !== 'com' && $nou): require_once __DIR__ . '/inc/ia.php'; $esAlb = $t === 'alb'; ?><input type="file" name="pdf_llegit" id="pdf_llegit" accept="application/pdf,.pdf,image/jpeg,image/png,image/webp" hidden data-ia="<?= ia_disponible() ? '1' : '' ?>" data-csrf="<?= h(csrf()) ?>" data-msg="<?= h(json_encode([
+<?php if ($t !== 'com' && $nou): require_once __DIR__ . '/inc/ia.php'; $esAlb = $t === 'alb'; ?><input type="file" name="pdf_llegit" id="pdf_llegit" accept="application/pdf,.pdf,image/jpeg,image/png,image/webp" hidden data-ia="<?= ia_disponible() ? '1' : '' ?>" data-csrf="<?= h(csrf()) ?>"<?php if ($bustiaId > 0 && ($bxx = q1('SELECT nom FROM compra_bustia WHERE id = ? AND estat = 0', [$bustiaId]))): ?> data-bustia="<?= $bustiaId ?>" data-bustianom="<?= h((string)$bxx['nom']) ?>" data-bustiaia="<?= !empty($_GET['ia']) ? '1' : '' ?>"<?php endif; ?> data-msg="<?= h(json_encode([
+  // 2.647: Carpeta de documents de compra
+  'bustia' => t('Document de la carpeta'), 'nobustia' => t('No s\'ha pogut obrir el document de la carpeta.'), 'rellegir' => t('Ja hi ha línies llegides d\'aquest document. Es treuen i es torna a llegir?'),
   // 2.374 (l'usuari): també als albarans de compra, i FOTOS (només amb la IA)
   'foto' => t('Una foto només es pot llegir amb la IA: fes servir «Llegir amb IA».'), 'buscar' => t('Buscar el nostre article'),
   'ok1' => t('Article trobat'), 'dubte' => t('Comprova l\'article (trobat per semblança)'), 'ambdubte' => t('per comprovar (en taronja)'),
@@ -277,7 +286,7 @@ if ($difs) {
   'titolxml' => t('Llegir factura electrònica (XML)'), 'dadesxml' => t('Dades de la factura electrònica'), 'xmllegint' => t('Llegint la factura electrònica...'), 'noxml' => t('No s\'ha pogut llegir la factura electrònica.'),
   'totxml' => t('Total de la factura'), 'ajust' => t('Descomptes i càrrecs generals'), 'arrod' => t('Arrodoniment'), 'venc' => t('Venciment'), 'irpf' => t('comprova que surti a Total a pagar en desar'),
   'textpdf' => t('Text del PDF'), 'ok' => t('D\'acord'), 'jahiha' => t('Ja hi ha línies. Les del document s\'afegiran al final. Continuar?'),
-], JSON_UNESCAPED_UNICODE)) ?>"><?php endif; ?>
+], JSON_UNESCAPED_UNICODE)) ?>"><?php if (!empty($bxx)): ?><input type="hidden" name="bustia" value="<?= $bustiaId ?>"><?php endif; endif; ?>
 <div class="albcap"><div class="col">
   <div class="fila">
     <?php $serOp = f_opciones('gserie', 'g_cod', 'g_cod'); try { foreach (q("SELECT DISTINCT alb_serie s FROM `$tc` WHERE `any` = ? AND COALESCE(alb_serie, '') <> ''", [$any]) as $r) $serOp[(string)$r['s']] ??= (string)$r['s']; } catch (Throwable $e) {} ksort($serOp, SORT_STRING);   // (2.26) també les sèries que ja hi ha (p. ex. F) ?>
@@ -300,6 +309,10 @@ if ($difs) {
     <?php if ($nou): // copiar: només en un document nou (demanat per l'usuari) ?><button type="button" id="bcopc" class="bcopia" title="<?= h(t(['com' => 'Copiar les línies d\'una comanda anterior d\'aquest proveïdor', 'alb' => 'Copiar les línies d\'un albarà anterior d\'aquest proveïdor', 'fac' => 'Copiar les línies d\'una factura anterior d\'aquest proveïdor'][$t])) ?>"><?= icona_f('albara', 16) ?> <?= h(t(['com' => 'Copiar comanda', 'alb' => 'Copiar albarà', 'fac' => 'Copiar factura'][$t])) ?></button><?php endif; ?>
     <button type="button" id="baltaart" class="bcopia" title="<?= h(t('Donar d\'alta l\'article de la línia on ets (la que no en té, en groc)')) ?>"><?= icona_f('nou', 16) ?> <?= h(t('Alta article')) ?></button>
     <button type="button" id="bcxenv" class="bcopia" aria-pressed="true" title="<?= h(t('Veure o amagar les columnes Caixa i Env.')) ?>"><?= h(t('Caixa i envàs')) ?>: <b class="sino"><?= h(t('Sí')) ?></b></button>
+    <?php if ($t !== 'com'): $nBus = bustia_n(); $nPen = pendent_n(); // 2.647 (l'usuari): la carpeta dels PDF i fotos per entrar, i el botó vermell dels articles que no hem sabut trobar ?>
+    <a class="bcopia bbustia" href="bustia_compra.php" title="<?= h(t('PDF i fotos d\'albarans i factures per entrar')) ?>"><?= icona_f('obrir', 16) ?> <?= h(t('Carpeta de documents')) ?> (<?= $nBus ?>)</a>
+    <?php if ($nPen): ?><a class="bcopia bpendent" href="compra_pendents.php" title="<?= h(t('Línies llegides dels documents que no tenen article nostre: digues quin article és')) ?>">⚠ <?= h(t('Articles pendents')) ?> (<?= $nPen ?>)</a><?php endif; ?>
+    <?php endif; ?>
     <?php if ($t === 'alb'): ?><button type="button" id="bcom" class="bcopia" title="<?= h(t('Passar les comandes pendents d\'aquest proveïdor a l\'albarà')) ?>"><?= icona_f('compra', 16) ?> <?= h(t('Passar comandes')) ?></button><?php endif; ?>
   </div><?php endif; ?>
   <div class="fila"><label class="c"><span><?= h(t('Referència')) ?></span><input name="alb_ref" value="<?= h((string)($cab['alb_ref'] ?? '')) ?>" maxlength="40" style="width:40ch"></label>
@@ -344,17 +357,21 @@ if ($t === 'fac') foreach ($lin as $l) if ((int)($l['lin_art'] ?? 0) && (int)($l
     if ($r && (float)$r['art_pvf'] > 0) $pacs[$l['lin_art'] . '/' . $l['lin_numc']] = $r;
 }
 $lots = $t === 'alb' && !$nou ? lot_de_compra($any, $k) : [];   // 2.628
-$fila = function (int $i, array $l) use ($bloc, $fv, $pacs, $t, $lots): string {
+$pend = $t !== 'com' && !$nou ? pendent_doc($t, (int)$any, $k) : [];   // 2.647: línies sense article nostre (en vermell)
+$fila = function (int $i, array $l) use ($bloc, $fv, $pacs, $t, $lots, $pend): string {
     $ro = $bloc ? ' readonly' : ''; $p = 'l[' . $i . ']';
     $in = fn($c, $cls, $v, $w, $extra = '') => '<td><input name="' . $p . '[' . $c . ']" class="' . $cls . '" value="' . h($v) . '" style="width:' . $w . 'ch"' . $ro . $extra . '></td>';
     $codi = (string)($l['lin_art'] ?? '') . ((int)($l['lin_numc'] ?? 0) ? '/' . (int)$l['lin_numc'] : '');
     $pc = $pacs[$codi] ?? null;
     $mu = (int)($l['lin_art'] ?? 0) && compra_fila_mu((int)$l['lin_art'], (int)($l['lin_numc'] ?? 0) ?: null, (int)($l['lin_cli'] ?? 0));   // 2.376: preu per caixa
-    $tr = '<tr' . ($pc ? ' data-pac="' . h((string)(float)$pc['art_pvf']) . '" data-pacd="' . h((string)$pc['art_fec1']) . '" data-paca="' . h((string)$pc['art_fec2']) . '"' : '') . ($mu ? ' data-mu="1" title="' . h(t('Preu per caixa (Càlcul per Caixes)')) . '"' : '') . '>';
+    $pn = !(int)($l['lin_art'] ?? 0) ? ($pend[(int)($l['lin_num'] ?? -1)] ?? null) : null;
+    // 2.647: la línia pendent porta amagats el concepte i el codi del proveïdor (si es torna a desar sense article, continua pendent; amb article, s'aprèn)
+    $amag = $pn ? '<input type="hidden" name="' . $p . '[pdfk]" value="' . h((string)($pn['pdfk'] ?? '')) . '"><input type="hidden" name="' . $p . '[pdfref]" value="' . h((string)($pn['ref'] ?? '')) . '">' : '';
+    $tr = '<tr' . ($pn ? ' class="pendent" title="' . h(t('Article pendent') . ': ' . trim(($pn['ref'] ? $pn['ref'] . ' ' : '') . (string)$pn['des'])) . '"' : '') . ($pc ? ' data-pac="' . h((string)(float)$pc['art_pvf']) . '" data-pacd="' . h((string)$pc['art_fec1']) . '" data-paca="' . h((string)$pc['art_fec2']) . '"' : '') . ($mu ? ' data-mu="1" title="' . h(t('Preu per caixa (Càlcul per Caixes)')) . '"' : '') . '>';
     $lt = $lots[(int)($l['lin_num'] ?? 0)] ?? null; $mes = ($lt['n'] ?? 0) > 1 ? ' readonly title="' . h(t('Aquesta línia té diversos lots (de FACWIN).')) . '"' : '';
     $ctl = $t !== 'alb' ? '' : '<td><input type="hidden" name="' . $p . '[n]" value="' . h((string)($l['lin_num'] ?? '')) . '"><input name="' . $p . '[lot]" class="llot" maxlength="' . ($mes ? 200 : 120) . '" autocomplete="off" value="' . h((string)($lt['lot'] ?? '')) . '" style="width:13ch"' . $ro . $mes . '></td>'
          . '<td><input type="date" name="' . $p . '[cad]" class="lcad" value="' . h((string)($lt['cad'] ?? '')) . '"' . $ro . ($mes ? ' readonly' : '') . '></td>';
-    return $tr . $in('art', 'n art', $codi, 10, ' data-cerca="artcompra"') . $in('des', 'des', (string)($l['lin_des'] ?? ''), 30, ' maxlength="35"')
+    return $tr . substr($in('art', 'n art', $codi, 10, ' data-cerca="artcompra"'), 0, -5) . $amag . '</td>' . $in('des', 'des', (string)($l['lin_des'] ?? ''), 30, ' maxlength="35"')
          . $in('uni', 'n uni', $fv($l['lin_uni'] ?? '', 0), 5) . $in('env', 'n env', $fv($l['lin_env'] ?? '', 2), 6) . $in('can', 'n can', $fv($l['lin_can'] ?? '', 3), 8) . $ctl
          . $in('pre', 'n pre', $fv($l['lin_pre'] ?? '', 3), 8) . $in('dto', 'n dto', $fv($l['lin_dto'] ?? '', 2), 5) . $in('pv', 'n pv', ($l['lin_pv'] ?? '') === '' || $l['lin_pv'] === null ? '' : rtrim(rtrim(number_format((float)$l['lin_pv'], 5, '.', ''), '0'), '.'), 10)
          . '<td class="n imp">' . h($fv($l['lin_imp'] ?? '', 2)) . '</td>' . $in('iva', 'n iva', $fv($l['lin_iva'] ?? '', 0), 4, ' tabindex="-1"') . $in('alm', 'n', (string)($l['lin_alm'] ?? ''), 3, ' tabindex="-1"') . $in('ten', 'n', (string)($l['lin_ten'] ?? ''), 4, ' tabindex="-1"') . '</tr>';

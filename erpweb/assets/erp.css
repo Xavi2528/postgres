@@ -522,6 +522,10 @@ dialog.dpregunta.dpdf tr.bo td:last-child{color:#2e7d32;font-weight:700}
 dialog.dpregunta.dpdf details{margin:0 0 12px;font-size:13px}
 dialog.dpregunta.dpdf pre{max-height:40vh;overflow:auto;background:#f6f8fb;border:1px solid #dde3ec;padding:8px;font-size:12px;white-space:pre}
 #linies tr.pdfsense td,#linies tr.pdfsense input{background:#fff3b0}
+/* 2.647: línia desada sense article nostre (Articles pendents) i els botons de la carpeta i dels pendents */
+#linies tr.pendent td,#linies tr.pendent input{background:#ffc9c9}
+.botsprov a.bcopia{text-decoration:none;color:#000;display:inline-flex;align-items:center;gap:4px}
+.botsprov a.bpendent{background:#ff7b7b;border-color:#b71c1c;color:#000;font-weight:700}
 /* 2.374 (l'usuari): línia llegida del document: VERD = article trobat (s'accepta), TARONJA = trobat per semblança (comprovar); lupa per triar el nostre article */
 #linies tr.pdfok td,#linies tr.pdfok input{background:#d7f5d9}
 /* 2.376: fila amb «Càlcul per Caixes»: el preu és per caixa */
