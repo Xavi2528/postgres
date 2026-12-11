@@ -61,8 +61,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     json_out(['error' => 'a?'], 400);
 }
 if (($_GET['a'] ?? '') === 'estat') {   // per refrescar l'estat dels ordinadors i la cua (cada 5 s)
-    $ag = []; foreach (imp_agents() as $id => $x) $ag[] = ['id' => $id, 'on' => imp_connectat($x['vist']) ? 1 : 0, 'vist' => $x['vist'] ? date('d/m H:i', strtotime($x['vist'])) : '', 'n' => count($x['llista'])];
-    $cua = array_map(fn($r) => ['id' => (int)$r['id'], 'e' => $r['estat'], 'err' => (string)$r['error']], q('SELECT id, estat, error FROM imp_cua ORDER BY id DESC LIMIT 25'));
+    $meuE = imp_terminal_aparell();   // 2.685: només el d'aquest aparell (si no, la pàgina es recarregaria sola)
+    $ag = []; foreach ($meuE ? imp_agents_de_ter(imp_agents(), $meuE) : [] as $id => $x) $ag[] = ['id' => $id, 'on' => imp_connectat($x['vist']) ? 1 : 0, 'vist' => $x['vist'] ? date('d/m H:i', strtotime($x['vist'])) : '', 'n' => count($x['llista'])];
+    $cua = array_map(fn($r) => ['id' => (int)$r['id'], 'e' => $r['estat'], 'err' => (string)$r['error']], q('SELECT id, estat, error FROM imp_cua WHERE ter = ? ORDER BY id DESC LIMIT 25', [$meuE]));
     json_out(['ag' => $ag, 'cua' => $cua]);
 }
 
@@ -71,10 +72,14 @@ $pendents = q('SELECT id, nom, codi, codi_fins FROM imp_agent WHERE token_h IS N
 $terms = [];
 try { foreach (q('SELECT em_ter, em_des, em_tpv, em_tie, em_ofi, em_obr, em_pan, em_pc, em_tipo FROM terminal ORDER BY em_ter') as $r) $terms[(int)$r['em_ter']] = $r; }
 catch (Throwable $e) { foreach (q('SELECT em_ter, em_des FROM terminal ORDER BY em_ter') as $r) $terms[(int)$r['em_ter']] = $r; }
-$ter = (int)($_GET['ter'] ?? 0); if (!isset($terms[$ter])) $ter = 0;
 $meu = imp_terminal_aparell();
+// 2.685 (l'usuari: «en impresoras només es pot veure las impresoras del terminal propi»): cada aparell només veu el seu ordinador i les seves impressores,
+//   i només en tria per a ell mateix (els altres terminals ni «Tots els aparells» no surten). Els codis d'alta pendents sí, per poder posar un ordinador nou.
+$ter = $meu;
+$agents = imp_agents_de_ter($agents, $meu);
+if (!$meu) $agents = [];
 $assig = []; foreach (q('SELECT * FROM imp_assign WHERE ter IN (0, ?)', [$ter]) as $r) $assig[(int)$r['ter']][$r['doc']] = $r;
-$cua = q('SELECT c.id, c.creat, c.doc, c.ter, c.imp, c.titol, c.estat, c.error, c.usuari, a.nom agent FROM imp_cua c LEFT JOIN imp_agent a ON a.id = c.agent ORDER BY c.id DESC LIMIT 25');
+$cua = q('SELECT c.id, c.creat, c.doc, c.ter, c.imp, c.titol, c.estat, c.error, c.usuari, a.nom agent FROM imp_cua c LEFT JOIN imp_agent a ON a.id = c.agent WHERE c.ter = ? ORDER BY c.id DESC LIMIT 25', [$meu]);   // 2.685: només el d'aquest aparell
 $tNom = function (int $n) use ($terms): string {
     if (!$n) return t('Tots els aparells'); $x = $terms[$n] ?? null; if (!$x) return (string)$n;
     $us = []; if (!empty($x['em_tpv'])) $us[] = t('Botiga') . ' ' . (int)$x['em_tie']; if (!empty($x['em_ofi'])) $us[] = t('Oficina'); if (!empty($x['em_obr']) || (int)($x['em_pan'] ?? 0) > 0) $us[] = t('Obrador');
@@ -130,8 +135,7 @@ finestra('Impressores', 'imprimir', [['exit', 'Sortir', 'href:inici.php']]);
 
  <h3>2. <?= h(t('Documents')) ?></h3>
  <form method="get" class="fila"><label><b><?= h(t('Aparell')) ?></b> <select name="ter" onchange="this.form.submit()">
-  <option value="0"><?= h(t('Tots els aparells')) ?></option>
-  <?php foreach ($terms as $n => $x) echo '<option value="' . $n . '"' . ($n === $ter ? ' selected' : '') . '>' . h($tNom($n)) . ($n === $meu ? ' ← ' . h(t('aquest')) : '') . '</option>'; ?>
+  <?php if ($meu && isset($terms[$meu])) echo '<option value="' . $meu . '" selected>' . h($tNom($meu)) . ' ← ' . h(t('aquest')) . '</option>'; else echo '<option value="0">' . h(t('Aquest aparell no és un terminal')) . '</option>'; ?>
  </select></label>
  <span class="mut"><?= $ter ? h(t('El que posis aquí només val per a aquest aparell; la resta fa com «Tots els aparells».')) : h(t('Val per a tots els aparells que no en tinguin una de pròpia.')) ?></span></form>
  <table><thead><tr><th><?= h(t('Document')) ?></th><th><?= h(t('Impressora')) ?></th><th><?= h(t('Format')) ?></th><th><?= h(t('Còpies')) ?></th><th></th></tr></thead><tbody id="tDoc">
