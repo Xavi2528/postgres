@@ -24,7 +24,7 @@ const ENC_PTEN = 2.0;   // % del que rep la botiga, si l'article no en porta
 const ENC_VIATGE = '2';
 
 /** SQL: l'article (àlies $a) té marcat «Article de Producció». */
-function enc_sql_produccio(string $a): string { return "UPPER(TRIM(COALESCE($a.art_std, '0'))) NOT IN ('', '0', 'N', 'F', 'FALSE', 'NO')"; }
+function enc_sql_produccio(string $a): string { return "UPPER(TRIM(COALESCE(CAST($a.art_std AS CHAR), '0'))) NOT IN ('', '0', 'N', 'F', 'FALSE', 'NO')"; }
 /** Fins quan es pot encarregar per al dia $f amb $h hores (12 = les 12:00 del dia abans). */
 function enc_hores_limit(string $f, float $h): int { return (int)strtotime($f . ' 00:00:00 -' . (int)round($h * 60) . ' minutes'); }
 function enc_num(float $x): string { return rtrim(rtrim(number_format($x, 3, ',', '.'), '0'), ','); }
