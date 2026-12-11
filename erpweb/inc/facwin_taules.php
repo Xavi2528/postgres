@@ -66,6 +66,8 @@ function fw_falten(array $d, array $files): array {
             $sel = implode(',', array_map(fn($c) => "`$c`", $pk));
             foreach (q("SELECT $sel FROM `$q` WHERE ($sel) IN (" . implode(',', $ks) . ')', $pp) as $r) $hi[fw_clau($r, $pk)] = true;
         }
+        $GLOBALS['fw_dbg'] = ['pk' => $pk, 'tipus' => array_map(fn($c) => $cols[$c] ?? '?', $pk), 'paquet' => array_slice(array_map(fn($f) => fw_clau($f, $pk), $files), 0, 3), 'trobades' => count($hi),
+            'base' => array_map(fn($r) => fw_clau($r, $pk), q('SELECT ' . implode(',', array_map(fn($c) => "`$c`", $pk)) . " FROM `$q` LIMIT 3"))];   // provisional (11/12/2026)
         $out = []; $vist = [];
         foreach ($files as $f) { $k = fw_clau($f, $pk); if ($k === null || isset($hi[$k]) || isset($vist[$k])) continue; $vist[$k] = true; $out[] = $f; }
         return $out;
