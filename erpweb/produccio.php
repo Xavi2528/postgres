@@ -4,7 +4,7 @@
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/form.php';
 require_login();
-$rep = ($_GET['m'] ?? '') === 'rep'; $titol = $rep ? 'Llistat de Repartiment' : 'Ordre de producció';   // 2.688 (l'usuari: «la pantalla surt a Llistat de Producció i es diu Ordre de producció»)
+$rep = ($_GET['m'] ?? '') === 'rep'; $titol = $rep ? 'Llistat de Repartiment' : 'Llistat de Producció';
 $dema = date('Y-m-d', strtotime('+1 day'));
 // 2.359 (l'usuari: «posarem una icona a dalt, que serà ORDRE DE PRODUCCIÓ; a la pantalla ens ha de demanar data, grup d'article (panaderia,
 // brioixeria) i obrador; si ho deixem en blanc és tot» · «ho posarem en columnes: envasos, kg i unitats»): ve dels albarans, com el llistat
