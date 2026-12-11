@@ -12,10 +12,25 @@ function llistat_lletra(): float {
     $v = (float)str_replace(',', '.', (string)($_GET['lletra'] ?? ''));
     return $v >= 6 && $v <= 20 ? round($v, 1) : LLETRA_LLISTAT;
 }
+/** 2.686 (l'usuari: «els llistats, en vez de una línea debajo, cada línea una sí y una no con un fondo gris claro»): una fila sí i una no, gris clar.
+ *  Cada element de $files és una fila del llistat (pot portar més d'un <tr>, p. ex. el client amb la seva segona línia): tots els seus <tr> van junts.
+ *  Els títols de grup, subtotals i totals no compten i tornen a començar la sèrie. */
+function llistat_zebra(array $files): array {
+    $k = 0;
+    foreach ($files as $i => $f) {
+        if (preg_match('/<tr[^>]*class="[^"]*\b(lgrup|lsub|ltot|lfi)\b/', (string)$f)) { $k = 0; continue; }
+        if ($k++ % 2 === 0) continue;
+        $files[$i] = preg_replace_callback('/<tr\b([^>]*)>/', function ($m) {
+            if (preg_match('/class="([^"]*)"/', $m[1])) return '<tr' . preg_replace('/class="([^"]*)"/', 'class="$1 lz"', $m[1], 1) . '>';
+            return '<tr class="lz"' . $m[1] . '>';
+        }, (string)$f);
+    }
+    return $files;
+}
 /** Reparteix les files (HTML de <tr>) en pàgines amb la capçalera ($cap(numPàgina) torna l'HTML fins a <tbody>). */
 function llistat_pagines(callable $cap, array $files, int $perPag = 50): array {
     $pagines = []; $ll = llistat_lletra(); if ($ll > LLETRA_LLISTAT) $perPag = max(5, (int)floor($perPag * LLETRA_LLISTAT / $ll));   // 2.684
-    foreach (array_chunk($files, $perPag) ?: [[]] as $n => $tros) $pagines[] = '<div class="lfull">' . $cap($n + 1) . implode('', $tros) . '</tbody></table></div>';
+    foreach (array_chunk($files, $perPag) ?: [[]] as $n => $tros) $pagines[] = '<div class="lfull">' . $cap($n + 1) . implode('', llistat_zebra($tros)) . '</tbody></table></div>';
     return $pagines;
 }
 /** Estils comuns dels llistats (lletra i taula com els de FACWIN). */
@@ -24,6 +39,7 @@ function llistat_css(string $extra = ''): string {
          . '.rang{font-size:8.5pt}.lsub{margin:2mm 0;line-height:1.6}.lemp{display:flex;gap:30mm;font-weight:700;margin:1mm 0}.lemp span{font-weight:normal}.lpag{text-align:right;margin:2mm 10mm 1mm 0}'
          . 'table.ll{width:100%;border-collapse:collapse;table-layout:fixed}.ll th{text-align:left;border-bottom:.3mm solid #000;padding:.5mm 1mm;font-weight:700}.ll td{padding:.35mm 1mm;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;height:4.4mm}'
          . '.ll .n{text-align:right}.ll tr.lgrup td{font-weight:700;padding-top:2mm}.ll tr.lsub td{font-weight:700;border-top:.2mm solid #888}.ll tr.ltot td{font-weight:700;border-top:.3mm solid #000;padding-top:1mm}'
+         . '.ll tr.lz td{background:#ebebeb}.lfull,.ll,.ll tr,.ll td{-webkit-print-color-adjust:exact;print-color-adjust:exact}'   // 2.686: una sí i una no, gris clar (també a la impressora)
          . '.avis{position:sticky;top:42px;z-index:5;margin:0 auto;width:max-content;background:#e8f5e9;border:1px solid #2e7d32;color:#1b5e20;padding:6px 14px;font:13px Arial}.avis.err{background:#fdecea;border-color:#b3261e;color:#b3261e}'
          . '.eines>button,.eines .lgua{margin-left:6px}.lgua{position:relative;display:inline-block}.lgmenu{position:absolute;right:0;top:100%;margin-top:3px;display:grid;min-width:100%;background:#fff;border:1px solid #888;border-radius:6px;overflow:hidden;box-shadow:0 4px 14px rgba(0,0,0,.4)}.lgmenu[hidden]{display:none}.eines .lgmenu button{border:0;border-bottom:1px solid #ddd;background:#fff;color:#000;text-align:left;padding:10px 16px;white-space:nowrap}.eines .lgmenu button:hover,.eines .lgmenu button:focus{background:#fff3d6}.dlmail{border:1px solid #888;border-radius:8px;padding:16px 18px;font:15px Arial;color:#000}.dlmail::backdrop{background:rgba(0,0,0,.35)}.dlmail b{display:block;margin-bottom:10px}.dlmail input{font:16px Arial;padding:7px 9px;width:34ch;box-sizing:border-box}.dlmail{width:min(560px,92vw)}.dlqui{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}.dlqui button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:10px 6px;border:1px solid #c9a46b;border-radius:8px;background:#fbf5ea;font:600 15px Arial}.dlqui button.on{background:#fff;border:2px solid #2e7d32}.dlqui button[disabled]{opacity:.45;cursor:default}.dlqui small{font:400 11px Arial;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#lmq{font:15px Arial;padding:6px 8px;width:100%;box-sizing:border-box}.lmres{max-height:220px;overflow:auto;margin:6px 0 10px;border:1px solid #ddd;border-radius:6px}.lmres button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid #eee;background:#fff;padding:6px 8px;font:14px Arial}.lmres button:hover,.lmres button:focus{background:#fff3d6}.lmres b{display:inline;margin:0 6px 0 0}.lmres small{display:block;color:#000;opacity:.7}.lmres p{margin:8px;font:13px Arial}.lmad{display:block;font:13px Arial}.lmad input{display:block;width:100%;margin-top:3px}.dlmail .dlbt{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}.dlmail button{font:15px Arial;padding:6px 14px;color:#000;cursor:pointer}'
          . $extra . llistat_lletra_css() . '</style>';

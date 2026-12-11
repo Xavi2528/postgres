@@ -44,4 +44,4 @@ $cap = fn(int $n) => '<div class="lcap"><h1>' . h($titol) . '</h1></div><div cla
 $pagines = llistat_pagines($cap, array_map($fila, $rs), $perPag);
 if ($err) $pagines = ['<div class="lfull"><p>' . h($err) . '</p></div>'];
 elseif (!$rs) $pagines = ['<div class="lfull">' . $cap(1) . '<tr><td colspan="' . $nc . '">' . h(t('No hi ha Dades entre aquests valors')) . '</td></tr></tbody></table></div>'];
-llistat_sortida($pagines, $titol, '.ll tr.l2 td{color:#333;padding-bottom:1mm;border-bottom:.1mm dotted #bbb}');
+llistat_sortida($pagines, $titol, '.ll tr.l2 td{color:#333;padding-bottom:1mm}');

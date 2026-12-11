@@ -62,4 +62,4 @@ $pagines = [];
 foreach ($blocs as $b) foreach (llistat_pagines(fn($k) => $cap(count($pagines) + $k), $b, $perPag) as $pg) $pagines[] = $pg;
 if ($err) $pagines = ['<div class="lfull"><p>' . h($err) . '</p></div>'];
 elseif (!$rs) $pagines = ['<div class="lfull">' . $cap(1) . '<tr><td colspan="' . $nc . '">' . h(t('No hi ha Dades entre aquests valors')) . '</td></tr></tbody></table></div>'];
-llistat_sortida($pagines, $titol, '.ll tr.l2 td{color:#333;padding-bottom:1mm;border-bottom:.1mm dotted #bbb}');
+llistat_sortida($pagines, $titol, '.ll tr.l2 td{color:#333;padding-bottom:1mm}');
