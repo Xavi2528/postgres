@@ -97,7 +97,10 @@ function art_desar_rejilles(int $cod, array $abans): void {
 
     // ---- Proveïdor (ARTPROV, clau art_cod + art_num) ----
     $files = rej_filas('prv');
-    foreach ($files as $r) if ($r['x'] && $r['k'] !== '') ex('DELETE FROM artprov WHERE art_cod = ? AND art_num = ?', [$cod, (int)$r['k']]);
+    // clau «fila|proveïdor»: hi ha articles amb dues files amb el mateix número (dades de FACWIN) i cal tocar-ne només una
+    $kPrv = function (string $k): array { $p = explode('|', $k, 2); return [(int)$p[0], isset($p[1]) && $p[1] !== '' ? (int)$p[1] : null]; };
+    $wPrv = fn(?int $pa) => 'art_cod = ? AND art_num = ?' . ($pa !== null ? ' AND art_prov = ?' : '');
+    foreach ($files as $r) if ($r['x'] && $r['k'] !== '') { [$num, $pa] = $kPrv($r['k']); ex('DELETE FROM artprov WHERE ' . $wPrv($pa), array_merge([$cod, $num], $pa !== null ? [$pa] : [])); }
     foreach ($files as $r) {
         if ($r['x']) continue;
         if ($r['k'] === '' && rej_buida($r, ['prov', 'des', 'env', 'en', 'dto'])) continue;
@@ -107,7 +110,7 @@ function art_desar_rejilles(int $cod, array $abans): void {
         $des = mb_substr((string)($r['des'] ?? ''), 0, 40);
         if ($des === '') $des = mb_substr((string)($art['art_des'] ?? ''), 0, 40);   // com ARTPROVBeforePost: la descripció de l'article
         $vals = [$prov, $des, rej_num($r['env'] ?? '', 'Env.'), rej_num($r['en'] ?? '', 'Preu'), rej_num($r['dto'] ?? '', 'Dte')];
-        if ($r['k'] !== '') { $num = (int)$r['k']; ex('UPDATE artprov SET art_prov = ?, art_des = ?, art_cenv = ?, art_en = ?, art_dto = ? WHERE art_cod = ? AND art_num = ?', array_merge($vals, [$cod, $num])); }
+        if ($r['k'] !== '') { [$num, $pa] = $kPrv($r['k']); ex('UPDATE artprov SET art_prov = ?, art_des = ?, art_cenv = ?, art_en = ?, art_dto = ? WHERE ' . $wPrv($pa), array_merge($vals, [$cod, $num], $pa !== null ? [$pa] : [])); }
         else {
             $num = (int)(q1('SELECT COALESCE(MAX(art_num), 0) + 1 n FROM artprov WHERE art_cod = ?', [$cod])['n'] ?? 1);
             ex('INSERT INTO artprov (art_cod, art_num, art_prov, art_des, art_cenv, art_en, art_dto) VALUES (?, ?, ?, ?, ?, ?, ?)', array_merge([$cod, $num], $vals));
@@ -121,11 +124,11 @@ function art_desar_rejilles(int $cod, array $abans): void {
             $f1 = $dt($r['fec1'] ?? '', 'Del'); $f2 = $dt($r['fec2'] ?? '', 'Al');
             if ($f1 && $f2 && $f1 > $f2) throw new RuntimeException(t('Preu Net Pactat') . ': ' . t('la data «Del» és posterior a «Al».'));
             ex('UPDATE artprov SET art_al = ?, art_baj = ?, art_pob = ?, art_cfab = ?, art_ob = ?, art_uc = ?, art_uv = ?, art_mu = ?, art_med = ?, art_pvf = ?, art_fec1 = ?, art_fec2 = ?,
-                                   art_cta = ?, art_va = ?, art_ir = ?, art_irc = ?, art_cen = ? WHERE art_cod = ? AND art_num = ?',
+                                   art_cta = ?, art_va = ?, art_ir = ?, art_irc = ?, art_cen = ? WHERE art_cod = ? AND art_num = ? AND art_prov = ?',
                [$dt($r['al'] ?? '', 'Data Alta'), $dt($r['baj'] ?? '', 'Data Baixa'), $pob, mb_substr(trim((string)($r['cfab'] ?? '')), 0, 20) ?: null, !empty($r['ob']) ? 1 : 0,
                 rej_num($r['uc'] ?? '', 'Unitat Compra'), rej_num($r['uv'] ?? '', 'Unitat Venda'), !empty($r['mu']) ? 1 : 0, rej_int($r['med'] ?? '', 'Mesura'),
                 rej_num($r['pvf'] ?? '', 'Preu Net Pactat'), $f1, $f2,
-                $sc($r['cta'] ?? '', 'Subcompta Compra'), $sc($r['va'] ?? '', 'Devol. Compra'), rej_num($r['ir'] ?? '', '% IRPF'), $sc($r['irc'] ?? '', 'Subcompta IRPF'), rej_int($r['cen'] ?? '', 'Centre Cost'), $cod, $num]);
+                $sc($r['cta'] ?? '', 'Subcompta Compra'), $sc($r['va'] ?? '', 'Devol. Compra'), rej_num($r['ir'] ?? '', '% IRPF'), $sc($r['irc'] ?? '', 'Subcompta IRPF'), rej_int($r['cen'] ?? '', 'Centre Cost'), $cod, $num, $prov]);
         }
     }
     // com Grabar de FACWIN: la data de baixa de l'article passa a tots els seus proveïdors

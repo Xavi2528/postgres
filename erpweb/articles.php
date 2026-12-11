@@ -263,7 +263,7 @@ $carpetes = function (string $n, array $r) use ($mesures, $centresP): string {
          . '<div class="fila">' . $sl('cen', 'Centre Cost', $centresP) . '</div>' . $tanca . '</dialog>';
 };
 $i = 0; foreach (array_merge($filProv, $blanques) as $r): $n = "prv[$i]"; $e = !empty($r); ?>
-   <tr><td><?= rej_k($n, $r['art_num'] ?? '') . rej_in($n . '[prov]', $r['art_prov'] ?? '', 7, ' inputmode="numeric" class="n" data-cerca="proveidors" data-cerca-titol="' . h(t('Cercar proveïdor')) . ' (F2)" title="F2: ' . h(t('Cercar proveïdor')) . '"') ?></td>
+   <tr><td><?= rej_k($n, isset($r['art_num']) ? $r['art_num'] . '|' . ($r['art_prov'] ?? '') : '') . rej_in($n . '[prov]', $r['art_prov'] ?? '', 7, ' inputmode="numeric" class="n" data-cerca="proveidors" data-cerca-titol="' . h(t('Cercar proveïdor')) . ' (F2)" title="F2: ' . h(t('Cercar proveïdor')) . '"') ?></td>
     <td class="nomref"><?= h((string)($r['g_des'] ?? '')) ?></td>
     <td><?= rej_in($n . '[des]', $r['art_des'] ?? '', 26, ' maxlength="40"') ?></td><td><?= rej_n($n . '[env]', $r['art_cenv'] ?? null, 2, 7) ?></td>
     <td><?= rej_n($n . '[en]', $r['art_en'] ?? null, 2, 10) ?></td><td><?= rej_n($n . '[dto]', $r['art_dto'] ?? null, 2, 7) ?></td>
