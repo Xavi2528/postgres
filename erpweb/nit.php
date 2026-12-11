@@ -22,7 +22,7 @@ const NIT_TIPUS = [
     'rcos' => ['Vendes', 'costos.php?m=res', 'gkcvms', 'costos_imp.php', ['m' => 'res'], 'r'],
     'rdor' => ['Vendes', 'repart.php?m=rep', 'vms', 'repart_imp.php', ['m' => 'rep'], 'r'],
     'com'  => ['Vendes', 'repart.php?m=com', 'kc', 'repart_imp.php', ['m' => 'com']],
-    'prod' => ['Producció', 'produccio.php', 'gods', 'produccio_imp.php', ['m' => 'ord'], 'r', '1'],
+    'prod' => ['Producció', 'produccio.php?m=ord', 'gods', 'produccio_imp.php', ['m' => 'ord'], 'r', '1'],
     'lprod' => ['Producció', 'produccio.php?m=prod', 'km', 'produccio_imp.php', ['m' => 'prod'], 'l'],   // 2.681 (l'usuari, amb captura: «aquest és el llistat de producció»): el de la icona Estadística
     'info' => ['Producció', 'fabricacio.php?m=info', 'gkcvms', 'fabricacio_imp.php', ['m' => 'info'], 'l'],
     'rep'  => ['Producció', 'produccio.php?m=rep', 'gkcvms', 'produccio_imp.php', ['m' => 'rep', 'total' => '1'], 'l'],
@@ -35,7 +35,7 @@ const NIT_TIPUS = [
     'incv' => ['Producció', 'fabricacio.php?m=inc', 'gkcvms', 'fabricacio_imp.php', ['m' => 'inc', 'tipus' => 'env'], 'l', '', 'Envasat'],
 ];
 // 2.573 (l'usuari, dues captures amb dotze llistats tapats: «els que tenen marca negra no han d'estar»): aquests no es poden triar (només surten a una línia que ja el tingués desat)
-const NIT_FORA = ['lalb', 'plan', 'lfac', 'resv', 'cos', 'rcos', 'info', 'dev', 'set', 'inca', 'ince', 'incv'];
+const NIT_FORA = ['prod', 'lalb', 'plan', 'lfac', 'resv', 'cos', 'rcos', 'info', 'dev', 'set', 'inca', 'ince', 'incv'];
 // 2.572: els noms que fa servir l'usuari per a aquests tres
 const NIT_NOMS = ['lprod' => 'Llistat de Producció', 'prod' => 'Ordre de producció', 'ent' => "Ordre d'Entrega", 'alb' => "Impressió d'albarans"];
 /** El nom d'un tipus (dels altres, el de la seva opció al menú). */
