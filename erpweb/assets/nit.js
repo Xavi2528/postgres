@@ -9,8 +9,6 @@
     files().forEach(function (f, i) {
       f.querySelector('.num').textContent = i + 1; f.classList.toggle('off', !camp(f, 'actiu').checked);
       var us = camp(f, 'tipus').selectedOptions[0].dataset.us; f.querySelectorAll('[data-u]').forEach(function (s) { s.hidden = us.indexOf(s.dataset.u) < 0; });
-      // 2.572: amb un obrador triat, només els seus departaments (com a la pantalla de l'Ordre de producció)
-      var ob = val(f, 'pob'), dp = camp(f, 'pdep'); [].forEach.call(dp.options, function (x) { x.hidden = x.disabled = !!(x.value && ob && x.dataset.ob !== ob); }); if (dp.selectedOptions[0] && dp.selectedOptions[0].disabled) dp.value = '';
     });
     // l'ordre de la pantalla és el que es desa: els noms es tornen a numerar
     [].forEach.call(cont.children, function (f, i) { f.querySelectorAll('[name^="l["]').forEach(function (c) { c.name = c.name.replace(/^l\[[^\]]*\]/, 'l[' + i + ']'); }); });
@@ -41,19 +39,86 @@
     for (var d = new Date(a + 'T12:00:00Z'); o.length < 8; d.setUTCDate(d.getUTCDate() + 1)) { var s = d.toISOString().slice(0, 10); if (s > b) break; o.push(s); }
     return o.length && o.length <= 7 ? o : null;
   }
-  var series = function (f) { return [].filter.call(f.querySelectorAll('.serX'), function (c) { return c.checked; }).map(function (c) { return c.value; }); };
-  /** Les adreces d'una línia. 2.570: com demana les dades cada llistat ho diu NIT_TIPUS (nit.php): un per dia, per setmana o per tot el període. */
+  /** 2.676: els filtres desats d'una línia ({p: [[nom, valor]...], t: resum}), triats a la pantalla del llistat. */
+  var par = function (f) { try { var j = JSON.parse(val(f, 'par') || '{}'); return { p: Array.isArray(j.p) ? j.p : [], t: j.t || '' }; } catch (e) { return { p: [], t: '' }; } };
+  var posaPar = function (f, j) { camp(f, 'par').value = JSON.stringify(j); f.querySelector('.res').textContent = j.t || T.tots; };
+  /** Les adreces d'una línia. 2.570: com demana les dades cada llistat ho diu NIT_TIPUS (nit.php): un per dia, per setmana o per tot el període.
+   *  2.676: els filtres són els de la pantalla del llistat (com fa el seu botó Impressora: X_imp.php?filtres), amb les dates de dalt. */
   function adreces(f, ds) {
-    var tp = val(f, 'tipus'), D = window.NIT.tipus[tp], a = ds[0], b = ds[ds.length - 1], us = camp(f, 'tipus').selectedOptions[0].dataset.us, sers = us.indexOf('s') < 0 ? [] : series(f);
-    var v = function (k, u) { return us.indexOf(u) < 0 ? '' : val(f, k); }, c1 = v('c1', 'c'), c2 = v('c2', 'c'), v1 = v('v1', 'v'), v2 = v('v2', 'v');
+    var tp = val(f, 'tipus'), D = window.NIT.tipus[tp], a = ds[0], b = ds[ds.length - 1], us = camp(f, 'tipus').selectedOptions[0].dataset.us, P = par(f).p;
+    var v = function (k, u) { return us.indexOf(u) < 0 ? '' : val(f, k); }, extra = [['gcli', v('gcli', 'k')], ['cam', v('cam', 'm')]];
     var q = function (parells) { var u = new URLSearchParams(); parells.forEach(function (x) { if (x[1] !== '') u.append(x[0], x[1]); }); return D.p + '?' + u.toString(); };
-    if (tp === 'alb') return [q([['doc', 'alb'], ['f1', a], ['f2', b], ['c1', c1], ['c2', c2], ['v1', v1], ['v2', v2], ['sers', sers.join(',')], ['gcli', v('gcli', 'k')], ['cam', v('cam', 'm')], ['ord', 'vr']])];
-    var vies = [['via_i', v1], ['via_f', v2]], fix = Object.keys(D.x).map(function (k) { return [k, D.x[k]]; });
-    if (D.v === 'l') { vies = []; if (v1 || v2) for (var i = Math.max(1, +v1 || 1); i <= Math.min(9, +v2 || 9); i++) vies.push(['via[]', String(i)]); }
-    var una = function (x, y) { return q(fix.concat([['des', x], ['fin', y], ['cli_i', c1], ['cli_f', c2], [D.v === 'l' ? 'gart[]' : 'gart', v('gart', 'g')], ['pob', v('pob', 'o')], ['pdep', v('pdep', 'd')], ['gcli', v('gcli', 'k')], ['cam', v('cam', 'm')]], vies, sers.map(function (s) { return ['series[]', s]; }))); };
+    if (tp === 'alb') {   // els filtres de la icona Imprimir dels albarans: les sèries hi van juntes (sers=A,C); sense ordre triat, Viatge + Ruta
+      var ss = P.filter(function (x) { return x[0] === 'sers'; }).map(function (x) { return x[1]; }), al = P.filter(function (x) { return x[0] !== 'sers'; });
+      if (!al.some(function (x) { return x[0] === 'ord'; })) al.push(['ord', 'vr']);
+      return [q([['doc', 'alb'], ['f1', a], ['f2', b], ['sers', ss.join(',')]].concat(al, extra))];
+    }
+    var fix = Object.keys(D.x).filter(function (k) { return !P.some(function (x) { return x[0] === k; }); }).map(function (k) { return [k, D.x[k]]; });
+    var una = function (x, y) { return q(fix.concat(P, [['des', x], ['fin', y]], extra)); };
     if (D.d === '1') return ds.map(function (d) { return una(d, d); });
     if (D.d === '7') return ds.map(function (d) { var x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() - (x.getUTCDay() + 6) % 7); return x.toISOString().slice(0, 10); }).filter(function (d, k, l) { return l.indexOf(d) === k; }).map(function (d) { return una(d, ''); });
     return [una(a, b)];
+  }
+  // ---- 2.676 (l'usuari: «lo que pide la línea es lo que tiene el listado que pedimos»): «Filtres» obre la MATEIXA pantalla del llistat en una finestra,
+  //      sense les seves icones ni les dates (són les de dalt); «Acceptar» desa els seus camps a la línia. Impressió d'albarans: la finestra de la icona Imprimir.
+  var AMAGA = ['des', 'fin', 'n1', 'n2', 'f1', 'f2'];
+  var text = function (n) { if (!n) return ''; var c = n.cloneNode(true); c.querySelectorAll('input,select,button,small').forEach(function (x) { x.remove(); }); return c.textContent.replace(/\s+/g, ' ').trim(); };
+  /** El resum que surt a la línia: «Client: Inicial 5, Final 9 · Grup Article: 01 - PA · Sense «Treure els clients de baixa»». */
+  function resum(form) {
+    var o = [], g = {}, ord = [];
+    [].forEach.call(form.elements, function (el) {
+      if (!el.name || el.type === 'hidden' || el.tagName === 'BUTTON' || AMAGA.indexOf(el.name) >= 0 || el.closest('[hidden]')) return;
+      var l = el.closest('label'), fs = el.closest('fieldset'), sc = el.closest('section'), cap = text(fs && fs.querySelector('legend')) || text(sc && sc.querySelector('h4')), sp = l && l.querySelector('span'), v;
+      if (el.type === 'checkbox') { if (el.checked === el.defaultChecked) return; if (!el.checked) { o.push(T.sense + ' «' + text(l) + '»'); return; } v = text(l); }
+      else if (el.type === 'radio') { if (!el.checked || el.defaultChecked) return; v = text(l); }
+      else if (el.tagName === 'SELECT') { if (!el.value) return; v = el.selectedOptions[0].textContent.trim(); if (!cap) cap = text(sp); }
+      else { if (!String(el.value).trim()) return; v = (sp ? text(sp) + ' ' : '') + String(el.value).trim(); }
+      if (!(cap in g)) { g[cap] = []; ord.push(cap); } g[cap].push(v);
+    });
+    return ord.map(function (k) { return (k ? k + ': ' : '') + g[k].join(', '); }).concat(o).join(' · ');
+  }
+  var llegeix = function (form) { var p = []; new FormData(form).forEach(function (v, k) { if (AMAGA.indexOf(k) < 0 && typeof v === 'string' && v.trim() !== '') p.push([k, v.trim()]); }); return p; };
+  /** Posa a la pantalla del llistat els filtres desats de la línia. */
+  function omple(form, P) {
+    var n = {}, vals = function (k) { return P.filter(function (x) { return x[0] === k; }).map(function (x) { return String(x[1]); }); };
+    [].forEach.call(form.elements, function (el) {
+      if (!el.name || el.type === 'hidden' || el.tagName === 'BUTTON' || AMAGA.indexOf(el.name) >= 0) return; var vs = vals(el.name);
+      if (el.type === 'checkbox') el.checked = vs.indexOf(el.value) >= 0;
+      else if (el.type === 'radio') { if (vs.length) el.checked = vs.indexOf(el.value) >= 0; }
+      else { var i = n[el.name] = (n[el.name] || 0); n[el.name]++; el.value = vs[i] || ''; }
+    });
+    [].forEach.call(form.elements, function (el) { if (el.tagName === 'SELECT' || el.type === 'checkbox') el.dispatchEvent(new Event('change', { bubbles: true })); });   // els seus scripts (obrador → departaments, Totes)
+  }
+  function filtres(f) {
+    var tp = val(f, 'tipus'), D = window.NIT.tipus[tp], alb = tp === 'alb', j = par(f), form = null;
+    var d = document.createElement('dialog'); d.id = 'dfil';
+    d.innerHTML = '<header><span></span><small></small><span class="sp"></span><button type="button"></button><button type="button"></button></header><iframe title=""></iframe>';
+    d.querySelector('header span').textContent = '⚙️ ' + T.fil + ' · ' + camp(f, 'tipus').selectedOptions[0].textContent; d.querySelector('header small').textContent = T.datesd;
+    var bs = d.querySelectorAll('header button'), ifr = d.querySelector('iframe'); bs[0].textContent = '✔ ' + T.acc; bs[1].textContent = T.surt; bs[0].disabled = true; ifr.title = T.fil;
+    var fi = function (ok) { if (!d.isConnected) return; if (ok && form) { posaPar(f, { p: llegeix(form), t: resum(form) }); canvi = true; } d.close(); d.remove(); camp(f, 'tipus').focus(); };
+    bs[0].onclick = function () { fi(true); }; bs[1].onclick = function () { fi(false); };
+    d.addEventListener('cancel', function (e) { e.preventDefault(); fi(false); });
+    ifr.addEventListener('load', function () {
+      var w = ifr.contentWindow, doc = ifr.contentDocument; if (!doc || !doc.body) return;
+      var st = doc.createElement('style'); st.textContent = '.finestra > .ftitol, .finestra > .feines { display: none !important; }'; doc.head.appendChild(st);
+      // Esc dins de la pantalla: tanca aquesta finestra (sense desar), no la pantalla del llistat (Esc = una pantalla enrere)
+      w.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !doc.querySelector('dialog[open]:not(.dimpnou)')) { e.preventDefault(); e.stopPropagation(); fi(false); } }, true);
+      var prepara = function (fr) {
+        form = fr; fr.addEventListener('submit', function (e) { e.preventDefault(); }, true);
+        AMAGA.forEach(function (k) { var e = fr.elements[k]; if (!e || !e.closest) return; var c = e.closest('fieldset') || e.closest('section') || e.closest('label'); if (c) c.hidden = true, c.style.display = 'none'; });
+        if (alb) { fr.querySelectorAll('input[type=checkbox]').forEach(function (c) { c.defaultChecked = false; }); omple(fr, j.p); } else if (j.p.length) omple(fr, j.p);
+        bs[0].disabled = false;
+      };
+      if (alb) {
+        var bi = doc.getElementById('bimprang'); if (!bi) return; bi.click();
+        var dd = doc.querySelector('dialog.dimpnou'); if (!dd) return;
+        dd.querySelectorAll('footer button, header button.x').forEach(function (b) { b.style.display = 'none'; });
+        dd.addEventListener('close', function () { fi(false); });
+        prepara(dd.querySelector('form'));
+      } else { var fr = doc.querySelector('form[data-llistat]'); if (fr) prepara(fr); }
+    });
+    ifr.src = alb ? 'albara.php?nou=1' : D.u;
+    document.body.appendChild(d); d.showModal();
   }
   function pregunta(html, si) {
     return new Promise(function (ok) {
@@ -67,7 +132,8 @@
   // el nom és el del llistat; amb el grup d'article i l'obrador triats, per distingir-ne dos d'iguals (producció de pa i de brioixeria)
   var nom = function (f) {
     var o = camp(f, 'tipus').selectedOptions[0], r = [o.textContent];
-    [['gart', 'g'], ['gcli', 'k'], ['pob', 'o'], ['pdep', 'd'], ['cam', 'm']].forEach(function (x) { var s = camp(f, x[0]); if (s.value && o.dataset.us.indexOf(x[1]) >= 0) r.push(s.selectedOptions[0].textContent.replace(/^.*? - /, '')); });
+    var t = par(f).t; if (t) r.push(t.length > 70 ? t.slice(0, 68) + '…' : t);
+    [['gcli', 'k'], ['cam', 'm']].forEach(function (x) { var s = camp(f, x[0]); if (s.value && o.dataset.us.indexOf(x[1]) >= 0) r.push(s.selectedOptions[0].textContent.replace(/^.*? - /, '')); });
     return r.join(' · ');
   };
   async function imprimeix(llista) {
@@ -123,20 +189,16 @@
     if (a === 'puja' && i > 0) cont.insertBefore(f, l[i - 1]); else if (a === 'baixa' && i < l.length - 1) cont.insertBefore(l[i + 1], f);
     else if (a === 'treu') { if (+val(f, 'id')) { camp(f, 'x').value = '1'; f.hidden = true; } else f.remove(); }
     else if (a === 'una') { imprimeix([f]); return; }
+    else if (a === 'fil') { filtres(f); return; }
     else if (a === 'veu') { var ds = dies(); if (!ds) { estat.textContent = T.dates; return; } var x = document.createElement('a'); x.href = '#'; x.dataset.pdf = adreces(f, ds)[0]; x.dataset.titol = nom(f); document.body.appendChild(x); x.click(); x.remove(); return; }
     else return;
     canvi = true; pinta();
   });
-  fm.addEventListener('change', function (ev) {   // sèries: «Totes» o una o vàries
-    var s = ev.target.closest('.sers'); if (!s) return; var t = s.querySelector('.serT'), xs = [].slice.call(s.querySelectorAll('.serX'));
-    if (ev.target === t) xs.forEach(function (x) { x.checked = false; }); t.checked = !xs.some(function (x) { return x.checked; }); canvi = true;
-    s.querySelector('summary').textContent = series(s).join(', ') || T.totes;   // 2.574: el desplegable tancat diu què hi ha triat
+  fm.addEventListener('change', function (ev) {
+    if (!/^l\[/.test(ev.target.name || '')) return; canvi = true;
+    if (/\[tipus\]$/.test(ev.target.name)) { var f = ev.target.closest('.nl'); impressores(f); posaPar(f, { p: [], t: '' }); }   // un altre llistat: els filtres de l'anterior no hi serveixen
+    pinta();
   });
-  var tanca = function (menys) { cont.querySelectorAll('.sers details[open]').forEach(function (d) { if (d !== menys) d.open = false; }); };
-  document.addEventListener('click', function (ev) { tanca(ev.target.closest ? ev.target.closest('.sers details') : null); if (ocupat && ev.target.closest && ev.target.closest('.sers summary')) ev.preventDefault(); });
-  cont.addEventListener('keydown', function (ev) { var d = ev.key === 'Escape' && ev.target.closest('.sers details[open]'); if (d) { ev.preventDefault(); ev.stopPropagation(); d.open = false; d.querySelector('summary').focus(); } });
-  cont.addEventListener('focusout', function (ev) { var d = ev.target.closest('.sers details[open]'); if (d && ev.relatedTarget && !d.contains(ev.relatedTarget)) d.open = false; });
-  fm.addEventListener('change', function (ev) { if (/^l\[/.test(ev.target.name || '')) { canvi = true; if (/\[tipus\]$/.test(ev.target.name)) impressores(ev.target.closest('.nl')); pinta(); } });
   fm.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && ev.target.tagName === 'INPUT') ev.preventDefault(); });   // un Intro no desa ni imprimeix
   document.querySelectorAll('.finestra .fexit, .finestra .ftancar, .finestra .feines a[href="inici.php"]').forEach(function (n) {
     var a = n.closest('a'); if (!a || a.dataset.nit) return; a.dataset.nit = '1';

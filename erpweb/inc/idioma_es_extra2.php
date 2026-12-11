@@ -2064,4 +2064,7 @@ return [
     'Accés Oficina' => 'Acceso Oficina',
     'icona' => 'icono',   // 2.675
     'No surt al menú: és una icona dins d\'una altra pantalla' => 'No sale en el menú: es un icono dentro de otra pantalla',
+    'Filtres' => 'Filtros',   // 2.676 Impressió de la nit
+    'Les dates són les de dalt de la Impressió de la nit.' => 'Las fechas son las de arriba de la Impresión de la noche.',
+    'Cada línia és una impressió: tria el llistat i, amb «Filtres», els seus filtres a la mateixa pantalla del llistat. Surten en aquest ordre, i només les marcades. Les dates de dalt valen per a totes.' => 'Cada línea es una impresión: elige el listado y, con «Filtros», sus filtros en la misma pantalla del listado. Salen en este orden, y solo las marcadas. Las fechas de arriba valen para todas.',
 ];
