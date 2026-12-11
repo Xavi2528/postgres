@@ -88,7 +88,7 @@ $altaMestra = function () use ($m, &$aparell): int {
 $entraTreb = function (array $tr, string $mode) use ($posaTerm): void {
     session_regenerate_id(true);
     $_SESSION = ['ok' => 1, 'vist' => time(), 'usuari' => (string)$tr['g_des'], 'treb' => (int)$tr['g_cod'], 'emp' => empresa_entrada(),
-                 'nega' => pagines_negades((string)($tr['g_ac'] ?? ''))];
+                 'nega' => pagines_negades((string)($tr['g_ac'] ?? ''), isset($tr['g_acn']) ? (string)$tr['g_acn'] : null)];
     $posaTerm($mode); registre('entrar', $mode); ent_consumir(); header('Location: index.php'); exit;
 };
 $echar = [];   // 25/11/2026: sessions obertes del treballador que vol entrar (es pregunta si es tanquen)

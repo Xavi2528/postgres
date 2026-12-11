@@ -299,6 +299,23 @@ function menu_nodes(): array {
     }
     return $n;
 }
+/** 2.675 (11/12/2026, l'usuari: «tendrías de generar los semáforos de la pantalla de oficina, no concuerdan con el menú»): les línies del semàfor
+ *  surten del menú tal com es veu (menus(): mateixos menús, ordre i submenús). Cada línia: t (text), niv (0 menú, 1 opció o submenú, 2 opció
+ *  d'un submenú), p (pàgina; null als títols), amagat (opció que no surt al menú però és una icona d'una pantalla). Les grises (encara no fetes) i Sortir, fora. */
+function sem_nodes(): array {
+    static $o = null; if ($o !== null) return $o;
+    $o = [];
+    $afegeix = function (array $ops, int $niv) use (&$afegeix, &$o) {
+        foreach ($ops as $x) {
+            if ($x === '-' || !is_array($x)) continue;
+            if (is_array($x[1] ?? null)) { $i = count($o); $o[] = ['t' => $x[0], 'niv' => $niv, 'p' => null]; $afegeix($x[1], $niv + 1); if (count($o) === $i + 1) array_pop($o); continue; }
+            if (!is_string($x[1] ?? null) || in_array((string)strtok($x[1], '?'), ['salir.php', 'inici.php'], true)) continue;
+            $o[] = ['t' => $x[0], 'niv' => $niv, 'p' => $x[1], 'amagat' => ($x[3] ?? '') === 'amagat'];
+        }
+    };
+    foreach (menus() as $menu => $ops) { $i = count($o); $o[] = ['t' => $menu, 'niv' => 0, 'p' => null]; $afegeix($ops, 1); if (count($o) === $i + 1) array_pop($o); }
+    return $o;
+}
 /** El treballador que ha entrat pot obrir aquesta pàgina? (semàfor) */
 /** 2.600: Incidències (abans només una icona de Treballadors) surt al menú de qui pot entrar a Treballadors. 2.608: i Treballs a fer. */
 function pot_entrar(?string $pagina): bool { if ($pagina && in_array(strtok($pagina, '?'), ['avisos_inc.php', 'treballs.php'], true)) $pagina = 'treballadors.php'; $pagina = ['holding_ops.php' => 'apunts.php', 'holding_grup.php' => 'comptes.php', 'holding_fiscal.php' => 'llibreiva.php'][(string)$pagina] ?? $pagina; return !$pagina || !in_array((string)strtok($pagina, '?'), (array)($_SESSION['nega'] ?? []), true); }

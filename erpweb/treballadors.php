@@ -218,8 +218,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             // (21/11/2026) Ja no hi ha contrasenya de l'Oficina a part: si n'hi havia, es treu
             treb_taula(); ex('UPDATE trabajo SET g_clw = NULL WHERE g_cod = ? AND g_clw IS NOT NULL', [$cod]);
             // permisos: una xifra 0/1 per node
-            $ac = preg_replace('/[^01]/', '', (string)($_POST['g_ac'] ?? ''));
-            if ($ac !== '') ex('UPDATE trabajo SET g_ac = ? WHERE g_cod = ?', [substr($ac, 0, 254), $cod]);
+            // 2.675: les opcions del menú en vermell (només pàgines que hi són); g_ac (el semàfor de FACWIN, per posició) ja no es toca
+            if (isset($_POST['g_acn'])) {
+                $bones = []; foreach (sem_nodes() as $nd) if ($nd['p']) $bones[$nd['p']] = true;
+                $l = json_decode((string)$_POST['g_acn'], true); $vm = [];
+                if (is_array($l)) foreach ($l as $p) if (is_string($p) && isset($bones[$p])) $vm[$p] = true;
+                treb_taula(); ex('UPDATE trabajo SET g_acn = ? WHERE g_cod = ?', [json_encode(array_keys($vm), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $cod]);
+            }
             // 2.601: Incidències (última línia del semàfor): columna pròpia, que les posicions de g_ac no es poden moure
             if (in_array($_POST['g_incid'] ?? '', ['0', '1'], true)) ex('UPDATE trabajo SET g_incid = ? WHERE g_cod = ?', [(int)$_POST['g_incid'], $cod]);
             // contrasenyes: només si se n'escriu una de nova
@@ -386,14 +391,17 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
 </div><div>
   <div class="semafor-eines"><button type="button" class="sec" id="psi">✔ <?= h(t('Sí')) ?></button><button type="button" class="sec" id="pno">⛔ <?= h(t('No')) ?></button><?php // 2.653 (l'usuari: «pon el botón de todo en rojo o todo en verde») ?><button type="button" class="sec semtot" id="ptot">🟢 <?= h(t('Tot verd')) ?></button><button type="button" class="sec semtot" id="pres">🔴 <?= h(t('Tot vermell')) ?></button><span class="mut"><?= h(t('Tria una opció i prem Sí o No (o doble clic)')) ?></span></div>
   <input type="hidden" name="g_incid" id="g_incid" value="">
-  <input type="hidden" name="g_ac" id="g_ac" value="<?= h((string)($f['g_ac'] ?? '')) ?>">
+  <?php // 2.675 (l'usuari: «no concuerdan con el menú»): les línies surten del menú (sem_nodes); es desen a g_acn (les vermelles) ?>
+  <?php $vm = sem_vermelles((string)($f['g_ac'] ?? ''), isset($f['g_acn']) ? (string)$f['g_acn'] : null); ?>
+  <input type="hidden" name="g_acn" id="g_acn" value="<?= h(json_encode(array_keys($vm), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) ?>">
   <ul class="semafor" id="semafor" role="tree">
-  <?php $ac = (string)($f['g_ac'] ?? '');
+  <?php
     // 2.653 (l'usuari: «por cuántos iconos están en verde»): data-k = la rajola de la pantalla a mida (com pagines_verdes + franges_rajola), per comptar-les
     $fops = []; try { require_once __DIR__ . '/inc/franges.php'; $fops = franges_ops(); } catch (Throwable $e) { error_log('erpweb treb franges: ' . $e->getMessage()); }
-    foreach (menu_nodes() as $i => $nd) { $no = ($ac[$i] ?? '0') === '1';
-      $kk = $nd['nivell'] === 1 && $nd['p'] && !in_array((string)strtok($nd['p'], '?'), ['salir.php', 'inici.php'], true) ? ($fops ? franges_rajola($nd['p'], $fops) : $nd['p']) : '';
-      echo '<li role="treeitem" tabindex="-1" class="n' . $nd['nivell'] . ($no ? ' no' : '') . '" data-i="' . $i . '"' . ($kk !== '' ? ' data-k="' . h($kk) . '"' : '') . '><span class="llum"></span>' . h(t($nd['t'])) . '</li>'; }
+    foreach (sem_nodes() as $nd) { $no = $nd['p'] && isset($vm[$nd['p']]);
+      $kk = $nd['p'] && empty($nd['amagat']) ? ($fops ? franges_rajola($nd['p'], $fops) : $nd['p']) : '';
+      echo '<li role="treeitem" tabindex="-1" class="n' . $nd['niv'] . ($nd['p'] ? '' : ' tit') . ($no ? ' no' : '') . '" data-niv="' . $nd['niv'] . '"' . ($nd['p'] ? ' data-p="' . h($nd['p']) . '"' : '') . ($kk !== '' ? ' data-k="' . h($kk) . '"' : '')
+         . (!empty($nd['amagat']) ? ' title="' . h(t('No surt al menú: és una icona dins d\'una altra pantalla')) . '"' : '') . '><span class="llum"></span>' . h(t($nd['t'])) . (!empty($nd['amagat']) ? ' <small class="mut">(' . h(t('icona')) . ')</small>' : '') . '</li>'; }
     // 2.601 (l'usuari: «al semàfor hi ha d'haver les incidències: en verd li surten amb un avís parpellejant a l'Oficina, a l'Obrador o a la botiga»)
     $vInc = !empty($f['g_cod']) && incid_verd((int)$f['g_cod']);
     echo '<li role="treeitem" tabindex="-1" class="n0' . ($vInc ? '' : ' no') . '" data-incid="1" title="' . h(t('En verd, les incidències li surten amb un avís parpellejant a l\'Oficina, a l\'Obrador i a la Caixa. Les que van al seu nom li surten sempre.')) . '"><span class="llum"></span>⚠ ' . h(t('Incidències (avís parpellejant)')) . '</li>'; ?>
@@ -777,16 +785,18 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
 </script>
 <script>
 (function () {
-  var ul = document.getElementById('semafor'), ac = document.getElementById('g_ac'); if (!ul) return;
+  var ul = document.getElementById('semafor'), ac = document.getElementById('g_acn'); if (!ul) return;
   var sel = null;
-  var orig = ac.value;   // les xifres de més enllà dels nostres menús (opcions de FACWIN que encara no hi són) es conserven
   var inc = ul.querySelector('li[data-incid]');
-  // 2.657 (l'usuari: «no reconoce los verdes»): el títol d'un menú es posa vermell només si totes les seves línies ho són (com Caixa i Obrador)
-  function titols() { ul.querySelectorAll('li.n0[data-i]').forEach(function (h) { var x = h.nextElementSibling, n = 0, r = 0; while (x && x.classList.contains('n1')) { n++; if (x.classList.contains('no')) r++; x = x.nextElementSibling; } if (n) h.classList.toggle('no', r === n); }); }
-  function desa() { titols(); document.getElementById('g_incid').value = inc.classList.contains('no') ? '0' : '1'; var s = ''; ul.querySelectorAll('li[data-i]').forEach(function (li) { s += li.classList.contains('no') ? '1' : '0'; }); ac.value = s + orig.substr(s.length); }
+  // 2.675: les línies són les del menú (data-niv 0 menú, 1 opció o submenú, 2 opció d'un submenú); un títol mana sobre les que té a sota
+  function fills(h) { var o = [], n = +h.dataset.niv, x = h.nextElementSibling; while (x && x.dataset.niv !== undefined && +x.dataset.niv > n) { o.push(x); x = x.nextElementSibling; } return o; }
+  // 2.657 (l'usuari: «no reconoce los verdes»): un títol es posa vermell només si totes les seves línies ho són
+  function titols() { [].slice.call(ul.querySelectorAll('li.tit')).reverse().forEach(function (h) { var f = fills(h).filter(function (x) { return x.dataset.p; }); if (f.length) h.classList.toggle('no', f.every(function (x) { return x.classList.contains('no'); })); }); }
+  function desa() { titols(); document.getElementById('g_incid').value = inc.classList.contains('no') ? '0' : '1'; var v = {}; ul.querySelectorAll('li[data-p].no').forEach(function (li) { v[li.dataset.p] = 1; }); ac.value = JSON.stringify(Object.keys(v)); }
   function posa(no) { if (!sel) return; var li = [sel];
-    if (sel.classList.contains('n0')) { var x = sel.nextElementSibling; while (x && x.classList.contains('n1')) { li.push(x); x = x.nextElementSibling; } }   // un menú: també les seves opcions
-    li.forEach(function (l) { l.classList.toggle('no', no); }); desa(); }
+    if (sel.classList.contains('tit')) li = li.concat(fills(sel));   // un menú o submenú: també les seves opcions
+    li.forEach(function (l) { l.classList.toggle('no', no); if (l.dataset.p) ul.querySelectorAll('li[data-p]').forEach(function (x) { if (x.dataset.p === l.dataset.p) x.classList.toggle('no', no); }); });   // la mateixa pantalla en dos llocs del menú, igual
+    desa(); }
   ul.addEventListener('click', function (ev) { var li = ev.target.closest('li'); if (!li) return; if (sel) sel.classList.remove('sel'); sel = li; li.classList.add('sel'); li.focus(); });
   ul.addEventListener('dblclick', function (ev) { var li = ev.target.closest('li'); if (li) { sel = li; posa(!li.classList.contains('no')); } });
   ul.addEventListener('keydown', function (ev) {
@@ -797,7 +807,7 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
   document.getElementById('psi').addEventListener('click', function () { posa(false); });
   document.getElementById('pno').addEventListener('click', function () { posa(true); });
   // 2.653: totes les línies del semàfor de cop (no l'avís d'incidències, que no és un accés)
-  function tot(no) { ul.querySelectorAll('li[data-i]').forEach(function (l) { l.classList.toggle('no', no); }); desa(); }
+  function tot(no) { ul.querySelectorAll('li[data-niv]').forEach(function (l) { l.classList.toggle('no', no); }); desa(); }
   document.getElementById('ptot').addEventListener('click', function () { tot(false); });
   document.getElementById('pres').addEventListener('click', function () { tot(true); });
   desa();

@@ -111,10 +111,10 @@ function franges_menu(): void {
     $pocs = []; $diag = '';
     $jo = (int)($_SESSION['treb'] ?? 0);
     if ($jo > 0 && empty($_SESSION['mestra'])) {
-        $ac = ''; try { $ac = (string)(q1('SELECT g_ac FROM trabajo WHERE g_cod = ?', [$jo])['g_ac'] ?? ''); } catch (Throwable $e) { $diag = ' · ' . t('error en llegir el semàfor') . ': ' . $e->getMessage(); error_log('erpweb franges g_ac: ' . $e->getMessage()); }
-        $verd = pagines_verdes($ac);
+        $ac = ''; $acn = null; try { $rt = q1('SELECT * FROM trabajo WHERE g_cod = ?', [$jo]) ?? []; $ac = (string)($rt['g_ac'] ?? ''); $acn = isset($rt['g_acn']) ? (string)$rt['g_acn'] : null; } catch (Throwable $e) { $diag = ' · ' . t('error en llegir el semàfor') . ': ' . $e->getMessage(); error_log('erpweb franges g_ac: ' . $e->getMessage()); }
+        $verd = pagines_verdes($ac, $acn);
         // 2.656 (l'usuari: «con su contraseña sale igual todo»): sobre el menú de sempre es diu què ha comptat, per saber per què no surten els botons grossos
-        $diag = '🟢 ' . ($_SESSION['usuari'] ?? '') . ': ' . count($verd) . ' ' . t('en verd') . ' (' . t('Accés Oficina') . ', ' . strlen($ac) . ' ' . t('xifres') . ', ' . substr_count($ac, '1') . ' ' . t('en vermell') . ')' . $diag;
+        $diag = '🟢 ' . ($_SESSION['usuari'] ?? '') . ': ' . count($verd) . ' ' . t('en verd') . ' (' . t('Accés Oficina') . ', ' . count(sem_vermelles($ac, $acn)) . ' ' . t('en vermell') . ')' . $diag;
     } else $diag = '🔑 ' . ($_SESSION['usuari'] ?? '') . ': ' . (!empty($_SESSION['mestra']) ? t('llave maestra, sense límits') : t('sense treballador')) . ' → ' . t('veurà el menú de sempre');
     if ($jo > 0 && empty($_SESSION['mestra'])) {
         if (count($verd) <= MENU_POCS * 2) {   // amb moltes en verd no cal mirar-ho (és el menú de sempre)

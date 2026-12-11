@@ -2062,4 +2062,6 @@ return [
     'sense treballador' => 'sin trabajador',
     'botons' => 'botones',
     'Accés Oficina' => 'Acceso Oficina',
+    'icona' => 'icono',   // 2.675
+    'No surt al menú: és una icona dins d\'una altra pantalla' => 'No sale en el menú: es un icono dentro de otra pantalla',
 ];
