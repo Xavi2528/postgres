@@ -233,9 +233,10 @@
         return { ref: String(l.referencia || ''), des: String(l.descripcio || '').replace(/\s+/g, ' ').trim(), uni: uni > 0 ? uni : '', env: env > 0 ? env : '', can: can, pre: pre, dto: dto, pv: pv, imp: imp, iva: n(l.iva) };
       });
       var dt = /^\d{4}-\d{2}-\d{2}$/.test(d.data_factura || '') ? d.data_factura : data(d.data_factura || '');
-      var text = JSON.stringify({ nif_proveidor: d.nif_proveidor, nom_proveidor: d.nom_proveidor, numero_factura: d.numero_factura, data_factura: d.data_factura, total: d.total, linies: d.linies, model: d._model, tokens: d._tokens }, null, 2);
+      var text = JSON.stringify({ nif_proveidor: d.nif_proveidor, nom_proveidor: d.nom_proveidor, numero_factura: d.numero_factura, data_factura: d.data_factura, total: d.total, albarans: d.albarans, linies: d.linies, model: d._model, tokens: d._tokens }, null, 2);
       return { nifs: nifs(String(d.nif_proveidor || '')).concat(String(d.nif_proveidor || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase().replace(/^ES/, '')).filter(Boolean),
-               cap: { fac: String(d.numero_factura || ''), data: dt, total: d.total == null ? null : n(d.total) }, lin: lin, text: text, cost: d._cost, regla: null, nom: String(d.nom_proveidor || '') };
+               cap: { fac: String(d.numero_factura || ''), data: dt, total: d.total == null ? null : n(d.total) }, lin: lin, text: text, cost: d._cost, regla: null, nom: String(d.nom_proveidor || ''),
+               albs: (d.albarans || []).map(String) };   // 2.650: albarans que diu la factura
     });
   }
   // ---------- 2.562 (l'usuari): FACTURA ELECTRÒNICA (XML: Facturae, UBL, CII) → llegirxml.php. Dades exactes, sense IA i sense cost ----------
@@ -276,6 +277,67 @@
     });
   }
 
+  // ---------- 2.650 (l'usuari): FACTURA llegida → primer es busquen els albarans del proveïdor que encara no tenen factura ----------
+  // Es marquen sols els que surten a la factura (número d'albarà del proveïdor) o, si no, els que sumen el total. Si no n'hi ha cap, es pregunta si s'entra la factura.
+  function nAlb(s) { return String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^0+/, ''); }
+  function primerAlbarans(c, pv, cap, r, omple) {
+    c.albaransPend().then(function (fs) {
+      var nomP = pv.c + ' · ' + (pv.raz || '');
+      if (!fs.length) {
+        c.pregunta((M.noalbs || 'No he trobat cap albarà de %s sense factura. Vols entrar la factura?').replace('%s', nomP)).then(function (si) { if (si) omple(); });
+        return;
+      }
+      var txt = nAlb(r.text), dels = (r.albs || []).map(nAlb).filter(function (a) { return a.length >= 3; }), algun = false;
+      fs.forEach(function (f) {
+        var v = nAlb(f.veh); f.marca = false; if (v.length < 3) return;
+        if (dels.some(function (a) { return a === v || (a.length >= 4 && v.length >= 4 && (a.slice(-v.length) === v || v.slice(-a.length) === a)); }) || (v.length >= 5 && txt.indexOf(v) >= 0)) { f.marca = true; algun = true; }
+      });
+      var tot = cap.total != null ? +cap.total : null;
+      if (!algun && tot != null) {
+        var tots = fs.reduce(function (s, f) { return s + (+f.pts || 0); }, 0);
+        if (Math.abs(tots - tot) <= 0.05) fs.forEach(function (f) { f.marca = true; });
+        else fs.forEach(function (f) { if (Math.abs((+f.pts || 0) - tot) <= 0.05) f.marca = true; });
+      }
+      dialegAlbarans(fs, nomP, cap, tot).then(function (q) {
+        if (q === 'fac') { omple(); return; }
+        if (!q) return;
+        c.passaAlbarans(q).then(function () {
+          var s = q.reduce(function (a, f) { return a + (+f.pts || 0); }, 0), ok = tot != null && Math.abs(s - tot) <= 0.05;
+          mostra([[M.prov, nomP], [M.fac, cap.fac || M.notrobat], [M.albsposats || 'Albarans', q.map(function (f) { return f.r; }).join('\n')],
+                  [M.totalbs || 'Total dels albarans', f2(s)], [M.totpdf, f2(tot)], [M.totcalc, ok ? M.quadra : M.noquadra, ok ? 'bo' : 'mal']], r.text, ambIA);
+        });
+      });
+    }).catch(function () { omple(); });
+  }
+  function dialegAlbarans(fs, nomP, cap, tot) {
+    return new Promise(function (resol) {
+      var d = document.createElement('dialog'), res = null; d.className = 'dpregunta dpdf dalbs';
+      d.innerHTML = '<h3></h3><p class="cap"></p><ul class="llalb"></ul><p class="suma"></p><div class="botons"><button type="button" class="si"></button><button type="button" class="fac"></button><button type="button" class="no"></button></div>';
+      d.querySelector('h3').textContent = (M.albstitol || 'Albarans de %s sense factura').replace('%s', nomP);
+      d.querySelector('.cap').textContent = (M.fac || 'Factura') + ' ' + (cap.fac || '') + ' · ' + (M.totpdf || 'Total') + ': ' + f2(tot) + ' €';
+      var ul = d.querySelector('ul'), suma = d.querySelector('.suma');
+      fs.forEach(function (f, i) {
+        var li = document.createElement('li'), lb = document.createElement('label'), ck = document.createElement('input'); ck.type = 'checkbox'; ck.checked = !!f.marca; ck.dataset.i = i;
+        var sp = document.createElement('span'); sp.textContent = f.r + ' · ' + f.n; lb.appendChild(ck); lb.appendChild(sp); li.appendChild(lb); ul.appendChild(li);
+      });
+      var marcats = function () { return fs.filter(function (f, i) { return ul.querySelector('input[data-i="' + i + '"]').checked; }); };
+      var calc = function () {
+        var m = marcats(), s = m.reduce(function (a, f) { return a + (+f.pts || 0); }, 0), ok = tot != null && Math.abs(s - tot) <= 0.05;
+        suma.textContent = (M.albsmarcats || 'Marcats') + ': ' + m.length + ' · ' + f2(s) + ' €' + (m.length && tot != null ? ' · ' + (ok ? M.quadra : M.noquadra) : '');
+        suma.className = 'suma ' + (m.length ? (ok ? 'bo' : 'mal') : ''); d.querySelector('.si').disabled = !m.length;
+      };
+      ul.addEventListener('change', calc);
+      d.querySelector('.si').textContent = M.albsfer || 'Fer la factura amb els albarans marcats';
+      d.querySelector('.fac').textContent = M.albsno || 'Entrar la factura llegida (sense albarans)';
+      d.querySelector('.no').textContent = M.cancel || 'Cancel·lar';
+      d.querySelector('.si').addEventListener('click', function () { res = marcats(); d.close(); });
+      d.querySelector('.fac').addEventListener('click', function () { res = 'fac'; d.close(); });
+      d.querySelector('.no').addEventListener('click', function () { d.close(); });
+      d.addEventListener('close', function () { d.remove(); resol(res); });
+      document.body.appendChild(d); calc(); d.showModal(); (d.querySelector('.si').disabled ? d.querySelector('.fac') : d.querySelector('.si')).focus();
+    });
+  }
+
   function processa(fitxer, ambIA) {
     var c = C(); if (!c) return;
     var espera = document.createElement('dialog'); espera.className = 'dpregunta'; espera.innerHTML = '<p></p>'; espera.querySelector('p').textContent = (ambIA === 'xml' ? M.xmllegint : ambIA ? M.iallegint : M.llegint) || '...';
@@ -300,6 +362,10 @@
           var fac = document.querySelector('input[name="alb_veh"]'), dfr = document.querySelector('input[name="alb_fecf"]');
           if (fac && cap.fac) fac.value = String(cap.fac).slice(0, esAlb ? 12 : 25);
           if (dfr && cap.data) dfr.value = cap.data;
+          // 2.650 (l'usuari: «en facturas tendría que buscar primero en albaranes y si no lo encuentra pedir si se quiere entrar la factura»)
+          if (!esAlb && fm && fm.dataset.t === 'fac' && pv && pv.c && c.albaransPend && !r.xml) { primerAlbarans(c, pv, cap, r, omple); return; }
+          omple();
+          function omple() {
           var ambArt = 0, dubte = 0, usades = {};
           var ls2 = lin.map(function (l) {
             var a = articleDe(l, x, usades); if (a) { ambArt++; if (a.com === 'art') dubte++; }
@@ -364,6 +430,7 @@
             files.push(['· ' + (l._pdes || ''), l._sense ? '—' : ((l.art + (l.numc ? '/' + l.numc : '') + ' ' + l.des).trim() + (l._ajust ? ' · ' + f2(l.can * l.pre) : '')), l._sense ? 'mal' : (l._com === 'art' ? 'dubte' : 'bo')]);
           });
           mostra(files, text, ambIA);
+          }
         });
       });
     }).catch(function (e) { tanca(); if (window.console) console.error(e); c.pregunta(e && e.perUsuari ? e.message : (ambIA === 'xml' ? M.noxml : M.nopdf), true); });

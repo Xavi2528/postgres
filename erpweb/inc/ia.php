@@ -113,12 +113,14 @@ function ia_llegir_factura(string $pdf, string $mime = 'application/pdf'): array
     @set_time_limit(180);
     $txt = ['type' => 'string']; $num = ['type' => 'number'];
     $esquema = ['type' => 'object', 'additionalProperties' => false,
-        'required' => ['nif_proveidor', 'nom_proveidor', 'numero_factura', 'data_factura', 'total', 'linies'],
+        'required' => ['nif_proveidor', 'nom_proveidor', 'numero_factura', 'data_factura', 'total', 'albarans', 'linies'],
         'properties' => [
             'nif_proveidor' => $txt + ['description' => "NIF/CIF de qui EMET la factura (el proveïdor), no el del client. Buit si no hi és."],
             'nom_proveidor' => $txt, 'numero_factura' => $txt + ['description' => 'Número de la factura o de l\'albarà.'],
             'data_factura' => $txt + ['description' => 'Data del document en format AAAA-MM-DD. Buit si no hi és.'],
             'total' => $num + ['description' => 'Total del document amb IVA (el que s\'ha de pagar).'],
+            // 2.650 (l'usuari): la factura es fa amb els albarans que ja tenim entrats
+            'albarans' => ['type' => 'array', 'items' => $txt, 'description' => 'Si és una FACTURA: els números dels albarans que esmenta (p. ex. «Albarà 26AVRD258632»). Llista buida si no n\'esmenta o si el document és un albarà.'],
             'linies' => ['type' => 'array', 'items' => ['type' => 'object', 'additionalProperties' => false,
                 'required' => ['referencia', 'descripcio', 'caixes', 'unitats_caixa', 'quantitat', 'preu', 'preu_per_caixa', 'dte', 'punt_verd', 'import', 'iva'],
                 'properties' => [

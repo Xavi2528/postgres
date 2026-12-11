@@ -135,6 +135,13 @@ try {
                     FROM albmped a WHERE a.`any` = ? AND a.alb_cli = ? AND COALESCE(a.alb_fact, '') = '' ORDER BY a.alb_fec, a.alb_serie, a.alb_num LIMIT 100",
                    [any_actual(), (int)($_GET['prov'] ?? 0)]);
             json_out(['ok' => 1, 'files' => $r]);
+        case 'albarans_pend':   // 2.650 (l'usuari: «en facturas tendría que buscar primero en albaranes»): albarans de compra del proveïdor encara sense factura
+            $r = q("SELECT a.alb_clave c, CONCAT(a.alb_serie, '-', a.alb_num, ' · ', DATE_FORMAT(a.alb_fec, '%d/%m/%Y'), IF(COALESCE(a.alb_veh, '') <> '', CONCAT(' · ', a.alb_veh), '')) r,
+                           CONCAT(FORMAT(COALESCE(a.alb_pts, 0), 2, 'de_DE'), ' € · ', (SELECT COUNT(*) FROM albml l WHERE l.`any` = a.`any` AND l.lin_clave = a.alb_clave), ' lín.') n,
+                           COALESCE(a.alb_veh, '') veh, COALESCE(a.alb_pts, 0) pts
+                    FROM albmc a WHERE a.`any` = ? AND a.alb_cli = ? AND COALESCE(a.alb_fact, '') = '' AND COALESCE(a.alb_serie, '') <> ? ORDER BY a.alb_fec, a.alb_serie, a.alb_num LIMIT 200",
+                   [any_actual(), (int)($_GET['prov'] ?? 0), 'F']);   // fora la sèrie F (proveïdors d'obrador, sense factures)
+            json_out(['ok' => 1, 'files' => $r]);
         case 'compres_prov':    // documents anteriors del mateix proveïdor (t = alb / com), per copiar-ne les línies
             [$tc, $tl] = ['alb' => ['albmc', 'albml'], 'com' => ['albmped', 'albmlp'], 'fac' => ['facmc', 'facml']][$_GET['t'] ?? 'com'] ?? ['albmped', 'albmlp'];
             $r = q("SELECT a.alb_clave c, CONCAT(a.alb_serie, '-', a.alb_num, ' · ', DATE_FORMAT(a.alb_fec, '%d/%m/%Y'), IF(COALESCE(a.alb_ref, '') <> '', CONCAT(' · ', a.alb_ref), '')) r,

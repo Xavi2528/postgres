@@ -904,4 +904,14 @@ return [
     'Posa les dates i prem Acceptar per veure els albarans pendents.' => 'Pon las fechas y pulsa Aceptar para ver los albaranes pendientes.',
     'Has canviat els filtres: prem Acceptar per tornar a veure els albarans.' => 'Has cambiado los filtros: pulsa Aceptar para volver a ver los albaranes.',
     'Es faran %f factures de %a albarans (%i €) amb data %s. És correcte?' => 'Se harán %f facturas de %a albaranes (%i €) con fecha %s. ¿Es correcto?',
+    // 2.650: factura de compra → primer els albarans
+    'No he trobat cap albarà de %s sense factura. Vols entrar la factura?' => 'No he encontrado ningún albarán de %s sin factura. ¿Quieres entrar la factura?',
+    'Albarans de %s sense factura' => 'Albaranes de %s sin factura', 'Fer la factura amb els albarans marcats' => 'Hacer la factura con los albaranes marcados',
+    'Entrar la factura llegida (sense albarans)' => 'Entrar la factura leída (sin albaranes)', 'Marcats' => 'Marcados', 'Albarans passats a la factura' => 'Albaranes pasados a la factura',
+    'Total dels albarans' => 'Total de los albaranes', 'Albarans sense factura' => 'Albaranes sin factura', 'Passar a la factura' => 'Pasar a la factura',
+    'Aquest proveïdor no té albarans sense factura.' => 'Este proveedor no tiene albaranes sin factura.', 'Passar albarans' => 'Pasar albaranes',
+    "Passar els albarans d'aquest proveïdor que encara no tenen factura" => 'Pasar los albaranes de este proveedor que aún no tienen factura',
+    "Albarans d'aquesta factura" => 'Albaranes de esta factura',
+    // 2.649: dades de la línia a dalt de la cerca F2 (Articles pendents)
+    'Línia del document' => 'Línea del documento', 'Codi del proveïdor' => 'Código del proveedor', 'Caixes' => 'Cajas', 'Envàs' => 'Envase', 'P. Verd' => 'P. Verde',
 ];

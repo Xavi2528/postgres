@@ -32,6 +32,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['util'] ?? '') === 
         if ($t === 'fac') { venc_esborrar($any, $k, true); require_once __DIR__ . '/inc/comptabilitat.php'; cont_esborrar($any, '0/' . $k); }   // 2.88: i el seu assentament automàtic
         if ($t === 'alb') lot_esborra_compra($any, $k);   // 2.628: també els seus lots (si ja se n'han obert sacs, no es pot)
         if ($t === 'alb') ex("UPDATE albmped SET alb_fact = NULL WHERE `any` = ? AND alb_fact = ?", [$any, $k]);   // les comandes passades a aquest albarà tornen a quedar pendents
+        if ($t === 'fac') ex("UPDATE albmc SET alb_fact = NULL WHERE `any` = ? AND alb_fact = ?", [$any, $k]);     // 2.650: els albarans d'aquesta factura tornen a quedar sense factura
         ex("DELETE FROM `$tl` WHERE `any` = ? AND lin_clave = ?", [$any, $k]); ex("DELETE FROM `$tc` WHERE `any` = ? AND alb_clave = ?", [$any, $k]); db()->commit();
         header("Location: $url&esborrat=" . rawurlencode($k)); exit; }
     catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); $err = $e instanceof PDOException ? motivo_bd($e) : $e->getMessage(); }
@@ -164,6 +165,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['util'] ?? '') === 
         if ($t === 'alb')   // comandes passades a l'albarà: queden marcades amb l'albarà (alb_fact), com FACWIN, i ja no surten com a pendents
             foreach (array_filter(explode(',', preg_replace('/[^A-Za-z0-9,]/', '', (string)($_POST['comandes'] ?? '')))) as $kc)
                 ex("UPDATE albmped SET alb_fact = ? WHERE `any` = ? AND alb_clave = ? AND alb_cli = ? AND COALESCE(alb_fact, '') = ''", [$k, $any, $kc, $prov]);
+        if ($t === 'fac')   // 2.650 (l'usuari): albarans passats a la factura: queden marcats amb la factura (alb_fact) i ja no surten com a pendents de facturar
+            foreach (array_filter(explode(',', preg_replace('/[^A-Za-z0-9,]/', '', (string)($_POST['albarans'] ?? '')))) as $ka)
+                ex("UPDATE albmc SET alb_fact = ? WHERE `any` = ? AND alb_clave = ? AND alb_cli = ? AND COALESCE(alb_fact, '') = ''", [$k, $any, $ka, $prov]);
         $pdo->commit();
         $nom = $cab['alb_serie'] . '-' . $cab['alb_num'];
         // 2.85 (l'usuari): l'albarà (i la factura) actualitzen el cost de la darrera compra de l'article i de la fila del proveïdor
@@ -259,7 +263,8 @@ if ($difs) {
   data-msg-alta="<?= h(t('El document %s no existeix. El vols donar d\'alta?')) ?>" data-msg-esc="<?= h(t('És correcte? Es desarà el document i es passarà al següent.')) ?>" data-msg-treu="<?= h(t('Esborrar la línia «%s». És correcte?')) ?>"
   data-msg-esb="<?= h(t('Segur que vols esborrar el document') . ' ' . $cab['alb_serie'] . '-' . $cab['alb_num'] . '?') ?>"
   data-msg-com-prov="<?= h(t('Primer posa el proveïdor.')) ?>" data-msg-com-cap="<?= h(t('Aquest proveïdor no té comandes pendents.')) ?>"
-  data-msg-com-titol="<?= h(t('Comandes pendents')) ?>" data-msg-com-ok="<?= h(t('Passar a l\'albarà')) ?>" data-k="<?= h($nou ? '' : $k) ?>"
+  data-msg-com-titol="<?= h(t('Comandes pendents')) ?>" data-msg-com-ok="<?= h(t('Passar a l\'albarà')) ?>"
+  data-msg-alb-titol="<?= h(t('Albarans sense factura')) ?>" data-msg-alb-ok="<?= h(t('Passar a la factura')) ?>" data-msg-alb-cap="<?= h(t('Aquest proveïdor no té albarans sense factura.')) ?>" data-k="<?= h($nou ? '' : $k) ?>"
   data-msg-cop-titol="<?= h(t(['com' => 'Copiar comanda', 'alb' => 'Copiar albarà', 'fac' => 'Copiar factura'][$t])) ?>" data-msg-cop-cap="<?= h(t('Aquest proveïdor no té documents anteriors.')) ?>"
   data-msg-altafila="<?= h(t('Aquest proveïdor no té l\'article %s. Li afegeixo (fila nova)?')) ?>" data-msg-altaqual="<?= h(t('Posa\'t a la línia sense article (en groc) que vols donar d\'alta.')) ?>"
   data-msg-altaart="<?= h(t('Donar d\'alta l\'article «%s» (de compra) per a aquest proveïdor?')) ?>" data-msg-altafet="<?= h(t('Article %s donat d\'alta. Quan puguis, completa\'n la fitxa (grup, subcomptes...).')) ?>"
@@ -269,9 +274,13 @@ if ($difs) {
   data-reqs="<?php $rqs = []; try { foreach (q('SELECT tpci, tpcr FROM tiva WHERE tpci IS NOT NULL') as $r) $rqs[(string)(float)$r['tpci']] = (float)$r['tpcr']; } catch (Throwable $e) {} echo h(json_encode($rqs)); /* 2.377: totals al moment (R.Equiv. de cada IVA) */ ?>"
   data-tt="<?= h(json_encode(['brut' => t('Total Brut'), 'base' => t('Base Imp.'), 'dte' => t('Descompte'), 'iva' => t('I.V.A.'), 'req' => t('R. Equiv.'), 'tot' => t('Total')], JSON_UNESCAPED_UNICODE)) ?>"
   <?php if ($t === 'alb') echo 'data-mp="' . h(json_encode(lot_materies())) . '" data-msg-mp="' . h(t('Matèria primera: falta el lot o la caducitat')) . '"'; ?> data-msg-nocodi="<?= h(t('No hi ha codi d\'article.')) ?>" data-msg-si="<?= h(t('Sí')) ?>" data-msg-no="<?= h(t('No')) ?>" data-msg-artp="<?= h(t('Articles del proveïdor')) ?>" data-msg-arts="<?= h(t('Tots els articles')) ?>">
-<input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="comandes" id="comandes" value=""><input type="hidden" name="num_nou" value="<?= $numNou ?: '' ?>"><input type="hidden" name="seguent" id="seguent" value=""><input type="hidden" name="sortir" id="sortir" value="">
+<input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="comandes" id="comandes" value=""><?php if ($t === 'fac'): ?><input type="hidden" name="albarans" id="albarans" value=""><?php endif; ?><input type="hidden" name="num_nou" value="<?= $numNou ?: '' ?>"><input type="hidden" name="seguent" id="seguent" value=""><input type="hidden" name="sortir" id="sortir" value="">
 <?php if ($t !== 'com' && $nou): require_once __DIR__ . '/inc/ia.php'; $esAlb = $t === 'alb'; ?><input type="file" name="pdf_llegit" id="pdf_llegit" accept="application/pdf,.pdf,image/jpeg,image/png,image/webp" hidden data-ia="<?= ia_disponible() ? '1' : '' ?>" data-csrf="<?= h(csrf()) ?>"<?php if ($bustiaId > 0 && ($bxx = q1('SELECT nom FROM compra_bustia WHERE id = ? AND estat = 0', [$bustiaId]))): ?> data-bustia="<?= $bustiaId ?>" data-bustianom="<?= h((string)$bxx['nom']) ?>" data-bustiaia="<?= !empty($_GET['ia']) ? '1' : '' ?>"<?php endif; ?> data-msg="<?= h(json_encode([
   // 2.647: Carpeta de documents de compra
+  // 2.650 (l'usuari): factura → primer els albarans
+  'noalbs' => t('No he trobat cap albarà de %s sense factura. Vols entrar la factura?'), 'albstitol' => t('Albarans de %s sense factura'),
+  'albsfer' => t('Fer la factura amb els albarans marcats'), 'albsno' => t('Entrar la factura llegida (sense albarans)'), 'cancel' => t('Cancel·lar'),
+  'albsmarcats' => t('Marcats'), 'albsposats' => t('Albarans passats a la factura'), 'totalbs' => t('Total dels albarans'),
   'bustia' => t('Document de la carpeta'), 'nobustia' => t('No s\'ha pogut obrir el document de la carpeta.'), 'rellegir' => t('Ja hi ha línies llegides d\'aquest document. Es treuen i es torna a llegir?'),
   // 2.374 (l'usuari): també als albarans de compra, i FOTOS (només amb la IA)
   'foto' => t('Una foto només es pot llegir amb la IA: fes servir «Llegir amb IA».'), 'buscar' => t('Buscar el nostre article'),
@@ -314,7 +323,10 @@ if ($difs) {
     <?php if ($nPen): ?><a class="bcopia bpendent" href="compra_pendents.php" title="<?= h(t('Línies llegides dels documents que no tenen article nostre: digues quin article és')) ?>">⚠ <?= h(t('Articles pendents')) ?> (<?= $nPen ?>)</a><?php endif; ?>
     <?php endif; ?>
     <?php if ($t === 'alb'): ?><button type="button" id="bcom" class="bcopia" title="<?= h(t('Passar les comandes pendents d\'aquest proveïdor a l\'albarà')) ?>"><?= icona_f('compra', 16) ?> <?= h(t('Passar comandes')) ?></button><?php endif; ?>
+    <?php if ($t === 'fac'): // 2.650 (l'usuari): la factura es fa amb els albarans del proveïdor que encara no tenen factura ?><button type="button" id="balbs" class="bcopia" title="<?= h(t('Passar els albarans d\'aquest proveïdor que encara no tenen factura')) ?>"><?= icona_f('albara', 16) ?> <?= h(t('Passar albarans')) ?></button><?php endif; ?>
   </div><?php endif; ?>
+  <?php if ($t === 'fac' && !$nou) { $albsF = []; try { $albsF = q("SELECT alb_clave k, alb_serie s, alb_num n FROM albmc WHERE `any` = ? AND alb_fact = ? ORDER BY alb_fec, alb_num", [$any, $k]); } catch (Throwable $e) {}
+    if ($albsF) echo '<div class="fila albsfac">' . h(t('Albarans d\'aquesta factura')) . ': ' . implode(' · ', array_map(fn($a) => '<a href="compra.php?t=alb&amp;k=' . h(rawurlencode((string)$a['k'])) . '">' . h($a['s'] . '-' . $a['n']) . '</a>', $albsF)) . '</div>'; } ?>
   <div class="fila"><label class="c"><span><?= h(t('Referència')) ?></span><input name="alb_ref" value="<?= h((string)($cab['alb_ref'] ?? '')) ?>" maxlength="40" style="width:40ch"></label>
   <?php // 2.90 (l'usuari, com la casella «Total» de FACWIN): factura de serveis només amb totals (bases i IVA), sense línies d'articles
   $nomesTot = $t === 'fac' && !$nou && !$lin && (float)($cab['alb_bim1'] ?? 0) != 0.0;

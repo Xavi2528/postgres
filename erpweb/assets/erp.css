@@ -524,6 +524,16 @@ dialog.dpregunta.dpdf pre{max-height:40vh;overflow:auto;background:#f6f8fb;borde
 #linies tr.pdfsense td,#linies tr.pdfsense input{background:#fff3b0}
 /* 2.647: línia desada sense article nostre (Articles pendents) i els botons de la carpeta i dels pendents */
 #linies tr.pendent td,#linies tr.pendent input{background:#ffc9c9}
+/* 2.650: factura de compra llegida → albarans del proveïdor sense factura */
+dialog.dalbs .llalb{list-style:none;margin:8px 0;padding:0;max-height:50vh;overflow:auto;border:1px solid #ccc;border-radius:6px}
+dialog.dalbs .llalb li{border-bottom:1px solid #eee}
+dialog.dalbs .llalb label{display:flex;gap:10px;align-items:center;padding:8px 10px;cursor:pointer;color:#000}
+dialog.dalbs .llalb input{width:20px;height:20px}
+dialog.dalbs .suma{font-weight:700;padding:6px 10px;border-radius:6px}
+dialog.dalbs .suma.bo{background:#c8f0c8} dialog.dalbs .suma.mal{background:#ffd0d0}
+dialog.dalbs .botons{display:flex;flex-wrap:wrap;gap:8px}
+dialog.dalbs .botons button{color:#000}
+.fila.albsfac{font-size:15px;color:#000} .fila.albsfac a{color:#000;font-weight:700}
 /* 2.649: a dalt de la cerca F2, les dades de la línia del document */
 #dcamp .cinfo{display:flex;flex-wrap:wrap;gap:4px 16px;background:#fff3b0;border:1px solid #d8c060;border-radius:6px;padding:7px 10px;margin:0 0 8px;color:#000;font-size:15px}
 #dcamp .cinfo span:first-child{flex-basis:100%;font-size:16px}

@@ -192,7 +192,7 @@
       files.forEach(function (f, i) {
         var li = document.createElement('li'), a = document.createElement('a'); a.href = '#'; a.dataset.i = i;
         var c1 = document.createElement('span'); c1.className = 'rc';
-        if (multi) { var ck = document.createElement('input'); ck.type = 'checkbox'; ck.tabIndex = -1; c1.appendChild(ck); }
+        if (multi) { var ck = document.createElement('input'); ck.type = 'checkbox'; ck.tabIndex = -1; ck.checked = !!f.marca; c1.appendChild(ck); }   // 2.650: els trobats al document, ja marcats
         var c2 = document.createElement('span'); c2.textContent = f.r; a.appendChild(c1); a.appendChild(c2); var s = document.createElement('small'); s.textContent = f.n || ''; a.appendChild(s); li.appendChild(a); ul.appendChild(li);
       });
       var ll = ul.querySelectorAll('a'), ok = null;
@@ -309,6 +309,7 @@
             [T('Dte', 'Dto'), v('dto')], [T('P. Verd', 'P. Verde'), v('pv')], [T('Import', 'Importe'), imp ? imp.textContent.trim() : ''], ['IVA', v('iva') ? v('iva') + ' %' : '']];
   };
   window.erpCompra = { posaLinies: posaLinies, api: api, pregunta: pregunta, prov: prov, buida: buida, tbody: tbody,
+                       triaDocs: triaDocs, passaAlbarans: function (d) { return passaAlbarans(d); }, albaransPend: function () { return albaransPend(); },
                        repassa: function () { Array.prototype.forEach.call(tbody.rows, pacte); avisPactes(); } };
   // Porta les línies dels documents triats (en ordre); el dte general i la botiga de la comanda si l'albarà no en té
   function portaDocs(t, docs) {
@@ -336,6 +337,23 @@
     api('f=compres_prov&t=' + t + '&prov=' + encodeURIComponent(prov.value.trim()) + '&no=' + encodeURIComponent(form.dataset.k || '')).then(function (d) {
       if (!(d.files || []).length) { pregunta(form.dataset.msgCopCap, true); return; }
       triaDocs(d.files, form.dataset.msgCopTitol, false).then(function (docs) { if (docs) portaDocs(t, docs); });
+    }).catch(function () {});
+  });
+  // 2.650 (l'usuari: «en facturas tendría que buscar primero en albaranes»): passar a la factura els albarans del proveïdor sense factura
+  function passaAlbarans(docs) {
+    var h = document.getElementById('albarans'), ja = h ? (h.value || '').split(',').filter(Boolean) : [];
+    docs = docs.filter(function (x) { return ja.indexOf(x.c) < 0; });
+    return portaDocs('alb', docs).then(function () { if (h) h.value = ja.concat(docs.map(function (x) { return x.c; })).join(','); });
+  }
+  function albaransPend() {
+    var h = document.getElementById('albarans'), ja = h ? (h.value || '').split(',').filter(Boolean) : [];
+    return api('f=albarans_pend&prov=' + encodeURIComponent(prov.value.trim())).then(function (d) { return (d.files || []).filter(function (f) { return ja.indexOf(f.c) < 0; }); });
+  }
+  if ((b = document.getElementById('balbs'))) b.addEventListener('click', function () {
+    if (senseProv()) return;
+    albaransPend().then(function (fs) {
+      if (!fs.length) { pregunta(form.dataset.msgAlbCap, true); return; }
+      triaDocs(fs, form.dataset.msgAlbTitol, true, form.dataset.msgAlbOk).then(function (docs) { if (docs) passaAlbarans(docs); });
     }).catch(function () {});
   });
   if ((b = document.getElementById('bcom'))) b.addEventListener('click', function () {
