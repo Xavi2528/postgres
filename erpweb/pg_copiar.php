@@ -226,8 +226,24 @@ $fer = function (array $pas, string $nom, float $fins) use ($pg, $my, $arrel, $i
             $q = $pg->prepare('SELECT table_type FROM information_schema.tables WHERE table_schema = ? AND table_name = ?'); $q->execute([strtolower($b), strtolower($t)]);
             if ((string)$q->fetchColumn() !== 'BASE TABLE') { $desa($nom, 1, 0, 0); return true; }   // a PostgreSQL és una vista (les botigues): no es copia
             if (!$cols || !$tpg) { $desa($nom, 1, 0, 0, 'sense columnes a PostgreSQL'); return true; }
+            // 11/12/2026 (cancoll001.subcta: varchar(12) a la plantilla, més llarg a MariaDB): si a MariaDB un camp és més ample, s'eixampla aquí;
+            // si no es pot (el fa servir una vista), el text es talla a la mida de PostgreSQL
+            $talla = [];
+            $q = $pg->prepare('SELECT column_name, data_type, character_maximum_length l, numeric_precision p, numeric_scale s FROM information_schema.columns WHERE table_schema = ? AND table_name = ?'); $q->execute([strtolower($b), strtolower($t)]);
+            $mpg = []; foreach ($q as $r) $mpg[$r['column_name']] = $r;
+            $q = $my->prepare('SELECT COLUMN_NAME, DATA_TYPE, CHARACTER_MAXIMUM_LENGTH l, NUMERIC_PRECISION p, NUMERIC_SCALE s FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?'); $q->execute([$b, $t]);
+            foreach ($q as $r) {
+                $cn = strtolower((string)$r['COLUMN_NAME']); $x = $mpg[$cn] ?? null; if (!$x) continue;
+                $nou = null;
+                if (in_array($x['data_type'], ['character varying', 'character'], true) && $r['l'] !== null && (int)$r['l'] > (int)$x['l']) $nou = ($x['data_type'] === 'character' ? 'char(' : 'varchar(') . min((int)$r['l'], 10485760) . ')';
+                if ($x['data_type'] === 'numeric' && $r['p'] !== null && ((int)$r['p'] - (int)$r['s'] > (int)$x['p'] - (int)$x['s'] || (int)$r['s'] > (int)$x['s'])) $nou = 'numeric(' . max((int)$r['p'] - (int)$r['s'], (int)$x['p'] - (int)$x['s']) + max((int)$r['s'], (int)$x['s']) . ',' . max((int)$r['s'], (int)$x['s']) . ')';
+                if ($x['data_type'] === 'smallint' && in_array(strtolower((string)$r['DATA_TYPE']), ['int', 'mediumint', 'bigint'], true)) $nou = strtolower((string)$r['DATA_TYPE']) === 'bigint' ? 'bigint' : 'integer';
+                if ($nou === null) continue;
+                try { $pg->exec('ALTER TABLE ' . $T . ' ALTER COLUMN ' . $id($cn) . ' TYPE ' . $nou); }
+                catch (Throwable $x2) { if ($x['l'] !== null) $talla[$cn] = (int)$x['l']; }
+            }
             $n = (int)($estat[$nom]['n'] ?? 0);
-            $total = (int)$my->query('SELECT COUNT(*) FROM ' . $bt($b) . '.' . $bt($t))->fetchColumn();
+            $total =(int)$my->query('SELECT COUNT(*) FROM ' . $bt($b) . '.' . $bt($t))->fetchColumn();
             if ($n === 0) $pg->exec('DELETE FROM ' . $T);
             $tros = max(50, min(2000, intdiv(30000, count($cols))));
             $selC = implode(', ', array_map($bt, $cols)); $insC = implode(', ', array_map($id, $cols));
@@ -244,7 +260,8 @@ $fer = function (array $pas, string $nom, float $fins) use ($pg, $my, $arrel, $i
                         if (($dt === 'date' || str_starts_with($dt, 'timestamp')) && (str_starts_with($v, '0000') || preg_match('/^\d{4}-(00|\d\d-00)/', $v))) $v = null;
                         elseif ($dt === 'date' || str_starts_with($dt, 'timestamp')) { if (!preg_match('/^\d{4}-\d\d-\d\d/', $v)) $v = null; }
                         elseif (in_array($dt, ['smallint', 'integer', 'bigint', 'numeric', 'real', 'double precision'], true)) { if (!is_numeric($v)) $v = null; }
-                        else { $v = str_replace("\0", '', $v); if (!mb_check_encoding($v, 'UTF-8')) $v = mb_convert_encoding($v, 'UTF-8', 'Windows-1252'); }
+                        else { $v = str_replace("\0", '', $v); if (!mb_check_encoding($v, 'UTF-8')) $v = mb_convert_encoding($v, 'UTF-8', 'Windows-1252');
+                            if (isset($talla[strtolower($cn)])) $v = mb_substr($v, 0, $talla[strtolower($cn)]); }
                     }
                     $tipus[] = $v === null ? PDO::PARAM_NULL : PDO::PARAM_STR; $vals[] = $v;
                 }
