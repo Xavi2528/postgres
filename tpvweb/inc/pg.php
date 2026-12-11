@@ -467,10 +467,14 @@ function f360_pg_show(string $s, array $txt): string {
         $tip = "CASE data_type WHEN 'numeric' THEN 'decimal(' || COALESCE(numeric_precision, 18) || ',' || COALESCE(numeric_scale, 0) || ')' WHEN 'real' THEN 'float' WHEN 'double precision' THEN 'double'"
              . " WHEN 'timestamp without time zone' THEN 'datetime' WHEN 'timestamp with time zone' THEN 'datetime' WHEN 'time without time zone' THEN 'time' WHEN 'integer' THEN 'int'"
              . " WHEN 'character varying' THEN 'varchar(' || COALESCE(character_maximum_length, 255) || ')' WHEN 'character' THEN 'char(' || COALESCE(character_maximum_length, 1) || ')' WHEN 'bytea' THEN 'blob' ELSE data_type END";
-        return "SELECT column_name AS \"Field\", $tip AS \"Type\", CASE WHEN is_nullable = 'YES' THEN 'YES' ELSE 'NO' END AS \"Null\", '' AS \"Key\", column_default AS \"Default\","
-            . " CASE WHEN COALESCE(column_default, '') LIKE 'nextval(%' OR is_identity = 'YES' THEN 'auto_increment' ELSE '' END AS \"Extra\""
-            . " FROM information_schema.columns WHERE table_name = '" . $t . "' AND table_schema = " . ($esq ? "'" . $esq . "'" : 'current_schema()')
-            . (!empty($m[9]) ? ' AND column_name ILIKE ' . $m[9] : '') . ' ORDER BY ordinal_position';
+        // 11/12/2026: com MySQL, error 1146 si la taula no hi és (abans tornava cap columna i l'importació de FACWIN la prenia per buida).
+        // El CAST a regclass va a la fila «z», que es llegeix primer (el LATERAL en depèn), així sempre s'avalua.
+        $rel = "quote_ident(" . ($esq ? "'" . $esq . "'" : 'current_schema()') . ") || '.' || quote_ident('" . $t . "')";
+        return "SELECT x.\"Field\", x.\"Type\", x.\"Null\", x.\"Key\", x.\"Default\", x.\"Extra\" FROM (SELECT CAST($rel AS regclass) AS rc) z CROSS JOIN LATERAL ("
+            . "SELECT column_name AS \"Field\", $tip AS \"Type\", CASE WHEN is_nullable = 'YES' THEN 'YES' ELSE 'NO' END AS \"Null\", '' AS \"Key\", column_default AS \"Default\","
+            . " CASE WHEN COALESCE(column_default, '') LIKE 'nextval(%' OR is_identity = 'YES' THEN 'auto_increment' ELSE '' END AS \"Extra\", ordinal_position AS o"
+            . " FROM information_schema.columns WHERE z.rc IS NOT NULL AND table_name = '" . $t . "' AND table_schema = " . ($esq ? "'" . $esq . "'" : 'current_schema()')
+            . (!empty($m[9]) ? ' AND column_name ILIKE ' . $m[9] : '') . ') x ORDER BY x.o';
     }
     if (preg_match('/^SHOW\s+(FULL\s+)?TABLES(\s+(FROM|IN)\s+([\w"]+))?(\s+LIKE\s+(\x01\d+\x01))?/i', $s, $m)) {
         $esq = !empty($m[4]) ? "'" . strtolower(trim($m[4], '"')) . "'" : 'current_schema()';

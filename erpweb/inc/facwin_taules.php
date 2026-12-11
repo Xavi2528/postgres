@@ -66,8 +66,6 @@ function fw_falten(array $d, array $files): array {
             $sel = implode(',', array_map(fn($c) => "`$c`", $pk));
             foreach (q("SELECT $sel FROM `$q` WHERE ($sel) IN (" . implode(',', $ks) . ')', $pp) as $r) $hi[fw_clau($r, $pk)] = true;
         }
-        $GLOBALS['fw_dbg'] = ['pk' => $pk, 'tipus' => array_map(fn($c) => $cols[$c] ?? '?', $pk), 'paquet' => array_slice(array_map(fn($f) => fw_clau($f, $pk), $files), 0, 3), 'trobades' => count($hi),
-            'base' => array_map(fn($r) => fw_clau($r, $pk), q('SELECT ' . implode(',', array_map(fn($c) => "`$c`", $pk)) . " FROM `$q` LIMIT 3"))];   // provisional (11/12/2026)
         $out = []; $vist = [];
         foreach ($files as $f) { $k = fw_clau($f, $pk); if ($k === null || isset($hi[$k]) || isset($vist[$k])) continue; $vist[$k] = true; $out[] = $f; }
         return $out;
@@ -88,9 +86,7 @@ function fw_falten(array $d, array $files): array {
     $pd->setAttribute($buf, false);
     try {
         $st = $pd->prepare('SELECT ' . implode(',', array_map(fn($c) => "`$c`", $cs)) . " FROM `$q`" . ($w ? ' WHERE ' . implode(' AND ', $w) : '')); $st->execute($pp);
-        $nDb = 0; $mDb = [];
-        while ($r = $st->fetch(PDO::FETCH_ASSOC)) { $k = $sig($r); $nDb++; if (count($mDb) < 2) $mDb[] = $k; if (isset($meves[$k])) $hi[$k] = true; }
-        $GLOBALS['fw_dbg'] = ['cols' => $cs, 'tipus' => array_map(fn($c) => $cols[$c], $cs), 'paquet' => array_slice(array_keys($meves), 0, 2), 'base' => $mDb, 'nbase' => $nDb, 'sql' => $st->queryString, 'pp' => $pp];   // provisional (11/12/2026)
+        while ($r = $st->fetch(PDO::FETCH_ASSOC)) { $k = $sig($r); if (isset($meves[$k])) $hi[$k] = true; }
         $st->closeCursor();
     } finally { $pd->setAttribute($buf, true); }
     $out = [];

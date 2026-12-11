@@ -463,7 +463,7 @@ if ($api) {
             }
             $seg = $off + count($files);
             json_out(['ok' => 1, 'fi' => (count($files) < $tros || $seg >= $total) ? 1 : 0, 'off' => $seg, 'total' => $total,
-                      'llegides' => count($files), 'filtrades' => count($bons), 'falten' => count($falten), 'rep' => $rep, 'entrades' => $entrades, 'actualitzades' => $actualitzades, 'difk' => $difK] + (isset($GLOBALS['fw_dbg']) ? ['dbg' => $GLOBALS['fw_dbg']] : []));
+                      'llegides' => count($files), 'filtrades' => count($bons), 'falten' => count($falten), 'rep' => $rep, 'entrades' => $entrades, 'actualitzades' => $actualitzades, 'difk' => $difK]);
         }
         if ($a === 'fet') { registre('facwin_actualitzar', $nomP . ' · ' . mb_substr((string)($_POST['resum'] ?? ''), 0, 200)); json_out(['ok' => 1]); }
         throw new RuntimeException(t('Acció desconeguda.'));
