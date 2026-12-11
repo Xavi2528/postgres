@@ -103,7 +103,7 @@ function franges_rajola(string $p, array $ops): string {
 function franges_menu(): void {
     $k = fn(int $n): string => '<kbd>' . ($n <= 9 ? $n : '·') . '</kbd>';
     $carp = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M2 6h7l2 2h11v12H2z" fill="#f3cf7a" stroke="#8a5a1f" stroke-width="1.3" stroke-linejoin="round"/></svg>';
-    echo '<link rel="stylesheet" href="assets/franges.css?v=' . rawurlencode(ERP_VERSION) . '"><nav class="frmenu" id="frmenu" aria-label="' . h(t('Menú general')) . '">';
+    echo '<link rel="stylesheet" href="assets/franges.css?v=' . rawurlencode(ERP_VERSION) . '">';   // 2.655: el <nav> del menú de sempre, després de mirar la pantalla a mida (abans quedava a dins, amb el mateix id)
     $q = fn(int $n): string => '<small class="frq">' . $n . ' ' . h(t($n === 1 ? 'pantalla' : 'pantalles')) . '</small>';
     // 2.651 (11/12/2026, l'usuari: «si solo tiene pocos iconos en verde, la pantalla se hace a su medida con solo esos»): amb 1 a MENU_POCS opcions
     // permeses (el semàfor de la fitxa), només aquestes, en rajoles grosses que omplen la pantalla; amb més, el menú per franges de sempre
@@ -115,7 +115,7 @@ function franges_menu(): void {
         $verd = pagines_verdes($ac);
         if (count($verd) <= MENU_POCS * 2) {   // amb moltes en verd no cal mirar-ho (és el menú de sempre)
             $ops = franges_ops();
-            foreach ($verd as $p => $tsem) { $k = franges_rajola($p, $ops); $pocs[$k] ??= $ops[$k] ?? [$tsem, 7]; }
+            foreach ($verd as $p => $tsem) { $raj = franges_rajola($p, $ops); $pocs[$raj] ??= $ops[$raj] ?? [$tsem, 7]; }   // 2.655: $raj (amb $k es trepitjava la funció dels números i la pantalla no sortia)
         }
     }
     if ($pocs && count($pocs) <= MENU_POCS) {
@@ -125,6 +125,7 @@ function franges_menu(): void {
         echo '</nav><script src="assets/franges.js?v=' . rawurlencode(ERP_VERSION) . '"></script>';
         return;
     }
+    echo '<nav class="frmenu" id="frmenu" aria-label="' . h(t('Menú general')) . '">';
     $i = 0;
     foreach (franges() as $franja => $carpetes) {
         $i++; $j = 0; $caps = ''; $cos = '';
