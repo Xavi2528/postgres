@@ -242,12 +242,15 @@ $fer = function (array $pas, string $nom, float $fins) use ($pg, $my, $arrel, $i
                 try { $pg->exec('ALTER TABLE ' . $T . ' ALTER COLUMN ' . $id($cn) . ' TYPE ' . $nou); }
                 catch (Throwable $x2) { if ($x['l'] !== null) $talla[$cn] = (int)$x['l']; }
             }
+            $q = $pg->prepare("SELECT a.attname FROM pg_index i JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = ANY(i.indkey) WHERE i.indisprimary AND i.indrelid = CAST(? AS regclass)");
+            $q->execute([$T]); $pkPg = array_map('strval', $q->fetchAll(PDO::FETCH_COLUMN));
             $n = (int)($estat[$nom]['n'] ?? 0);
             $total =(int)$my->query('SELECT COUNT(*) FROM ' . $bt($b) . '.' . $bt($t))->fetchColumn();
             if ($n === 0) $pg->exec('DELETE FROM ' . $T);
             $tros = max(50, min(2000, intdiv(30000, count($cols))));
             $selC = implode(', ', array_map($bt, $cols)); $insC = implode(', ', array_map($id, $cols));
-            $ord = $pk ? ' ORDER BY ' . implode(', ', array_map($bt, $pk)) : '';
+            // sense clau a MariaDB: s'ordena per les columnes (si no, els trossos amb OFFSET podrien repetir files)
+            $ord = ' ORDER BY ' . ($pk ? implode(', ', array_map($bt, $pk)) : implode(', ', range(1, min(16, count($cols)))));
             while ($n < $total && microtime(true) < $fins) {
                 $files = $my->query('SELECT ' . $selC . ' FROM ' . $bt($b) . '.' . $bt($t) . $ord . ' LIMIT ' . $tros . ' OFFSET ' . $n)->fetchAll(PDO::FETCH_NUM);
                 if (!$files) break;
@@ -266,12 +269,16 @@ $fer = function (array $pas, string $nom, float $fins) use ($pg, $my, $arrel, $i
                     $tipus[] = $v === null ? PDO::PARAM_NULL : PDO::PARAM_STR; $vals[] = $v;
                 }
                 $fila = '(' . implode(', ', array_fill(0, count($cols), '?')) . ')';
-                $st = $pg->prepare('INSERT INTO ' . $T . ' (' . $insC . ') VALUES ' . implode(', ', array_fill(0, count($files), $fila)));
+                $st = $pg->prepare('INSERT INTO ' . $T . ' (' . $insC . ') VALUES ' . implode(', ', array_fill(0, count($files), $fila)) . ' ON CONFLICT DO NOTHING');   // 11/12/2026 cancoll t21cab: una fila repetida per la clau de PostgreSQL no atura la còpia
                 foreach ($vals as $i => $v) $st->bindValue($i + 1, $v, $tipus[$i]);
                 $st->execute();
                 $n += count($files); $desa($nom, 0, $n, $total);
             }
-            if ($n >= $total) { $desa($nom, 1, $n, $total); return true; }
+            if ($n >= $total) {
+                $dins = (int)$pg->query('SELECT COUNT(*) FROM ' . $T)->fetchColumn();
+                $desa($nom, 1, $n, $total, $dins < $total ? ($total - $dins) . ' files repetides per la clau de PostgreSQL (' . implode(', ', $pkPg) . '): no copiades' : '');
+                return true;
+            }
             return false;
         case 'comptadors':
             $q = $pg->prepare("SELECT table_name t, column_name c FROM information_schema.columns WHERE table_schema = ? AND (is_identity = 'YES' OR column_default LIKE 'nextval(%')");
