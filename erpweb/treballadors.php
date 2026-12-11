@@ -733,7 +733,9 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
   var sel = null;
   var orig = ac.value;   // les xifres de més enllà dels nostres menús (opcions de FACWIN que encara no hi són) es conserven
   var inc = ul.querySelector('li[data-incid]');
-  function desa() { document.getElementById('g_incid').value = inc.classList.contains('no') ? '0' : '1'; var s = ''; ul.querySelectorAll('li[data-i]').forEach(function (li) { s += li.classList.contains('no') ? '1' : '0'; }); ac.value = s + orig.substr(s.length); }
+  // 2.657 (l'usuari: «no reconoce los verdes»): el títol d'un menú es posa vermell només si totes les seves línies ho són (com Caixa i Obrador)
+  function titols() { ul.querySelectorAll('li.n0[data-i]').forEach(function (h) { var x = h.nextElementSibling, n = 0, r = 0; while (x && x.classList.contains('n1')) { n++; if (x.classList.contains('no')) r++; x = x.nextElementSibling; } if (n) h.classList.toggle('no', r === n); }); }
+  function desa() { titols(); document.getElementById('g_incid').value = inc.classList.contains('no') ? '0' : '1'; var s = ''; ul.querySelectorAll('li[data-i]').forEach(function (li) { s += li.classList.contains('no') ? '1' : '0'; }); ac.value = s + orig.substr(s.length); }
   function posa(no) { if (!sel) return; var li = [sel];
     if (sel.classList.contains('n0')) { var x = sel.nextElementSibling; while (x && x.classList.contains('n1')) { li.push(x); x = x.nextElementSibling; } }   // un menú: també les seves opcions
     li.forEach(function (l) { l.classList.toggle('no', no); }); desa(); }
@@ -756,7 +758,7 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
 // Oficina i Obrador compten com la pantalla a mida (pagines_verdes + franges_rajola / obPocs): d'1 a <?= MENU_POCS ?>, botons grossos.
 (function () {
   var T = <?= json_encode(['verd' => t('en verd'), 'gros' => t('veurà la pantalla amb només aquests botons, grossos'), 'menu' => t('veurà el menú de sempre'), 'cap' => t('no podrà entrar a res')], JSON_UNESCAPED_UNICODE) ?>, MAX = <?= MENU_POCS ?>;
-  function oficina(ul) { var k = {}, pareNo = false; ul.querySelectorAll('li').forEach(function (li) { if (li.classList.contains('n0')) { pareNo = li.classList.contains('no'); return; } if (li.dataset.k && !pareNo && !li.classList.contains('no')) k[li.dataset.k] = 1; }); return Object.keys(k).length; }
+  function oficina(ul) { var k = {}; ul.querySelectorAll('li[data-k]').forEach(function (li) { if (!li.classList.contains('no')) k[li.dataset.k] = 1; }); return Object.keys(k).length; }   // 2.657: mana cada línia, no el títol
   function simple(ul, sel) { return [].filter.call(ul.querySelectorAll(sel), function (li) { return !li.classList.contains('no'); }).length; }
   var P = [['tt', 'semcaixa', function (ul) { return simple(ul, 'li.n1'); }, false], ['to', 'semafor', oficina, true, 'menu'], ['tob', 'semobrador', function (ul) { return simple(ul, 'li[data-k]'); }, true, 'cap']];
   P.forEach(function (x) {

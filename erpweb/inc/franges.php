@@ -130,7 +130,7 @@ function franges_menu(): void {
         echo '</nav><script src="assets/franges.js?v=' . rawurlencode(ERP_VERSION) . '"></script>';
         return;
     }
-    if ($diag !== '') echo '<p style="margin:4px 0;font:700 15px system-ui;color:#000">' . h($diag) . '</p>';
+    if ($diag !== '' && isset($_GET['diag'])) echo '<p style="margin:4px 0;font:700 15px system-ui;color:#000">' . h($diag) . '</p>';
     echo '<nav class="frmenu" id="frmenu" aria-label="' . h(t('Menú general')) . '">';
     $i = 0;
     foreach (franges() as $franja => $carpetes) {
