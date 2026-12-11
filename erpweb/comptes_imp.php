@@ -6,6 +6,7 @@
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/llistat.php';
 require_login();
+@ini_set('memory_limit', '1024M'); @set_time_limit(300);   // 11/12/2026: el Diari i el Major de l'any sencer (~3.000 pàgines a cancoll) no hi cabien (HTTP 500)
 $g = $_GET; $any = any_actual(); $m = in_array($g['m'] ?? '', ['major', 'sumes', 'pig', 'sit', 'dif', 'diari'], true) ? $g['m'] : 'sumes';
 $titol = t(['diari' => 'Llibre Diari', 'major' => 'Llibre Major', 'sumes' => 'Sumes i Saldos', 'pig' => 'Compte de Pèrdues i Guanys', 'sit' => 'Balanç de Situació', 'dif' => 'Diferències Sumes Saldos i Previsió'][$m]);
 $des = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($g['des'] ?? '')) ? $g['des'] : "$any-01-01";
