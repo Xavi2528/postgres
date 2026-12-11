@@ -13,6 +13,8 @@ require __DIR__ . '/inc/facwin_taules.php';   // 2.307: FW_SALTA, FW_DOCS, FW_DA
 require_once __DIR__ . '/inc/facwin_sobra.php';   // 2.629: albarans i línies que ja no són a FACWIN
 
 $api = ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST';
+// 2.692: la pantalla tria la base on entra el paquet: MariaDB ('mysql') o PostgreSQL ('pgsql'). Sense triar, la de config.local.php.
+if ($api && in_array((string)($_POST['motor'] ?? ''), ['mysql', 'pgsql'], true)) $GLOBALS['F360_MOTOR'] = (string)$_POST['motor'];
 require_login($api);
 $dirBase = __DIR__ . '/data/facwin';
 $dir = $dirBase . '/' . substr(hash('sha256', session_id() . '|' . empresa_actual()), 0, 24);
@@ -626,7 +628,7 @@ $dema = date('Y-m-d', strtotime('+1 day'));
       return '<tr class="' + (i === 0 && n ? 'p ' : '') + (so ? 'sobra' : '') + '"><td class="k">' + (i ? '' : '<a href="apunts.php?s=' + encodeURIComponent(a.k.charAt(0)) + '&amp;n=' + a.k.replace(/\D/g, '') + '">' + esc(a.k) + '</a>' + (so ? ' ' + esc(T.sobra) : '')) + '</td><td class="f">' + esc(x.fec.split('-').reverse().join('/')) + '</td><td class="c">' + esc(x.cta) + '</td><td>' + esc(x.des) + '</td><td class="n">' + eur(x.deb) + '</td><td class="n">' + eur(x.hab) + '</td></tr>'; }).join(''); }).join('') + '</table></div>'; }
   function part(tit, txt, l, vell) { return '<h3>' + esc(tit) + ': ' + (l.length || esc(T.cap)) + '</h3>' + (l.length ? '<p class="mut">' + esc(txt) + '</p>' + l.map(function (g) { return grup(g, vell); }).join('') : ''); }
   window.fwRepetits = function () {
-    L.textContent = T.mira + '…'; var fd = new FormData(); fd.append('csrf', cs); fd.append('a', 'repetits');
+    L.textContent = T.mira + '…'; var fd = new FormData(); fd.append('csrf', cs); fd.append('a', 'repetits'); var fm = document.getElementById('fwmotor'); if (fm) fd.append('motor', fm.value);
     fetch('facwin.php', { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json().catch(function () { return { error: 'HTTP ' + r.status }; }); }).catch(function () { return { error: 'Sense connexió' }; }).then(function (j) {
       if (j.error) { L.textContent = '✗ ' + j.error; return; }
       L.innerHTML = '<p><b>' + esc(T.any) + ' ' + j.any + '</b> · ' + esc(T.nota) + '</p>' + part(T.s, T.st, j.segurs, true) + part(T.d, T.dt, j.dubtosos) + part(T.i, T.it, j.iguals);
@@ -712,6 +714,7 @@ $dema = date('Y-m-d', strtotime('+1 day'));
  .fwori label{font-size:16px}#fwrebuts{margin:6px 0}.fwori[hidden],#fwrebuts[hidden]{display:none}</style>
 <div class="fwfila">
   <label class="c"><span><?= h(t('Des de la data')) ?></span><input type="date" id="fwdes"></label>
+  <label class="c"><span><?= h(t('Base de dades')) ?></span><select id="fwmotor"><option value="mysql"<?= motor_bd() === 'mysql' ? ' selected' : '' ?>>MariaDB</option><option value="pgsql"<?= motor_bd() === 'pgsql' ? ' selected' : '' ?>>PostgreSQL</option></select></label><?php // 2.692 ?>
   <label class="c"><span><?= h(t('Any del paquet')) ?></span><input type="number" id="fwany" min="1990" max="2100" style="width:9ch" value="<?= any_actual() ?>"></label>
   <button type="button" id="fwmirar" class="boto"><?= h(t('Mirar què falta')) ?></button>
   <button type="button" id="fwtraspas" class="boto fwtraspas" disabled title="<?= h(t('Primer cal mirar què falta')) ?>">⇄ <?= h(t('Traspassar')) ?></button><?php // 2.75 (l'usuari: «no tendría de poner letrero de traspasar») ?>
@@ -740,7 +743,7 @@ $dema = date('Y-m-d', strtotime('+1 day'));
             'apCan' => t('Canviar-lo pel de FACWIN'), 'apAlt' => t('És un altre apunt: entrar-lo amb número nou'), 'apNo' => t('Deixar-lo com està'), 'apTan' => t('període tancat.'), 'apNum' => t('Apunt'),
             'apFalta' => t('Falta triar:'), 'apResta' => t('Deixar com estan els que no he triat'), 'acc' => t('Acceptar'), 'canc' => t('Cancel·lar'),
             'apFets' => t('Apunts canviats'), 'apNous' => t('Apunts amb número nou'), 'rep' => t('repetides')], JSON_UNESCAPED_UNICODE) ?>;
-  var post = function (dades) { var fd = new FormData(); fd.append('csrf', csrf); Object.keys(dades).forEach(function (k) { fd.append(k, dades[k]); });
+  var post = function (dades) { var fd = new FormData(); fd.append('csrf', csrf); fd.append('motor', document.getElementById('fwmotor').value); Object.keys(dades).forEach(function (k) { fd.append(k, dades[k]); });
     return fetch('facwin.php', { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json().catch(function () { return { error: 'HTTP ' + r.status }; }); }).then(function (j) { if (j.error) throw new Error(j.error); return j; }); };
   var avisa = function (m, err) { est.textContent = m; est.className = 'fwestat' + (err ? ' err' : ''); };
   // 2.72: passos 1 2 3 (verd quan està fet) i botons inactius mentre treballa
