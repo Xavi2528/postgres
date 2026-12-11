@@ -524,6 +524,9 @@ dialog.dpregunta.dpdf pre{max-height:40vh;overflow:auto;background:#f6f8fb;borde
 #linies tr.pdfsense td,#linies tr.pdfsense input{background:#fff3b0}
 /* 2.647: línia desada sense article nostre (Articles pendents) i els botons de la carpeta i dels pendents */
 #linies tr.pendent td,#linies tr.pendent input{background:#ffc9c9}
+/* 2.649: a dalt de la cerca F2, les dades de la línia del document */
+#dcamp .cinfo{display:flex;flex-wrap:wrap;gap:4px 16px;background:#fff3b0;border:1px solid #d8c060;border-radius:6px;padding:7px 10px;margin:0 0 8px;color:#000;font-size:15px}
+#dcamp .cinfo span:first-child{flex-basis:100%;font-size:16px}
 .botsprov a.bcopia{text-decoration:none;color:#000;display:inline-flex;align-items:center;gap:4px}
 .botsprov a.bpendent{background:#ff7b7b;border-color:#b71c1c;color:#000;font-weight:700}
 /* 2.374 (l'usuari): línia llegida del document: VERD = article trobat (s'accepta), TARONJA = trobat per semblança (comprovar); lupa per triar el nostre article */

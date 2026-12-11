@@ -737,7 +737,7 @@
     if (!dcamp) {
       dcamp = document.createElement('dialog'); dcamp.className = 'dcerca ample'; dcamp.id = 'dcamp';
       dcamp.innerHTML = '<div class="ftitol"><b></b><span class="sp"></span><form method="dialog"><button class="ftancar" aria-label="Tancar"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button></form></div>'
-        + '<div class="dcos"><input type="search" autocomplete="off"><ul class="resultats cols" role="listbox"></ul></div>';
+        + '<div class="dcos"><div class="cinfo" hidden></div><input type="search" autocomplete="off"><ul class="resultats cols" role="listbox"></ul></div>';
       document.body.appendChild(dcamp);
       var inp = dcamp.querySelector('input'), ul = dcamp.querySelector('ul'), temp = null, sel = -1, ultim = null;
       function triar(c) {
@@ -782,6 +782,13 @@
     campDesti = input;
     dcamp.dataset.tipus = tipus; dcamp.dataset.extra = opc.extra || input.dataset.cercaExtra || '';   // data-cerca-extra: filtres fixos del camp (p. ex. &venda=1)
     dcamp.querySelector('b').textContent = opc.titol || input.dataset.cercaTitol || (document.documentElement.lang === 'es' ? 'Buscar' : 'Cercar');
+    // 2.649 (l'usuari: «al fer el F2, a dalt s'ha de veure les dades que tenim de l'article: caixes, envasos, nom, preu, tota la informació de la línia»):
+    // a dalt de la cerca, el que se sap de la línia (opc.info, window.erpCercaInfo(input) de la pantalla o data-cerca-info del camp): [[etiqueta, valor], ...]
+    var info = opc.info || (window.erpCercaInfo ? window.erpCercaInfo(input) : null);
+    if (!info && input.dataset.cercaInfo) { try { info = JSON.parse(input.dataset.cercaInfo); } catch (e) { info = null; } }
+    var ci = dcamp.querySelector('.cinfo'); ci.innerHTML = '';
+    (info || []).forEach(function (p) { if (p[1] === '' || p[1] == null) return; var s = document.createElement('span'), b = document.createElement('b'); b.textContent = p[0] + ': '; s.appendChild(b); s.appendChild(document.createTextNode(String(p[1]))); ci.appendChild(s); });
+    ci.hidden = !ci.childNodes.length;
     var i = dcamp.querySelector('input'); i.value = opc.q || '';   // 2.374: text inicial de la cerca (p. ex. la descripció del proveïdor)
     dcamp.showModal(); i.focus(); dcamp._cercar();
   }

@@ -297,6 +297,17 @@
   Array.prototype.forEach.call(tbody.rows, pacte); avisPactes(); Array.prototype.forEach.call(tbody.rows, faltaLot);
   var dff = form.querySelector('input[name="alb_fecf"]'); if (dff) dff.addEventListener('change', function () { Array.prototype.forEach.call(tbody.rows, pacte); avisPactes(); });
   // 2.81: per a «Llegir PDF» (llegirpdf.js)
+  // 2.649 (l'usuari): F2 a l'article d'una línia llegida d'un document (o pendent): a dalt de la cerca, tot el que diu la línia
+  window.erpCercaInfo = function (input) {
+    var tr = input && input.closest && input.closest('#linies tr'); if (!tr) return null;
+    if (!/\bpdf(ok|dubte|sense)\b|\bpendent\b/.test(tr.className)) return null;   // només les línies que vénen d'un document
+    var v = function (c) { var i = tr.querySelector('input[name$="[' + c + ']"]'); return i ? i.value.trim() : ''; };
+    var es = document.documentElement.lang === 'es', T = function (ca, s) { return es ? s : ca; };
+    var imp = tr.querySelector('.imp'), nom = tr.dataset.pdfdes || v('des'); if (!nom && !v('can')) return null;
+    return [[T('Línia del document', 'Línea del documento'), nom], [T('Codi del proveïdor', 'Código del proveedor'), v('pdfref')],
+            [T('Caixes', 'Cajas'), v('uni')], [T('Envàs', 'Envase'), v('env')], [T('Quantitat', 'Cantidad'), v('can')], [T('Preu', 'Precio'), v('pre')],
+            [T('Dte', 'Dto'), v('dto')], [T('P. Verd', 'P. Verde'), v('pv')], [T('Import', 'Importe'), imp ? imp.textContent.trim() : ''], ['IVA', v('iva') ? v('iva') + ' %' : '']];
+  };
   window.erpCompra = { posaLinies: posaLinies, api: api, pregunta: pregunta, prov: prov, buida: buida, tbody: tbody,
                        repassa: function () { Array.prototype.forEach.call(tbody.rows, pacte); avisPactes(); } };
   // Porta les línies dels documents triats (en ordre); el dte general i la botiga de la comanda si l'albarà no en té

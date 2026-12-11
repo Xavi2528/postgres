@@ -75,7 +75,7 @@ try {
         if (!isset(PEND_TAULES[$p['tipus']])) continue;
         [$tc, $tl] = PEND_TAULES[$p['tipus']];
         $c = q1("SELECT alb_serie, alb_num, alb_fec FROM `$tc` WHERE `any` = ? AND alb_clave = ?", [(int)$p['any'], (string)$p['clau']]);
-        $l = q1("SELECT lin_des, lin_can, lin_pre, lin_imp, lin_art FROM `$tl` WHERE `any` = ? AND lin_clave = ? AND lin_num = ?", [(int)$p['any'], (string)$p['clau'], (int)$p['lin_num']]);
+        $l = q1("SELECT lin_des, lin_uni, lin_env, lin_can, lin_pre, lin_dto, lin_pv, lin_imp, lin_iva, lin_art FROM `$tl` WHERE `any` = ? AND lin_clave = ? AND lin_num = ?", [(int)$p['any'], (string)$p['clau'], (int)$p['lin_num']]);
         if (!$c || !$l || (int)($l['lin_art'] ?? 0)) { ex('DELETE FROM compra_pendent WHERE id = ?', [(int)$p['id']]); continue; }   // el document o la línia ja no hi són, o ja té article
         $files[] = $p + ['c' => $c, 'l' => $l];
     }
@@ -110,7 +110,12 @@ finestra('Articles pendents', 'incid_treb', [['albara', 'Albarans de Compra', 'h
     <td><?php if ((int)$f['any'] === any_actual()): ?><a href="compra.php?t=<?= h($f['tipus']) ?>&amp;k=<?= h(rawurlencode((string)$f['clau'])) ?>"><?= h($nomDoc) ?></a><?php else: ?><?= h($nomDoc) ?> (<?= (int)$f['any'] ?>)<?php endif; ?></td>
     <td><?= h((string)($f['ref'] ?? '')) ?></td><td><?= h((string)($f['des'] ?: $f['l']['lin_des'])) ?></td>
     <td class="n"><?= h($nb($f['l']['lin_can'], 3)) ?></td><td class="n"><?= h($nb($f['l']['lin_pre'], 3)) ?></td><td class="n"><?= h($nb($f['l']['lin_imp'])) ?></td>
-    <td><input form="fp<?= $id ?>" name="art" class="art n" data-cerca="artcompra" data-cerca-titol="<?= h(t('Buscar el nostre article') . ': ' . (string)($f['des'] ?: $f['l']['lin_des'])) ?> (F2)" placeholder="F2" autocomplete="off"></td>
+    <?php // 2.649 (l'usuari): a dalt de la cerca F2, les dades de la línia del document
+    $nz = fn($v, $d) => $v === null || (float)$v == 0.0 ? '' : rtrim(rtrim(number_format((float)$v, $d, ',', '.'), '0'), ',');
+    $info = [[t('Línia del document'), (string)($f['des'] ?: $f['l']['lin_des'])], [t('Codi del proveïdor'), (string)($f['ref'] ?? '')], [t('Proveïdor'), $f['prov'] . ' ' . trim((string)($f['pnom'] ?? ''))],
+             [t('Caixes'), $nz($f['l']['lin_uni'], 3)], [t('Envàs'), $nz($f['l']['lin_env'], 2)], [t('Quantitat'), $nz($f['l']['lin_can'], 3)], [t('Preu'), $nz($f['l']['lin_pre'], 4)],
+             [t('Dte'), $nz($f['l']['lin_dto'], 2)], [t('P. Verd'), $nz($f['l']['lin_pv'], 5)], [t('Import'), $nz($f['l']['lin_imp'], 2)], ['IVA', $nz($f['l']['lin_iva'], 2) !== '' ? $nz($f['l']['lin_iva'], 2) . ' %' : ''], [t('Document'), $nomDoc]]; ?>
+    <td><input form="fp<?= $id ?>" name="art" class="art n" data-cerca-info="<?= h(json_encode($info, JSON_UNESCAPED_UNICODE)) ?>" data-cerca="artcompra" data-cerca-titol="<?= h(t('Buscar el nostre article') . ': ' . (string)($f['des'] ?: $f['l']['lin_des'])) ?> (F2)" placeholder="F2" autocomplete="off"></td>
     <td style="white-space:nowrap">
       <form method="post" id="fp<?= $id ?>" action="compra_pendents.php" style="display:inline"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="id" value="<?= $id ?>">
         <button name="acc" value="assignar" class="ok">✔ <?= h(t('Assignar')) ?></button>
