@@ -12,7 +12,14 @@ header('Content-Type: text/html; charset=utf-8'); header('Cache-Control: no-stor
 $arrel = dirname(__DIR__);
 $ll = function (string $f): array { if (!is_file($f)) return []; ob_start(); try { $r = (array)(require $f); } catch (Throwable $e) { $r = []; } ob_end_clean(); return $r; };
 $c = $ll($arrel . '/tpvweb/config.local.php') + $ll($arrel . '/tpvweb/config.php'); $e = $ll($arrel . '/erpweb/config.local.php');
-if ((string)($c['pg_base'] ?? $e['pg_base'] ?? '') === '') { http_response_code(404); exit; }   // web sense base PostgreSQL: no existeix
+if ((string)($c['pg_base'] ?? $e['pg_base'] ?? '') === '') {   // web sense base PostgreSQL: diu què hi falta (només si hi és o no, mai els valors)
+    http_response_code(404); header('Content-Type: text/plain; charset=utf-8');
+    $fl = $arrel . '/tpvweb/config.local.php'; $lc = $ll($fl);
+    echo "Falta la base PostgreSQL a tpvweb/config.local.php.\n\n";
+    echo 'tpvweb/config.local.php: ' . (is_file($fl) ? (count($lc) ? 'es llegeix bé' : 'NO ES POT LLEGIR (falta una coma o una cometa?)') : 'NO EXISTEIX') . "\n";
+    foreach (['pg_base', 'pg_user', 'pg_password'] as $k) echo "  '$k': " . (isset($lc[$k]) && (string)$lc[$k] !== '' ? 'hi és' : 'NO HI ÉS') . "\n";
+    exit;
+}
 foreach (['pg_base', 'pg_port', 'pg_user', 'pg_password', 'pg_host'] as $k) if (!isset($c[$k]) && isset($e[$k])) $c[$k] = $e[$k];
 $claus = array_values(array_filter([(string)($c['clave_maestra'] ?? ''), (string)($e['clave_maestra'] ?? '')], 'strlen'));
 $h = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
