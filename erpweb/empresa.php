@@ -128,6 +128,32 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['renumero'])) 
         echo '<!doctype html><script>(window.top || window).location.href = "index.php?p=empresa.php";</script>'; exit;   // tota l'Oficina, amb el número nou a dalt
     } catch (Throwable $e) { error_log('erpweb empresa numero: ' . $e->getMessage()); $err = $e instanceof PDOException ? 'Error de la base de dades (detall al registre del servidor).' : $e->getMessage(); }
 }
+// 2.700 (12/12/2026, l'usuari: empresa nova a PostgreSQL, «¿la puedo crear manualmente? yo sé lo que es»): sense fitxa de l'empresa per a l'any,
+// es crea aquí: si hi ha la d'un altre any es copia (amb l'any nou), si no, una de nova amb el nom, NIF i adreça. Cal la llave maestra.
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['crear_fitxa'])) {
+    csrf_check();
+    try {
+        if (freno_bloqueado('mestra')) throw new RuntimeException('Massa intents. Torna-ho a provar d\'aquí a 15 minuts.');
+        if (!es_maestra((string)($_POST['clau_mestra'] ?? ''))) { freno_fallo('mestra'); throw new RuntimeException('La llave maestra no és correcta.'); }
+        freno_ok('mestra');
+        if (ficha_empresa($emp, $any)) throw new RuntimeException('Aquesta fitxa ja existeix.');
+        $nom = mb_substr(trim((string)($_POST['em_nom'] ?? '')), 0, 30);
+        $ant = q1('SELECT * FROM empresa WHERE em_cod = ? ORDER BY em_any DESC LIMIT 1', [$emp]);
+        if ($ant) { $fila = $ant; unset($fila['id']); }
+        else { if ($nom === '') throw new RuntimeException('Posa el nom de l\'empresa.'); $fila = ['em_cod' => $emp]; }
+        $fila['em_any'] = (string)$any;
+        foreach (['em_nom' => 30, 'em_dni' => 12, 'em_dir' => 30, 'em_pob' => 30, 'em_pos' => 5, 'em_pro' => 25, 'em_te1' => 12, 'em_mail' => 50] as $k => $m) {
+            $v = mb_substr(trim((string)($_POST[$k] ?? '')), 0, $m); if ($v !== '') $fila[$k] = $v; elseif (!$ant) $fila[$k] = null;
+        }
+        if (!$ant) { $fila['em_tit'] = $fila['em_nom']; $fila['g_fei'] = $any . '-01-01'; $fila['g_fef'] = $any . '-12-31'; }
+        $cols = array_map(fn($r) => (string)$r['c'], q("SELECT column_name c FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'empresa'"));
+        $fila = array_intersect_key($fila, array_flip($cols));
+        ex('INSERT INTO empresa (`' . implode('`,`', array_keys($fila)) . '`) VALUES (' . implode(',', array_fill(0, count($fila), '?')) . ')', array_values($fila));
+        registre('empresa_fitxa_nova', $emp . ' ' . $any . ($ant ? ' (copiada de ' . $ant['em_any'] . ')' : ''));
+        $_SESSION['emp'] = $emp; $_SESSION['any'] = $any; unset($_SESSION['emps'], $_SESSION['emps_vist']);
+        echo '<!doctype html><script>(window.top || window).location.href = "index.php?p=empresa.php";</script>'; exit;
+    } catch (Throwable $e) { error_log('erpweb empresa crear fitxa: ' . $e->getMessage()); $err = $e instanceof PDOException ? 'Error de la base de dades (detall al registre del servidor).' : $e->getMessage(); }
+}
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['triar'])) {   // Seleccionar: treballar amb aquesta empresa i any
     csrf_check();
     $anysE = anys_empresa($emp); if (!$anysE) { header('Location: empresa.php'); exit; }
@@ -276,7 +302,18 @@ finestra('Empresa', 'clients', [
 <script>document.getElementById('einfb').onclick = function (e) { e.preventDefault(); var p = document.getElementById('einf'); p.hidden = !p.hidden; };</script>
 <form method="post" id="fitxa" class="fitxa empfitxa" action="empresa.php?<?= h($qs) ?>&amp;fitxa=1">
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
-<?php if (!$f): ?><p class="err">No hi ha fitxa per a l'empresa <?= h($emp) ?>.</p><?php else: ?>
+<?php if (!$f): $antF = q1('SELECT em_any, em_nom FROM empresa WHERE em_cod = ? ORDER BY em_any DESC LIMIT 1', [$emp]); ?>
+<div class="crearfitxa" style="max-width:640px">
+ <p class="err">No hi ha fitxa per a l'empresa <?= h($emp) ?> de l'any <?= h((string)$any) ?>.</p>
+ <h2 style="margin:8px 0">Crear la fitxa de l'empresa <?= h($emp) ?> · <?= h((string)$any) ?></h2>
+ <?php if ($antF): ?><p>Es copiarà la de l'any <?= h((string)$antF['em_any']) ?> («<?= h((string)$antF['em_nom']) ?>»). El que escriguis aquí la canvia.</p><?php endif; ?>
+ <?= txt('em_nom', 'Nom', [], 30) ?><?= txt('em_dni', 'NIF', [], 12) ?><?= txt('em_dir', 'Adreça', [], 30) ?><?= txt('em_pob', 'Població', [], 30) ?>
+ <?= txt('em_pos', 'Codi postal', [], 6) ?><?= txt('em_pro', 'Província', [], 25) ?><?= txt('em_te1', 'Telèfon', [], 12) ?><?= txt('em_mail', 'E-mail', [], 40) ?>
+ <p><label><?= h(t('Llave maestra')) ?> <input type="text" class="pwd" name="clau_mestra" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore></label></p>
+ <button type="submit" name="crear_fitxa" value="1" class="boto">✔ Crear la fitxa</button>
+ <p class="mut">Després, la resta (comptabilitat, configuració, Caixa) a les carpetes d'aquesta fitxa.</p>
+</div>
+<?php else: ?>
 <?php // com la fitxa de FACWIN: a l'esquerra les dades, a la dreta Any, Idioma, C.Postal (fila de Població) i Fax (fila de Telèfon) ?>
 <div class="dades emp">
   <label class="c"><span><?= h(t('Codi')) ?></span><span><input value="<?= h($f['em_cod']) ?>" readonly tabindex="-1" style="width:5ch"> <button type="button" id="bnumero" style="color:#000;background:#fde9c8;border:1px solid #8b5a1f;border-radius:6px;padding:3px 10px;cursor:pointer">✏ <?= h(t('Canviar el número')) ?></button></span></label>
