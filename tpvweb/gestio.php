@@ -7,6 +7,27 @@ require_once __DIR__ . '/inc/ajustes.php';
 require_once __DIR__ . '/inc/balanzas.php';
 
 $err = '';
+// 4.61 (l'usuari: «la impresora no está configurada · ha de estar en Funcions › Gestió › Comunicacions · aquí solo hay tickets, con una impresora»):
+// a COMUNICACIONS es tria la IMPRESSORA DE TIQUETS d'aquest terminal. Mateixes dades que Funcions › Terminals › Impressores i l'Oficina
+// (Utilitats › Impressores): `<base empresa>`.imp_assign, ter = aquest terminal, doc = tpv_tiquet, mode Text. Es desa en canviar-la.
+$tiB = term_oficina() !== '' ? base_empresa() : '';
+$tiTer = $tiB !== '' ? (int)(term_actual()['em_ter'] ?? 0) : 0;
+if (($_POST['a'] ?? '') === 'imp_tiquet') {
+    csrf_check();
+    try {
+        if (!$tiTer) throw new RuntimeException('Aquest aparell no és cap terminal de l\'Oficina.');
+        $vv = (string)($_POST['v'] ?? ''); $p = strpos($vv, '|'); $ag = $p ? (int)substr($vv, 0, $p) : 0; $imp = $p ? mb_substr(substr($vv, $p + 1), 0, 120) : '';
+        if ($ag <= 0 || $imp === '') {
+            ex("DELETE FROM `$tiB`.imp_assign WHERE ter = ? AND doc = 'tpv_tiquet'", [$tiTer]);
+        } else {
+            if (!q1("SELECT 1 x FROM `$tiB`.imp_agent WHERE id = ? AND token_h IS NOT NULL", [$ag])) throw new RuntimeException('Aquest ordinador ja no hi és.');
+            ex("DELETE FROM `$tiB`.imp_assign WHERE ter = ? AND doc = 'tpv_tiquet'", [$tiTer]);
+            ex("INSERT INTO `$tiB`.imp_assign (ter, doc, agent, imp, mode, copies, calaix) VALUES (?, 'tpv_tiquet', ?, ?, 'T', 1, ?)", [$tiTer, $ag, $imp, !empty($_POST['calaix']) ? 1 : 0]);
+        }
+        registre_tpv('impressora', 'Tiquet de venda · terminal ' . $tiTer . ' → ' . ($ag > 0 ? $imp : 'cap'));
+        json_out(['ok' => 1]);
+    } catch (Throwable $e) { error_log('tpvweb gestio impressora: ' . $e->getMessage()); json_out(['error' => $e instanceof PDOException ? 'Error de la base de dades.' : $e->getMessage()], 400); }
+}
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     $n = [];
@@ -31,6 +52,24 @@ $tab = in_array($_GET['tab'] ?? '', ['general', 'config', 'caixer', 'comun'], tr
 $tarifas = [];
 try { foreach (q('SELECT g_cod, g_des FROM t11artn ORDER BY g_cod') as $t) $tarifas[(int)$t['g_cod']] = $t['g_des']; } catch (Throwable $e) {}
 if (!$tarifas) $tarifas = [1 => 'GENERAL'];
+
+// impressora de tiquets: ordinadors amb el programa d'impressió (fleca360 Impressió o fleca360.exe) i la que té ara aquest terminal
+$tiAg = null; $tiSel = null;
+if ($tiTer) {
+    try {
+        $tiAg = [];
+        foreach (q("SELECT id, nom, imps, vist, versio FROM `$tiB`.imp_agent WHERE token_h IS NOT NULL ORDER BY nom, id") as $a) { $a['llista'] = json_decode((string)$a['imps'], true) ?: []; $tiAg[(int)$a['id']] = $a; }
+        $tiSel = q1("SELECT * FROM `$tiB`.imp_assign WHERE ter = ? AND doc = 'tpv_tiquet'", [$tiTer]) ?: null;
+    } catch (Throwable $e) { error_log('tpvweb gestio impressores: ' . $e->getMessage()); $tiAg = null; }
+}
+$tiImps = 0; $tiOpc = '<option value="">— Cap (finestra del navegador) —</option>';
+foreach ((array)$tiAg as $id => $a) {
+    $exe = strncmp((string)($a['versio'] ?? ''), 'exe', 3) === 0; $con = !empty($a['vist']) && strtotime((string)$a['vist']) > time() - 60;
+    $tiOpc .= '<optgroup label="' . h($a['nom'] . ($exe ? ' · programa fleca360' : ($con ? '' : ' · no connectat'))) . '">'; $vist = false;
+    foreach ($a['llista'] as $imp) { $tiImps++; $s = $tiSel && (int)$tiSel['agent'] === $id && $tiSel['imp'] === (string)$imp; $vist = $vist || $s; $tiOpc .= '<option value="' . $id . '|' . h((string)$imp) . '"' . ($s ? ' selected' : '') . '>' . h((string)$imp) . '</option>'; }
+    if ($tiSel && (int)$tiSel['agent'] === $id && !$vist && $tiSel['imp'] !== '') $tiOpc .= '<option value="' . $id . '|' . h($tiSel['imp']) . '" selected>' . h($tiSel['imp']) . ' (ja no hi és)</option>';
+    $tiOpc .= '</optgroup>';
+}
 
 $chk = fn($k) => '<label class="ck"><input type="checkbox" name="' . $k . '" value="1"' . ($v[$k] ? ' checked' : '') . '> ' . h(AJUSTES[$k][2]) . '</label>';
 $num = fn($k, $w = 80, $lab = true) => ($lab ? '<label class="lb">' . h(AJUSTES[$k][2]) . '</label>' : '') . '<input class="n" name="' . $k . '" value="' . h(is_int(AJUSTES[$k][4]) ? (string)(int)$v[$k] : number_format((float)$v[$k], 2, '.', '')) . '" inputmode="decimal" style="width:' . $w . 'px">';
@@ -106,6 +145,14 @@ form.ge{flex:1;display:flex;flex-direction:column;min-height:0;max-width:1220px}
     <div class="box"><div class="aviso">ANTES DE ADQUIRIR PERIFERICOS SI NO SON DE SIAC CONTACTAR PARA VERIFICAR COMPATIBILIDAD.<br>ALGUNOS FABRICANTES CAMBIAN LOS PROTOCOLOS SIN PREVIO AVISO.</div>
       <div class="row"><?= $chk('balanza') ?> <?= $sel('balanza_mod', array_column(balanzas(), 'nom')) ?> <span class="lb">Port</span><?= $txt('balanza_port', 40) ?>
         <button class="ib" name="ir" value="balanzas.php" title="Arxiu de balances: protocols i provar la balança"><b>⚖️</b>Balances</button></div></div>
+    <div class="box" style="margin-top:6px"><h4 style="color:#111">🖨️ IMPRESSORA DE TIQUETS</h4>
+<?php if (!$tiTer): ?>      <div class="aviso" style="color:#555">Aquest aparell no és cap terminal de l'Oficina: la impressora es tria a l'Oficina › Utilitats › Impressores.</div>
+<?php elseif ($tiAg === null): ?>      <div class="aviso">No es poden llegir les impressores de l'Oficina.</div>
+<?php else: ?>      <div class="row"><select id="impTq" style="min-width:320px;font-size:16px"><?= $tiOpc ?></select>
+        <label class="ck"><input type="checkbox" id="impCal"<?= $tiSel && (int)$tiSel['calaix'] ? ' checked' : '' ?>> Obrir calaix</label>
+        <span id="impMsg" style="font-weight:700"></span></div>
+<?php if (!$tiImps): ?>      <div class="aviso">No hi ha cap impressora: a l'ordinador de la impressora cal el programa «fleca360 Impressió» (o fleca360.exe) donat d'alta a l'Oficina › Utilitats › Impressores.</div>
+<?php endif; endif; ?>    </div>
     <div class="box" style="margin-top:6px;display:flex;gap:16px"><div>
       <div class="row"><?= $chk('visor') ?><span class="lb">Port</span><?= $txt('visor_port', 40) ?></div>
       <div class="row"><span class="lb">MISSATGE</span><?= $txt('visor_1', 240) ?></div><div class="row"><span class="lb" style="visibility:hidden">MISSATGE</span><?= $txt('visor_2', 240) ?></div></div>
@@ -128,6 +175,18 @@ const tabs = document.querySelectorAll('.tabs button'), secs = document.querySel
 function ver(t) { tabs.forEach(b => b.classList.toggle('on', b.dataset.t === t)); secs.forEach(s => s.classList.toggle('on', s.dataset.t === t)); }
 tabs.forEach(b => b.addEventListener('click', () => ver(b.dataset.t)));
 ver(<?= json_encode($tab) ?>);
+// 4.61: impressora de tiquets d'aquest terminal (a COMUNICACIONS), es desa en canviar-la
+(function () {
+  const s = document.getElementById('impTq'), c = document.getElementById('impCal'), m = document.getElementById('impMsg'); if (!s) return;
+  async function desa() {
+    m.textContent = '…'; m.style.color = '#555';
+    const f = new FormData(); f.append('a', 'imp_tiquet'); f.append('csrf', <?= json_encode(csrf()) ?>); f.append('v', s.value); if (c.checked) f.append('calaix', '1');
+    try { const r = await (await fetch('gestio.php', {method: 'POST', body: f, credentials: 'same-origin'})).json();
+      if (r.ok) { m.textContent = '✔ Desada'; m.style.color = '#2e7d32'; } else { m.textContent = r.error || 'Error'; m.style.color = '#d00'; } }
+    catch (e) { m.textContent = 'Error de connexió'; m.style.color = '#d00'; }
+  }
+  s.addEventListener('change', desa); c.addEventListener('change', () => { if (s.value) desa(); });
+})();
 // TPV 3.31 (27/11/2026): Configuració IMPRESORA = per on surt cada document d'aquesta caixa (es tria a l'Oficina › Utilitats › Impressores)
 document.getElementById('bImpCfg').addEventListener('click', async () => {
   const D = [['tpv_tiquet', 'Ticket de venta'], ['tpv_albtic', 'Albarán del ticket'], ['tpv_z', 'Cierre de caja (Z)'], ['tpv_parcial', 'Caja parcial'], ['tpv_previsio', 'Previsión Oficina'], ['tpv_regul', 'Regularización / Devoluciones'], ['tpv_altres', 'Otros documentos']];
