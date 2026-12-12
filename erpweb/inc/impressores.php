@@ -138,7 +138,7 @@ function imp_de(int $ter, string $doc): ?array {
     $gen = imp_gen_de($doc);
     $docs = array_values(array_unique(array_filter([$doc, $gen])));
     $in = implode(',', array_fill(0, count($docs), '?'));
-    $rs = q("SELECT s.*, a.nom agent_nom, a.vist agent_vist FROM imp_assign s LEFT JOIN imp_agent a ON a.id = s.agent AND a.token_h IS NOT NULL
+    $rs = q("SELECT s.*, a.nom agent_nom, a.vist agent_vist, a.imps agent_imps, a.versio agent_versio FROM imp_assign s LEFT JOIN imp_agent a ON a.id = s.agent AND a.token_h IS NOT NULL
              WHERE s.doc IN ($in) AND s.ter IN (?, 0) AND (s.agent = 0 OR a.id IS NOT NULL)", array_merge($docs, [$ter]));
     $pes = function (array $r) use ($doc, $ter): int { return ((int)$r['ter'] === $ter && $ter > 0 ? 0 : 2) + ($r['doc'] === $doc ? 0 : 1); };
     usort($rs, fn($x, $y) => $pes($x) <=> $pes($y));

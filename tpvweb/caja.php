@@ -1024,6 +1024,26 @@ async function obreCalaix(avisa) {
   if (r.error) toast('✗ Calaix: ' + r.error, 6000); else if (avisa) toast('🗄️ Calaix obert');
 }
 $('btnCal').onclick = () => obreCalaix(true);
+// 4.65 (l'usuari: «el programa se pierde con los terminales y sus impresoras»): AVÍS VERMELL a dalt si la impressora de tiquets no hi és
+// (l'ordinador no està connectat, la impressora ja no hi és, o dins del programa fleca360 la caixa no en té cap). Clic → Comprovar aquest terminal.
+async function miraImpTiquet() {
+  if (!window.F360imp) return;
+  let m = {}; try { m = await (await fetch('../erpweb/imp_envia.php?<?= IMP_W !== '' ? 'w=' . IMP_W . '&' : '' ?>a=mira&doc=tpv_tiquet', {credentials: 'same-origin', cache: 'no-store'})).json(); } catch (e) { return; }
+  let dinsExe = false; try { dinsExe = !!(window.top.pywebview && window.top.pywebview.api && window.top.pywebview.api.lloc); } catch (e) {}
+  let txt = '';
+  if (m.cap && m.motiu === 'aparell') txt = dinsExe ? 'Aquest ordinador no sap quin terminal és' : '';
+  else if (m.cap) txt = dinsExe ? 'Aquesta caixa no té impressora de tiquets' : '';
+  else if (!+m.connectat) txt = 'L\'ordinador de la impressora de tiquets (' + (m.pc || '') + ') no està connectat';
+  else if (m.hi_es !== undefined && !+m.hi_es) txt = 'La impressora de tiquets «' + m.imp + '» ja no és a l\'ordinador ' + (m.pc || '');
+  let b = $('avImpT');
+  if (!txt) { if (b) b.remove(); return; }
+  if (!b) { b = document.createElement('a'); b.id = 'avImpT'; b.href = 'comprovar.php';
+    b.style.cssText = 'position:fixed;top:4px;left:50%;transform:translateX(-50%);z-index:60;background:#ffd6d6;color:#000;border:3px solid #c62828;border-radius:8px;padding:6px 16px;font:700 18px system-ui,sans-serif;text-decoration:none;box-shadow:0 2px 10px #0005;animation:avImpP 1.2s ease-in-out infinite alternate';
+    const st = document.createElement('style'); st.textContent = '@keyframes avImpP{from{background:#ffd6d6}to{background:#ff9e9e}}'; document.head.appendChild(st);
+    document.body.appendChild(b); }
+  b.textContent = '⚠ ' + txt + ' · tocar per comprovar';
+}
+setTimeout(miraImpTiquet, 4000); setInterval(miraImpTiquet, 60000);
 
 // ---------- Parcial: cobrar solo parte del ticket y aparcar el resto ----------
 let parcU = [];

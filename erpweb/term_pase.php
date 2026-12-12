@@ -25,10 +25,16 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET') {
     $p = (string)($_GET['t'] ?? '');
     if (preg_match('/^[a-f0-9]{64}$/', $p)) {
         try {
-            $t = q1('SELECT em_ter FROM terminal WHERE em_pase_h = ? AND em_pase_fins > ? AND COALESCE(em_pase_act, 0) = 0', [hash('sha256', $p), date('Y-m-d H:i:s')]);
+            $t = q1('SELECT em_ter, em_disp FROM terminal WHERE em_pase_h = ? AND em_pase_fins > ? AND COALESCE(em_pase_act, 0) = 0', [hash('sha256', $p), date('Y-m-d H:i:s')]);
             if ($t) {
                 ex('UPDATE terminal SET em_pase_act = 1 WHERE em_ter = ?', [(int)$t['em_ter']]);
                 setcookie('f360_pase', $p, ['expires' => time() + 86400, 'path' => '/', 'samesite' => 'Lax', 'httponly' => true, 'secure' => !empty($_SERVER['HTTPS'])]);
+                // 2.694 (l'usuari: «el programa se pierde con los terminales»): el programa (amb la seva llave) diu quin terminal és; la galeta de
+                // l'aparell es torna a posar cada vegada, i així la pàgina no el pot perdre encara que s'esborri o canviï la galeta
+                if (preg_match('/^[a-f0-9]{32}$/', (string)$t['em_disp'])) {
+                    setcookie('tpv_disp', (string)$t['em_disp'], ['expires' => time() + 10 * 365 * 86400, 'path' => '/', 'samesite' => 'Lax', 'httponly' => true, 'secure' => !empty($_SERVER['HTTPS'])]);
+                    $_COOKIE['tpv_disp'] = (string)$t['em_disp'];
+                }
             }
         } catch (Throwable $e) { error_log('erpweb term_pase GET: ' . $e->getMessage()); }
     }

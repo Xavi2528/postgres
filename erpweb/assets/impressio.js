@@ -134,7 +134,11 @@
       if (!l || !l.pc) return;
       var fd = new FormData(); fd.append('a', 'exe'); fd.append('pc', l.pc); fd.append('imps', JSON.stringify(l.impressores || [])); fd.append('versio', l.versio || '');
       fetch(API, { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json(); })
-        .then(function (j) { if (j && j.ok) try { sessionStorage.setItem('f360exe', '1'); } catch (e) {} }).catch(function () {});
+        .then(function (j) {
+          if (j && j.ok) try { sessionStorage.setItem('f360exe', '1'); } catch (e) {}
+          // 2.694: el programa 1.23 fa també de «fleca360 Impressió» (un sol programa per ordinador): rep la clau i la cua del servidor
+          if (j && j.token && exe().agent) exe().agent({ url: j.url, token: j.token }).catch(function () {});
+        }).catch(function () {});
     });
   })(0);
   function local(w, doc, m) {

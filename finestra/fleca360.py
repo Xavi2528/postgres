@@ -15,7 +15,7 @@ import ctypes
 import os
 import sys
 
-VERSIO = '1.22'   # 1.22: «@@CALAIX» només obre el calaix, sense imprimir   # 1.21: CashDro, el menú de Funcions › CASHDRO: comptar (nivells), avisos, pagar, carregar canvi i retirar   # 1.20: pont del CashDro dins del programa (com el de fleca360 Impressió) i Ctrl+D per configurar-lo   # 1.19: un accés directe per cada empresa (entrades separades, cada una amb la seva web, terminal, llave i galetes)   # 1.18: imprimir a doble cara (el document ho diu: doble=1; ERP 2.466)   # 1.17: si no sap quin terminal és, ho pregunta a la web (i demana la llave a l'Oficina); la pàgina d'instal·lar espera el programa   # 1.16: SEGURETAT: llave pròpia de l'ordinador (xifrada amb el Windows), huella de l'ordinador i pase del dia per entrar sol (erpweb/term_pase.php)   # 1.15: les descàrregues de la web (imatge del QR...) van a la carpeta Descàrregues (abans el pywebview les cancel·lava)   # 1.14: en instal·lar, fora les còpies descarregades (i el descarregat en tancar-se)   # 1.13: «Volver al inicio» i «Salir» a totes les pantalles d'instal·lar   # 1.12: en instal·lar, fora els accessos directes d'abans (només queda el nou)   # 1.11: en eliminar, també els fleca360_<web>.exe descarregats   # 1.10: «Eliminar el programa» esborra també el terminal (web, llau mestra) i sense finestra negra   # 1.9: en instal·lar-se, demana el codi de l'Oficina (o la llau mestra) i la botiga: crea el terminal i l'ordinador hi entra sol   # 1.8: s'instal·la sol (web + TPV/Obrador/Oficina, accés directe a l'escriptori) i dona d'alta les impressores de l'ordinador   # 1.7: 1.7: imprimeix ell mateix a les impressores d'aquest ordinador (més de pressa) i sap on treballa (Ctrl+I)   # 1.6: visor de client a la pantalla HDMI (api.visor), a pantalla completa al 2n monitor   # 1.5: la pantalla de sortida es veu 3 s abans de tancar   # 1.4: arreglat l'error «no s'ha pogut engegar el WebView2» de la 1.3   # 1.3: en sortir (adeu.php) el programa es tanca sol; F11 també dins del marc del TPV   # 1.2: la finestra ja no és dins de l'Api (es penjava a l'entrada)   # 1.1: les peticions de la pàgina ja no passen pel Python (anava lent i es penjava)
+VERSIO = '1.23'   # 1.23: fa també de «fleca360 Impressió» (cua del servidor): un sol programa per ordinador   # 1.22: «@@CALAIX» només obre el calaix, sense imprimir   # 1.21: CashDro, el menú de Funcions › CASHDRO: comptar (nivells), avisos, pagar, carregar canvi i retirar   # 1.20: pont del CashDro dins del programa (com el de fleca360 Impressió) i Ctrl+D per configurar-lo   # 1.19: un accés directe per cada empresa (entrades separades, cada una amb la seva web, terminal, llave i galetes)   # 1.18: imprimir a doble cara (el document ho diu: doble=1; ERP 2.466)   # 1.17: si no sap quin terminal és, ho pregunta a la web (i demana la llave a l'Oficina); la pàgina d'instal·lar espera el programa   # 1.16: SEGURETAT: llave pròpia de l'ordinador (xifrada amb el Windows), huella de l'ordinador i pase del dia per entrar sol (erpweb/term_pase.php)   # 1.15: les descàrregues de la web (imatge del QR...) van a la carpeta Descàrregues (abans el pywebview les cancel·lava)   # 1.14: en instal·lar, fora les còpies descarregades (i el descarregat en tancar-se)   # 1.13: «Volver al inicio» i «Salir» a totes les pantalles d'instal·lar   # 1.12: en instal·lar, fora els accessos directes d'abans (només queda el nou)   # 1.11: en eliminar, també els fleca360_<web>.exe descarregats   # 1.10: «Eliminar el programa» esborra també el terminal (web, llau mestra) i sense finestra negra   # 1.9: en instal·lar-se, demana el codi de l'Oficina (o la llau mestra) i la botiga: crea el terminal i l'ordinador hi entra sol   # 1.8: s'instal·la sol (web + TPV/Obrador/Oficina, accés directe a l'escriptori) i dona d'alta les impressores de l'ordinador   # 1.7: 1.7: imprimeix ell mateix a les impressores d'aquest ordinador (més de pressa) i sap on treballa (Ctrl+I)   # 1.6: visor de client a la pantalla HDMI (api.visor), a pantalla completa al 2n monitor   # 1.5: la pantalla de sortida es veu 3 s abans de tancar   # 1.4: arreglat l'error «no s'ha pogut engegar el WebView2» de la 1.3   # 1.3: en sortir (adeu.php) el programa es tanca sol; F11 també dins del marc del TPV   # 1.2: la finestra ja no és dins de l'Api (es penjava a l'entrada)   # 1.1: les peticions de la pàgina ja no passen pel Python (anava lent i es penjava)
 WEB = 'https://fleca360.com/'
 BASE = os.path.join(os.environ.get('LOCALAPPDATA') or os.path.expanduser('~'), 'fleca360-finestra')
 # 1.19 (06/12/2026, l'usuari: «¿no puede haber un acceso directo por cada empresa?»): la primera entrada és a BASE, com sempre (id ''); les
@@ -190,6 +190,25 @@ class Api:
         except Exception:
             pass
         return True
+
+    def agent(self, d):
+        """1.23 (l'usuari: «el programa se pierde con los terminales y sus impresoras»): UN sol programa per ordinador. La pàgina (amb la galeta
+        del terminal) li dona la clau d'impressora d'aquest ordinador i el programa fa la feina del «fleca360 Impressió»: recull de la cua del
+        servidor el que altres aparells envien a les seves impressores (erpweb/impagent.php ?a=cua / ?a=fet). d = {url, token}."""
+        try:
+            url, tok = str(d.get('url') or ''), str(d.get('token') or '')
+            if not re.match(r'^https?://', url) or not re.match(r'^[a-f0-9]{64}$', tok):
+                return {'error': 'dades'}
+            AGENT.update(url=url, token=tok)
+            if not AGENT.get('fil') or not AGENT['fil'].is_alive():
+                AGENT['fil'] = threading.Thread(target=agent_bucle, daemon=True)
+                AGENT['fil'].start()
+            return {'ok': 1, 'versio': VERSIO}
+        except Exception as e:
+            return {'error': str(e)}
+
+    def agent_estat(self):
+        return {'actiu': bool(AGENT.get('fil') and AGENT['fil'].is_alive()), 'darrer': AGENT.get('darrer', ''), 'error': AGENT.get('error', '')}
 
     def imprimir(self, d):
         """Imprimeix a una impressora d'aquest ordinador. d = {imp, mode T/G, html, text, copies, calaix, doble}. Torna {ok} o {error}."""
@@ -1268,6 +1287,61 @@ def post_json(url, d, temps=8):
             return json.loads(x.read().decode('utf-8') or '{}')
     except Exception:
         return None
+
+
+AGENT = {}   # 1.23: url (impagent.php), token, fil, darrer, error
+
+
+def agent_crida(a, d):
+    """POST a impagent.php amb la clau del programa d'impressió d'aquest ordinador."""
+    u = AGENT['url'] + ('&' if '?' in AGENT['url'] else '?') + 'a=' + a
+    r = urllib.request.Request(u, data=json.dumps(d).encode('utf-8'), method='POST',
+                               headers={'Content-Type': 'application/json', 'User-Agent': 'fleca360-programa/' + VERSIO, 'X-Imp-Token': AGENT['token']})
+    try:
+        with urllib.request.urlopen(r, timeout=15) as x:
+            return json.loads(x.read().decode('utf-8') or '{}')
+    except urllib.error.HTTPError as e:
+        try:
+            return json.loads(e.read().decode('utf-8') or '{}')
+        except Exception:
+            return {'error': 'HTTP ' + str(e.code)}
+
+
+def agent_bucle():
+    """1.23: cada 3 s, la feina de la cua per a les impressores d'aquest ordinador (com el «fleca360 Impressió»)."""
+    imps_env = 0
+    while True:
+        try:
+            d = {'versio': 'exe ' + VERSIO, 'pc': os.environ.get('COMPUTERNAME', '')}
+            if time.time() - imps_env > 300:
+                d['imps'] = impressores()
+            r = agent_crida('cua', d) or {}
+            if 'imps' in d and r.get('ok'):
+                imps_env = time.time()
+            if r.get('baixa'):   # un altre programa (o una altra finestra) ha agafat aquest ordinador: s'atura
+                AGENT['error'] = r.get('error') or 'baixa'
+                return
+            if r.get('imps'):
+                imps_env = 0
+            AGENT['error'] = r.get('error', '') if not r.get('ok') else ''
+            for f in r.get('feines') or []:
+                err = ''
+                try:
+                    imp = str(f.get('imp') or '')
+                    if imp not in impressores():
+                        raise Exception('La impressora «' + imp + '» no és en aquest ordinador.')
+                    cop = max(1, min(20, int(f.get('copies') or 1)))
+                    if f.get('mode') == 'T':
+                        imprimir_text(imp, str(f.get('text') or ''), cop, str(f.get('calaix')) == '1')
+                    else:
+                        imprimir_html(imp, str(f.get('html') or ''), cop, str(f.get('doble')) == '1')
+                    AGENT['darrer'] = time.strftime('%H:%M:%S') + ' ' + str(f.get('doc') or '') + ' → ' + imp
+                except Exception as e:
+                    err = str(e) or e.__class__.__name__
+                agent_crida('fet', {'id': f.get('id'), 'error': err})
+        except Exception as e:
+            AGENT['error'] = str(e)
+        time.sleep(3)
 
 
 ESTAT_PASE = {}   # web, ter, url (on anava), token, fins, desfasament del rellotge

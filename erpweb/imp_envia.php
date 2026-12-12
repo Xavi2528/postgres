@@ -26,11 +26,32 @@ try {
         $imps = array_values(array_slice(array_filter(array_map(fn($x) => mb_substr(trim((string)$x), 0, 120), $imps), 'strlen'), 0, 60));
         $ver = 'exe ' . mb_substr(preg_replace('/[^0-9.]/', '', (string)($_POST['versio'] ?? '')), 0, 5);
         imp_taules();
-        $ag = q1('SELECT id, versio FROM imp_agent WHERE token_h IS NOT NULL AND (LOWER(nom) = LOWER(?) OR LOWER(pc) = LOWER(?)) ORDER BY id LIMIT 1', [$pc, $pc]);
-        if (!$ag) ex('INSERT INTO imp_agent (nom, pc, token_h, imps, versio, creat, ip) VALUES (?, ?, ?, ?, ?, NOW(), ?)',
-                     [$pc, $pc, hash('sha256', random_bytes(32)), json_encode($imps, JSON_UNESCAPED_UNICODE), $ver, mb_substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45)]);
-        elseif (strncmp((string)$ag['versio'], 'exe', 3) === 0) ex('UPDATE imp_agent SET imps = ?, versio = ?, ip = ? WHERE id = ?', [json_encode($imps, JSON_UNESCAPED_UNICODE), $ver, mb_substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45), (int)$ag['id']]);
-        json_out(['ok' => 1, 'nou' => $ag ? 0 : 1]);
+        $ip = mb_substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45); $ij = json_encode($imps, JSON_UNESCAPED_UNICODE);
+        // 2.694 (l'usuari: «el programa se pierde con los terminales y sus impresoras»): UN ordinador = UNA fila d'imp_agent i UN programa.
+        // Les files repetides del mateix ordinador (fleca360 Impressió + fleca360.exe) s'ajunten a la primera (amb les seves impressores triades).
+        $tots = q('SELECT id, versio FROM imp_agent WHERE token_h IS NOT NULL AND (LOWER(nom) = LOWER(?) OR LOWER(pc) = LOWER(?)) ORDER BY id', [$pc, $pc]);
+        $ag = $tots[0] ?? null;
+        $vExe = (float)preg_replace('/[^0-9.]/', '', (string)($_POST['versio'] ?? ''));
+        // només amb el programa 1.23 (que ja recull la cua); amb un d'abans, el «fleca360 Impressió» encara fa falta
+        foreach ($vExe >= 1.23 ? array_slice($tots, 1) : [] as $x) {
+            ex('UPDATE imp_assign SET agent = ? WHERE agent = ?', [(int)$ag['id'], (int)$x['id']]);
+            ex("UPDATE imp_cua SET agent = ? WHERE agent = ? AND estat IN ('P', 'I')", [(int)$ag['id'], (int)$x['id']]);
+            ex('DELETE FROM imp_agent WHERE id = ?', [(int)$x['id']]);
+            registre('impressio_ajuntar', 'Ordinador ' . $pc . ': fila ' . (int)$x['id'] . ' → ' . (int)$ag['id']);
+        }
+        // el programa 1.23 fa també la feina del «fleca360 Impressió»: rep la clau (el d'abans queda donat de baixa en aquest ordinador)
+        $tok = $vExe >= 1.23 ? bin2hex(random_bytes(32)) : null;
+        if (!$ag) { ex('INSERT INTO imp_agent (nom, pc, token_h, imps, versio, creat, ip, vist) VALUES (?, ?, ?, ?, ?, NOW(), ?, ' . ($tok ? 'NOW()' : 'NULL') . ')',
+                       [$pc, $pc, hash('sha256', $tok ?? random_bytes(32)), $ij, $ver, $ip]); $agId = (int)db()->lastInsertId(); }
+        else {
+            $agId = (int)$ag['id'];
+            if ($tok) ex('UPDATE imp_agent SET token_h = ?, imps = ?, versio = ?, ip = ?, pc = ?, vist = NOW() WHERE id = ?', [hash('sha256', $tok), $ij, $ver, $ip, $pc, $agId]);
+            elseif (strncmp((string)$ag['versio'], 'exe', 3) === 0) ex('UPDATE imp_agent SET imps = ?, versio = ?, ip = ? WHERE id = ?', [$ij, $ver, $ip, $agId]);
+        }
+        // i el terminal d'aquest aparell queda lligat a aquest ordinador (abans el nom s'havia d'escriure a mà)
+        try { ex('UPDATE terminal SET em_agpc = ? WHERE em_ter = ?', [mb_substr($pc, 0, 40), $ter]); } catch (Throwable $e) {}
+        $u = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? '') . dirname((string)($_SERVER['SCRIPT_NAME'] ?? '/erpweb/imp_envia.php')) . '/impagent.php' . (!empty($_GET['w']) ? '?w=' . rawurlencode((string)$_GET['w']) : '');
+        json_out(['ok' => 1, 'nou' => $ag ? 0 : 1, 'ter' => $ter, 'agent' => $agId] + ($tok ? ['token' => $tok, 'url' => $u] : []));
     }
     if (!isset(IMP_DOCS[$doc])) json_out(['cap' => 1, 'motiu' => 'doc']);
     $as = imp_de($ter, $doc);
@@ -61,7 +82,10 @@ try {
         $tr = terminal_per_codi($ter); $en = '';
         try { $en = (string)(q1('SELECT em_nom FROM empresa WHERE em_cod = ? LIMIT 1', [empresa_actual()])['em_nom'] ?? ''); } catch (Throwable $e) {}
         json_out(['imp' => $as['imp'], 'pc' => $as['agent_nom'], 'connectat' => $con ? 1 : 0, 'mode' => $as['mode'], 'copies' => max(1, (int)$as['copies']),
-                  'calaix' => (int)$as['calaix'], 'doble' => (int)($as['doble'] ?? 0), 'ter' => $ter, 'ter_nom' => trim((string)($tr['em_nom'] ?? '')), 'empresa' => trim($en)]);
+                  'calaix' => (int)$as['calaix'], 'doble' => (int)($as['doble'] ?? 0), 'ter' => $ter,
+                  // 2.694: la impressora encara és a l'ordinador? (per a l'avís vermell de la Caixa i Comprovar aquest terminal)
+                  'versio' => (string)($as['agent_versio'] ?? '')]
+                  + (($li = array_map('strval', json_decode((string)($as['agent_imps'] ?? '[]'), true) ?: [])) ? ['hi_es' => in_array((string)$as['imp'], $li, true) ? 1 : 0] : []) + [ 'ter_nom' => trim((string)($tr['em_nom'] ?? '')), 'empresa' => trim($en)]);
     }
     // Caixa 4.64 (l'usuari: «para abrir el cajón no necesita imprimir»): POST a=calaix doc=tpv_tiquet → només obrir el calaix de la impressora de tiquets
     //   (si té marcat «Obrir calaix»). El programa «fleca360 Impressió» 1.12 ho fa sense paper; un d'abans imprimiria el text, per això no s'hi envia.
