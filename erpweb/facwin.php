@@ -332,6 +332,7 @@ if ($api) {
             $l = [];
             foreach ($fs as $desat => $orig) {
                 $d = fw_desti($desat, $botiga); $n = 0;
+                if ($botiga === null && strtolower((string)preg_replace('/_\d+$/', '', pathinfo($desat, PATHINFO_FILENAME))) === 't41tip') $d = ['t41tip', [], [], null, false];   // 2.704: a cada botiga
                 $h = (string)@file_get_contents($carp . '/' . $desat, false, null, 0, 0x80); if (strlen($h) >= 10) $n = (int)unpack('V', $h, 6)[1];
                 $l[] = ['f' => $desat, 'nom' => $orig, 'desti' => $d[0], 'motiu' => $d[0] ? '' : $d[1], 'files' => $n, 'doc' => $d[0] ? (bool)$d[4] : false];
             }
@@ -449,6 +450,33 @@ if ($api) {
         if ($a === 'mirar' || $a === 'entrar') {
             $f = basename((string)($_POST['f'] ?? '')); $rf = $carp . '/' . $f;
             if (!preg_match('/\.db$/i', $f) || !is_file($rf)) throw new RuntimeException(t('Torna a obrir el paquet.'));
+            // 2.704 (12/12/2026, l'usuari: «aquí había un montón de cosas, crèdit y tarjeta»): T41TIP (formes de cobrament / tipus de moviment)
+            //   a FACWIN és una sola taula que s'envia a totes les botigues; aquí cada botiga en té la seva còpia (t41tip.tienda). El paquet de
+            //   l'empresa la saltava (taula de botiga) i la Caixa nova només tenia els 4 mínims. Ara entra a cada botiga de la fitxa Botigues:
+            //   els codis que falten; si la botiga només té els 4 mínims posats sols (CREDIT, TARGETA, ENTRADA, SORTIDA), es canvien pels de FACWIN.
+            if ($botiga === null && strtolower((string)preg_replace('/_\d+$/', '', pathinfo($f, PATHINFO_FILENAME))) === 't41tip') {
+                [$fls] = fw_px_files($rf, 0, 5000);
+                $tc = []; foreach (q('SHOW COLUMNS FROM t41tip') as $c) $tc[$c['Field']] = 1;
+                $fls = array_values(array_filter(array_map(fn($x) => array_intersect_key($x, $tc), $fls), fn($x) => (int)($x['g_cod'] ?? 0) > 0));
+                $tiendes = array_map(fn($r) => (int)$r['em_cod'], q('SELECT em_cod FROM t49ten WHERE em_cod > 0'));
+                $minims = ['1|CREDIT', '2|TARGETA', '3|ENTRADA', '4|SORTIDA']; $falten = 0; $entrades = 0;
+                if ($a === 'entrar' && $fls) db()->beginTransaction();
+                try {
+                    foreach ($tiendes as $tn) {
+                        $hi = []; foreach (q('SELECT g_cod, g_des FROM t41tip WHERE tienda = ?', [$tn]) as $r) $hi[(int)$r['g_cod']] = (int)$r['g_cod'] . '|' . strtoupper(trim((string)$r['g_des']));
+                        $nomesMinims = $hi && !array_diff($hi, $minims);
+                        if ($nomesMinims && $fls) { if ($a === 'entrar') ex('DELETE FROM t41tip WHERE tienda = ?', [$tn]); $hi = []; }
+                        foreach ($fls as $x) {
+                            if (isset($hi[(int)$x['g_cod']])) continue;
+                            $falten++; if ($a !== 'entrar') continue;
+                            $x['tienda'] = $tn; $cs = array_keys($x);
+                            $entrades += ex('INSERT INTO t41tip (' . implode(',', array_map(fn($c) => "`$c`", $cs)) . ') VALUES (' . implode(',', array_fill(0, count($cs), '?')) . ')', array_values($x));
+                        }
+                    }
+                    if (db()->inTransaction()) db()->commit();
+                } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); throw $e; }
+                json_out(['ok' => 1, 'fi' => 1, 'off' => count($fls), 'total' => count($fls), 'llegides' => count($fls), 'filtrades' => count($fls), 'falten' => $falten, 'rep' => 0, 'entrades' => $entrades, 'actualitzades' => 0, 'difk' => []]);
+            }
             $d = fw_desti($f, $botiga); if (!$d[0]) json_out(['ok' => 1, 'fi' => 1, 'llegides' => 0, 'filtrades' => 0, 'falten' => 0, 'entrades' => 0]);
             [$q, $cols, $pk, $auto, $doc, $dc] = $d;
             $des = (string)($_POST['des'] ?? ''); if ($des !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $des)) $des = '';
