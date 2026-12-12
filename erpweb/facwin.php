@@ -404,11 +404,12 @@ if ($api) {
                 foreach ($fit as $f) {
                     $f = basename((string)$f); $rf = $carp . '/' . $f; if (!preg_match('/\.db$/i', $f) || !is_file($rf)) continue;
                     $d = fw_desti($f, $botiga); if (!$d[0]) continue;
-                    [$q, $cols, $pk, $auto, $doc, $dc] = $d;
-                    if (isset(FW_NO_MATXACAR[$q]) || isset($vist[$q])) continue;
+                    [$q, $cols, $pk, $auto, $doc, $dc] = $d; $pN = $botiga === null && is_int($d[6] ?? null) ? $d[6] : null; $vk = $q . ($pN !== null ? '#' . $pN : '');
+                    if (isset(FW_NO_MATXACAR[$q]) || isset($vist[$vk])) continue;
                     $h = (string)@file_get_contents($rf, false, null, 0, 0x80); if (strlen($h) < 10 || (int)unpack('V', $h, 6)[1] === 0) continue;   // buida al paquet
                     $w = []; $pp = [];
                     if ($botiga !== null && isset($cols['tienda'])) { $w[] = '`tienda` = ?'; $pp[] = $botiga; }
+                    if ($pN !== null) { $w[] = '`num` = ?'; $pp[] = $pN; }   // 2.702: pantalla T15CP<n>: només la n
                     if (isset($cols['any'])) { $w[] = '`any` = ?'; $pp[] = $any; if ($des !== '' && $dc) { $w[] = "`$dc` >= ?"; $pp[] = $des; } }
                     elseif ($doc) {
                         if (!$dc) continue;   // document sense data: no se sap què esborrar
@@ -420,7 +421,7 @@ if ($api) {
                     }
                     $n = ex("DELETE FROM `$q`" . ($w ? ' WHERE ' . implode(' AND ', $w) : ''), $pp);
                     if ($q === 'diario') { fw_renum_taula(); ex('DELETE FROM fw_renum WHERE `any` = ?', [$any]); }
-                    $vist[$q] = true; $fets[] = ['t' => $q, 'n' => $n];
+                    $vist[$vk] = true; $fets[] = ['t' => $vk, 'n' => $n];
                 }
                 db()->commit();
             } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); throw $e; }
@@ -458,6 +459,7 @@ if ($api) {
             foreach ($files as $fl) {
                 if (isset($cols['any'])) $fl['any'] = $any;                          // taules de cada any: l'any del paquet
                 if ($botiga !== null) $fl['tienda'] = $botiga;                       // paquet de botiga: la botiga del nom (FAC1-TPV5 → 5)
+                elseif (is_int($d[6] ?? null)) $fl['num'] = $d[6];                     // 2.702: pantalla T15CP<n> / T15GP<n> → num = n
                 if ($doc && $dc && $des !== '' && ($fl[$dc] ?? null) !== null && (string)$fl[$dc] < $des) continue;
                 $bons[] = array_intersect_key($fl, $cols);
             }
