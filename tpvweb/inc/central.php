@@ -178,7 +178,19 @@ function central_tiendas_alta_oficina(array $emp, array $tiendas): array {
         $hi = []; foreach (qc('SELECT id, codigo, activa, en_empresa FROM tiendas WHERE empresa_id = ?', [(int)$emp['id']]) as $r) $hi[(int)$r['codigo']] = $r;
         $nou = false; $ofi = [];
         foreach (pdo_mysql('')->query("SELECT em_cod, em_nom, em_baja FROM `$bd`.t49ten")->fetchAll() as $r) if ((int)$r['em_cod'] > 0 && !central_es_baixa($r['em_baja'] ?? null)) $ofi[(int)$r['em_cod']] = $r;
-        if (!$ofi) return $tiendas;   // fitxa Botigues buida o il·legible: no es toca res (no es desactiven totes)
+        // 4.67 (12/12/2026, l'usuari: «caixa i oficina i obrador tienen de ver la misma ficha de tiendas»): si la fitxa Botigues de l'Oficina
+        // és buida del tot i la caixa ja tenia botigues (les d'abans, fetes a la central), se'n fa la fitxa a l'Oficina (codi i nom): des d'ara
+        // totes tres parts veuen la mateixa fitxa. Només amb la fitxa buida del tot: una botiga esborrada a l'Oficina no torna a sortir.
+        if (!$ofi) {
+            $pd = pdo_mysql('');
+            if ((int)$pd->query("SELECT COUNT(*) FROM `$bd`.t49ten")->fetchColumn() === 0) {
+                foreach (qc('SELECT id, codigo, nombre FROM tiendas WHERE empresa_id = ? AND activa = 1 AND codigo > 0 ORDER BY codigo', [(int)$emp['id']]) as $r) {
+                    $pd->prepare("INSERT INTO `$bd`.t49ten (em_cod, em_nom) VALUES (?, ?)")->execute([(int)$r['codigo'], mb_substr(trim((string)$r['nombre']) ?: 'Botiga ' . (int)$r['codigo'], 0, 30)]);
+                    central_log('tienda_a_oficina', (int)$r['codigo'] . ' (fitxa Botiga creada a l\'Oficina des de la caixa)', (int)$emp['id'], null, (int)$r['id']);
+                }
+            }
+            return $tiendas;   // fitxa Botigues il·legible: no es toca res (no es desactiven totes)
+        }
         foreach ($hi as $c => $t) {
             if (empty($t['en_empresa'])) continue;
             $act = isset($ofi[$c]) ? 1 : 0;
