@@ -53,7 +53,7 @@ head('Comprovar terminal', 'funciones.php');
   let l = null; if (api) { try { l = await api.lloc(); } catch (e) {} }
   const v = l ? parseFloat(l.versio) || 0 : 0;
   if (!api) posa('sProg', 't', 'Navegador (sense el programa fleca360)', 'Amb el programa fleca360 el terminal no es perd mai i imprimeix directament. Instal·la\'l des de la pàgina d\'instal·lar.');
-  else if (v < 1.23) posa('sProg', 't', 'fleca360 ' + l.versio, 'Hi ha una versió nova (1.23): torna\'l a instal·lar des de la pàgina d\'instal·lar.');
+  else if (v < 1.24) posa('sProg', 't', 'fleca360 ' + l.versio, 'Hi ha una versió nova (1.24, guarda el terminal): torna\'l a instal·lar des de la pàgina d\'instal·lar.');
   else posa('sProg', 'v', 'fleca360 ' + l.versio);
   const agpc = <?= json_encode(trim((string)(($tRow['em_agpc'] ?? '') ?: ($tRow['em_pc'] ?? '')))) ?>;
   if (l && l.pc) posa('sPc', !agpc || agpc.toLowerCase() === String(l.pc).toLowerCase() ? 'v' : 'r', l.pc + ' · ' + ((l.impressores || []).length) + ' impressores' + (l.impressores && l.impressores.length ? ': ' + l.impressores.join(', ') : ''),

@@ -15,7 +15,7 @@ import ctypes
 import os
 import sys
 
-VERSIO = '1.23'   # 1.23: fa també de «fleca360 Impressió» (cua del servidor): un sol programa per ordinador   # 1.22: «@@CALAIX» només obre el calaix, sense imprimir   # 1.21: CashDro, el menú de Funcions › CASHDRO: comptar (nivells), avisos, pagar, carregar canvi i retirar   # 1.20: pont del CashDro dins del programa (com el de fleca360 Impressió) i Ctrl+D per configurar-lo   # 1.19: un accés directe per cada empresa (entrades separades, cada una amb la seva web, terminal, llave i galetes)   # 1.18: imprimir a doble cara (el document ho diu: doble=1; ERP 2.466)   # 1.17: si no sap quin terminal és, ho pregunta a la web (i demana la llave a l'Oficina); la pàgina d'instal·lar espera el programa   # 1.16: SEGURETAT: llave pròpia de l'ordinador (xifrada amb el Windows), huella de l'ordinador i pase del dia per entrar sol (erpweb/term_pase.php)   # 1.15: les descàrregues de la web (imatge del QR...) van a la carpeta Descàrregues (abans el pywebview les cancel·lava)   # 1.14: en instal·lar, fora les còpies descarregades (i el descarregat en tancar-se)   # 1.13: «Volver al inicio» i «Salir» a totes les pantalles d'instal·lar   # 1.12: en instal·lar, fora els accessos directes d'abans (només queda el nou)   # 1.11: en eliminar, també els fleca360_<web>.exe descarregats   # 1.10: «Eliminar el programa» esborra també el terminal (web, llau mestra) i sense finestra negra   # 1.9: en instal·lar-se, demana el codi de l'Oficina (o la llau mestra) i la botiga: crea el terminal i l'ordinador hi entra sol   # 1.8: s'instal·la sol (web + TPV/Obrador/Oficina, accés directe a l'escriptori) i dona d'alta les impressores de l'ordinador   # 1.7: 1.7: imprimeix ell mateix a les impressores d'aquest ordinador (més de pressa) i sap on treballa (Ctrl+I)   # 1.6: visor de client a la pantalla HDMI (api.visor), a pantalla completa al 2n monitor   # 1.5: la pantalla de sortida es veu 3 s abans de tancar   # 1.4: arreglat l'error «no s'ha pogut engegar el WebView2» de la 1.3   # 1.3: en sortir (adeu.php) el programa es tanca sol; F11 també dins del marc del TPV   # 1.2: la finestra ja no és dins de l'Api (es penjava a l'entrada)   # 1.1: les peticions de la pàgina ja no passen pel Python (anava lent i es penjava)
+VERSIO = '1.24'   # 1.24: guarda el terminal a C:\ProgramData\fleca360 i el recupera sol en tornar a instal·lar   # 1.23: fa també de «fleca360 Impressió» (cua del servidor): un sol programa per ordinador   # 1.22: «@@CALAIX» només obre el calaix, sense imprimir   # 1.21: CashDro, el menú de Funcions › CASHDRO: comptar (nivells), avisos, pagar, carregar canvi i retirar   # 1.20: pont del CashDro dins del programa (com el de fleca360 Impressió) i Ctrl+D per configurar-lo   # 1.19: un accés directe per cada empresa (entrades separades, cada una amb la seva web, terminal, llave i galetes)   # 1.18: imprimir a doble cara (el document ho diu: doble=1; ERP 2.466)   # 1.17: si no sap quin terminal és, ho pregunta a la web (i demana la llave a l'Oficina); la pàgina d'instal·lar espera el programa   # 1.16: SEGURETAT: llave pròpia de l'ordinador (xifrada amb el Windows), huella de l'ordinador i pase del dia per entrar sol (erpweb/term_pase.php)   # 1.15: les descàrregues de la web (imatge del QR...) van a la carpeta Descàrregues (abans el pywebview les cancel·lava)   # 1.14: en instal·lar, fora les còpies descarregades (i el descarregat en tancar-se)   # 1.13: «Volver al inicio» i «Salir» a totes les pantalles d'instal·lar   # 1.12: en instal·lar, fora els accessos directes d'abans (només queda el nou)   # 1.11: en eliminar, també els fleca360_<web>.exe descarregats   # 1.10: «Eliminar el programa» esborra també el terminal (web, llau mestra) i sense finestra negra   # 1.9: en instal·lar-se, demana el codi de l'Oficina (o la llau mestra) i la botiga: crea el terminal i l'ordinador hi entra sol   # 1.8: s'instal·la sol (web + TPV/Obrador/Oficina, accés directe a l'escriptori) i dona d'alta les impressores de l'ordinador   # 1.7: 1.7: imprimeix ell mateix a les impressores d'aquest ordinador (més de pressa) i sap on treballa (Ctrl+I)   # 1.6: visor de client a la pantalla HDMI (api.visor), a pantalla completa al 2n monitor   # 1.5: la pantalla de sortida es veu 3 s abans de tancar   # 1.4: arreglat l'error «no s'ha pogut engegar el WebView2» de la 1.3   # 1.3: en sortir (adeu.php) el programa es tanca sol; F11 també dins del marc del TPV   # 1.2: la finestra ja no és dins de l'Api (es penjava a l'entrada)   # 1.1: les peticions de la pàgina ja no passen pel Python (anava lent i es penjava)
 WEB = 'https://fleca360.com/'
 BASE = os.path.join(os.environ.get('LOCALAPPDATA') or os.path.expanduser('~'), 'fleca360-finestra')
 # 1.19 (06/12/2026, l'usuari: «¿no puede haber un acceso directo por cada empresa?»): la primera entrada és a BASE, com sempre (id ''); les
@@ -256,6 +256,7 @@ class Api:
             l = llegeix_lloc()
             l.update({'ter': d.get('ter'), 'ter_nom': d.get('nom'), 'empresa': l.get('empresa') or d.get('emp')})
             self.posa_lloc(l)
+            desa_copia()   # 1.24
             return True
         except Exception:
             return False
@@ -266,6 +267,7 @@ class Api:
         i les galetes, que és on l'ordinador recorda el terminal) quan el programa ja s'ha tancat. La fitxa del terminal es canvia a l'Oficina."""
         try:
             treu_accessos()
+            treu_copia()   # 1.24: eliminar = també la còpia del terminal
             # 1.10 (l'usuari: «al eliminar no se tendría de ver la pantalla cmd, asusta»): CREATE_NO_WINDOW (abans DETACHED_PROCESS: el ping
             # obria una consola nova i es veia) + finestra amagada
             si = subprocess.STARTUPINFO()
@@ -327,7 +329,8 @@ class Api:
                     json.dump(dict(cfg, nova=1), f, ensure_ascii=False)
                 fet = acces_directe(desti, '--entrada=' + ident, nom)
                 neteja_descarregats()
-                engega(ident, ['--term'])
+                rec = recupera_copia(web, prog, os.path.join(ENTRADES, ident))   # 1.24: aquest ordinador ja hi era: el mateix terminal
+                engega(ident, ['--directe'] if rec.get('ter') else ['--term'])
                 threading.Timer(2.5, FINESTRA.destroy).start()
                 return {'ok': 1, 'tanca': 1, 'acces': fet}
             if llegeix_config().get('nova'):
@@ -346,6 +349,12 @@ class Api:
                     FINESTRA.toggle_fullscreen()
                 except Exception:
                     pass
+            # 1.24: si aquest ordinador ja era un terminal d'aquesta web (còpia a C:\ProgramData), el mateix terminal, i entra directe
+            rec = recupera_copia(web, prog)
+            if rec.get('ter'):   # s'obre de nou el programa instal·lat, que fa el pase amb la llave recuperada
+                engega(ENTRADA, ['--directe'])
+                threading.Timer(2.5, FINESTRA.destroy).start()
+                return {'ok': 1, 'tanca': 1, 'acces': nom, 'recuperat': str(rec.get('ter')) + (' · ' + str(rec['nom']) if rec.get('nom') else '')}
             # 1.9 (l'usuari: «busco cuántos terminales hay y hago el siguiente» · «si es TPV pide la tienda»): primer la pàgina del terminal
             # (codi de l'Oficina o llau mestra, i la botiga); en acabar, entra al programa. Les altres vegades, l'accés directe va directe.
             return {'ok': 1, 'url': url, 'anar': url_term(cfg), 'acces': nom}
@@ -1169,6 +1178,70 @@ def neteja_vells():
         pass
 
 
+# ---------------- 1.24 (12/12/2026, l'usuari: «un exe de instalación en el TPV que guarde la instalación del terminal») ----------------
+# Una còpia del terminal d'aquest ordinador fora de la carpeta de l'usuari, a C:\ProgramData\fleca360\terminals\<web>_<programa>:
+# terminal.json, clau.bin (la llave, xifrada amb el Windows), seguretat.json i lloc.json. Si es torna a instal·lar el programa (o algú
+# esborra la carpeta %LOCALAPPDATA%), el programa la recupera sola: el mateix terminal, sense demanar res a l'Oficina.
+# «Eliminar el programa» també l'esborra. Només serveix en aquest ordinador (la llave no es pot desxifrar en un altre).
+COPIA = os.path.join(os.environ.get('PROGRAMDATA') or 'C:\\ProgramData', 'fleca360', 'terminals')
+COPIA_FITXERS = ('terminal.json', 'clau.bin', 'seguretat.json', 'lloc.json')
+
+
+def copia_dir(web, prog):
+    w = re.sub(r'[^a-z0-9.-]+', '-', re.sub(r'^https?://(www\.)?', '', str(web or '').lower())).strip('-.')[:80]
+    p = re.sub(r'[^a-z]', '', str(prog or ''))[:3]
+    return os.path.join(COPIA, w + '_' + p) if w and p else ''
+
+
+def desa_copia(carpeta=None):
+    """Copia el terminal d'aquesta entrada a C:\\ProgramData (si en té). No fa res si no pot."""
+    try:
+        c = carpeta or DADES
+        cfg = _json_de(c, 'config.json')
+        d = copia_dir(cfg.get('web'), cfg.get('prog'))
+        if not d or not _json_de(c, 'terminal.json').get('ter'):
+            return
+        os.makedirs(d, exist_ok=True)
+        for n in COPIA_FITXERS:
+            f = os.path.join(c, n)
+            if os.path.exists(f) and not (os.path.exists(os.path.join(d, n)) and filecmp.cmp(f, os.path.join(d, n), shallow=False)):
+                shutil.copy2(f, os.path.join(d, n) + '.nou')
+                os.replace(os.path.join(d, n) + '.nou', os.path.join(d, n))
+        with open(os.path.join(d, 'config.json'), 'w', encoding='utf-8') as f:
+            json.dump({'web': cfg.get('web'), 'prog': cfg.get('prog'), 'pc': os.environ.get('COMPUTERNAME', ''), 'desat': time.strftime('%d/%m/%Y %H:%M')}, f, ensure_ascii=False)
+    except Exception:
+        pass
+
+
+def recupera_copia(web, prog, carpeta=None):
+    """Si aquesta entrada no sap quin terminal és i n'hi ha una còpia d'aquest ordinador, la torna a posar. Torna el terminal ({ter, nom...}) o {}."""
+    try:
+        c = carpeta or DADES
+        d = copia_dir(web, prog)
+        if not d or _json_de(c, 'terminal.json').get('ter'):
+            return {}
+        t = _json_de(d, 'terminal.json')
+        if not t.get('ter'):
+            return {}
+        os.makedirs(c, exist_ok=True)
+        for n in COPIA_FITXERS:
+            if os.path.exists(os.path.join(d, n)):
+                shutil.copy2(os.path.join(d, n), os.path.join(c, n))
+        return t
+    except Exception:
+        return {}
+
+
+def treu_copia(carpeta=None):
+    try:
+        cfg = _json_de(carpeta or DADES, 'config.json')
+        d = copia_dir(cfg.get('web'), cfg.get('prog'))
+        if d and os.path.isdir(d):
+            shutil.rmtree(d, ignore_errors=True)
+    except Exception:
+        pass
+
+
 def neteja_descarregats():
     """1.14: ja instal·lat, fora els fleca360_<web>.exe descarregats; aquest mateix, en tancar-se."""
     global ESBORRA_EN_SORTIR
@@ -1248,6 +1321,7 @@ def nova_clau():
     with open(CLAU + '.nou', 'wb') as f:
         f.write(_dpapi(k, True))
     os.replace(CLAU + '.nou', CLAU)
+    desa_copia()   # 1.24: la llave nova, també a la còpia
     return k.hex()
 
 
@@ -1619,7 +1693,7 @@ document.querySelectorAll('.progs button').forEach(function (b) { b.onclick = fu
     if (!si) { b.classList.remove('on'); return; }
     ocupat = true; $('bi').textContent = 'Instalando...';
     api().instalar({ web: web, prog: p, acces: true, nova: nova, nom: $('fnom').hidden ? '' : $('nom').value }).then(function (x) {
-      if (x && x.ok && x.tanca) { $('bi').textContent = '✔ Icono puesto en el escritorio. Se abre la empresa nueva...'; return; }
+      if (x && x.ok && x.tanca) { $('bi').textContent = x.recuperat ? '✔ Este ordenador ya era el terminal ' + x.recuperat + ': se ha recuperado. Abriendo...' : '✔ Icono puesto en el escritorio. Se abre la empresa nueva...'; return; }
       if (x && x.ok) { location.href = x.anar || x.url; return; }
       $('err').textContent = (x && x.error) || 'No se ha podido instalar.'; $('bi').textContent = ''; ocupat = false;
     });
@@ -1643,6 +1717,11 @@ def main():
         return
     os.makedirs(DADES, exist_ok=True)
     neteja_vells()
+    # 1.24: el terminal, guardat a C:\ProgramData: si aquí s'ha perdut, es recupera; si hi és, la còpia es posa al dia
+    c0 = llegeix_config()
+    if c0.get('web'):
+        recupera_copia(c0.get('web'), c0.get('prog'))
+        desa_copia()
     # 1.8: amb una adreça (els accessos directes), aquella; sense: la de la instal·lació. La pantalla d'instal·lar surt si encara no
     # està instal·lat en aquest ordinador, si el programa s'obre des d'un altre lloc (descarregat, llapis USB...) o amb --instal.
     cfg = llegeix_config()
