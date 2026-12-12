@@ -46,7 +46,8 @@
       document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(function () {}, function () {});
       if (e.type === 'pointerdown') { menjaClic = true; setTimeout(function () { menjaClic = false; }, 1000); }
     };
-    var menja = function (e) { if (!menjaClic) return; menjaClic = false; e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); };
+    // 2.701 (l'usuari: «quiero abrir tienda y no sale nada»): només es menja el clic si la pantalla completa s'ha posat de debò (si no, el clic es perdia)
+    var menja = function (e) { if (!menjaClic) return; menjaClic = false; if (!document.fullscreenElement) return; e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); };
     var escoltaPC = function (doc) {
       if (!doc || doc.__pcEscolta) return; doc.__pcEscolta = 1;
       doc.addEventListener('pointerdown', posaPC, true); doc.addEventListener('keydown', posaPC, true); doc.addEventListener('click', menja, true);
