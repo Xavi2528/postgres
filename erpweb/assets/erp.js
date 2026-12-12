@@ -34,7 +34,7 @@
     //   (també dins de la pantalla de l'iframe). Aquell primer clic NO fa res més: en créixer la pantalla tot es mou i podria tocar una altra
     //   icona (el que l'usuari va trobar el 25/11). Si se'n surt (Esc llarg), el toc següent la torna a posar, llevat que s'hagi tret amb el
     //   botó de la barra de títol (erp_nofs) o que ja ocupi tota la pantalla (quiosc, F11): així no surt el rètol del navegador.
-    var menjaClic = false;
+    var menjaClic = false, fsNo = false;
     var posaPC = function (e) {
       if (app || document.fullscreenElement || !document.documentElement.requestFullscreen) return;
       try { if (sessionStorage.getItem('erp_nofs')) return; } catch (x) {}
@@ -43,7 +43,10 @@
       //   o més petita, no es torna a posar sola la pantalla completa; només quan la finestra torna a ocupar tota l'amplada
       try { var tp = window.top; if (tp.outerWidth < screen.availWidth - 40 || tp.outerHeight < screen.availHeight - 80) return; } catch (x) {}
       if (e.type === 'keydown' && (e.key === 'Escape' || e.key === 'F11')) return;
-      document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(function () {}, function () {});
+      // 2.703 (l'usuari: «antes lo hemos hecho por aquí, ¿por qué ahora no?»): demanar la pantalla completa gasta el toc, i llavors «Triar fitxers»
+      //   no obria la finestra de Windows. Ni sobre un camp de fitxer, ni més cops si el navegador ja l'ha refusada una vegada.
+      if (fsNo || (e.target && e.target.closest && e.target.closest('input[type=file], label, .fwtriab, [data-fitxer]'))) return;
+      document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(function () {}, function () { fsNo = true; });
       if (e.type === 'pointerdown') { menjaClic = true; setTimeout(function () { menjaClic = false; }, 1000); }
     };
     // 2.701 (l'usuari: «quiero abrir tienda y no sale nada»): només es menja el clic si la pantalla completa s'ha posat de debò (si no, el clic es perdia)
