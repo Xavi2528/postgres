@@ -19,6 +19,13 @@ function fw_desti(string $fitxer, ?int $botiga = null): array {   // $botiga: pa
     $t = strtolower((string)preg_replace('/_\d+$/', '', pathinfo($fitxer, PATHINFO_FILENAME)));
     if ($botiga !== null) $t = FW_TRAS[$t] ?? $t;   // 2.156: paquet de caixa, les taules de traspàs van a les de veritat (T21TRAS → t21cab...)
     $ck = $t . '|' . ($botiga ?? '-'); if (isset($cache[$ck])) return $cache[$ck];
+    // 2.702 (12/12/2026, l'usuari: Caixa nova sense botons «ahora al montarla de cero no lo tiene»): les pantalles de venda de FACWIN són un fitxer per
+    // pantalla (T15CP<n>.DB botons, T15GP<n>.DB grups, com Enviar.pas); aquí és una taula amb la columna num = n. El 7è valor diu el num del fitxer.
+    if ($botiga === null && preg_match('/^(t15cp|t15gp)(\d{1,3})$/', $t, $mp)) {
+        $d = fw_desti($mp[1] . '_pant.db', null);   // la taula de veritat, sense el «taula numerada»
+        return $cache[$ck] = $d[0] ? array_replace($d, [6 => (int)$mp[2]]) : $d;
+    }
+    $pantN = preg_match('/^(t15cp|t15gp)_pant$/', $t, $mp2) ? $mp2[1] : null; if ($pantN) $t = $pantN;
     if (!preg_match('/^[a-z0-9_]{2,30}$/', $t)) return $cache[$ck] = [null, t('nom no vàlid')];
     if (in_array($t, FW_SALTA, true)) return $cache[$ck] = [null, t('no s\'actualitza des d\'aquí')];
     foreach ([$t, 'cen_' . $t] as $q) {
@@ -27,7 +34,7 @@ function fw_desti(string $fitxer, ?int $botiga = null): array {   // $botiga: pa
         foreach ($cs as $c) { $cols[$c['Field']] = strtolower((string)$c['Type']); if (str_contains((string)$c['Extra'], 'auto_increment')) $auto = $c['Field']; }
         if ($botiga === null && isset($cols['tienda'])) { $motiuB = t('taula de botiga (va amb els paquets FAC-TPV)'); continue; }   // 2.70: a l'empresa, la còpia de la central (cen_t32cai...)
         if ($botiga !== null && !isset($cols['tienda'])) continue;   // al paquet de botiga, només les taules de botiga
-        if (isset($cols['num'])) return $cache[$ck] = [null, t('taula numerada')];
+        if (isset($cols['num']) && !$pantN) return $cache[$ck] = [null, t('taula numerada')];
         foreach (q("SHOW KEYS FROM `$q` WHERE Key_name = 'PRIMARY'") as $k) $pk[(int)$k['Seq_in_index']] = $k['Column_name'];
         ksort($pk); $pk = array_values(array_filter($pk, fn($c) => $c !== $auto));
         $doc = isset($cols['any']) || in_array($q, FW_DOCS, true);
