@@ -11,9 +11,7 @@ $tiles = [
     ['ARTICLES', '🧮', 'articulos.php', 8], ["LLISTAT D'ARTICLES<br>CANVI PREUS", '📋', 'articulos.php', 9], ['CONFIGURACIO PANTALLA', '👆', 'pantalla.php', 10], ['TREBALLADORS', '👥', 'trabajadores.php', 11],
     ['TAULA', '🧑‍🍳', 'tabla.php?t=mesas', 25], ['TEXTES', '💬', 'tabla.php?t=textos', 15], ['TEXTES ENCARRECS', '📝', 'tabla.php?t=textosenc', 15], ['TIPUS MOVIMENTS', '👛', 'tabla.php?t=tipos', 14],
     ['UTILITATS', '🛠️', 'utilidades.php', 27], ["CANVI D'ANY", '📂', count(cfg('years')) > 1 ? '#any' : null, 16], ['RESTAURAR COPIA', '🗄️', null, 13], ['INFORMES VENDES', '🗒️', 'ventas.php', 18],
-    ['CAIXA PARCIAL', '💰', 'parcial.php', 17], ['TERMINALS', '🖥️', 'terminals.php', 1], directa_oficina() ? ['FITXA BOTIGA', '🏪', 'botiga.php', 2] : null,
-    // 4.61 (l'usuari: «en el TPV no tenemos para coger la impresora»): icona pròpia per triar les impressores d'aquesta caixa
-    term_oficina() !== '' ? ['IMPRESSORES', '🖨️', 'terminals.php#imp', 1] : null,
+    ['CAIXA PARCIAL', '💰', 'parcial.php', 17], ['TERMINALS', '🖥️', 'terminals.php', 1], directa_oficina() ? ['FITXA BOTIGA', '🏪', 'botiga.php', 2] : null, null,
     null, null, null, 'SORTIR',
 ];
 echo MENU_CSS;
