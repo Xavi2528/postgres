@@ -75,8 +75,14 @@ $zs = []; foreach (q(sal_te_calaix() ? 'SELECT num_z, COALESCE(num_cal, 1) c FRO
 $tiAg = []; $tiAs = [];
 if ($tiTer) {
     try {
-        foreach (q("SELECT id, nom, imps, vist FROM `$tiB`.imp_agent WHERE token_h IS NOT NULL ORDER BY nom, id") as $a) { $a['llista'] = json_decode((string)$a['imps'], true) ?: []; $tiAg[(int)$a['id']] = $a; }
+        foreach (q("SELECT * FROM `$tiB`.imp_agent WHERE token_h IS NOT NULL ORDER BY nom, id") as $a) { $a['llista'] = json_decode((string)$a['imps'], true) ?: []; $tiAg[(int)$a['id']] = $a; }
         foreach (q("SELECT * FROM `$tiB`.imp_assign WHERE ter IN (0, ?) AND doc LIKE 'tpv%'", [$tiTer]) as $r) $tiAs[(int)$r['ter']][$r['doc']] = $r;
+        // 4.61 (norma 2.465: un terminal només veu les impressores del seu ordinador): el del nom d'ordinador del terminal (em_agpc / em_pc),
+        // més els que ja té assignats (que no es perdin)
+        $tiNoms = []; try { $tt = q1("SELECT * FROM `$tiB`.terminal WHERE em_ter = ?", [$tiTer]) ?? []; foreach (['em_agpc', 'em_pc'] as $c) { $x = strtoupper(trim((string)($tt[$c] ?? ''))); if ($x !== '') $tiNoms[$x] = 1; } } catch (Throwable $e) {}
+        $tiMant = []; foreach ($tiAs[$tiTer] ?? [] as $r) if ((int)$r['agent'] > 0) $tiMant[(int)$r['agent']] = 1;
+        $tiTots = count($tiAg);
+        $tiAg = array_filter($tiAg, fn($a, $id) => isset($tiMant[(int)$id]) || isset($tiNoms[strtoupper(trim((string)($a['pc'] ?? '')))]) || isset($tiNoms[strtoupper(trim((string)($a['nom'] ?? '')))]), ARRAY_FILTER_USE_BOTH);
     } catch (Throwable $e) { error_log('tpvweb terminals impressores: ' . $e->getMessage()); $tiAg = null; }   // l'Oficina encara no té impressores
 }
 $tiCon = fn($a) => !empty($a['vist']) && strtotime((string)$a['vist']) > time() - 60;
@@ -153,7 +159,9 @@ El <b>nom de l'ordinador</b> s'escriu a mà: el navegador no el deixa llegir.</p
 <div id="tImp" hidden>
  <div class="act">🖨 Impressores del terminal <b><?= h(term_txt()) ?></b> <small>(terminal <?= $tiTer ?> de l'Oficina)</small></div>
  <?php if ($tiAg === null): ?><p class="err">No s'han pogut llegir les impressores de l'Oficina.</p>
- <?php else: if (!$tiAg) echo '<p class="err">Encara no hi ha cap ordinador amb el programa «fleca360 Impressió» (Oficina › Utilitats › Impressores): de moment tot surt per la finestra del navegador.</p>'; ?>
+ <?php else: if (!$tiAg) echo '<p class="err">' . (!empty($tiTots)
+     ? 'Aquest ordinador encara no té el programa «fleca360 Impressió» (o el seu nom d\'ordinador no és el de la fitxa del terminal a l\'Oficina › Empresa › Terminal): de moment tot surt per la finestra del navegador.'
+     : 'Encara no hi ha cap ordinador amb el programa «fleca360 Impressió» (Oficina › Utilitats › Impressores): de moment tot surt per la finestra del navegador.') . '</p>'; ?>
  <table class="timp"><tr><th>Document</th><th>Impressora</th><th>Format</th><th>Còpies</th><th></th></tr>
  <?php foreach (TI_DOCS as $k => $nom): $s = $tiAs[$tiTer][$k] ?? null; $m = $s && (int)$s['agent'] ? $s : null; ?>
   <tr data-doc="<?= h($k) ?>"<?= $k === 'tpv_gen' ? ' class="gen"' : '' ?>><td><b><?= h($nom) ?></b><?= $k === 'tpv_gen' ? '<br><small>els documents que no en tenen fan servir aquesta</small>' : '' ?></td>

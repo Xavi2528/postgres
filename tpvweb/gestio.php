@@ -135,7 +135,9 @@ document.getElementById('bImpCfg').addEventListener('click', async () => {
   if (!m) { m = document.createElement('div'); m.id = 'mImpCfg'; m.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;z-index:90';
     m.addEventListener('click', e => { if (e.target === m || e.target.closest('.tanca')) m.remove(); }); document.body.appendChild(m); }
   m.innerHTML = '<div style="background:#fff;border-radius:10px;padding:16px 20px;min-width:min(560px,92vw);font-size:17px"><b>🖨️ Impresoras de esta caja</b><table style="width:100%;margin:10px 0;border-collapse:collapse" id="tImpCfg"></table>'
-    + '<p style="font-size:14px;color:#555">Se cambian en la Oficina › Utilitats › Impressores (el ordenador de la impresora necesita el programa «fleca360 Impressió»).</p><p style="text-align:right"><button type="button" class="tanca" style="font-size:17px;padding:8px 22px">Cerrar</button></p></div>';
+    + '<p style="font-size:14px;color:#555">El ordenador de la impresora necesita el programa «fleca360 Impressió».</p><p style="text-align:right;display:flex;gap:10px;justify-content:flex-end">'
+    + <?= json_encode(term_oficina() !== '' ? '<a href="terminals.php#imp" style="font-size:17px;font-weight:700;padding:8px 22px;border:2px solid #2e7d32;border-radius:6px;background:#e9f7ea;color:#000;text-decoration:none">🖨️ Elegir impresoras</a>' : '') ?>
+    + '<button type="button" class="tanca" style="font-size:17px;padding:8px 22px">Cerrar</button></p></div>';   // 4.61: es trien aquí mateix (Gestió › Terminals › Impressores)
   const t = m.querySelector('#tImpCfg');
   for (const [k, n] of D) {
     let r = {}; try { r = await (await fetch('../erpweb/imp_envia.php?<?= IMP_W !== '' ? 'w=' . IMP_W . '&' : '' ?>a=mira&doc=' + k, {credentials: 'same-origin'})).json(); } catch (e) { r = {cap: 1}; }
