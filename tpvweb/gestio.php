@@ -58,15 +58,35 @@ $tiAg = null; $tiSel = null;
 if ($tiTer) {
     try {
         $tiAg = [];
-        foreach (q("SELECT id, nom, imps, vist, versio FROM `$tiB`.imp_agent WHERE token_h IS NOT NULL ORDER BY nom, id") as $a) { $a['llista'] = json_decode((string)$a['imps'], true) ?: []; $tiAg[(int)$a['id']] = $a; }
         $tiSel = q1("SELECT * FROM `$tiB`.imp_assign WHERE ter = ? AND doc = 'tpv_tiquet'", [$tiTer]) ?: null;
+        // 4.62 (l'usuari: «solo ha de elegir de las que hay en la red»): només els ordinadors de la mateixa xarxa que aquesta caixa
+        // (la mateixa IP pública, o la mateixa /24 amb el servidor a casa; com imp_xarxa de l'Oficina) i el del propi terminal (em_agpc / em_pc).
+        // La que ja té assignada es deixa veure marcada, perquè no desaparegui sense avisar.
+        $xarxa = function (string $ip): string {
+            $b = @inet_pton(trim($ip)); if ($b === false) return '';
+            if (strlen($b) === 16 && substr($b, 0, 12) === str_repeat("\0", 10) . "\xff\xff") $b = substr($b, 12);
+            if (strlen($b) === 16) return $b === inet_pton('::1') ? '' : '6:' . bin2hex(substr($b, 0, 8));
+            if ($b[0] === "\x7f") return '';
+            $priv = !filter_var(inet_ntop($b), FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE);
+            return '4:' . bin2hex($priv ? substr($b, 0, 3) : $b);
+        };
+        $jo = $xarxa((string)($_SERVER['REMOTE_ADDR'] ?? ''));
+        $pcs = []; try { $tr = q1("SELECT * FROM `$tiB`.terminal WHERE em_ter = ?", [$tiTer]) ?: [];
+            foreach (['em_agpc', 'em_pc'] as $c) { $x = strtoupper(trim((string)($tr[$c] ?? ''))); if ($x !== '') $pcs[$x] = 1; } } catch (Throwable $e) {}
+        foreach (q("SELECT id, nom, pc, ip, imps, vist, versio FROM `$tiB`.imp_agent WHERE token_h IS NOT NULL ORDER BY nom, id") as $a) {
+            $propi = isset($pcs[strtoupper(trim((string)$a['pc']))]) || isset($pcs[strtoupper(trim((string)$a['nom']))]);
+            $enXarxa = $propi || ($jo !== '' && $xarxa((string)$a['ip']) === $jo);
+            $assig = $tiSel && (int)$tiSel['agent'] === (int)$a['id'];
+            if (!$enXarxa && !$assig) continue;
+            $a['fora'] = !$enXarxa; $a['llista'] = json_decode((string)$a['imps'], true) ?: []; $tiAg[(int)$a['id']] = $a;
+        }
     } catch (Throwable $e) { error_log('tpvweb gestio impressores: ' . $e->getMessage()); $tiAg = null; }
 }
 $tiImps = 0; $tiOpc = '<option value="">— Cap (finestra del navegador) —</option>';
 foreach ((array)$tiAg as $id => $a) {
     $exe = strncmp((string)($a['versio'] ?? ''), 'exe', 3) === 0; $con = !empty($a['vist']) && strtotime((string)$a['vist']) > time() - 60;
-    $tiOpc .= '<optgroup label="' . h($a['nom'] . ($exe ? ' · programa fleca360' : ($con ? '' : ' · no connectat'))) . '">'; $vist = false;
-    foreach ($a['llista'] as $imp) { $tiImps++; $s = $tiSel && (int)$tiSel['agent'] === $id && $tiSel['imp'] === (string)$imp; $vist = $vist || $s; $tiOpc .= '<option value="' . $id . '|' . h((string)$imp) . '"' . ($s ? ' selected' : '') . '>' . h((string)$imp) . '</option>'; }
+    $tiOpc .= '<optgroup label="' . h($a['nom'] . ($a['fora'] ? ' · fora de la xarxa' : '') . ($exe ? ' · programa fleca360' : ($con ? '' : ' · no connectat'))) . '">'; $vist = false;
+    foreach ($a['llista'] as $imp) { if (!$a['fora']) $tiImps++; $s = $tiSel && (int)$tiSel['agent'] === $id && $tiSel['imp'] === (string)$imp; $vist = $vist || $s; $tiOpc .= '<option value="' . $id . '|' . h((string)$imp) . '"' . ($s ? ' selected' : '') . '>' . h((string)$imp) . '</option>'; }
     if ($tiSel && (int)$tiSel['agent'] === $id && !$vist && $tiSel['imp'] !== '') $tiOpc .= '<option value="' . $id . '|' . h($tiSel['imp']) . '" selected>' . h($tiSel['imp']) . ' (ja no hi és)</option>';
     $tiOpc .= '</optgroup>';
 }
@@ -151,7 +171,7 @@ form.ge{flex:1;display:flex;flex-direction:column;min-height:0;max-width:1220px}
 <?php else: ?>      <div class="row"><select id="impTq" style="min-width:320px;font-size:16px"><?= $tiOpc ?></select>
         <label class="ck"><input type="checkbox" id="impCal"<?= $tiSel && (int)$tiSel['calaix'] ? ' checked' : '' ?>> Obrir calaix</label>
         <span id="impMsg" style="font-weight:700"></span></div>
-<?php if (!$tiImps): ?>      <div class="aviso">No hi ha cap impressora: a l'ordinador de la impressora cal el programa «fleca360 Impressió» (o fleca360.exe) donat d'alta a l'Oficina › Utilitats › Impressores.</div>
+<?php if (!$tiImps): ?>      <div class="aviso">No hi ha cap impressora a la xarxa d'aquesta caixa: a l'ordinador de la impressora cal el programa «fleca360 Impressió» (o fleca360.exe) donat d'alta a l'Oficina › Utilitats › Impressores.</div>
 <?php endif; endif; ?>    </div>
     <div class="box" style="margin-top:6px;display:flex;gap:16px"><div>
       <div class="row"><?= $chk('visor') ?><span class="lb">Port</span><?= $txt('visor_port', 40) ?></div>
