@@ -20,9 +20,15 @@ if [[ -z "$DOMINI" || -z "$BASE" ]]; then echo "Ús: sudo bash crear_pg.sh <domi
 command -v plesk >/dev/null || { echo "Aquest servidor no té Plesk."; exit 1; }
 
 # la carpeta de la web (on hi ha tpvweb/config.local.php)
-CFG=$(find "/var/www/vhosts/$DOMINI" /var/www/vhosts/*/"$DOMINI" -maxdepth 4 -path '*/tpvweb/config.local.php' 2>/dev/null | head -n 1 || true)
+# la carpeta de la web segons Plesk (fleca360.com pot ser a /var/www/vhosts/cangirabent.es/fleca360)
+ARREL=$(plesk bin site --info "$DOMINI" 2>/dev/null | sed -n 's/^ *WWW-Root: *//p' | head -n 1 || true)
+[[ -z "$ARREL" ]] && ARREL=$(plesk bin domain --info "$DOMINI" 2>/dev/null | sed -n 's/^ *WWW-Root: *//p' | head -n 1 || true)
+CFG=""
+[[ -n "$ARREL" && -f "$ARREL/tpvweb/config.local.php" ]] && CFG="$ARREL/tpvweb/config.local.php"
+[[ -z "$CFG" ]] && CFG=$(find "/var/www/vhosts/$DOMINI" /var/www/vhosts/*/"$DOMINI" -maxdepth 4 -path '*/tpvweb/config.local.php' 2>/dev/null | head -n 1 || true)
 [[ -n "$CFG" ]] || { echo "No trobo tpvweb/config.local.php de $DOMINI a /var/www/vhosts."; exit 1; }
 echo "Web: $DOMINI · configuració: $CFG"
+read -r -p "És aquesta? (s/n) " R; [[ "$R" =~ ^[sSyY] ]] || { echo "Aturat. No s'ha fet res."; exit 1; }
 
 # el PHP de Plesk (per reescriure config.local.php sense errors)
 PHP=$(ls -1 /opt/plesk/php/*/bin/php 2>/dev/null | sort -V | tail -n 1 || true); [[ -n "$PHP" ]] || PHP=$(command -v php || true)
