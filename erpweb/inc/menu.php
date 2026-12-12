@@ -215,7 +215,7 @@ function finestra(string $titol, string $icona, array $botons, string $avis = ''
         if ($acc === null) { echo '<span class="fb off" title="' . $tt . ' - ' . h(t($b[3] ?? 'Encara no està fet')) . '">' . $in . '</span>'; continue; }
         [$tipus, $v] = explode(':', $acc, 2);
         // 2.94 (l'usuari, NORMA GENERAL): l'icona Sortir pregunta sempre (Desar / Sortir sense desar), vagi on vagi; EXIT no pregunta (erp.js)
-        if ($tipus === 'href') echo '<a class="fb' . ($ic === 'sortir' ? ' fsortir' : '') . '" href="' . h($v) . '" title="' . $tt . '">' . $in . '</a>';
+        if ($tipus === 'href') echo '<a class="fb' . ($ic === 'sortir' ? ' fsortir' : '') . (in_array($ic, ['fant', 'fseg'], true) ? ' fnav' : '') . '" href="' . h($v) . '" title="' . $tt . '">' . $in . '</a>';
         elseif ($tipus === 'pdf') echo '<button type="button" class="fb" data-pdf="' . h($v) . '" data-titol="' . $tt . '" title="' . $tt . '">' . $in . '</button>';
         // fdesar: la ✓ verda de desar (norma general 25/11/2026: pregunta Desar / No desar i deixa la pantalla en blanc, erp.js)
         elseif ($tipus === 'submit') echo '<button class="fb' . ($ic === 'desar' && $v === 'desar' && preg_match('/^(Desar|Gravar)\b/u', $tx) ? ' fdesar' : '') . '" form="fitxa" name="' . h($v) . '" value="1" title="' . $tt . '">' . $in . '</button>';

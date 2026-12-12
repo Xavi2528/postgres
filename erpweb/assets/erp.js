@@ -500,6 +500,26 @@
       }, true);
     });
   });
+  // 2.696 (l'usuari: «al moverte por las tiendas con la flecha de dirección, comprobar si se ha de grabar; si se ha modificado algo, grabar sí/no»):
+  //       les fletxes de fitxa anterior / següent (a.fnav), si s'ha tocat alguna cosa, pregunten «Grabar» / «No grabar» (Esc = es queda aquí).
+  //       Grabar: desa i, si no hi ha cap error, va a la fitxa de la fletxa. Sense canvis, hi va directe.
+  window.addEventListener('load', function () {
+    var form = document.querySelector('form#fitxa'); if (!form) return;
+    var bDesar = document.querySelector('.finestra .feines button.fdesar[form="fitxa"]') || document.querySelector('.finestra .feines button.fb[form="fitxa"]');
+    document.querySelectorAll('.finestra .feines a.fnav').forEach(function (a) {
+      a.addEventListener('click', function (ev) {
+        if (typeof window.erpCanvis !== 'function' || !window.erpCanvis()) return;
+        ev.preventDefault(); ev.stopImmediatePropagation();
+        var desti = a.getAttribute('href');
+        window.erpSortida(true).then(function (r) {
+          if (r === 'sortir') { location = desti; return; }
+          if (r !== 'desar') return;
+          try { sessionStorage.setItem('erp_sortir', String(Date.now())); sessionStorage.setItem('erp_sortir_url', desti); } catch (x) {}
+          if (bDesar) { bDesar.dataset.directe = '1'; bDesar.click(); } else if (form.requestSubmit) form.requestSubmit(); else form.submit();
+        });
+      }, true);
+    });
+  });
   window.addEventListener('load', function () {
     var form = document.querySelector('form#fitxa'); if (!form || window.__sortidaDoc || form.hasAttribute('data-llistat') || form.hasAttribute('data-no-pregunta')) return;
     var bDesar = document.querySelector('.finestra .feines button.fb[form="fitxa"]');
