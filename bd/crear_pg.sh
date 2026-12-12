@@ -37,7 +37,10 @@ if "$PHP" -r '$c = include $argv[1]; exit(is_array($c) && !empty($c["pg_base"]) 
     echo "Aquesta web ja té 'pg_base' a config.local.php. No faig res."; exit 1
 fi
 
-CLAU=$(tr -dc 'A-Za-z0-9' </dev/urandom | head -c 24)
+# (abans: tr </dev/urandom | head → amb pipefail el tr acabava amb SIGPIPE i el script s'aturava sense dir res)
+CLAU=$(openssl rand -hex 16 2>/dev/null || date +%s%N | sha256sum | cut -c1-32)
+[[ ${#CLAU} -ge 24 ]] || { echo "No he pogut fer la contrasenya."; exit 1; }
+trap 'echo "ERROR a la línia $LINENO: s ha aturat aquí (mira el missatge de sobre)."' ERR
 
 echo "1/4 Creant la base PostgreSQL «$BASE» a Plesk..."
 plesk bin database --create "$BASE" -domain "$DOMINI" -type postgresql -server localhost:5432
