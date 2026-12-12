@@ -104,6 +104,12 @@ if ($acc === 'esborrar' && isset($_POST['si']) && !$jaPg) {
     header('Location: pg_copiar.php'); exit;
 }
 
+if ($acc === 'buida' && isset($_POST['si']) && !$jaPg) {   // empresa a zero: es copia només l'estructura
+    $pg->exec('DELETE FROM public.f360_copia'); $estat = [];
+    $desa('mode buida', 1, 0, 0);
+    header('Location: pg_copiar.php?t=' . urlencode($tok) . '&a=auto'); exit;
+}
+
 // ---- estructura des de MariaDB (taules que la plantilla no porta, i columnes que hi falten) ----
 $tipusPg = function (array $col): string {
     $t = strtolower((string)$col['DATA_TYPE']); $ct = strtolower((string)$col['COLUMN_TYPE']);
@@ -194,7 +200,9 @@ foreach ($bases as $b => $p) {
     $posa = function ($t) use (&$posa, &$ordre, &$vist, $dep, $ts) { $k = strtolower($t); if (isset($vist[$k])) return; $vist[$k] = true;
         foreach ($dep[$k] ?? [] as $f) foreach ($ts as $t2) if (strtolower($t2) === $f) $posa($t2); $ordre[] = $t; };
     foreach ($ts as $t) $posa($t);
-    foreach ($ordre as $t) $passos['dades ' . $b . '.' . strtolower($t)] = ['dades', $b, $t];
+    // 12/12/2026 (l'usuari: «fleca360.com: eliminar toda la base de datos y poner la nueva de Postgres, después los datos del FACWIN» · «borrar todo»):
+    // «empresa a zero» = només l'estructura; de dades, només la fila de l'empresa a la central (perquè la web sàpiga quina base és la seva)
+    foreach ($ordre as $t) if (empty($estat['mode buida']['fet']) || ($p === 'central' && strtolower($t) === 'empresas')) $passos['dades ' . $b . '.' . strtolower($t)] = ['dades', $b, $t];
     $passos['comptadors ' . $b] = ['comptadors', $b];
 }
 // mentre no hi és l'estructura de totes, encara no se saben les taules: un pas «dades» que fa de marca
@@ -332,7 +340,10 @@ $cos .= '<p>Fets: <b>' . $fets . '</b> de <b>' . count($passos) . '</b> passos' 
 if ($error !== '') $cos .= '<p class="ko">' . $h(mb_substr($error, 0, 2000)) . '</p>';
 $u = 'pg_copiar.php?t=' . urlencode($tok);
 if ($seguir) $cos .= '<p><b>Copiant… no tanquis aquesta pàgina.</b></p>';
-elseif (!$acabat) $cos .= '<p><a href="' . $h($u . '&a=auto') . '"><button>Copiar-ho tot</button></a> <a href="' . $h($u . '&a=seguent') . '"><button>Només el pas següent</button></a></p>';
+elseif (!$acabat) $cos .= '<p><a href="' . $h($u . '&a=auto') . '"><button>' . (!empty($estat['mode buida']['fet']) ? 'Seguir (empresa a zero)' : 'Copiar-ho tot') . '</button></a> <a href="' . $h($u . '&a=seguent') . '"><button>Només el pas següent</button></a></p>';
+if (!$jaPg && !$seguir && empty($estat['mode buida']['fet']))
+    $cos .= '<form method="post" action="' . $h($u . '&a=buida') . '" onsubmit="return confirm(\'Empresa a zero: a PostgreSQL només hi haurà l\\\'estructura, sense cap dada (ni articles, ni clients, ni terminals, ni treballadors). MariaDB no es toca. Seguir?\')"><input type="hidden" name="si" value="1"><button class="vermell">Empresa a zero: només l\'estructura, sense dades</button></form>';
+if (!empty($estat['mode buida']['fet'])) $cos .= '<p><b>Empresa a zero:</b> només l\'estructura (i la fila de l\'empresa a la central). Després: \'motor\' => \'pgsql\' i el paquet de FACWIN amb «Esborrar-ho tot i entrar l\'arxiu complet».</p>';
 if ($jaPg) $cos .= '<p>Aquesta web ja treballa amb PostgreSQL: des d\'aquí no s\'hi pot esborrar res.</p>';
 elseif (!$seguir) $cos .= '<form method="post" action="' . $h($u . '&a=esborrar') . '" onsubmit="return confirm(\'Esborrar de PostgreSQL els esquemes ' . $h(implode(', ', array_keys($bases))) . '? (MariaDB no es toca)\')"><input type="hidden" name="si" value="1"><button class="vermell">Esborrar-ho de PostgreSQL i tornar a començar</button></form>';
 $cos .= '<table><tr><td>Pas</td><td>Estat</td><td class="n">Files</td></tr>';
