@@ -99,7 +99,7 @@ $desa = function (string $pas, int $fet, int $n, int $total, string $err = '') u
 $acc = $tokOk ? (string)($_REQUEST['a'] ?? '') : '';
 $jaPg = strtolower((string)($c['motor'] ?? $e['motor'] ?? '')) === 'pgsql';   // la web ja hi treballa: no s'hi esborra res
 if ($acc === 'esborrar' && isset($_POST['si']) && !$jaPg) {
-    foreach (array_reverse(array_keys($bases)) as $b) $pg->exec('DROP SCHEMA IF EXISTS ' . $id($b) . ' CASCADE');
+    foreach (array_reverse(array_map('strval', array_keys($bases))) as $b) $pg->exec('DROP SCHEMA IF EXISTS ' . $id($b) . ' CASCADE');
     $pg->exec('DELETE FROM public.f360_copia'); $estat = [];
     header('Location: pg_copiar.php'); exit;
 }
@@ -187,9 +187,10 @@ $estructuraMy = function (string $b) use ($my, $pg, $id, $tipusPg, $defPg): arra
 // ---- els passos ----
 $plant = ['central' => 'can_central', 'emp' => 'gir001', 'tpv' => 'gir001_tpv'];
 $passos = ['compat' => ['compat']];
-foreach ($bases as $b => $p) { if ($p !== '') $passos['plantilla ' . $b] = ['plantilla', $b, $p]; $passos['estructura ' . $b] = ['estructura', $b]; }
+foreach ($bases as $b => $p) { $b = (string)$b; /* «36001» com a clau de llista és un número */ if ($p !== '') $passos['plantilla ' . $b] = ['plantilla', $b, $p]; $passos['estructura ' . $b] = ['estructura', $b]; }
 // les dades: una per taula (la llista es fa quan l'estructura ja hi és)
 foreach ($bases as $b => $p) {
+    $b = (string)$b;
     if (empty($estat['estructura ' . $b]['fet'])) continue;
     $q = $my->prepare("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = ? AND TABLE_TYPE = 'BASE TABLE' ORDER BY TABLE_NAME"); $q->execute([$b]);
     $ts = array_map('strval', $q->fetchAll(PDO::FETCH_COLUMN));
