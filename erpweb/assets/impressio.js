@@ -378,5 +378,20 @@
       });
     }).catch(function (e) { return { estat: 'E', on: on, error: String(e && e.message || e) }; });
   }
-  window.F360imp = { desa: desa, docDe: docDe, mira: mira, marc: marc, prepara: prepara, lloc: lloc };
+  // Caixa 4.64 (l'usuari: «para abrir el cajón no necesita imprimir»): obrir el calaix de la impressora de tiquets sense imprimir res.
+  // Només si té marcat «Obrir calaix» (Gestió › COMUNICACIONS). Dins del fleca360.exe 1.22 amb la impressora al mateix ordinador, ell mateix;
+  // si no, pel servidor (programa «fleca360 Impressió» 1.12). Torna {ok} / {cap} (no hi ha calaix) / {error}.
+  function calaix(qui) {
+    var doc = 'tpv_tiquet';
+    return mira(doc).then(function (m) {
+      if (!m || m.cap || !m.imp || !+m.calaix) return { cap: 1 };
+      return lloc().then(function (l) {
+        var aqui = l && l.pc && String(m.pc || '').toLowerCase() === String(l.pc).toLowerCase() && (l.impressores || []).indexOf(m.imp) >= 0 && parseFloat(l.versio) >= 1.22;
+        if (aqui) return exe().imprimir({ imp: m.imp, mode: 'T', html: '', text: '@@CALAIX', copies: 1, calaix: 1, doble: 0 }).then(function (r) { return r && r.ok ? { ok: 1 } : { error: (r && r.error) || 'error' }; });
+        var fd = new FormData(); fd.append('a', 'calaix'); fd.append('doc', doc); fd.append('qui', qui || '');
+        return fetch(API, { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json(); });
+      });
+    }).catch(function () { return { error: 'Sense connexió' }; });
+  }
+  window.F360imp = { desa: desa, docDe: docDe, mira: mira, marc: marc, prepara: prepara, lloc: lloc, calaix: calaix };
 })();

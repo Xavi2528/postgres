@@ -42,8 +42,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
         ajustes_guardar($n);
         $fc = ftp_cfg(); $fc['auto'] = $n['enviar_cierre']; ftp_cfg_guardar($fc);   // "Enviar dades al tancar caixa"
-        $ir = in_array($_POST['ir'] ?? '', ['internet.php', 'enviardades.php', 'balanzas.php'], true) ? $_POST['ir'] : 'gestion.php';
-        header('Location: ' . $ir . ($ir === 'gestion.php' ? '?ok=gestio' : '?de=gestio')); exit;
+        $ir = in_array($_POST['ir'] ?? '', ['internet.php', 'enviardades.php', 'balanzas.php', 'terminals.php'], true) ? $_POST['ir'] : 'gestion.php';
+        header('Location: ' . $ir . ($ir === 'gestion.php' ? '?ok=gestio' : '?de=gestio') . ($ir === 'terminals.php' ? '#imp' : '')); exit;
     } catch (Throwable $e) { $err = err_msg($e); }
 }
 
@@ -133,7 +133,7 @@ form.ge{flex:1;display:flex;flex-direction:column;min-height:0;max-width:1220px}
     <?= $chk('apagar') ?><?= $chk('sin_apertura') ?>
     <div class="row"><?= $num('max_caja', 90) ?></div><div class="row"><?= $num('max_linea', 90) ?></div>
   </div><div><div class="box" style="display:inline-block"><h4>Idioma</h4><?= $radio('idioma', AJUSTES['idioma'][5]) ?></div></div></div>
-  <div class="row" style="margin-top:8px;align-items:flex-start"><button type="button" class="ib" id="bImpCfg" title="Impresoras de esta caja"><b>🖨️</b>Configuració IMPRESORA</button>
+  <div class="row" style="margin-top:8px;align-items:flex-start"><?php // 4.64: Configuració IMPRESORA, a COMUNICACIONS ?>
     <div><?= $chk('imp_comanda') ?><?= $chk('no_alta_cli') ?><?= $chk('fidelizacion') ?></div></div>
 </section>
 
@@ -171,6 +171,9 @@ form.ge{flex:1;display:flex;flex-direction:column;min-height:0;max-width:1220px}
 <?php else: ?>      <div class="row"><select id="impTq" style="min-width:320px;font-size:16px"><?= $tiOpc ?></select>
         <label class="ck"><input type="checkbox" id="impCal"<?= $tiSel && (int)$tiSel['calaix'] ? ' checked' : '' ?>> Obrir calaix</label>
         <span id="impMsg" style="font-weight:700"></span></div>
+      <?php // 4.64 (l'usuari: «configuració impresora tendría de estar en comunicacions i manda sobre oficina, es la configuració de este terminal»): la resta de documents ?>
+      <div class="row"><button class="ib" name="ir" value="terminals.php" title="Impressora de cada document d'aquesta caixa (Z, albarà, previsió…)"><b>🖨️</b>Configuració IMPRESORA</button>
+        <span style="font-size:14px;color:#555">Z, albarà, previsió… Mana aquesta caixa: a l'Oficina només es veu.</span></div>
 <?php if (!$tiImps): ?>      <div class="aviso">No hi ha cap impressora a la xarxa d'aquesta caixa: a l'ordinador de la impressora cal el programa «fleca360 Impressió» (o fleca360.exe) donat d'alta a l'Oficina › Utilitats › Impressores.</div>
 <?php endif; endif; ?>    </div>
     <?php // 4.63 (l'usuari: «se ha de eliminar de la pantalla el cuadrado de visor»): el visor ja no es veu; els seus valors es conserven en desar ?>
@@ -205,23 +208,6 @@ ver(<?= json_encode($tab) ?>);
   }
   s.addEventListener('change', desa); c.addEventListener('change', () => { if (s.value) desa(); });
 })();
-// TPV 3.31 (27/11/2026): Configuració IMPRESORA = per on surt cada document d'aquesta caixa (es tria a l'Oficina › Utilitats › Impressores)
-document.getElementById('bImpCfg').addEventListener('click', async () => {
-  const D = [['tpv_tiquet', 'Ticket de venta'], ['tpv_albtic', 'Albarán del ticket'], ['tpv_z', 'Cierre de caja (Z)'], ['tpv_parcial', 'Caja parcial'], ['tpv_previsio', 'Previsión Oficina'], ['tpv_regul', 'Regularización / Devoluciones'], ['tpv_altres', 'Otros documentos']];
-  let m = document.getElementById('mImpCfg');
-  if (!m) { m = document.createElement('div'); m.id = 'mImpCfg'; m.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;z-index:90';
-    m.addEventListener('click', e => { if (e.target === m || e.target.closest('.tanca')) m.remove(); }); document.body.appendChild(m); }
-  m.innerHTML = '<div style="background:#fff;border-radius:10px;padding:16px 20px;min-width:min(560px,92vw);font-size:17px"><b>🖨️ Impresoras de esta caja</b><table style="width:100%;margin:10px 0;border-collapse:collapse" id="tImpCfg"></table>'
-    + '<p style="font-size:14px;color:#555">Se cambian en la Oficina › Utilitats › Impressores (el ordenador de la impresora necesita el programa «fleca360 Impressió»).</p><p style="text-align:right"><button type="button" class="tanca" style="font-size:17px;padding:8px 22px">Cerrar</button></p></div>';
-  const t = m.querySelector('#tImpCfg');
-  for (const [k, n] of D) {
-    let r = {}; try { r = await (await fetch('../erpweb/imp_envia.php?<?= IMP_W !== '' ? 'w=' . IMP_W . '&' : '' ?>a=mira&doc=' + k, {credentials: 'same-origin'})).json(); } catch (e) { r = {cap: 1}; }
-    const tr = document.createElement('tr'); tr.innerHTML = '<td style="padding:5px 8px;border-bottom:1px solid #eee"></td><td style="padding:5px 8px;border-bottom:1px solid #eee"></td>';
-    tr.cells[0].textContent = n;
-    tr.cells[1].textContent = r.imp ? r.imp + ' · ' + r.pc + (+r.connectat ? ' ●' : ' (no conectado)') : 'Ventana del navegador';
-    if (r.imp) tr.cells[1].style.color = +r.connectat ? '#2e7d32' : '#b3261e';
-    t.appendChild(tr);
-  }
-});
+// 4.64: Configuració IMPRESORA ja no és una finestra de consulta: el botó de COMUNICACIONS obre Terminals › Impressores (mana la caixa)
 </script>
 <?php foot();

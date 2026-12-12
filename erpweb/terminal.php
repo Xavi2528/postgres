@@ -655,7 +655,7 @@ if ($tImp):
             'factura' => '💶', 'compra' => '🛒', 'etiqueta' => '🏷️', 'llistat' => '📑', 'fab' => '🥖', 'repart' => '🚚', 'appcc' => '🌡️']; ?>
    <div class="dimcols" id="tImp">
    <?php foreach ($iPg as $pg): ?>
-    <section><h4><?= h(t(IMP_PROGRAMES[$pg])) ?></h4><div class="dimgrid">
+    <section<?= $pg === 'TPV' ? ' data-nomesveu="1"' : '' ?>><h4><?= h(t(IMP_PROGRAMES[$pg])) ?><?= $pg === 'TPV' ? ' <span class="mut" style="font-weight:400">· ' . h(t('només es veu: es trien a la Caixa, Funcions › Gestió › COMUNICACIONS')) . '</span>' : '' ?></h4><div class="dimgrid">
     <?php foreach (IMP_DOCS as $k => [$p, $nom]): if ($p !== $pg) continue; $sel = $iAs[$tImp][$k] ?? null; $mostra = $sel && (int)$sel['agent'] ? $sel : null; $mG = ($mostra['mode'] ?? 'G') === 'G'; ?>
      <div class="dimdoc<?= str_ends_with($k, '_gen') ? ' dimgen' : '' ?><?= $mostra ? ' tea' : '' ?>" data-doc="<?= $k ?>"><div class="dimnom"><span class="dimic"><?= $imIc[substr($k, 4)] ?? '🖨️' ?></span><span class="dimtx"><?= h(t($nom)) ?><?= str_ends_with($k, '_gen') ? ' <span class="mut">' . h(t('(els que no en tenen)')) . '</span>' : '' ?></span><span class="iok"></span></div>
       <select class="simp"><?= imp_opcions($iAg, $sel, true, imp_heretat($iAs, $tImp, $k)) ?></select>
@@ -667,6 +667,7 @@ if ($tImp):
     </div></section>
    <?php endforeach; ?>
    </div>
+   <script>document.querySelectorAll('section[data-nomesveu] select, section[data-nomesveu] input').forEach(function (x) { x.disabled = true; });</script>
    <p class="mut dimpeu"><?= h(t('Només val per a aquest terminal; «com Tots els aparells» fa servir la de Utilitats › Impressores. Es desa en canviar-ho (✔).')) ?></p>
   <?php endif; ?>
   </div>

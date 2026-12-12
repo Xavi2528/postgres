@@ -34,6 +34,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         if ($a === 'desar') {
             $ter = max(0, (int)($_POST['ter'] ?? 0)); $doc = (string)($_POST['doc'] ?? '');
             if (!isset(IMP_DOCS[$doc])) json_out(['error' => 'doc?']);
+            // 2.693 (l'usuari: «manda [la Caixa] sobre Oficina porque es la configuració de este terminal, en Oficina solo es visual»)
+            if (IMP_DOCS[$doc][0] === 'TPV') json_out(['error' => t('Les impressores de la Caixa es trien a la Caixa: Funcions › Gestió › COMUNICACIONS.')]);
             $ag = (int)($_POST['agent'] ?? 0); $imp = mb_substr(trim((string)($_POST['imp'] ?? '')), 0, 120);
             if ($ag <= 0 || $imp === '') {
                 ex('DELETE FROM imp_assign WHERE ter = ? AND doc = ?', [$ter, $doc]);
@@ -140,10 +142,10 @@ finestra('Impressores', 'imprimir', [['exit', 'Sortir', 'href:inici.php']]);
  <span class="mut"><?= $ter ? h(t('El que posis aquí només val per a aquest aparell; la resta fa com «Tots els aparells».')) : h(t('Val per a tots els aparells que no en tinguin una de pròpia.')) ?></span></form>
  <table><thead><tr><th><?= h(t('Document')) ?></th><th><?= h(t('Impressora')) ?></th><th><?= h(t('Format')) ?></th><th><?= h(t('Còpies')) ?></th><th></th></tr></thead><tbody id="tDoc">
  <?php foreach (IMP_PROGRAMES as $pg => $pgNom): ?>
-  <tr class="grup"><td colspan="5"><?= h(t($pgNom)) ?></td></tr>
+  <tr class="grup"><td colspan="5"><?= h(t($pgNom)) ?><?= $pg === 'TPV' ? ' <span class="mut" style="font-weight:400">· ' . h(t('només es veu: es trien a la Caixa, Funcions › Gestió › COMUNICACIONS')) . '</span>' : '' ?></td></tr>
   <?php foreach (IMP_DOCS as $k => [$p, $nom]): if ($p !== $pg) continue;
      $sel = $assig[$ter][$k] ?? null; $her = imp_heretat($assig, $ter, $k); $esGen = str_ends_with($k, '_gen'); $mostra = $sel && (int)$sel['agent'] ? $sel : null; ?>
-  <tr data-doc="<?= $k ?>"<?= $mostra ? ' class="sel"' : '' ?>><td><?= $esGen ? '<b>' . h(t($nom)) . '</b> <span class="mut">' . h(t('(els documents que no en tenen)')) . '</span>' : h(t($nom)) ?></td>
+  <tr data-doc="<?= $k ?>"<?= $mostra ? ' class="sel"' : '' ?><?= $p === 'TPV' ? ' data-nomesveu="1"' : '' ?>><td><?= $esGen ? '<b>' . h(t($nom)) . '</b> <span class="mut">' . h(t('(els documents que no en tenen)')) . '</span>' : h(t($nom)) ?></td>
    <td><select class="simp"><?= $opImps($sel, $ter > 0 || !$esGen, $her) ?></select></td>
    <td><select class="smode"><option value="G"<?= ($mostra['mode'] ?? 'G') === 'G' ? ' selected' : '' ?>><?= h(t('Normal (com a la pantalla)')) ?></option><option value="T"<?= ($mostra['mode'] ?? '') === 'T' ? ' selected' : '' ?>><?= h(t('Tiquet de text (impressora de tiquets)')) ?></option></select>
      <label class="lcal"<?= ($mostra['mode'] ?? '') === 'T' ? '' : ' hidden' ?>><input type="checkbox" class="ccal"<?= !empty($mostra['calaix']) ? ' checked' : '' ?>> <?= h(t('obrir calaix')) ?></label>
@@ -153,8 +155,9 @@ finestra('Impressores', 'imprimir', [['exit', 'Sortir', 'href:inici.php']]);
   <?php endforeach; ?>
  <?php endforeach; ?>
  </tbody></table>
+ <script>document.querySelectorAll('tr[data-nomesveu] select, tr[data-nomesveu] input').forEach(function (x) { x.disabled = true; });</script>
 
- <h3>3. <?= h(t('Últims documents enviats')) ?></h3>
+ <h3>3.<?= h(t('Últims documents enviats')) ?></h3>
  <table><thead><tr><th><?= h(t('Hora')) ?></th><th><?= h(t('Document')) ?></th><th><?= h(t('Aparell')) ?></th><th><?= h(t('Impressora')) ?></th><th><?= h(t('Estat')) ?></th></tr></thead><tbody id="tCua">
  <?php if (!$cua): ?><tr><td colspan="5" class="mut"><?= h(t('Encara no se n\'ha enviat cap.')) ?></td></tr><?php endif; ?>
  <?php foreach ($cua as $c): [$ic, $tx] = $estats[$c['estat']] ?? ['?', $c['estat']]; ?>

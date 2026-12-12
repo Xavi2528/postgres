@@ -1016,7 +1016,14 @@ async function pideKg(titol, cb) {
   }
   askNum(titol, cb);
 }
-$('btnCal').onclick = () => toast('El cajón se abre con la impresora de tickets; en la versión web no hay cajón conectado.');
+// 4.64 (l'usuari: «para abrir el cajón no necesita imprimir»): CALAIX obre el calaix de la impressora de tiquets, sense imprimir
+async function obreCalaix(avisa) {
+  if (!window.F360imp || !F360imp.calaix) { if (avisa) toast('No es pot obrir el calaix: torna a carregar la pàgina.'); return; }
+  const r = await F360imp.calaix((typeof cajero !== 'undefined' && cajero && cajero.n) || '');
+  if (r.cap) { if (avisa) toast('Aquesta caixa no té calaix: a Funcions › Gestió › COMUNICACIONS, tria la impressora de tiquets i marca «Obrir calaix».', 6000); return; }
+  if (r.error) toast('✗ Calaix: ' + r.error, 6000); else if (avisa) toast('🗄️ Calaix obert');
+}
+$('btnCal').onclick = () => obreCalaix(true);
 
 // ---------- Parcial: cobrar solo parte del ticket y aparcar el resto ----------
 let parcU = [];
@@ -2717,6 +2724,7 @@ async function cobraTicket(cobro, efectivo, imp, extra, w0) {
   if (senseXarxa) avisXarxa(false);
   shut('mPay'); shut('mForma'); last = r;
   if (w) w.location = 'ticket.php?z=' + r.z + '&doc=' + r.doc + '&print=1';
+  else obreCalaix(false);   // 4.64: CAIXA (sense imprimir) obre el calaix; CAIXA/IMPRIMIR l'obre amb el tiquet
   if (!r.tornat) visorFi(+r.pagar, cobro === null ? +r.cambio : 0, cobro === null ? r2(+efectivo || 0) : null);
   feDeixa(); netejaTicket();
   toast('Z' + r.z + ' · tiquet nº ' + r.doc + (r.tornat ? ' · DEVOLUCIÓ: TORNAR ' + es(r.tornat) + ' €' : ' · ' + es(r.pagar) + ' €' + (cobro === null && r.cambio > 0 ? ' · CANVI ' + es(r.cambio) + ' €' : '')), 5000);

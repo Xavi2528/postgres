@@ -63,6 +63,16 @@ try {
         json_out(['imp' => $as['imp'], 'pc' => $as['agent_nom'], 'connectat' => $con ? 1 : 0, 'mode' => $as['mode'], 'copies' => max(1, (int)$as['copies']),
                   'calaix' => (int)$as['calaix'], 'doble' => (int)($as['doble'] ?? 0), 'ter' => $ter, 'ter_nom' => trim((string)($tr['em_nom'] ?? '')), 'empresa' => trim($en)]);
     }
+    // Caixa 4.64 (l'usuari: «para abrir el cajón no necesita imprimir»): POST a=calaix doc=tpv_tiquet → només obrir el calaix de la impressora de tiquets
+    //   (si té marcat «Obrir calaix»). El programa «fleca360 Impressió» 1.12 ho fa sense paper; un d'abans imprimiria el text, per això no s'hi envia.
+    if ($a === 'calaix' && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+        if (!(int)$as['calaix']) json_out(['cap' => 1, 'motiu' => 'calaix']);
+        if (!$con) json_out(['error' => t('L\'ordinador de la impressora no està connectat') . ': ' . $as['agent_nom']]);
+        $vv = (string)(q1('SELECT versio FROM imp_agent WHERE id = ?', [(int)$as['agent']])['versio'] ?? '');
+        if (strncmp($vv, 'exe', 3) !== 0 && version_compare($vv !== '' ? $vv : '0', '1.12', '<')) json_out(['error' => t('Per obrir el calaix sense imprimir cal el programa «fleca360 Impressió» 1.12 a l\'ordinador') . ' ' . $as['agent_nom']]);
+        $id = imp_a_la_cua(['mode' => 'T', 'copies' => 1, 'calaix' => 1] + $as, $doc, $ter, '', '@@CALAIX', 'Obrir calaix', mb_substr(trim((string)($_POST['qui'] ?? '')), 0, 40));
+        json_out(['ok' => 1, 'id' => $id]);
+    }
     // 2.372: el programa ja l'ha imprès a l'ordinador: només s'apunta (carpeta Impressions del Terminal), sense el document
     if ($a === 'fet' && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $err = mb_substr(trim((string)($_POST['error'] ?? '')), 0, 250);

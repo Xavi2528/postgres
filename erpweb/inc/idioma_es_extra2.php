@@ -2063,6 +2063,9 @@ return [
     'botons' => 'botones',
     'Accés Oficina' => 'Acceso Oficina',
     'icona' => 'icono',   // 2.675
+    'Les impressores de la Caixa es trien a la Caixa: Funcions › Gestió › COMUNICACIONS.' => 'Las impresoras de la Caixa se eligen en la Caixa: Funcions › Gestió › COMUNICACIONS.',   // 2.693
+    'només es veu: es trien a la Caixa, Funcions › Gestió › COMUNICACIONS' => 'solo se ve: se eligen en la Caixa, Funcions › Gestió › COMUNICACIONS',
+    'Per obrir el calaix sense imprimir cal el programa «fleca360 Impressió» 1.12 a l\'ordinador' => 'Para abrir el cajón sin imprimir hace falta el programa «fleca360 Impressió» 1.12 en el ordenador',
     'No surt al menú: és una icona dins d\'una altra pantalla' => 'No sale en el menú: es un icono dentro de otra pantalla',
     'Filtres' => 'Filtros',   // 2.676 Impressió de la nit
     'Les dates són les de dalt de la Impressió de la nit.' => 'Las fechas son las de arriba de la Impresión de la noche.',

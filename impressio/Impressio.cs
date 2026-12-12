@@ -1,4 +1,4 @@
-﻿// fleca360 Impressió (27/11/2026, l'usuari: «hem de tenir una pantalla d'impressores, per assignar la impressora al document, a oficina, tpv i obrador»).
+// fleca360 Impressió (27/11/2026, l'usuari: «hem de tenir una pantalla d'impressores, per assignar la impressora al document, a oficina, tpv i obrador»).
 // Programa petit de Windows que treballa amagat (icona a la safata del rellotge) i imprimeix a la impressora que toca els documents de fleca360:
 //   la web (Oficina, TPV, Obrador, també des de les tauletes) deixa el document a la cua del servidor (erpweb/imp_envia.php) i aquest programa
 //   el va a buscar cada 2 segons (erpweb/impagent.php), l'imprimeix i diu com ha anat.
@@ -31,7 +31,7 @@ namespace Fleca360
 {
     static class Programa
     {
-        public const string VERSIO = "1.11";   // 1.11: doble cara (la cua ho diu: doble=1; ERP 2.466)   // 1.10: es guarden els 5 darrers documents a «darrers»   // 1.9: impressores d'etiquetes (Godex) reben la mida exacta de l'etiqueta   // 1.8: pont amb el CashDro (el TPV cobra l'efectiu amb la màquina)   // 1.6: fora els onload del document (window.print() no deixava fer el PDF)   // 1.5: si l'Edge no fa el PDF, el Chrome; els que fallen es guarden a «fallits» amb el motiu   // 1.4: un perfil de l'Edge per document i d'un en un (abans, de tant en tant «L'Edge no ha fet el PDF»)   // 1.3: unes quantes webs/empreses alhora; la web pregunta per 127.0.0.1:47360 si el programa hi és i el dona d'alta   // 1.2: línies «@@N » (articles del tiquet) a mida normal   // 1.1: tiquet de text a doble alt, TOTAL a doble, columnes alineades
+        public const string VERSIO = "1.12";   // 1.12: «@@CALAIX» només obre el calaix, sense imprimir   // 1.11: doble cara (la cua ho diu: doble=1; ERP 2.466)   // 1.10: es guarden els 5 darrers documents a «darrers»   // 1.9: impressores d'etiquetes (Godex) reben la mida exacta de l'etiqueta   // 1.8: pont amb el CashDro (el TPV cobra l'efectiu amb la màquina)   // 1.6: fora els onload del document (window.print() no deixava fer el PDF)   // 1.5: si l'Edge no fa el PDF, el Chrome; els que fallen es guarden a «fallits» amb el motiu   // 1.4: un perfil de l'Edge per document i d'un en un (abans, de tant en tant «L'Edge no ha fet el PDF»)   // 1.3: unes quantes webs/empreses alhora; la web pregunta per 127.0.0.1:47360 si el programa hi és i el dona d'alta   // 1.2: línies «@@N » (articles del tiquet) a mida normal   // 1.1: tiquet de text a doble alt, TOTAL a doble, columnes alineades
         public static string Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "fleca360-impressio");
         public static string FitxerCfg { get { return Path.Combine(Dir, "config.json"); } }
         public static string FitxerReg { get { return Path.Combine(Dir, "registre.txt"); } }
@@ -586,6 +586,8 @@ namespace Fleca360
         {
             List<byte> b = new List<byte>();
             Encoding cp = Encoding.GetEncoding(850);
+            // 1.12 (l'usuari: «para abrir el cajón no necesita imprimir»): el text «@@CALAIX» només obre el calaix (sense paper, sense tallar)
+            if (text.Trim() == "@@CALAIX") { copies = 0; b.AddRange(new byte[] { 0x1B, 0x40, 0x1B, 0x70, 0x00, 0x19, 0xFA }); }
             for (int c = 0; c < copies; c++)
             {
                 b.AddRange(new byte[] { 0x1B, 0x40, 0x1B, 0x74, 0x02 });                       // inici, taula de caràcters 850
