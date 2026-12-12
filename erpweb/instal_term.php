@@ -237,6 +237,8 @@ body.it{min-height:100vh;margin:0;display:flex;align-items:center;justify-conten
   <div class="progs"><?php foreach ($PROGS as $k => $tx) echo '<label><input type="radio" name="prog" value="' . $k . '"' . ($prog === $k ? ' checked' : '') . ' required> ' . h($tx) . '</label>'; ?></div>
   <div id="itTie"<?= $prog === 'tpv' ? '' : ' hidden' ?>>
    <p style="font-weight:700;font-size:18px;margin:12px 0 0">¿Qué tienda?</p>
+   <?php // 2.695 (l'usuari: «la fleca360 no tiene tiendas, de donde sale la informacion de caixa?»): sense botigues, la Caixa no pot anar enlloc
+   if (!$botigues) echo '<p class="err" style="background:#fff3cd;color:#000;border:1px solid #e0b000;border-radius:8px;padding:8px 10px">Esta empresa todavía no tiene ninguna tienda. Cada Caja es de una tienda: primero créala en Oficina › Botigues Caixa › Botigues y luego vuelve aquí.</p>'; ?>
    <div class="tdes"><?php foreach ($botigues as $b) echo '<label><input type="radio" name="tie" value="' . (int)$b['em_cod'] . '"' . ($tie === (string)(int)$b['em_cod'] ? ' checked' : '') . '> ' . (int)$b['em_cod'] . ' ' . h(trim((string)$b['em_nom'])) . '</label>'; ?></div>
   </div>
   <?php if (count($empreses) > 1): ?><label class="c">Empresa<select name="emp"><?php foreach ($empreses as $k => $tx) echo '<option value="' . h($k) . '"' . ((string)$k === $emp ? ' selected' : '') . '>' . h($tx) . '</option>'; ?></select></label><?php endif; ?>
@@ -249,7 +251,7 @@ body.it{min-height:100vh;margin:0;display:flex;align-items:center;justify-conten
  </form>
  <script>(function () {
    var f = document.getElementById('itF'), t = document.getElementById('itTie');
-   function ok() { var r = f.querySelector('input[name=prog]:checked'); if (!r) { alert('Elige Caja, Obrador u Oficina.'); return false; } if (r.value === 'tpv' && !f.querySelector('input[name=tie]:checked')) { alert('Elige la tienda.'); return false; } return true; }
+   function ok() { var r = f.querySelector('input[name=prog]:checked'); if (!r) { alert('Elige Caja, Obrador u Oficina.'); return false; } if (r.value === 'tpv' && !f.querySelector('input[name=tie]:checked')) { alert(f.querySelector('input[name=tie]') ? 'Elige la tienda.' : 'Esta empresa no tiene tiendas: primero créala en Oficina › Botigues Caixa › Botigues.'); return false; } return true; }
    f.addEventListener('change', function () { var r = f.querySelector('input[name=prog]:checked'); t.hidden = !r || r.value !== 'tpv'; });
    f.addEventListener('submit', function (e) { if (!ok()) e.preventDefault(); });
    document.getElementById('itClau').onclick = function () { if (!f.codi.value.trim()) { f.codi.focus(); return; } if (!ok()) return; document.getElementById('itA').value = 'clau'; f.submit(); };
