@@ -1,7 +1,7 @@
 <?php
 require __DIR__ . '/inc/app.php'; require_login();
 $TIPUS = [1 => 'CAIXER/A', 2 => 'Supervisor', 3 => 'Altres', 4 => 'Extern'];
-$PRE_CAIXERA = 'NNSSSSNNNNNSNNNNNNNNNNNNNNNNNNNSSSSNN'; $PRE_SUPER = str_repeat('S', 38);
+$PRE_CAIXERA = 'NNSSSSNNNNNSNNNNNNNNNNNNNNNNNNNSSSSNNNSN'; $PRE_SUPER = str_repeat('S', 40);   // 5.03: 40 lletres, 39 = DEVOLUCIONS
 $err = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
@@ -20,7 +20,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     $nom = trim((string)($_POST['g_des'] ?? ''));
     $tipo = max(1, min(4, (int)($_POST['g_tra'] ?? 1)));
-    $acc = ''; for ($i = 1; $i <= 38; $i++) $acc .= isset($_POST['p'][$i]) ? 'S' : 'N';
+    $acc = ''; for ($i = 1; $i <= 40; $i++) $acc .= isset($_POST['p'][$i]) ? 'S' : 'N';
     $cla = trim((string)($_POST['g_cla'] ?? ''));
     if ($err !== '') { /* contrasenya de qui ho fa incorrecta: no es desa res */ }
     elseif ($nom === '') $err = 'El nombre es obligatorio.';
@@ -61,7 +61,7 @@ if (isset($_GET['c']) || isset($_GET['nuevo']) || $err) {
     $id = $err ? (int)$_POST['g_cod'] : (isset($_GET['nuevo']) ? $maxNou + 1 : (int)$_GET['c']);
     $r = q1('SELECT * FROM t13tra WHERE g_cod = ?', [$id]) ?: ['g_cod' => $id, 'g_des' => '', 'g_cla' => '', 'g_tra' => 1, 'g_acc' => $PRE_CAIXERA];
     if ($err) $r = array_merge($r, ['g_des' => $_POST['g_des'], 'g_cla' => $_POST['g_cla'], 'g_tra' => (int)$_POST['g_tra']]);
-    $acc = str_pad((string)($r['g_acc'] ?? ''), 38, 'N');
+    $acc = perm_acc($r['g_acc'] ?? '');
     $esNuevo = !q1('SELECT 1 x FROM t13tra WHERE g_cod = ?', [$id]);
     echo '<p><a href="trabajadores.php">← Todos</a></p><form method="post" class="card"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="g_cod" value="' . $id . '"><div class="form" style="display:grid;grid-template-columns:140px 1fr;gap:8px;max-width:640px">';
     $f = fn($lbl, $name, $val, $extra = '') => '<label>' . $lbl . '</label><input name="' . $name . '" value="' . h($val) . '" ' . $extra . '>';

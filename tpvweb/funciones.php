@@ -5,7 +5,7 @@ if (isset($_GET['fin'])) { unset($_SESSION['func'], $_SESSION['perm'], $_SESSION
 $msg = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['maestra'])) {          // llave maestra: abre todos los permisos
     csrf_check();
-    if (es_maestra($_POST['maestra'], true)) { $_SESSION['perm'] = str_repeat('S', 38); header('Location: funciones.php'); exit; }
+    if (es_maestra($_POST['maestra'], true)) { $_SESSION['perm'] = str_repeat('S', 40); header('Location: funciones.php'); exit; }
     usleep(600000); $msg = 'Código incorrecto.';
 }
 if (isset($_GET['no'])) $msg = 'No tienes permiso para: ' . h(PERMISOS[(int)$_GET['no'] - 1] ?? '') . '. Usa la llave maestra para entrar.';
@@ -22,7 +22,7 @@ $tiles = [
     ['COMPRES', '🛒', 'oficina.php?a=com', 35], ['FABRICACIÓ', '🏭', 'oficina.php?a=fab', 35], ['CASHDRO', '💶', 'cashdro.php', 0],   // 4.77: segona fila (l'usuari), falta la 4a
     ['COPIA SEGURETAT', '💾', null, 4], ['ALBARA MAGATZEM', '🚚', null, 35],
     ['RESUM FACTURES SIMPLIFICADES', '👥', 'ventas.php', 18], ['MODIFICAR CLIENTS', '🧑‍🤝‍🧑', 'clientes.php', 12], ['CANVI Torn/Calaix', '🗄️', 'torn.php', 17], ['TANCAR CAIXA', '💰', 'cerrar.php', 6],
-    ['TIQUETS ANTERIORS', '🎫', 'anteriores.php', 22], ['MISSATGE CENTRAL', '💬', null, 0], ['TASQUES CENTRAL', '📅', null, 0], ['DEVOLUCIONS', '🛒', 'regul.php?m=dev', 35],
+    ['TIQUETS ANTERIORS', '🎫', 'anteriores.php', 22], ['MISSATGE CENTRAL', '💬', null, 0], ['TASQUES CENTRAL', '📅', null, 0], ['DEVOLUCIONS', '🛒', 'regul.php?m=dev', 39],
     ['TANCAR Torn/Calaix', '🧰', 'torn.php?m=tancar', 17], ['CREAR MISSATGE', '✏️', null, 0], ['REPARAR', '🔧', null, 3], ['MODIFICAR ARTICLES', '🧮', 'articulos.php', 31],
     ['ETIQUETA/MODIFICAR', '🏷️', null, 0], ['E-MAIL', '✉️', null, 0], ['OBRADOR<br>FACWIN', '', null, 0], ['RESUM VENDES', '📊', 'index.php', 18],
     ['PRESENCIA', '🕒', 'presencia.php', 24], ['TECNICO SIAC', '', null, 0], ['PREVISIÓ OFICINA', '📦', 'previsio.php?m=com', 33],
@@ -51,12 +51,12 @@ $verClau = $msg !== '' || isset($_GET['clau']); ?>
 <style>.clau{display:none;position:fixed;inset:0;background:#0007;align-items:center;justify-content:center;z-index:5}.clau form{background:#fff;padding:20px 30px;border-radius:8px;text-align:center;max-width:420px}.clau h2{margin:0 0 8px}</style>
 <?php
 // 5.02 (l'usuari: «farem com a l'Obrador: si la dependenta només pot entrar a quatre icones, s'omplirà la pantalla amb 4 icones, o dues si
-// només en té dues»): amb 1 a 6 icones en verd al seu semàfor (Accés Caixa), només surten aquestes, grosses. Les que no tenen permís propi
+// només en té dues»): amb 1 a 9 icones en verd (5.03, l'usuari: «si són més de 9 icones, s'obre tot») al seu semàfor (Accés Caixa), només surten aquestes, grosses. Les que no tenen permís propi
 // (MOVIMENTS, CASHDRO...) no compten, com a l'Oficina. Amb la llave maestra (tot S) surt la pantalla de sempre.
 $pocs = [];
 if (str_contains((string)($_SESSION['perm'] ?? ''), 'N')) foreach ($tiles as $tl) if (is_array($tl) && $tl[2] !== null && $tl[3] > 0 && puede($tl[3])) $pocs[] = $tl;
-if ($pocs && count($pocs) <= 6):
-    $n = count($pocs); $cols = $n === 1 ? 1 : ($n <= 4 ? 2 : 3); $files = (int)ceil($n / $cols); ?>
+if ($pocs && count($pocs) <= 9):
+    $n = count($pocs); $cols = $n === 1 ? 1 : ($n <= 4 ? 2 : 3);   // 1 · 2 · 2×2 · 3×2 · 3×3 $files = (int)ceil($n / $cols); ?>
 <style>
 .fpocs{flex:1;display:grid;grid-template-columns:repeat(<?= $cols ?>,1fr);grid-template-rows:repeat(<?= $files ?>,1fr);gap:14px;padding:10px;min-height:0}
 .fpocs a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:linear-gradient(#fff,#ececec);border:2px solid #b9b9b9;border-radius:22px;box-shadow:0 3px 8px #0003;color:#000;font-weight:800;font-size:clamp(20px,4.5vh,44px);text-align:center;text-decoration:none;padding:8px}

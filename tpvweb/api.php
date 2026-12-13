@@ -276,7 +276,7 @@ if ($a === 'funciones' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!$t) json_out(['error' => 'Elige primero la dependienta.'], 400);
     $_SESSION['func'] = time();
     $acc = q1('SELECT g_acc FROM t13tra WHERE g_cod = ?', [(int)$t['g_cod']]);
-    $_SESSION['perm'] = str_pad(substr((string)($acc['g_acc'] ?? ''), 0, 38), 38, 'N');
+    $_SESSION['perm'] = perm_acc($acc['g_acc'] ?? '');   // 5.03: 40 lletres (39 = DEVOLUCIONS)
     $_SESSION['func_caj'] = (int)$t['g_cod'];
     json_out(['ok' => true]);
 }
@@ -1881,7 +1881,7 @@ if (in_array($a, ['com', 'com_guardar'], true)) {
 if (in_array($a, ['pantalla', 'prev', 'prev_guardar', 'prev_copiar', 'val_guardar', 'regul', 'regul_guardar', 'dev', 'dev_guardar'], true)) {
     require_once __DIR__ . '/inc/magatzem.php';
     try { magatzem_tablas(); } catch (Throwable $e) { json_out(['error' => $e->getMessage()], 500); }
-    if (empty($_SESSION['func']) || !(puede(33) || puede(34) || puede(35))) json_out(['error' => 'Sin permiso.'], 403);
+    if (empty($_SESSION['func']) || !(puede(33) || puede(34) || puede(35) || puede(39))) json_out(['error' => 'Sin permiso.'], 403);
     if (in_array($a, ['prev_guardar', 'prev_copiar', 'val_guardar', 'regul_guardar', 'dev_guardar'], true) && $_SERVER['REQUEST_METHOD'] !== 'POST') json_out(['error' => 'POST'], 405);   // 4.20: desar, mai amb un enllaç
     $in = $_SERVER['REQUEST_METHOD'] === 'POST' ? (csrf_check() ?? (json_decode(file_get_contents('php://input'), true) ?: [])) : [];
     $fec = (string)($in['fec'] ?? $_GET['fec'] ?? ''); $via = substr(preg_replace('/\D/', '', (string)($in['via'] ?? $_GET['via'] ?? '1')), 0, 1) ?: '1';
@@ -1900,7 +1900,7 @@ if (in_array($a, ['pantalla', 'prev', 'prev_guardar', 'prev_copiar', 'val_guarda
         if ($a === 'prev_copiar') { if (!puede(33)) json_out(['error' => 'Sin permiso.'], 403); $de = (string)($in['de'] ?? ''); if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $de)) json_out(['error' => 'Fecha no válida.'], 400); json_out(['ok' => true, 'n' => prev_copiar($fec, $de)]); }
         if ($a === 'val_guardar') { if (!puede(34)) json_out(['error' => 'Sin permiso.'], 403); json_out(['ok' => true, 'n' => val_guardar($fec, $via, (array)($in['lineas'] ?? []))]); }
         if ($a === 'dev') json_out(['lineas' => dev_cargar($fec)]);
-        if ($a === 'dev_guardar') { if (!puede(35)) json_out(['error' => 'Sin permiso.'], 403); json_out(['ok' => true, 'n' => dev_guardar($fec, (array)($in['lineas'] ?? []))]); }
+        if ($a === 'dev_guardar') { if (!puede(39)) json_out(['error' => 'Sin permiso.'], 403); json_out(['ok' => true, 'n' => dev_guardar($fec, (array)($in['lineas'] ?? []))]); }
         if ($a === 'regul') json_out(['lineas' => regul_cargar($fec)]);
         if ($a === 'regul_guardar') { if (!puede(35)) json_out(['error' => 'Sin permiso.'], 403); json_out(['ok' => true, 'n' => regul_guardar($fec, (array)($in['lineas'] ?? []))]); }
     } catch (PDOException $e) { error_log('tpvweb magatzem: ' . $e->getMessage()); json_out(['error' => 'Error de la base de datos (¿existen T72PED, T73ALB, T80ALM?).'], 500); }
