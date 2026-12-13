@@ -251,7 +251,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             // 2.747: s'ha marcat Caixer/a i s'ha dit que sí → els semàfors (Caixa, Oficina, Obrador, incidències) com el model de caixer/a
             if (!empty($_POST['fer_model'])) { ex('UPDATE trabajo SET g_model = 0 WHERE g_model <> 0'); ex('UPDATE trabajo SET g_model = 1 WHERE g_cod = ?', [$cod]); }   // 2.748
             elseif (!empty($_POST['model_caixer']) && ($md = treb_model_caixer($cod))) {
-                foreach (['g_acc', 'g_acn', 'g_acob', 'g_incid'] as $c) if (array_key_exists($c, $md['r'])) ex("UPDATE trabajo SET `$c` = ? WHERE g_cod = ?", [$md['r'][$c], $cod]);
+                // 2.749 (l'usuari: «una caixera és Caixa així, Oficina i Obrador en vermell»): la Caixa i les incidències com el model;
+                // l'Oficina tota en vermell (totes les línies del menú a g_acn) i l'Obrador tot en vermell ('1' a cada botó)
+                foreach (['g_acc', 'g_incid'] as $c) if (array_key_exists($c, $md['r'])) ex("UPDATE trabajo SET `$c` = ? WHERE g_cod = ?", [$md['r'][$c], $cod]);
+                $totes = []; foreach (sem_nodes() as $nd) if ($nd['p']) $totes[$nd['p']] = true;
+                treb_taula(); ex('UPDATE trabajo SET g_acn = ? WHERE g_cod = ?', [json_encode(array_keys($totes), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $cod]);
+                ex('UPDATE trabajo SET g_acob = ? WHERE g_cod = ?', [str_repeat('1', count(BOTONS_OBRADOR)), $cod]);
             }
             // contrasenyes: només si se n'escriu una de nova
             foreach (['g_pw', 'g_pw1'] as $c) { $v = (string)($_POST[$c] ?? ''); if ($v !== '' && !$priv && !empty(q1('SELECT g_vser FROM trabajo WHERE g_cod = ?', [$cod])['g_vser'])) throw new RuntimeException('No pots canviar la clau d\'aquest treballador.'); if ($v !== '') ex("UPDATE trabajo SET `$c` = ? WHERE g_cod = ?", [mb_substr($v, 0, 50), $cod]); }
@@ -428,9 +433,9 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
      this.textContent = '✔ ' + <?= json_encode(t('Serà el model en prémer Desar')) ?>; this.disabled = true; });</script><?php endif; ?>
    <script>(function () { var M = <?= json_encode($mdC ? implode(', ', $mdC['noms']) : '') ?>, h = document.getElementById('model_caixer'); if (!M || !h) return;
      var pregunta = function () { if (h.value) return;
-       var q = <?= json_encode(t('Posar els semàfors (Caixa, Oficina i Obrador) com:')) ?> + ' ' + M + '?\n' + <?= json_encode(t('Es posen en prémer Desar.')) ?>;
+       var q = <?= json_encode(t('Posar el semàfor de Caixa com:')) ?> + ' ' + M + '?\n' + <?= json_encode(t('Oficina i Obrador, tot en vermell. Es posen en prémer Desar.')) ?>;
        (window.erpPregunta ? window.erpPregunta(q) : Promise.resolve(confirm(q))).then(function (si) { if (!si) return; h.value = '1'; h.dispatchEvent(new Event('input', {bubbles: true}));
-         var p = document.getElementById('mdcaixer'); if (p) { p.style.color = '#000'; p.style.fontWeight = '700'; p.textContent = '✔ ' + <?= json_encode(t('En desar, els semàfors quedaran com')) ?> + ': ' + M; } }); };
+         var p = document.getElementById('mdcaixer'); if (p) { p.style.color = '#000'; p.style.fontWeight = '700'; p.textContent = '✔ ' + <?= json_encode(t('En desar: Caixa com')) ?> + ' ' + M + ' · ' + <?= json_encode(t('Oficina i Obrador en vermell')) ?>; } }); };
      var c = document.getElementById('g_caj'); if (c) c.addEventListener('change', function () { if (c.checked) pregunta(); });
      document.querySelectorAll('input[name="g_tra"]').forEach(function (r) { r.addEventListener('change', function () { if (r.checked && r.value === '1') pregunta(); }); }); })();</script>
    <?= f_radios('g_tra', 'Tipus', $f, ['1' => 'Caixer/a', '2' => 'Supervisor', '3' => 'Altres', '4' => 'Extern']) ?>
