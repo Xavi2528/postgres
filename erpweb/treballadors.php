@@ -433,7 +433,11 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
      var ac = document.getElementById('tactivar'); if (ac) ac.addEventListener('click', function () { var r = document.querySelector('input[name="g_tra"]:checked');
        if (!r) { if (window.erpPregunta) window.erpPregunta(<?= json_encode(t('Tria primer el Tipus.')) ?>, true); return; }
        if (r.value === '1') { var c = document.getElementById('g_caj'); if (c && !c.checked) { c.checked = true; c.dispatchEvent(new Event('change', {bubbles: true})); } posa(); }
-       else if (r.value === '2') sup(); else verm(); }); });</script>
+       else if (r.value === '2') sup();
+       else if (r.value === '4') {   // 2.754 (l'usuari: «l'extern només és presència»): Caixa només PRESENCIA (24); Oficina i Obrador en vermell en desar
+         if (window.semCaixaPosa) semCaixaPosa(<?= json_encode(substr_replace(str_repeat('N', 40), 'S', 23, 1)) ?>); h.value = '1'; h.dispatchEvent(new Event('input', {bubbles: true}));
+         diu(<?= json_encode(t('Extern: només PRESENCIA; Oficina i Obrador en vermell en prémer Desar.')) ?>); }
+       else verm(); }); });</script>
    <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><?= f_radios('g_tra', 'Tipus', $f, ['1' => 'Caixer/a', '2' => 'Supervisor', '3' => 'Altres', '4' => 'Extern']) ?>
     <button type="button" id="tactivar" style="font-size:18px;font-weight:800;padding:10px 26px;color:#000;background:#e9f7ea;border:2px solid #2e7d32;border-radius:10px">✔ <?= h(t('ACTIVAR')) ?></button></div>
    <?= f_num('g_preu', 'Preu hora extra', $f, 7) ?>
