@@ -598,6 +598,11 @@ $dema = date('Y-m-d', strtotime('+1 day'));
  <div id="fwenvres"></div>
 </form>
 <style>.fwenvg{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start}.fwenvg fieldset{min-width:240px}.fwellista{display:flex;flex-direction:column;gap:3px;max-height:330px;overflow:auto;margin-top:4px}
+ /* 2.706 (13/12/2026, l'usuari: «podrías hacer los botones más grandes»): Enviar amb lletra, caselles i botons grans */
+ .fwenv .fwellista{gap:6px;max-height:none}.fwenv label.k{font-size:18px;display:flex;align-items:center;gap:8px;padding:3px 0;cursor:pointer}
+ .fwenv label.k input[type=checkbox]{width:24px;height:24px;flex:0 0 auto}.fwenv legend{font-size:18px}.fwenvg fieldset{min-width:300px}
+ .fwenv #fwenvia,.fwenv #fwebaixa{font-size:20px;padding:14px 24px;min-height:58px;border-radius:10px}.fwenv #fwenvia{font-weight:700}
+ #fwenvD .botons button{font-size:20px;padding:12px 26px;min-height:54px}
  #fwenvres table{border-collapse:collapse;background:#fff}#fwenvres td,#fwenvres th{border-bottom:1px solid #e6e1d8;padding:3px 8px;font-size:13px;text-align:left}</style>
 <script>
 (function () {
