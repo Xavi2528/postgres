@@ -299,13 +299,16 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
   try { foreach (q('SELECT g_tie FROM t13ten WHERE g_cod = ?', [(int)$f['g_cod']]) as $x) $tbSel[(int)$x['g_tie']] = true; } catch (Throwable $e) {}
   if ($tbBots): ?>
   <div class="tbots" id="tbots"<?= !empty($f['g_tpv']) ? '' : ' hidden' ?>><input type="hidden" name="tbots_vist" value="1">
-   <span class="tbtit"><?= h(t('Botigues on surt a l\'entrada de la Caixa')) ?>:</span>
+   <span class="tbtit"><?= h(t('Botigues on surt a l\'entrada de la Caixa')) ?>: <small class="mut"><?= h(t('(és la mateixa llista que la pestanya Caixer/a de cada botiga)')) ?></small></span>
+   <?php // 2.746 (l'usuari: «un treballador pot estar a totes les botigues») ?><button type="button" class="tbx" id="tbtotes" style="font-weight:700">✔ <?= h(t('Totes les botigues')) ?></button>
    <?php foreach ($tbBots as $k => $n) echo '<label class="tbx' . (isset($tbSel[$k]) ? ' on' : '') . '"><input type="checkbox" name="tbots[]" value="' . $k . '"' . (isset($tbSel[$k]) ? ' checked' : '') . '> ' . $k . ' · ' . h($n) . '</label>'; ?>
   </div>
   <style>.tbots{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 8px}.tbots .tbtit{font-weight:700;color:#000;width:100%}.tbx{border:2px solid #9aa;border-radius:16px;padding:4px 12px;background:#fff;color:#000;cursor:pointer;user-select:none}.tbx.on{background:#d9f5d9;border-color:#2e7d32;font-weight:700}.tbx input{margin-right:4px}</style>
   <script>(function () { var c = document.querySelector('.tcats input[type=checkbox][name="g_tpv"]'), d = document.getElementById('tbots'); if (!d) return;
     if (c) c.addEventListener('change', function () { d.hidden = !c.checked; });
-    d.addEventListener('change', function (ev) { var l = ev.target.closest('.tbx'); if (l) l.classList.toggle('on', ev.target.checked); }); })();</script>
+    d.addEventListener('change', function (ev) { var l = ev.target.closest('.tbx'); if (l) l.classList.toggle('on', ev.target.checked); });
+    var tt = document.getElementById('tbtotes'); if (tt) tt.addEventListener('click', function () { var bs = d.querySelectorAll('input[name="tbots[]"]'), tot = [].every.call(bs, function (x) { return x.checked; });
+      bs.forEach(function (x) { x.checked = !tot; x.closest('.tbx').classList.toggle('on', !tot); }); d.dispatchEvent(new Event('input', {bubbles: true})); }); })();</script>
   <?php endif; ?>
   <?php // 2.221 (l'usuari): amb Extern marcat, a sota el proveïdor (codi, nom i el buscador al costat); sense Extern no es veu
     $provNom = ''; if (!empty($f['g_prov'])) { try { $provNom = trim((string)(q1('SELECT g_des FROM proveed WHERE g_cod = ?', [(int)$f['g_prov']])['g_des'] ?? '')); } catch (Throwable $e) {} } ?>
