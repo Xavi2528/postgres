@@ -7,9 +7,9 @@ body{height:100vh;display:flex;flex-direction:column;overflow:hidden;background:
 main.wide{margin:2px 4px;flex:1;display:flex;flex-direction:column;min-height:0}
 .fb{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;margin:0 0 4px}
 .fb h1{margin:0;font-size:18px}.fb form,.fb .any{display:flex;gap:4px;align-items:center;flex-wrap:wrap}.fb .btn,.fb button{padding:4px 10px}
-.ft{flex:1;width:100%;max-width:1040px;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(7,minmax(46px,1fr));gap:3px;min-height:0}
-.ft a,.ft div.t{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:2px 4px;background:#f0f0f0;border:1px solid #fff;border-right-color:#808080;border-bottom-color:#808080;box-shadow:1px 1px 0 #404040;color:#1515e0;font-weight:700;font-size:clamp(11px,1.9vh,17px);line-height:1.1;text-align:center;text-decoration:none;overflow:hidden}
-.ft a:active{border-color:#808080 #fff #fff #808080;box-shadow:none}
+.ft{flex:1;width:100%;max-width:1040px;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(7,minmax(46px,1fr));gap:6px;min-height:0}
+.ft a,.ft div.t{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:2px 4px;background:linear-gradient(#fff,#ececec);border:1px solid #b9b9b9;border-radius:14px;box-shadow:0 2px 5px #0003;color:#1515e0;font-weight:700;font-size:clamp(11px,1.9vh,17px);line-height:1.1;text-align:center;text-decoration:none;overflow:hidden}
+.ft a:active{background:#ffe08a;box-shadow:inset 0 2px 4px #0003}   /* 4.77: redondeados como la pantalla principal, mas moderno */
 .ft .ic{font-size:clamp(18px,4.6vh,40px);line-height:1}.ft .off{opacity:.4;pointer-events:none;filter:grayscale(.7)}.ft .gr{font-size:clamp(14px,2.6vh,24px)}
 .ft .vac{visibility:hidden}.ft a.np{opacity:.55}.ft .sal{font-size:clamp(14px,2.8vh,24px)}
 @media(max-width:800px),(max-height:420px){body{height:auto;overflow:auto}.ft{grid-template-columns:repeat(2,1fr);grid-template-rows:none;grid-auto-rows:70px}.ft .vac{display:none}}

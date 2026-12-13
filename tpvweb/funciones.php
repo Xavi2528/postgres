@@ -16,16 +16,18 @@ $quien = q1('SELECT g_des FROM t13tra WHERE g_cod = ?', [(int)($_SESSION['func_c
 
 // Botones como en Funcions del tpvwin, en el mismo orden (4 columnas). [texto, icono, página (null = aún no en la web), permiso]
 $tiles = [
-    ['GESTIO', '🛠️', 'gestion.php', 37], ['COPIA SEGURETAT', '💾', null, 4], ['REBRE DADES', '⬇️', 'rebre.php', 5], ['ENVIAR DADES CENTRAL', '⬆️', 'central.php', 32],
-    ['PREVISIO FORN', '🧺', 'previsio.php', 33], ['VALORACIO FULLA', '📄', 'previsio.php?m=val', 34], ['ALBARA MAGATZEM', '🚚', null, 35], ['REGULARITZAR MAGATZEM', '📋', 'regul.php', 35],
+    // 4.77 (13/12/2026, l'usuari reorganitza Funcions: «rebre dades y enviar dades de aquí ya pueden desaparecer» → són a GESTIO ›
+    //   Configuració programa › Comunicacions › Connexió amb FACWIN; primera fila: Gestió, Previsió, Valoració fulla, Regularitzar magatzem)
+    ['GESTIO', '🛠️', 'gestion.php', 37], ['PREVISIO FORN', '🧺', 'previsio.php', 33], ['VALORACIO FULLA', '📄', 'previsio.php?m=val', 34], ['REGULARITZAR MAGATZEM', '📋', 'regul.php', 35],
+    ['COMPRES', '🛒', 'oficina.php?a=com', 35], ['FABRICACIÓ', '🏭', 'oficina.php?a=fab', 35], ['CASHDRO', '💶', 'cashdro.php', 0],   // 4.77: segona fila (l'usuari), falta la 4a
+    ['COPIA SEGURETAT', '💾', null, 4], ['ALBARA MAGATZEM', '🚚', null, 35],
     ['RESUM FACTURES SIMPLIFICADES', '👥', 'ventas.php', 18], ['MODIFICAR CLIENTS', '🧑‍🤝‍🧑', 'clientes.php', 12], ['CANVI Torn/Calaix', '🗄️', 'torn.php', 17], ['TANCAR CAIXA', '💰', 'cerrar.php', 6],
     ['TIQUETS ANTERIORS', '🎫', 'anteriores.php', 22], ['MISSATGE CENTRAL', '💬', null, 0], ['TASQUES CENTRAL', '📅', null, 0], ['DEVOLUCIONS', '🛒', 'regul.php?m=dev', 35],
     ['TANCAR Torn/Calaix', '🧰', 'torn.php?m=tancar', 17], ['CREAR MISSATGE', '✏️', null, 0], ['REPARAR', '🔧', null, 3], ['MODIFICAR ARTICLES', '🧮', 'articulos.php', 31],
     ['ETIQUETA/MODIFICAR', '🏷️', null, 0], ['E-MAIL', '✉️', null, 0], ['OBRADOR<br>FACWIN', '', null, 0], ['RESUM VENDES', '📊', 'index.php', 18],
     ['PRESENCIA', '🕒', 'presencia.php', 24], ['TECNICO SIAC', '', null, 0], ['PREVISIÓ OFICINA', '📦', 'previsio.php?m=com', 33],
-    ['FABRICACIÓ', '🏭', 'oficina.php?a=fab', 35], ['COMPRES', '🛒', 'oficina.php?a=com', 35],
     ['MOVIMENTS', '👛', 'caja.php?mov=1', 0],   // 25/11/2026 (l'usuari): abans era un botó de la pantalla de la caixa
-    ['CASHDRO', '💶', 'cashdro.php', 0],   // 4.49 (l'usuari: «el control de cashdro tendrá de ir en un icono nuevo en Funciones, CashDro»)
+    // CASHDRO: 4.49 (l'usuari: «el control de cashdro tendrá de ir en un icono nuevo en Funciones, CashDro»)
     'SORTIR',   // 2.98: comanda de venda a l'Oficina · 24/11/2026: Fabricació i Compres (pantalles de l'Obrador) a la botiga
 ];
 // Terminals (tpvwin TpvFun.FormActivate): si no és el terminal mare no rep ni envia; amb "1 Z" tampoc tanca caixa ni canvia torn/calaix
