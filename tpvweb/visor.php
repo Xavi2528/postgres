@@ -183,8 +183,10 @@ async function carregaMedia() {
 function pintaPub(m) {
   const tots = (mediaSrv || st.media || []).filter(x => x && typeof x.u === 'string' && /^media\/visor\/[a-f0-9]{20}\/[^/]+$/.test(x.u));
   // 4.81 (l'usuari): C = CASHDRO, a la dreta del tiquet només mentre el client paga al CashDro (st.cd); després, les LATERALS de sempre
-  const cdI = tots.filter(x => x.us === 'C'), enCd = m !== 'apagat' && !!(st.cd && !st.cd.can) && cdI.length > 0;
-  const lat = enCd ? cdI : tots.filter(x => x.us === 'L' || x.us === 'A'), esp = tots.filter(x => x.us === 'E' || x.us === 'A');
+  const cdI = tots.filter(x => x.us === 'C'), enCd = m !== 'apagat' && !!(st.cd && !st.cd.can && !st.cd.fi) && cdI.length > 0;   // 4.82: pagat al CashDro (cd.fi) → ja surt GRÀCIES
+  // 4.82 (l'usuari: «este tiene que salir cuando acabamos el ticket»): G = GRÀCIES, a la dreta en acabar de cobrar (m = 'fi'); el canvi es veu a l'esquerra
+  const grI = tots.filter(x => x.us === 'G'), enGr = !enCd && (m === 'fi' || !!(st.cd && st.cd.fi)) && grI.length > 0;
+  const lat = enCd ? cdI : enGr ? grI : tots.filter(x => x.us === 'L' || x.us === 'A'), esp = tots.filter(x => x.us === 'E' || x.us === 'A');
   // ESPERA: caixa parada i hi ha imatges / vídeos d'espera → a tota la pantalla
   if (m === 'idle' && esp.length) { $esp.classList.add('on'); carEsp.posa(esp); } else { $esp.classList.remove('on'); carEsp.atura(); }
   // LATERAL
