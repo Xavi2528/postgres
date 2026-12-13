@@ -13,46 +13,55 @@ $cdmPot = puede(6) || puede(37);   // TANCAR CAIXA o GESTIÓ (la llave maestra l
 head('CashDro', 'funciones.php');
 ?>
 <style>
-.cd{max-width:980px;margin:0 auto;font-size:18px}.cd h2{margin:18px 0 8px;font-size:21px}
-.cd .cx{background:#fff;border:1px solid #ccc;border-radius:10px;padding:12px 16px}
-.cd .est{font-size:22px;font-weight:bold;margin:4px 0 10px}.cd .ok{color:#1b7a1b}.cd .no{color:#b00020}.cd .gr{color:#666}
-.cd button{font-size:18px;padding:10px 18px;margin:4px 8px 4px 0;border-radius:8px;border:1px solid #999;background:#f3f3f3;color:#000;cursor:pointer}
-.cd button.on{background:#2e9b2e;border-color:#1b7a1b;color:#000}.cd button.off{background:#e05050;border-color:#b00020;color:#000}
-.cd table{width:100%;border-collapse:collapse;font-size:16px}.cd td,.cd th{padding:6px 8px;border-bottom:1px solid #ddd;text-align:left}
-.cd h3{margin:4px 0 10px;font-size:20px}.cd input,.cd select{color:#000;background:#fff;border:1px solid #999;border-radius:6px}.cd button:disabled{opacity:.5}
-.cd td.n{text-align:right}.cd .msg{min-height:1.4em;margin-top:6px}.cd .mut{color:#666;font-size:15px}
+/* 4.78 (13/12/2026, l'usuari: «el icono de CashDro lo hemos de enseñar diferente, con iconos para verlo mejor, y adaptarlo a la pantalla táctil») */
+.cd{max-width:1180px;margin:0 auto;font-size:20px;color:#000}.cd h2{margin:16px 0 8px;font-size:23px;color:#000}
+.cd .cx{background:#fff;border:1px solid #ccc;border-radius:16px;padding:14px 18px;box-shadow:0 2px 6px #0001}
+.cd .est{font-size:26px;font-weight:800;margin:2px 0 6px}.cd .ok{color:#1b7a1b}.cd .no{color:#b00020}.cd .gr{color:#555}
+.cd .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px;margin-top:12px}
+.cd .tiles button,.cd .tiles a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:140px;margin:0;padding:12px 8px;border:2px solid #b9b9b9;border-radius:18px;background:linear-gradient(#fff,#ececec);box-shadow:0 3px 7px #0002;color:#000;font:800 19px system-ui,sans-serif;text-align:center;text-decoration:none;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.cd .tiles .ic{font-size:56px;line-height:1}
+.cd .tiles button:active,.cd .tiles a:active{background:#ffe08a;box-shadow:inset 0 2px 5px #0003}
+.cd .tiles button.on{background:linear-gradient(#e6f6e6,#c8e9cb);border-color:#2e7d32}.cd .tiles button.off{background:linear-gradient(#fdeaea,#f6c9c9);border-color:#c00}
+.cd .tiles button:disabled{opacity:.45}
+.cd button{font:700 20px system-ui,sans-serif;min-height:58px;padding:10px 22px;margin:6px 10px 6px 0;border-radius:12px;border:2px solid #999;background:#f3f3f3;color:#000;cursor:pointer;touch-action:manipulation}
+.cd button.on{background:#c8e9cb;border-color:#2e7d32;color:#000}.cd button.off{background:#f6c9c9;border-color:#c00;color:#000}
+.cd table{width:100%;border-collapse:collapse;font-size:18px}.cd td,.cd th{padding:10px 8px;border-bottom:1px solid #ddd;text-align:left}
+.cd h3{margin:4px 0 10px;font-size:22px}.cd input,.cd select{color:#000;background:#fff;border:2px solid #999;border-radius:10px;font-size:22px!important;min-height:50px;padding:6px 10px!important}.cd button:disabled{opacity:.5}
+.cd td.n{text-align:right}.cd .msg{min-height:1.4em;margin-top:8px;font-size:20px;font-weight:700}.cd .mut{color:#333;font-size:17px}
+#opPanel:not(:empty){margin-top:14px;padding-top:10px;border-top:2px dashed #ccc}
 </style>
 <div class="cd">
-  <h2>Aquest terminal · <?= h(term_txt()) ?></h2>
+  <h2>💶 CashDro · <?= h(term_txt()) ?></h2>
   <div class="cx">
     <div id="est" class="est gr">Mirant...</div>
     <div id="det" class="mut"></div>
-    <div>
-      <button type="button" id="bProva">🔌 PROVAR CONNEXIÓ</button>
-      <button type="button" id="bConf" style="display:none">⚙️ CONFIGURAR (IP, usuari, clau)</button>
+    <div class="tiles">
+      <button type="button" id="bProva"><span class="ic">🔌</span>PROVAR CONNEXIÓ</button>
+      <button type="button" id="bConf" style="display:none"><span class="ic">⚙️</span>CONFIGURAR</button>
       <button type="button" id="bOnOff"></button>
+      <a href="funciones.php" class="bsurt"><span class="ic">🚪</span>SORTIR</a>
     </div>
     <div id="msg" class="msg"></div>
   </div>
 
   <div id="opsBox" style="display:none"><h2>Operacions</h2>
-  <div class="cx"><div id="opsBtns"><button type="button" id="oCom">💶 COMPTAR / QUÈ HI HA</button><button type="button" id="oPag">➖ PAGAR</button><button type="button" id="oCar">➕ CARREGAR CANVI</button><button type="button" id="oRet">🏧 RETIRAR</button></div>
-    <div id="opPanel" style="margin-top:10px"></div></div></div>
+  <div class="cx"><div id="opsBtns" class="tiles"><button type="button" id="oCom"><span class="ic">🧮</span>COMPTAR<br>QUÈ HI HA</button><button type="button" id="oPag"><span class="ic">➖</span>PAGAR</button><button type="button" id="oCar"><span class="ic">➕</span>CARREGAR CANVI</button><button type="button" id="oRet"><span class="ic">🏧</span>RETIRAR</button></div>
+    <div id="opPanel"></div></div></div>
 
-  <h2>Caixa del CashDro de la botiga</h2>
+  <h2>🖥️ Caixa del CashDro de la botiga</h2>
   <div class="cx"><div id="mare" class="est gr">...</div>
     <div class="mut">Les tauletes cobren l'efectiu amb el CashDro de la caixa (Windows) que el té. Aquesta caixa ha d'estar oberta (pantalla de la Caixa o aquesta pantalla).</div></div>
 
-  <h2>Cobraments des de les tauletes</h2>
+  <h2>📱 Cobraments des de les tauletes</h2>
   <div class="cx"><table><thead><tr><th>Hora</th><th>Terminal</th><th class="n">Import</th><th class="n">Entrat</th><th class="n">Tornat</th><th>Estat</th></tr></thead><tbody id="llista"><tr><td colspan="6" class="gr">...</td></tr></tbody></table></div>
 
-  <div id="pendBox" style="display:none"><h2>Operacions del CashDro sense tiquet</h2>
+  <div id="pendBox" style="display:none"><h2>⚠️ Operacions del CashDro sense tiquet</h2>
   <div class="cx"><div id="pend"></div><div class="mut">Cobraments acabats a la màquina que la Caixa encara no ha donat per gravats. En obrir la Caixa es pregunta si el tiquet hi és.</div></div></div>
 </div>
 <script>window.CSRF = <?= json_encode(csrf()) ?>;</script>
 <script>window.CDM = <?= json_encode(['pot' => $cdmPot, 'caj' => $cdmCaj, 'nom' => $cdmNom], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?>;</script>
 <script src="assets/cashdro.js?v=4.50"></script>
-<script src="assets/cashdro_menu.js?v=4.50b"></script>
+<script src="assets/cashdro_menu.js?v=4.78"></script>
 <script>
 (function () {
   const $ = id => document.getElementById(id), CD = window.CashDro; CD.csrf = window.CSRF;
@@ -62,7 +71,7 @@ head('CashDro', 'funciones.php');
   function msg(t, err) { $('msg').textContent = t || ''; $('msg').className = 'msg ' + (err ? 'no' : 'ok'); }
 
   async function mira() {
-    $('bOnOff').textContent = apagat() ? '⛔ APAGAT EN AQUEST APARELL (tocar per activar)' : '✅ ACTIVAT EN AQUEST APARELL (tocar per apagar)';
+    $('bOnOff').innerHTML = apagat() ? '<span class="ic">⛔</span>APAGAT<br><small>tocar per activar</small>' : '<span class="ic">✅</span>ACTIVAT<br><small>tocar per apagar</small>';
     $('bOnOff').className = apagat() ? 'off' : 'on';
     if (apagat()) { $('est').textContent = 'CashDro apagat en aquest aparell'; $('est').className = 'est no'; $('det').textContent = "En cobrar en efectiu no es farà servir el CashDro."; $('bProva').style.display = 'none'; return; }
     $('bProva').style.display = ''; CDMenu.mostra(false);

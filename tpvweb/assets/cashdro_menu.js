@@ -182,7 +182,7 @@
     mostra(on) {
       $('opsBox').style.display = on ? '' : 'none';
       if (!on || $('opsBtns').dataset.fet) return; $('opsBtns').dataset.fet = 1;
-      if (!CDM.pot) { $('opsBtns').innerHTML = '<p class="mut">Per pagar, retirar o carregar cal permís de TANCAR CAIXA o GESTIÓ (o entrar a Funcions amb la llave maestra). COMPTAR sí que es pot fer.</p><button type="button" id="oCom">💶 COMPTAR / QUÈ HI HA</button>'; $('oCom').onclick = comptar; return; }
+      if (!CDM.pot) { $('opsBtns').innerHTML = '<p class="mut" style="grid-column:1/-1;margin:0">Per pagar, retirar o carregar cal permís de TANCAR CAIXA o GESTIÓ (o entrar a Funcions amb la llave maestra). COMPTAR sí que es pot fer.</p><button type="button" id="oCom"><span class="ic">🧮</span>COMPTAR<br>QUÈ HI HA</button>'; $('oCom').onclick = comptar; return; }
       $('oCom').onclick = comptar; $('oPag').onclick = () => { if (!ocupat) pagar(); }; $('oCar').onclick = () => { if (!ocupat) carregar(); }; $('oRet').onclick = () => { if (!ocupat) retirar(); };
     }
   };
