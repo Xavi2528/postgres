@@ -349,7 +349,7 @@ tr.wnou td{background:#c8f7d0!important;font-weight:800}
 #mEnc table.encl th.acom{background:#e00;color:#1d2fd0}
 #mEnc table.encl td{padding:3px 5px;border-bottom:1px solid #ddd;white-space:nowrap}
 #mEnc .n{text-align:right}
-#mEnc #encLista tr{cursor:pointer}#mEnc #encLista tr.serv td{color:#00b000}#mEnc #encLista tr.prep td{color:#0000e0;font-weight:700}#mEnc #encLista tr.plan td{color:#7b1fa2}#mEnc #encLista tr.web td{color:#0057b8}.mwb{display:inline-block;background:#d6e9ff;color:#000;border:1px solid #0057b8;border-radius:6px;padding:0 5px;font-size:12px;font-weight:800;margin-right:4px}
+#mEnc #encLista tr{cursor:pointer}#mEnc #encLista tr.serv td{color:#00b000}#mEnc #encLista tr.prep td{color:#e00000;font-weight:700}#mEnc #encLista tr.plan td{color:#7b1fa2}#mEnc #encLista tr.web td{color:#0057b8}.mwb{display:inline-block;background:#d6e9ff;color:#000;border:1px solid #0057b8;border-radius:6px;padding:0 5px;font-size:12px;font-weight:800;margin-right:4px}
 #mEnc .enlleg{display:flex;gap:14px;font:600 13px system-ui,sans-serif;margin:4px 2px 0}#mEnc .enlleg span::before{content:'■ '}
 #mEnc #encLista tr.on td{background:#cfe3ff;color:#000}
 #mEnc .encesq{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
@@ -377,7 +377,7 @@ tr.wnou td{background:#c8f7d0!important;font-weight:800}
     <div class="encmid">
      <div class="encesq">
       <div class="enctab"><table class="encl"><thead><tr><th data-o="doc">NUM.</th><th data-o="caj">CAIXER/A</th><th data-o="cli" class="n">CLI.</th><th data-o="n">CLIENT</th><th data-o="t" class="n">TOTAL</th><th data-o="efe" class="acom n">A Compte</th><th data-o="h">HORA</th><th>TEL.</th><th class="n">Pers.</th></tr></thead><tbody id="encLista"></tbody></table></div>
-      <div class="enlleg"><span style="color:#111">Fet a mà</span><span style="color:#7b1fa2">📅 De la plantilla</span><span style="color:#0000e0;font-weight:700">Preparat</span><span style="color:#00b000">Entregat</span></div>
+      <div class="enlleg"><span style="color:#111">Fet a mà</span><span style="color:#7b1fa2">📅 De la plantilla</span><span style="color:#e00000;font-weight:700">Preparat</span><span style="color:#00b000">Entregat</span></div>
       <div class="encdet"><div style="flex:1"><table class="encl" id="encLin"></table></div><div style="flex:1;padding:6px" id="encInf"></div></div>
      </div>
       <div class="encbtn"><button type="button" id="encTiq" style="color:#080">🎫 A TIQUET</button><button type="button" id="encUp">⬆</button><button type="button" id="encDown">⬇</button>
@@ -1150,6 +1150,40 @@ async function miraEncWeb() {
   $('encW').textContent = n ? '🌐 ' + n + (n === 1 ? ' NOU PER INTERNET' : ' NOUS PER INTERNET') : '';
 }
 setTimeout(miraEncWeb, 2500); setInterval(miraEncWeb, 30000);
+// 5.01 (l'usuari: «si no es preparen, cada hora ha de sortir un avís si s'ha reclamat al forn, abans de les 3 hores de l'entrega»):
+// els encàrrecs d'avui sense servir ni PREPARAT, des de 3 hores abans de l'hora d'entrega, surten en un avís; cada encàrrec torna a sortir
+// al cap d'una hora (es recorda en aquest aparell). No surt a mig tiquet ni amb una altra finestra oberta: s'espera a la propera volta.
+const encAvisK = d => 'tpv_encavis_' + isoD(new Date()) + '_' + d;
+async function miraEncPrep() {
+  if (senseXarxa || !D || (typeof lines !== 'undefined' && lines.length) || document.querySelector('.modal.on')) return;
+  let j; try { j = await api('enc_dia', '&f=' + isoD(new Date()) + '&pend=1'); } catch (e) { return; }
+  if (!j || !Array.isArray(j.l)) return;
+  const ara = Date.now(), avui = isoD(new Date()), l = [];
+  for (const e of j.l) {
+    if (e.tic === 'SI' || +e.prep) continue;
+    const m = /^\s*(\d{1,2})\s*[:.hH]?\s*(\d{2})?/.exec(String(e.h || '')); if (!m) continue;   // sense hora d'entrega: no s'avisa
+    const hora = new Date(avui + 'T' + String(+m[1]).padStart(2, '0') + ':' + (m[2] || '00') + ':00').getTime();
+    if (isNaN(hora) || ara < hora - 3 * 3600000) continue;
+    let ult = 0; try { ult = +localStorage.getItem(encAvisK(e.doc)) || 0; } catch (x) {}
+    if (ara - ult >= 3600000) l.push(e);
+  }
+  if (!l.length || document.querySelector('.modal.on')) return;
+  l.forEach(e => { try { localStorage.setItem(encAvisK(e.doc), String(ara)); } catch (x) {} });
+  const m = document.createElement('div'); m.className = 'modal on'; m.style.zIndex = '60';
+  m.innerHTML = '<div class="box" style="max-width:600px;background:#fff4d6;border:3px solid #e00000"><h2 style="margin-top:0;color:#000">⏰ Encàrrecs sense preparar</h2>'
+    + '<p style="font-size:18px;color:#000;margin:0 0 8px"><b>S\'ha reclamat al forn?</b></p>'
+    + l.map(e => `<div data-d="${e.doc}" style="display:flex;gap:8px;align-items:center;border-top:1px solid #d8c9a0;padding:8px 0;color:#000"><div style="flex:1;font-size:18px"><b>${esc(e.h || '')}</b> · Nº ${e.doc} · ${esc(e.n || '')}</div><button type="button" data-p="${e.doc}" style="font-size:17px;padding:10px 12px;color:#000;background:#ffe0e0;border:2px solid #e00000;border-radius:8px">📦 JA ESTÀ PREPARAT</button></div>`).join('')
+    + '<p><button type="button" data-x style="font-size:19px;padding:12px 20px;color:#000">D\'ACORD <small>(tornarà a avisar d\'aquí 1 hora)</small></button></p></div>';
+  document.body.appendChild(m);
+  m.onclick = async ev => {
+    if (ev.target.closest('[data-x]')) { m.remove(); return; }
+    const b = ev.target.closest('[data-p]'); if (!b) return; b.disabled = true;
+    const r = await apiPost('enc_preparat', {doc: +b.dataset.p, on: true});
+    if (r && !r.error) { b.closest('[data-d]').remove(); if (!m.querySelector('[data-d]')) m.remove(); if ($('mEnc') && $('mEnc').classList.contains('on')) pintaEncLista(); }
+    else { b.disabled = false; toast((r && r.error) || 'No s\'ha pogut marcar'); }
+  };
+}
+setTimeout(miraEncPrep, 20000); setInterval(miraEncPrep, 300000);
 async function abreEnc() {
   if (!cajero) { abreCajeros(true); return; }
   encFil = 0; encV(1);
@@ -1205,7 +1239,7 @@ async function pintaEncDet() {
   if (!e) { $('encLin').innerHTML = ''; $('encInf').innerHTML = ''; return; }
   const l = await api('enc_lin', '&doc=' + e.doc); if (!l || +e.doc !== encSel) return;
   $('encLin').innerHTML = l.map(x => `<tr><td>${esc(x.d || '')}${x.nota ? '<br><small style="color:#7a00c0;font-weight:700">✎ ' + esc(x.nota) + '</small>' : ''}</td><td class="n">${+x.can}</td><td class="n">${es(+x.pre)}</td><td class="n">${es(+x.imp)}</td></tr>`).join('');
-  $('encInf').innerHTML = (e.tic === 'SI' ? '<b style="color:#00b000">SERVIT</b><br>' : +e.prep ? '<b style="color:#0000e0">PREPARAT</b><br>' : '') + (+e.wb ? '<span class="mwb">WEB</span>' : '') + `<b>Nº ${e.doc}</b> · ${esc(e.n || '')}` + (e.obs ? '<br>' + esc(e.obs) : '');
+  $('encInf').innerHTML = (e.tic === 'SI' ? '<b style="color:#00b000">SERVIT</b><br>' : +e.prep ? '<b style="color:#e00000">PREPARAT</b><br>' : '') + (+e.wb ? '<span class="mwb">WEB</span>' : '') + `<b>Nº ${e.doc}</b> · ${esc(e.n || '')}` + (e.obs ? '<br>' + esc(e.obs) : '');
 }
 const encMou = n => { const d = new Date(encF + 'T12:00'); d.setDate(d.getDate() + n); encF = isoD(d); encSel = null; pintaEncLista(); };
 $('btnEnc').onclick = abreEnc;
@@ -1218,7 +1252,7 @@ $('encLista').ondblclick = async ev => {
     const b = (c, txt, st) => `<button type="button" data-f="${c}" style="font-size:21px;padding:16px;margin:6px 0;width:100%;text-align:left;color:#000;border-radius:10px;${st}">${txt}</button>`;
     m.innerHTML = '<div class="box" style="max-width:520px;background:#efe3fb;border:3px solid #7b1fa2"><h2 style="margin-top:0;color:#000">Encàrrec nº ' + e.doc + ' · ' + esc(e.n || '') + '</h2>'
       + (e.tic === 'SI' ? '<p style="color:#00b000;font-weight:700;font-size:18px">✔ Ja està servit</p>'
-        : b('p', +e.prep ? '↩ TREURE PREPARAT' : '📦 PREPARAT <small>(lletres blaves)</small>', 'background:#dfe6ff;border:2px solid #0000e0')
+        : b('p', +e.prep ? '↩ TREURE PREPARAT' : '📦 PREPARAT <small>(lletres vermelles)</small>', 'background:#ffe0e0;border:2px solid #e00000')
         + b('s', '✔ SERVIT <small>(lletres verdes)</small>', 'background:#d9f5d9;border:2px solid #00b000'))
       + b('t', '🎫 A TIQUET', 'background:#fff;border:2px solid #7b1fa2')
       + '<p><button type="button" class="sec" data-f="x" style="font-size:18px;padding:10px 18px;color:#000">Cancel·lar</button></p></div>';
