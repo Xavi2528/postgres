@@ -4,7 +4,16 @@
 declare(strict_types=1);
 require_once __DIR__ . '/envio.php';
 
-const FTP_DEF = ['tienda' => '', 'host' => '', 'puerto' => 21, 'usuario' => '', 'clave' => '', 'carpeta' => '/CENTRAL', 'pasivo' => true, 'ftps' => false, 'auto' => true, 'proxy' => false, 'proxy_host' => '', 'carpeta_rebre' => '/TPVWIN'];
+const FTP_DEF = ['tienda' => '', 'host' => '', 'puerto' => 21, 'usuario' => '', 'clave' => '', 'carpeta' => '/CENTRAL', 'pasivo' => true, 'ftps' => false, 'auto' => true, 'proxy' => false, 'proxy_host' => '', 'carpeta_rebre' => '/TPVWIN', 'fw_botigues' => []];
+// 4.72 (13/12/2026, l'usuari: «cada tienda que empecemos a trabajar, en Funcions › Gestió, una cajita Conexión con FACWIN: el FTP, qué tienda
+//   es y un sí o un no; con sí, al hacer la Z envía el archivo de Z al FTP de FACWIN, y un botón Recoger»): fw_botigues = [botiga => true/false]
+
+/** Aquesta botiga treballa amb FACWIN? Si s'ha triat a Connexió amb FACWIN, mana això; si no, com abans (botiga directa no, la resta «auto»). */
+function fw_treballa(?array $c = null): bool {
+    $c ??= ftp_cfg(); $b = (int)envio_tienda(); $l = (array)($c['fw_botigues'] ?? []);
+    if (array_key_exists($b, $l)) return (bool)$l[$b];
+    return !directa_oficina() && !empty($c['auto']);
+}
 
 function ftp_cfg_ruta(): string { return dirname(__DIR__) . '/data/ftp.php'; }
 

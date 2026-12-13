@@ -124,7 +124,7 @@ function fw_apunt_posa(array $linies, string $clau): int {
 // ---- 2.155 (28/11/2026, l'usuari: «tendríamos de poner una carpeta que sea conectar con facwin, un icono para poner la conexión TPV del FACWIN,
 //      que es la ficha de FTP»; «solo la ficha FTP»; «los mismos datos que el TPV»): la mateixa fitxa que la caixa
 //      (Funcions › Gestió › Comunicacions › Configuració FTP, tpvweb/internet.php), guardada al mateix fitxer tpvweb/data/ftp.php.
-const FW_FTP_DEF = ['tienda' => '', 'host' => '', 'puerto' => 21, 'usuario' => '', 'clave' => '', 'carpeta' => '/CENTRAL', 'pasivo' => true, 'ftps' => false, 'auto' => true, 'proxy' => false, 'proxy_host' => '', 'carpeta_rebre' => '/TPVWIN'];
+const FW_FTP_DEF = ['tienda' => '', 'host' => '', 'puerto' => 21, 'usuario' => '', 'clave' => '', 'carpeta' => '/CENTRAL', 'pasivo' => true, 'ftps' => false, 'auto' => true, 'proxy' => false, 'proxy_host' => '', 'carpeta_rebre' => '/TPVWIN', 'fw_botigues' => []];   // 2.713: fw_botigues = el SÍ/NO de cada botiga (Caixa › Connexió amb FACWIN), es conserva
 function fw_ftp_ruta(): string { return dirname(__DIR__) . '/tpvweb/data/ftp.php'; }
 function fw_ftp_cfg(): array { $c = is_file(fw_ftp_ruta()) ? (array)(include fw_ftp_ruta()) : []; return array_replace(FW_FTP_DEF, array_intersect_key($c, FW_FTP_DEF)); }
 function fw_ftp_desar(array $c): void {
