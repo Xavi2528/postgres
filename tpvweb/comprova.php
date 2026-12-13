@@ -41,8 +41,8 @@ function cp_grups(array $rows, string $kc, callable $imp, ?string $dc, ?string $
     $g = [];
     foreach ($rows as $r) {
         $k = cp_norm($r[$kc] ?? null);
-        $g[$k] ??= ['n' => 0, 'i' => 0.0, 'docs' => [], 'f' => '', 'nom' => ''];
-        $g[$k]['n']++; $g[$k]['i'] += (float)$imp($r);
+        $g[$k] ??= ['n' => 0, 'i' => 0.0, 'i0' => 0.0, 'docs' => [], 'f' => '', 'nom' => ''];
+        $g[$k]['n']++; $g[$k]['i'] += (float)$imp($r); $g[$k]['i0'] += (float)($r['TPV_TOT'] ?? $r['G_IMP'] ?? 0);   // 4.93: i0 = només tpv_tot (sense tpv_tot1)
         if ($dc !== null) $g[$k]['docs'][cp_norm($r[$dc] ?? null)] = 1;
         if ($fc !== null) { $f = cp_norm($r[$fc] ?? null); if ($f !== '' && ($g[$k]['f'] === '' || $f < $g[$k]['f'])) $g[$k]['f'] = $f; }
         if ($nc !== null && $g[$k]['nom'] === '') $g[$k]['nom'] = trim((string)($r[$nc] ?? ''));
@@ -54,13 +54,15 @@ function cp_comparar_grups(array $L, array $O, string $etq): array {
     usort($ks, fn($a, $b) => is_numeric($a) && is_numeric($b) ? (float)$b <=> (float)$a : strcmp((string)$b, (string)$a));
     $out = [];
     foreach ($ks as $k) {
-        $l = $L[$k] ?? ['n' => 0, 'i' => 0.0, 'docs' => [], 'f' => '', 'nom' => '']; $o = $O[$k] ?? ['n' => 0, 'i' => 0.0, 'docs' => [], 'f' => '', 'nom' => ''];
+        $l = $L[$k] ?? ['n' => 0, 'i' => 0.0, 'i0' => 0.0, 'docs' => [], 'f' => '', 'nom' => '']; $o = $O[$k] ?? ['n' => 0, 'i' => 0.0, 'i0' => 0.0, 'docs' => [], 'f' => '', 'nom' => ''];
         $falten = array_keys(array_diff_key($l['docs'], $o['docs'])); $sobren = array_keys(array_diff_key($o['docs'], $l['docs']));
         sort($falten, SORT_NUMERIC); sort($sobren, SORT_NUMERIC);
         $ok = $l['n'] === $o['n'] && abs($l['i'] - $o['i']) < 0.005 && !$falten && !$sobren;
+        // 4.93 (l'usuari: «no puede ser que todas estén mal»): mateixos tiquets i mateix tpv_tot; la diferència és només el tpv_tot1 de l'Oficina
+        $nomesB = !$ok && $l['n'] === $o['n'] && !$falten && !$sobren && abs($l['i0'] - $o['i0']) < 0.005;
         $out[] = ['k' => $etq . ' ' . $k . ($l['nom'] !== '' || $o['nom'] !== '' ? ' · ' . ($l['nom'] ?: $o['nom']) : ''), 'f' => $l['f'] ?: $o['f'],
                   'nL' => $l['n'], 'nO' => $o['n'], 'iL' => round($l['i'], 2), 'iO' => round($o['i'], 2),
-                  'falten' => array_slice($falten, 0, 40), 'nfalten' => count($falten), 'sobren' => array_slice($sobren, 0, 40), 'nsobren' => count($sobren), 'ok' => $ok];
+                  'falten' => array_slice($falten, 0, 40), 'nfalten' => count($falten), 'sobren' => array_slice($sobren, 0, 40), 'nsobren' => count($sobren), 'ok' => $ok, 'b' => $nomesB, 'b1' => round($o['i'] - $o['i0'], 2)];
     }
     return $out;
 }
@@ -72,14 +74,14 @@ if ($ajax && $_GET['f'] === 'comp' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     // 4.89 (l'usuari: «comprobar no hace nada»): el programa ja no passa el fitxer sencer; llegeix la taula i envia {cols, files} (només les columnes de CP_COLS)
     $in = json_decode((string)file_get_contents('php://input'), true);
     if (!is_array($in) || !is_array($in['cols'] ?? null) || !is_array($in['files'] ?? null)) json_out(['error' => 'No han llegado los datos de ' . $t . '.DB.'], 400);
-    $cn = array_map(fn($c) => strtoupper((string)$c), $in['cols']); $L = [];
+    $cn = array_map(fn($c) => strtoupper((string)$c), $in['cols']); $L = []; $colsL = $cn;
     foreach ($in['files'] as $f) if (is_array($f)) $L[] = array_combine($cn, array_pad(array_slice($f, 0, count($cn)), count($cn), null));
     unset($in);
     try { $O = cp_oficina($t); } catch (Throwable $e) { error_log('tpvweb comprova ' . $t . ': ' . $e->getMessage()); json_out(['error' => 'No es pot llegir ' . strtolower($t) . ' a l\'Oficina.'], 500); }
     // C:\tpvwin\<any> porta també els anys d'abans (tiquets des del 2020): només l'any de treball, a les dues bandes
     $dc = ['T21CAB' => 'TPV_FEC', 'T42MOV' => 'G_FEC', 'T44CRE' => 'G_FEC', 'T71ENC' => 'TPV_FEC', 'T72PED' => 'LIN_FEC'][$t] ?? null;   // 4.91 (l'usuari: «tiene de ver año 2026», «año en curso»): totes, l'any d'avui
     if ($dc !== null) { $y = (string)(int)date('Y'); $fy = fn($r) => substr((string)($r[$dc] ?? ''), 0, 4) === $y; $L = array_values(array_filter($L, $fy)); $O = array_values(array_filter($O, $fy)); }
-    $res = ['t' => $t, 'nom' => CP_TAULES[$t], 'nL' => count($L), 'nO' => count($O), 'grups' => [], 'mode' => 'grup'];
+    $res = ['colsL' => $colsL, 't' => $t, 'nom' => CP_TAULES[$t], 'nL' => count($L), 'nO' => count($O), 'grups' => [], 'mode' => 'grup'];
     $tot = fn($r) => (float)($r['TPV_TOT'] ?? 0) + (float)($r['TPV_TOT1'] ?? 0);
     switch ($t) {
         case 'T21CAB': $res['grups'] = cp_comparar_grups(cp_grups($L, 'TPV_Z', $tot, 'TPV_DOC', 'TPV_FEC'), cp_grups($O, 'TPV_Z', $tot, 'TPV_DOC', 'TPV_FEC'), 'Z'); $res['qui'] = 'tiquets'; break;
@@ -197,7 +199,7 @@ head('Comprovar dades TPVWIN', 'gestion.php');
     if (r.mode === 'grup') {
       h += '<table><thead><tr><th></th><th>Data</th><th class="n">TPVWIN</th><th class="n">Oficina</th><th class="n">Import TPVWIN</th><th class="n">Import Oficina</th><th>Estat</th></tr></thead><tbody>';
       r.grups.forEach(function (g) {
-        var e = g.ok ? '✔' : ((g.nfalten ? 'Falten a l\'Oficina: ' + g.falten.join(', ') + (g.nfalten > g.falten.length ? '… (' + g.nfalten + ')' : '') + ' ' : '') + (g.nsobren ? 'Només a l\'Oficina: ' + g.sobren.join(', ') + (g.nsobren > g.sobren.length ? '… (' + g.nsobren + ')' : '') : '') || 'Import diferent');
+        var e = g.ok ? '✔' : g.b ? 'Mismos tiquets e igual TPV_TOT; la Oficina tiene además TPV_TOT1 (' + eu(g.b1) + ' €)' : ((g.nfalten ? 'Falten a l\'Oficina: ' + g.falten.join(', ') + (g.nfalten > g.falten.length ? '… (' + g.nfalten + ')' : '') + ' ' : '') + (g.nsobren ? 'Només a l\'Oficina: ' + g.sobren.join(', ') + (g.nsobren > g.sobren.length ? '… (' + g.nsobren + ')' : '') : '') || 'Import diferent');
         h += '<tr class="' + (g.ok ? 'v' : 'r') + '"><td>' + esc(g.k) + '</td><td>' + data(g.f) + '</td><td class="n">' + g.nL + '</td><td class="n">' + g.nO + '</td><td class="n">' + eu(g.iL) + '</td><td class="n">' + eu(g.iO) + '</td><td class="e">' + esc(e) + '</td></tr>';
       });
       h += '</tbody></table>';
@@ -206,6 +208,7 @@ head('Comprovar dades TPVWIN', 'gestion.php');
       h += '<p style="margin:6px 12px">Per ' + esc((r.cols || []).join(' + ')) + '.' + (r.ok ? ' Totes les files hi són.' : '') + '</p>';
       if (!r.ok) h += '<table><thead><tr><th>Falten a l\'Oficina (' + r.nfalten + ')</th><th>Només a l\'Oficina (' + r.nsobren + ')</th></tr></thead><tbody><tr class="r"><td class="e">' + r.falten.map(esc).join('<br>') + (r.nfalten > r.falten.length ? '<br>…' : '') + '</td><td class="e">' + r.sobren.map(esc).join('<br>') + (r.nsobren > r.sobren.length ? '<br>…' : '') + '</td></tr></tbody></table>';
     }
+    if (r.colsL) h += '<p style="margin:6px 12px;font-size:14px">El archivo del TPVWIN trae: ' + esc(r.colsL.join(', ')) + '</p>';
     s.innerHTML = h; $('res').appendChild(s);
   }
   function b64aBytes(b) { var s = atob(b), u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
