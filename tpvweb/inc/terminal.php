@@ -367,7 +367,33 @@ function term_txt(): string {
 function z_seguent(): int {
     $a = (int)(q1('SELECT MAX(num_z) m FROM t24cie')['m'] ?? 0);
     $b = (int)(q1('SELECT MAX(num_z) m FROM t23sal')['m'] ?? 0);
-    return max($a, $b) + 1;
+    $c = 0; try { $c = (int)(q1('SELECT MAX(tpv_z) m FROM t21cab')['m'] ?? 0); } catch (Throwable $e) {}   // 4.87: també els tiquets del tpvwin
+    return max($a, $b, $c) + 1;
+}
+
+/** 4.87 (13/12/2026, l'usuari, Centelles: la Caixa tenia oberta la Z 545 i la botiga, amb el tpvwin, ja anava per la Z 580: «como está mal,
+ *  no están todas las Z»): la Z oberta d'aquest calaix és VELLA si després n'hi ha de més noves (tiquets o Z tancades del tpvwin) i els seus
+ *  tiquets són d'abans d'ahir o més antics (o no en té cap). Llavors es treu de T23SAL (els tiquets es queden a la seva Z) i la Caixa obre la
+ *  següent a l'última de la botiga. Una Z oberta d'un altre calaix amb tiquets d'avui/ahir no és mai vella. Una vegada per petició. */
+function z_oberta_vella(array $r): bool {
+    static $fet = [];
+    $zo = (int)$r['num_z']; if (isset($fet[$zo])) return $fet[$zo];
+    $fet[$zo] = false;
+    try {
+        $pdo = db(); if ($pdo->inTransaction()) return false;
+        $mx = max((int)(q1('SELECT MAX(num_z) m FROM t24cie WHERE num_fec IS NOT NULL')['m'] ?? 0), (int)(q1('SELECT MAX(tpv_z) m FROM t21cab')['m'] ?? 0));
+        if ($mx <= $zo) return false;
+        $ult = (string)(q1('SELECT MAX(tpv_fec) f FROM t21cab WHERE tpv_z = ?', [$zo])['f'] ?? '');
+        $nou = (string)(q1('SELECT MAX(tpv_fec) f FROM t21cab WHERE tpv_z > ?', [$zo])['f'] ?? '');
+        if ($nou === '') $nou = (string)(q1('SELECT MAX(num_fec) f FROM t24cie WHERE num_z > ? AND num_fec IS NOT NULL', [$zo])['f'] ?? '');
+        $vella = $ult === '' ? $nou !== '' : ($nou !== '' && substr($nou, 0, 10) > substr($ult, 0, 10) && substr($ult, 0, 10) < date('Y-m-d', strtotime('-1 day')));
+        if (!$vella) return false;
+        ex('DELETE FROM t23sal WHERE num_z = ?', [$zo]);
+        ex('DELETE FROM t24cie WHERE num_z = ? AND num_fec IS NULL', [$zo]);   // la reserva del número (no la Z tancada del tpvwin, si n'hi ha)
+        if (function_exists('registre_tpv')) { try { registre_tpv('z_vella', 'Z oberta vella ' . $zo . ' (últim tiquet ' . ($ult ?: '—') . '): la botiga ja va per la Z ' . $mx . '; la Caixa obre la següent'); } catch (Throwable $e) {} }
+        error_log('tpvweb z_oberta_vella: botiga ' . (int)($_SESSION['tienda_cod'] ?? 0) . ' Z ' . $zo . ' → nova després de ' . $mx);
+        return $fet[$zo] = true;
+    } catch (Throwable $e) { error_log('tpvweb z_oberta_vella: ' . $e->getMessage()); return false; }
 }
 
 /** Z obert del calaix (fila de T23SAL). Si el calaix encara no en té, n'obre un amb el número següent. */
@@ -376,7 +402,7 @@ function z_abierto(?int $cal = null): ?array {
     if (!sal_te_calaix()) return q1('SELECT * FROM t23sal LIMIT 1') ?: null;      // sense permís per afegir la columna: un sol Z, com abans
     $cal = $cal ?? term_calaix();
     $r = q1('SELECT * FROM t23sal WHERE COALESCE(num_cal, 1) = ' . (int)$cal . ' ORDER BY num_z LIMIT 1');
-    if ($r) return $r;
+    if ($r && !z_oberta_vella($r)) return $r;
     $pdo = db();
     try {
         $pdo->beginTransaction();
