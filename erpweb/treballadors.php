@@ -215,6 +215,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             // Mapa del que pot fer a la botiga (permisos del TPV, g_acc: 38 lletres S/N)
             $gacc = strtoupper((string)($_POST['g_acc'] ?? ''));
             if (preg_match('/^[SN]{40}$/', $gacc)) ex('UPDATE trabajo SET g_acc = ? WHERE g_cod = ?', [$gacc, $cod]);
+            // 2.745: botigues on surt a l'entrada de la Caixa (t13ten, com la pestanya Caixer/a de Botigues). Sense Tenda, a cap.
+            if (!empty($_POST['tbots_vist'])) {
+                $bs = empty($_POST['g_tpv']) ? [] : array_values(array_unique(array_filter(array_map('intval', (array)($_POST['tbots'] ?? [])), fn($x) => $x > 0)));
+                $ja = []; foreach (q('SELECT g_tie FROM t13ten WHERE g_cod = ?', [$cod]) as $x) $ja[(int)$x['g_tie']] = true;
+                foreach ($ja as $tie => $_) if (!in_array($tie, $bs, true)) ex('DELETE FROM t13ten WHERE g_cod = ? AND g_tie = ?', [$cod, $tie]);
+                foreach ($bs as $tie) if (!isset($ja[$tie]) && q1('SELECT em_cod FROM t49ten WHERE em_cod = ?', [$tie])) ex('INSERT INTO t13ten (g_cod, g_tie) VALUES (?, ?)', [$cod, $tie]);
+            }
             // (21/11/2026) Ja no hi ha contrasenya de l'Oficina a part: si n'hi havia, es treu
             treb_taula(); ex('UPDATE trabajo SET g_clw = NULL WHERE g_cod = ? AND g_clw IS NOT NULL', [$cod]);
             // permisos: una xifra 0/1 per node
@@ -285,6 +292,21 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
   <div class="fila"><?= f_dat('g_baja', 'Data Baixa', $f) ?></div>
   <div class="fila tcats"><?= f_chk('g_tpv', 'Tenda', $f) ?><?= f_chk('g_ob', 'Obrador', $f) ?><?= f_chk('g_ofi', 'Oficina', $f) ?>
    <label class="k"><input type="checkbox" id="tExtern"<?= (int)($f['g_tra'] ?? 0) === 4 ? ' checked' : '' ?>> <?= h(t('Extern')) ?></label></div>
+  <?php // 2.745 (l'usuari: «amb els treballadors, quan demanem caixa hauria de demanar quina botiga, que són els que surten a la pantalla inicial»):
+  // amb Tenda marcat, a quines botigues surt a l'entrada de la Caixa (la mateixa llista que Botigues Caixa › pestanya Caixer/a, t13ten).
+  $tbBots = []; $tbSel = [];
+  try { $av = date('Y-m-d'); foreach (q('SELECT em_cod, em_nom, em_baja FROM t49ten ORDER BY em_cod') as $b) if (empty($b['em_baja']) || (string)$b['em_baja'] > $av) $tbBots[(int)$b['em_cod']] = trim((string)$b['em_nom']); } catch (Throwable $e) {}
+  try { foreach (q('SELECT g_tie FROM t13ten WHERE g_cod = ?', [(int)$f['g_cod']]) as $x) $tbSel[(int)$x['g_tie']] = true; } catch (Throwable $e) {}
+  if ($tbBots): ?>
+  <div class="tbots" id="tbots"<?= !empty($f['g_tpv']) ? '' : ' hidden' ?>><input type="hidden" name="tbots_vist" value="1">
+   <span class="tbtit"><?= h(t('Botigues on surt a l\'entrada de la Caixa')) ?>:</span>
+   <?php foreach ($tbBots as $k => $n) echo '<label class="tbx' . (isset($tbSel[$k]) ? ' on' : '') . '"><input type="checkbox" name="tbots[]" value="' . $k . '"' . (isset($tbSel[$k]) ? ' checked' : '') . '> ' . $k . ' · ' . h($n) . '</label>'; ?>
+  </div>
+  <style>.tbots{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 8px}.tbots .tbtit{font-weight:700;color:#000;width:100%}.tbx{border:2px solid #9aa;border-radius:16px;padding:4px 12px;background:#fff;color:#000;cursor:pointer;user-select:none}.tbx.on{background:#d9f5d9;border-color:#2e7d32;font-weight:700}.tbx input{margin-right:4px}</style>
+  <script>(function () { var c = document.querySelector('.tcats input[type=checkbox][name="g_tpv"]'), d = document.getElementById('tbots'); if (!d) return;
+    if (c) c.addEventListener('change', function () { d.hidden = !c.checked; });
+    d.addEventListener('change', function (ev) { var l = ev.target.closest('.tbx'); if (l) l.classList.toggle('on', ev.target.checked); }); })();</script>
+  <?php endif; ?>
   <?php // 2.221 (l'usuari): amb Extern marcat, a sota el proveïdor (codi, nom i el buscador al costat); sense Extern no es veu
     $provNom = ''; if (!empty($f['g_prov'])) { try { $provNom = trim((string)(q1('SELECT g_des FROM proveed WHERE g_cod = ?', [(int)$f['g_prov']])['g_des'] ?? '')); } catch (Throwable $e) {} } ?>
   <div class="fila tprov" id="tprov"<?= (int)($f['g_tra'] ?? 0) === 4 ? '' : ' hidden' ?>><label class="c"><span><?= h(t('Proveïdor')) ?></span><input name="g_prov" id="g_prov" class="n" style="width:5.5ch" value="<?= !empty($f['g_prov']) ? (int)$f['g_prov'] : '' ?>" data-cerca="proveidors" data-cerca-titol="<?= h(t('Cercar proveïdor')) ?>" autocomplete="off" title="<?= h(t('Clica-hi buit (o F2) per cercar el proveïdor')) ?>"></label>
