@@ -600,13 +600,13 @@ $dema = date('Y-m-d', strtotime('+1 day'));
    <label class="k"><input type="checkbox" id="fwetots"> <b><?= h(t('Tot')) ?></b></label>
    <div class="fwellista"><?php foreach (FW_ENV as $n => $nom) echo '<label class="k"><input type="checkbox" name="on[]" value="' . $n . '"> ' . h(t($nom)) . '</label>'; ?></div>
   </fieldset>
+  <div id="fwenvres" class="fwenvdre"></div>
  </div>
  <?php // 2.264 (l'usuari: «Enviar és marcar les botigues i quins arxius envies: primer marques i després Enviar a xarxa i Acceptar») ?>
  <p class="mut" style="margin:6px 0 0">1. <?= h(t('Marca les botigues')) ?> · 2. <?= h(t('Marca què s\'envia')) ?> · 3. <b><?= h(t('Enviar a xarxa')) ?></b> · 4. <b><?= h(t('Acceptar')) ?></b></p>
  <dialog id="fwenvD" class="dpregunta"><p><b><?= h(t('Enviar a xarxa')) ?></b></p><div id="fwenvDtx" style="max-height:50vh;overflow:auto;text-align:left"></div>
   <div class="botons"><button type="button" id="fwenvDok">✔ <?= h(t('Acceptar')) ?></button><button type="button" class="sec" id="fwenvDno"><?= h(t('Cancel·lar')) ?></button></div></dialog>
  <p class="fwfila"><button type="button" class="boto" id="fwenvia">⬆ <?= h(t('Enviar a xarxa')) ?></button><button type="button" class="boto sec" id="fwebaixa">⬇ <?= h(t('Descarregar el paquet (una botiga)')) ?></button><span id="fwenvest" class="fwestat"></span></p>
- <div id="fwenvres"></div>
 </form>
 <style>.fwenvg{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start}.fwenvg fieldset{min-width:240px}.fwellista{display:flex;flex-direction:column;gap:3px;max-height:330px;overflow:auto;margin-top:4px}
  /* 2.706 (13/12/2026, l'usuari: «podrías hacer los botones más grandes»): Enviar amb lletra, caselles i botons grans */
@@ -614,7 +614,9 @@ $dema = date('Y-m-d', strtotime('+1 day'));
  .fwenv label.k input[type=checkbox]{width:24px;height:24px;flex:0 0 auto}.fwenv legend{font-size:18px}.fwenvg fieldset{min-width:300px}
  .fwenv #fwenvia,.fwenv #fwebaixa{font-size:20px;padding:14px 24px;min-height:58px;border-radius:10px}.fwenv #fwenvia{font-weight:700}
  #fwenvD .botons button{font-size:20px;padding:12px 26px;min-height:54px}
- .fwenvg{flex-wrap:nowrap}.fwenvesq{display:flex;flex-direction:column;gap:12px;flex:1 1 50%}.fwenvque{flex:1 1 50%;align-self:stretch}
+ .fwenvg{flex-wrap:nowrap}.fwenvesq{display:flex;flex-direction:column;gap:12px;flex:0 1 auto}.fwenvque{flex:0 1 auto;align-self:stretch}
+ /* 2.709 (l'usuari: «a la derecha de la pantalla los paquetes que salen»): el resultat de l'enviament, columna de la dreta des de dalt */
+ .fwenvdre{flex:1 1 auto;min-width:260px;align-self:stretch}.fwenvdre:empty{display:none}.fwenvdre table{width:100%}#fwenvres.fwenvdre td,#fwenvres.fwenvdre th{font-size:16px}
  @media (max-width:700px){.fwenvg{flex-wrap:wrap}}
  .fwtgran td,.fwtgran th{font-size:17px;padding:6px 10px}.fwtgran input[type=checkbox]{width:24px;height:24px}.fwbgran{font-size:19px;padding:12px 22px;min-height:54px;border-radius:10px}
  #fwenvres table{border-collapse:collapse;background:#fff}#fwenvres td,#fwenvres th{border-bottom:1px solid #e6e1d8;padding:3px 8px;font-size:13px;text-align:left}</style>
