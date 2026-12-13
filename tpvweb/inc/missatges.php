@@ -80,7 +80,7 @@ function tmsg_adjunt(int $id, int $pag = 0): void {
         echo $p['dades']; exit;
     }
     $m = q1("SELECT m.adj_nom, m.adj_tip, a.dades FROM `$B`.missatges m JOIN `$B`.missatges_adj a ON a.id = m.id WHERE m.id = ?", [$id]);
-    $mime = ['pdf' => 'application/pdf', 'jpg' => 'image/jpeg', 'png' => 'image/png'][(string)($m['adj_tip'] ?? '')] ?? null;
+    $mime = ['pdf' => 'application/pdf', 'jpg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp'][(string)($m['adj_tip'] ?? '')] ?? null;
     if (!$m || !$mime || $m['dades'] === null) { http_response_code(404); exit; }
     $nom = preg_replace('/[^A-Za-z0-9 ._()\-]/', '_', (string)$m['adj_nom']) ?: ('adjunt.' . $m['adj_tip']);
     header('Content-Type: ' . $mime); header('Content-Length: ' . strlen((string)$m['dades']));

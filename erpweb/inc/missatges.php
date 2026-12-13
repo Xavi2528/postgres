@@ -100,13 +100,14 @@ function msg_opcions(?string $o): array { return array_values(array_filter(array
 function msg_llista(?string $s): array { return array_values(array_filter(array_map('intval', explode(',', (string)$s)), fn($x) => $x > 0)); }
 /** Què és el fitxer DE VERITAT (pels primers bytes): 'pdf', 'jpg', 'png' o null. */
 function msg_tipus_real(string $fit): ?string {
-    $c = (string)@file_get_contents($fit, false, null, 0, 8);
+    $c = (string)@file_get_contents($fit, false, null, 0, 12);
     if (str_starts_with($c, '%PDF-')) return 'pdf';
     if (str_starts_with($c, "\xFF\xD8\xFF")) return 'jpg';
-    if ($c === "\x89PNG\r\n\x1a\n") return 'png';
+    if (str_starts_with($c, "\x89PNG\r\n\x1a\n")) return 'png';
+    if (str_starts_with($c, 'RIFF') && substr($c, 8, 4) === 'WEBP') return 'webp';   // 2.741: la imatge que ocupa menys
     return null;
 }
-const MSG_MIME = ['pdf' => 'application/pdf', 'jpg' => 'image/jpeg', 'png' => 'image/png'];
+const MSG_MIME = ['pdf' => 'application/pdf', 'jpg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp'];
 /** 2.352: envia la pàgina $n (JPG) del PDF del missatge $id i acaba. */
 function msg_servir_pagina(int $id, int $n): void {
     $m = q1('SELECT dades FROM missatges_pag WHERE id = ? AND n = ?', [$id, $n]);
