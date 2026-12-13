@@ -160,7 +160,7 @@ form.ge{flex:1;display:flex;flex-direction:column;min-height:0;max-width:1220px}
   <div style="display:grid;grid-template-columns:1.9fr 1fr;gap:8px"><div>
     <div class="row" style="align-items:stretch"><div class="box"><h4 style="color:#111">ENVIAR/REBRE DADES</h4><div class="row"><?= $radio('envio_por', AJUSTES['envio_por'][5]) ?></div></div>
       <button class="ib" name="ir" value="internet.php"><b>🌐</b>Configuració FTP</button>
-      <button class="ib" name="ir" value="enviardades.php"><b>📂</b>Configuració</button></div>
+      <?php // 4.74 (l'usuari: «esta carpeta amarilla no la quiero»): fora el botó 📂 Configuració (enviardades.php); el que s'envia ja és com el TPVWIN ?></div>
     <?= $chk('rebre_auto') ?><div class="row"><?= $chk('enviar_auto') ?><span style="width:30px"></span><?= $chk('enviar_cierre') ?></div>
     <div class="box"><?php // 4.73 (l'usuari: «me sacas el letrero rojo»): fora l'avís de perifèrics de SIAC ?>
       <div class="row"><?= $chk('balanza') ?> <?= $sel('balanza_mod', array_column(balanzas(), 'nom')) ?> <span class="lb">Port</span><?= $txt('balanza_port', 40) ?>
