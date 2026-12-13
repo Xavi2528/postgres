@@ -349,7 +349,7 @@ tr.wnou td{background:#c8f7d0!important;font-weight:800}
 #mEnc table.encl th.acom{background:#e00;color:#1d2fd0}
 #mEnc table.encl td{padding:3px 5px;border-bottom:1px solid #ddd;white-space:nowrap}
 #mEnc .n{text-align:right}
-#mEnc #encLista tr{cursor:pointer}#mEnc #encLista tr.serv td{color:#00b000}#mEnc #encLista tr.plan td{color:#7b1fa2}#mEnc #encLista tr.web td{color:#0057b8}.mwb{display:inline-block;background:#d6e9ff;color:#000;border:1px solid #0057b8;border-radius:6px;padding:0 5px;font-size:12px;font-weight:800;margin-right:4px}
+#mEnc #encLista tr{cursor:pointer}#mEnc #encLista tr.serv td{color:#00b000}#mEnc #encLista tr.prep td{color:#0000e0;font-weight:700}#mEnc #encLista tr.plan td{color:#7b1fa2}#mEnc #encLista tr.web td{color:#0057b8}.mwb{display:inline-block;background:#d6e9ff;color:#000;border:1px solid #0057b8;border-radius:6px;padding:0 5px;font-size:12px;font-weight:800;margin-right:4px}
 #mEnc .enlleg{display:flex;gap:14px;font:600 13px system-ui,sans-serif;margin:4px 2px 0}#mEnc .enlleg span::before{content:'■ '}
 #mEnc #encLista tr.on td{background:#cfe3ff;color:#000}
 #mEnc .encesq{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
@@ -377,7 +377,7 @@ tr.wnou td{background:#c8f7d0!important;font-weight:800}
     <div class="encmid">
      <div class="encesq">
       <div class="enctab"><table class="encl"><thead><tr><th data-o="doc">NUM.</th><th data-o="caj">CAIXER/A</th><th data-o="cli" class="n">CLI.</th><th data-o="n">CLIENT</th><th data-o="t" class="n">TOTAL</th><th data-o="efe" class="acom n">A Compte</th><th data-o="h">HORA</th><th>TEL.</th><th class="n">Pers.</th></tr></thead><tbody id="encLista"></tbody></table></div>
-      <div class="enlleg"><span style="color:#111">Fet a mà</span><span style="color:#7b1fa2">📅 De la plantilla</span><span style="color:#00b000">Entregat</span></div>
+      <div class="enlleg"><span style="color:#111">Fet a mà</span><span style="color:#7b1fa2">📅 De la plantilla</span><span style="color:#0000e0;font-weight:700">Preparat</span><span style="color:#00b000">Entregat</span></div>
       <div class="encdet"><div style="flex:1"><table class="encl" id="encLin"></table></div><div style="flex:1;padding:6px" id="encInf"></div></div>
      </div>
       <div class="encbtn"><button type="button" id="encTiq" style="color:#080">🎫 A TIQUET</button><button type="button" id="encUp">⬆</button><button type="button" id="encDown">⬇</button>
@@ -1197,7 +1197,7 @@ async function pintaEncLista(doc) {
     && (!encFil || encFil === 4 || (encFil === 1 ? !!+e.pl : encFil === 3 ? !!+e.wb : !+e.pl && !+e.wb)));
   encL.sort((a, b) => num ? (+a[k] || 0) - (+b[k] || 0) : String(a[k] || '').localeCompare(String(b[k] || '')));
   if (doc) encSel = +doc; else if (!encE()) encSel = encL.length ? +encL[0].doc : null;
-  $('encLista').innerHTML = encL.length ? encL.map(e => `<tr data-r="${e.doc}" class="${+e.doc === encSel ? 'on' : ''}${encWVistos.has(+e.doc) ? ' wnou' : ''}${e.tic === 'SI' ? ' serv' : (+e.pl ? ' plan' : (+e.wb ? ' web' : ''))}"><td>${+e.pl ? '📅 ' : ''}${+e.wb ? '<span class="mwb">WEB</span>' : ''}${e.doc}</td><td>${esc(e.caj || '')}</td><td class="n">${e.cli ?? ''}</td><td>${esc(e.n || '')}</td><td class="n">${es(+e.t)}</td><td class="n">${+e.efe > 0 ? es(+e.efe) : ''}</td><td>${esc(e.h || '')}</td><td>${esc(e.tel || '')}</td><td class="n">${+e.per ? +e.per : ''}</td></tr>`).join('') : '<tr><td colspan="9">' + (encFil ? 'No hi ha encàrrecs ' + (encFil === 1 ? 'de plantilla' : encFil === 3 ? 'per internet' : 'fets a mà') + ' aquest dia.' : 'No hi ha encàrrecs aquest dia.') + '</td></tr>';
+  $('encLista').innerHTML = encL.length ? encL.map(e => `<tr data-r="${e.doc}" class="${+e.doc === encSel ? 'on' : ''}${encWVistos.has(+e.doc) ? ' wnou' : ''}${e.tic === 'SI' ? ' serv' : +e.prep ? ' prep' : (+e.pl ? ' plan' : (+e.wb ? ' web' : ''))}"><td>${+e.pl ? '📅 ' : ''}${+e.wb ? '<span class="mwb">WEB</span>' : ''}${e.doc}</td><td>${esc(e.caj || '')}</td><td class="n">${e.cli ?? ''}</td><td>${esc(e.n || '')}</td><td class="n">${es(+e.t)}</td><td class="n">${+e.efe > 0 ? es(+e.efe) : ''}</td><td>${esc(e.h || '')}</td><td>${esc(e.tel || '')}</td><td class="n">${+e.per ? +e.per : ''}</td></tr>`).join('') : '<tr><td colspan="9">' + (encFil ? 'No hi ha encàrrecs ' + (encFil === 1 ? 'de plantilla' : encFil === 3 ? 'per internet' : 'fets a mà') + ' aquest dia.' : 'No hi ha encàrrecs aquest dia.') + '</td></tr>';
   pintaEncDet();
 }
 async function pintaEncDet() {
@@ -1205,12 +1205,30 @@ async function pintaEncDet() {
   if (!e) { $('encLin').innerHTML = ''; $('encInf').innerHTML = ''; return; }
   const l = await api('enc_lin', '&doc=' + e.doc); if (!l || +e.doc !== encSel) return;
   $('encLin').innerHTML = l.map(x => `<tr><td>${esc(x.d || '')}${x.nota ? '<br><small style="color:#7a00c0;font-weight:700">✎ ' + esc(x.nota) + '</small>' : ''}</td><td class="n">${+x.can}</td><td class="n">${es(+x.pre)}</td><td class="n">${es(+x.imp)}</td></tr>`).join('');
-  $('encInf').innerHTML = (e.tic === 'SI' ? '<b style="color:#00b000">SERVIT</b><br>' : '') + (+e.wb ? '<span class="mwb">WEB</span>' : '') + `<b>Nº ${e.doc}</b> · ${esc(e.n || '')}` + (e.obs ? '<br>' + esc(e.obs) : '');
+  $('encInf').innerHTML = (e.tic === 'SI' ? '<b style="color:#00b000">SERVIT</b><br>' : +e.prep ? '<b style="color:#0000e0">PREPARAT</b><br>' : '') + (+e.wb ? '<span class="mwb">WEB</span>' : '') + `<b>Nº ${e.doc}</b> · ${esc(e.n || '')}` + (e.obs ? '<br>' + esc(e.obs) : '');
 }
 const encMou = n => { const d = new Date(encF + 'T12:00'); d.setDate(d.getDate() + n); encF = isoD(d); encSel = null; pintaEncLista(); };
 $('btnEnc').onclick = abreEnc;
 $('encLista').onclick = e => { const r = e.target.closest('[data-r]'); if (!r) return; encSel = +r.dataset.r; pintaEncDet(); };
-$('encLista').ondblclick = () => encATiquet(false);
+// 5.00 (l'usuari: «si cliquem dues vegades un encàrrec ens demana, amb lila; un botó de PREPARAT posa les lletres blaves, i si el servim es posa verd»)
+$('encLista').ondblclick = async ev => {
+  const r = ev.target.closest('[data-r]'); if (r) encSel = +r.dataset.r; const e = encE(); if (!e) return;
+  const op = await new Promise(res => {
+    const m = document.createElement('div'); m.className = 'modal on'; m.style.zIndex = '60';
+    const b = (c, txt, st) => `<button type="button" data-f="${c}" style="font-size:21px;padding:16px;margin:6px 0;width:100%;text-align:left;color:#000;border-radius:10px;${st}">${txt}</button>`;
+    m.innerHTML = '<div class="box" style="max-width:520px;background:#efe3fb;border:3px solid #7b1fa2"><h2 style="margin-top:0;color:#000">Encàrrec nº ' + e.doc + ' · ' + esc(e.n || '') + '</h2>'
+      + (e.tic === 'SI' ? '<p style="color:#00b000;font-weight:700;font-size:18px">✔ Ja està servit</p>'
+        : b('p', +e.prep ? '↩ TREURE PREPARAT' : '📦 PREPARAT <small>(lletres blaves)</small>', 'background:#dfe6ff;border:2px solid #0000e0')
+        + b('s', '✔ SERVIT <small>(lletres verdes)</small>', 'background:#d9f5d9;border:2px solid #00b000'))
+      + b('t', '🎫 A TIQUET', 'background:#fff;border:2px solid #7b1fa2')
+      + '<p><button type="button" class="sec" data-f="x" style="font-size:18px;padding:10px 18px;color:#000">Cancel·lar</button></p></div>';
+    document.body.appendChild(m);
+    m.onclick = x => { const k = x.target.closest('[data-f]'); if (!k) return; m.remove(); res(k.dataset.f === 'x' ? null : k.dataset.f); };
+  });
+  if (op === 't') encATiquet(false);
+  else if (op === 's') { const j = await apiPost('enc_servit', {doc: +e.doc}); if (j.error) { $('encErr').textContent = j.error; return; } pintaEncLista(); }
+  else if (op === 'p') { const j = await apiPost('enc_preparat', {doc: +e.doc, on: !+e.prep}); if (j.error) { $('encErr').textContent = j.error; return; } pintaEncLista(); }
+};
 document.querySelectorAll('#mEnc th[data-o]').forEach(th => th.onclick = () => { encOrd = th.dataset.o; pintaEncLista(); });
 $('encAnt').onclick = () => encMou(-1); $('encSeg').onclick = () => encMou(1);
 $('encHoy').onclick = () => { encF = isoD(new Date()); encSel = null; pintaEncLista(); };

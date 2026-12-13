@@ -1420,8 +1420,11 @@ if ($a === 'enc_dia') {
     if ($doc) { $r = q1('SELECT tpv_fec FROM t71enc WHERE tpv_doc = ?', [$doc]); if (!$r) json_out(['error' => "No existeix l'encàrrec nº $doc."]); $f = (string)$r['tpv_fec']; }
     else $f = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_GET['f'] ?? '')) ? (string)$_GET['f'] : date('Y-m-d');
     $w = empty($_GET['pend']) ? '' : " AND (e.tpv_tic IS NULL OR e.tpv_tic = '')";
+    // 5.00: prep = 1 si l'encàrrec està PREPARAT (fila de nota amb tpv_num -1 a tpw_encnotes; cap línia té número negatiu)
+    enc_nota_tabla(); $prep = '0';
+    try { db()->query('SELECT 1 FROM tpw_encnotes LIMIT 1'); $prep = "(SELECT COUNT(*) FROM tpw_encnotes p WHERE p.tienda = COALESCE(@tienda, 0) AND p.`any` = COALESCE(@any, 0) AND p.tpv_doc = e.tpv_doc AND p.tpv_num = -1)"; } catch (Throwable $x) {}
     // pl = 1: encàrrec generat de la plantilla (tpv_dia 'SI', com el tpvwin) → surt d'un altre color
-    json_out(['f' => $f, 'l' => q("SELECT e.tpv_doc doc, e.tpv_nom caj, e.tpv_cli cli, e.tpv_nomc n, e.tpv_tot t, e.tpv_efe efe, e.tpv_hor h, e.tpv_tel tel, e.tpv_per per, e.tpv_tic tic, e.tpv_fec f, (CASE WHEN e.tpv_dia = 'SI' THEN 1 ELSE 0 END) pl, (CASE WHEN e.tpv_win = 'WEB' THEN 1 ELSE 0 END) wb, " . ENC_OBS . " obs, " . ENC_OBSL . " ol FROM t71enc e WHERE e.tpv_fec = ?$w ORDER BY e.tpv_nomc, e.tpv_doc", [$f])]);
+    json_out(['f' => $f, 'l' => q("SELECT e.tpv_doc doc, e.tpv_nom caj, e.tpv_cli cli, e.tpv_nomc n, e.tpv_tot t, e.tpv_efe efe, e.tpv_hor h, e.tpv_tel tel, e.tpv_per per, e.tpv_tic tic, e.tpv_fec f, (CASE WHEN e.tpv_dia = 'SI' THEN 1 ELSE 0 END) pl, (CASE WHEN e.tpv_win = 'WEB' THEN 1 ELSE 0 END) wb, $prep prep, " . ENC_OBS . " obs, " . ENC_OBSL . " ol FROM t71enc e WHERE e.tpv_fec = ?$w ORDER BY e.tpv_nomc, e.tpv_doc", [$f])]);
 }
 if ($a === 'enc_lin') json_out(enc_lin_notas((int)($_GET['doc'] ?? 0), q('SELECT tpv_art art, tpv_des d, tpv_can can, tpv_pre pre, tpv_imp imp FROM t71encl WHERE tpv_doc = ? ORDER BY tpv_num', [(int)($_GET['doc'] ?? 0)])));
 if ($a === 'enc_servit' && $_SERVER['REQUEST_METHOD'] === 'POST') {          // MARCAR SERVIT: como el tpvwin, TPV_TIC = 'SI' en cabecera y líneas
@@ -1431,6 +1434,18 @@ if ($a === 'enc_servit' && $_SERVER['REQUEST_METHOD'] === 'POST') {          // 
     $e = q1('SELECT tpv_tic FROM t71enc WHERE tpv_doc = ?', [$d]);
     if (!$e || trim((string)$e['tpv_tic']) !== '') json_out(['error' => 'Encàrrec no disponible (ja servit o anul·lat).'], 404);
     ex("UPDATE t71enc SET tpv_tic = 'SI' WHERE tpv_doc = ?", [$d]); ex("UPDATE t71encl SET tpv_tic = 'SI' WHERE tpv_doc = ?", [$d]);
+    json_out(['ok' => true]);
+}
+// 5.00 (l'usuari: «si cliquem dues vegades un encàrrec, un botó de PREPARAT es posa les lletres blaves, i si el servim es posa verd»):
+// marca / treu PREPARAT. Va a tpw_encnotes amb tpv_num -1 (t71enc és del format del tpvwin i no té on posar-ho).
+if ($a === 'enc_preparat' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_check();
+    $in = json_decode(file_get_contents('php://input'), true) ?: [];
+    $d = (int)($in['doc'] ?? 0);
+    if (!$d || !q1('SELECT tpv_doc FROM t71enc WHERE tpv_doc = ?', [$d])) json_out(['error' => "No existeix l'encàrrec nº $d."], 404);
+    enc_nota_tabla();
+    ex('DELETE FROM tpw_encnotes WHERE ' . ENC_NOTA_W . ' AND tpv_num = -1', [$d]);
+    if (!empty($in['on'])) ex("INSERT INTO tpw_encnotes (tienda, `any`, tpv_doc, tpv_num, nota) VALUES (COALESCE(@tienda, 0), COALESCE(@any, 0), ?, -1, 'PREPARAT')", [$d]);
     json_out(['ok' => true]);
 }
 // Nota per línia de l'encàrrec («sense sucre», «escriure FELICITATS»...). T71ENCL (format del tpvwin) no té on posar-la:
@@ -1460,7 +1475,7 @@ function enc_lin_notas(int $doc, array $ls): array {
 function enc_notas_borrar(int $doc): void { ex('DELETE FROM tpw_encnotes WHERE ' . ENC_NOTA_W, [$doc]); }
 /** Dins de la transacció: torna a escriure les notes de l'encàrrec. $notas = [nº línia => text] */
 function enc_notas_guardar(int $doc, array $notas): void {
-    enc_notas_borrar($doc);
+    ex('DELETE FROM tpw_encnotes WHERE ' . ENC_NOTA_W . ' AND tpv_num >= 0', [$doc]);   // 5.00: la marca PREPARAT (tpv_num -1) es queda
     foreach ($notas as $num => $t) if ($t !== '') ex('INSERT INTO tpw_encnotes (tienda, `any`, tpv_doc, tpv_num, nota) VALUES (COALESCE(@tienda, 0), COALESCE(@any, 0),?,?,?)', [$doc, $num, $t]);
 }
 /** 4.25: base de l'empresa amb punt per al control per hores ('' = botiga que no treballa a la base de l'Oficina: sense control). */
