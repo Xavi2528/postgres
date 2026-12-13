@@ -209,6 +209,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         freno_ok('term');
         $t = ent_crear_fix(disp_token(), $pc, $prog, $tie, $emp, aparell_tipus(), (string)($_SERVER['REMOTE_ADDR'] ?? ''), $nova, $pre ? $terPre : 0, $mestra, $pre ? $clauT : '');
         ex("DELETE FROM terminal_sol WHERE disp = ? AND tipus = 'INS' AND estat = 'P'", [disp_token()]);
+        // 2.738 (l'usuari: «se ha quedado el ordenador nuevo parpadeando»): també les peticions d'abans d'aquest ordinador (amb el mateix nom de PC)
+        if ($pc !== '') { try { ex("DELETE FROM terminal_sol WHERE tipus = 'INS' AND estat = 'P' AND UPPER(TRIM(pc)) = UPPER(?)", [$pc]); } catch (Throwable $e) {} }
         registre('terminal_instal', 'terminal ' . (int)$t['em_ter'] . ' ' . trim((string)$t['em_des']) . ' · ' . $prog . ($prog === 'tpv' ? ' botiga ' . (int)$tie : '') . ' · ordinador ' . ($pc ?: aparell_tipus()) . ($mestra ? ' · llau mestra' : ' · codi de l\'Oficina'));
         $fet = $fetDe($t, $pre ? 'pre' : ($mestra ? 'mestra' : 'codi')); unset($_SESSION['it_pre']);
         terminal_avis_nou('✔ Terminal nou' . ($prog === 'tpv' ? ' a la botiga ' . (int)$tie : ' (' . $prog . ')') . ': ' . (int)$t['em_ter'] . ' · ' . trim((string)$t['em_des']) . ' (ordinador ' . ($pc ?: aparell_tipus()) . ') · ' . ($mestra ? 'amb la llave maestra' : 'amb el codi de l\'Oficina') . ($pre ? ' (instal·lador de la botiga)' : '') . ' · ' . date('d/m H:i'));   // 2.729
