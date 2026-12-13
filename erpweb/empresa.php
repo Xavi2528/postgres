@@ -409,6 +409,8 @@ finestra('Empresa', 'clients', [
   <?= txt('em_dir1', 'Ruta Còpia Facwin', $f) ?>
   <div class="fila"><?= num('em_fc', 'Botigues crear Còpia cada', $f) ?><?= dat('em_fec1', 'Última Còpia', $f) ?></div>
   <?= txt('em_dir2', 'Ruta Còpia Botigues', $f) ?>
+  <?php // 2.733 (l'usuari: «hacer copia de la empresa y restaurar copia»): també a Utilitats ?>
+  <p style="margin-top:14px"><a class="bt" href="copia.php" style="color:#000;font-weight:700">💾 <?= h(t('Fer còpia de l\'empresa')) ?></a> <a class="bt" href="restaurar.php" style="color:#000">↺ <?= h(t('Restaurar còpia')) ?></a></p>
 </section>
 <?php // 2.508 (l'usuari: «les sèries i els tipus d'IVA passa-ho amb una carpeta a Empresa»): cada carpeta és la seva pantalla, que es carrega en obrir-la ?>
 <section id="p5" class="pest" role="tabpanel" hidden><iframe class="empdins" data-src="series.php?dins=1" title="<?= h(t('Sèries')) ?>"></iframe></section>
