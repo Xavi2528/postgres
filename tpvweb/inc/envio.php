@@ -88,7 +88,9 @@ function envio_paquete(string $desde, string $hasta, ?int $ts = null, string $qu
         $tablas[$nom] = [$tb . '.db', $f, is_file(__DIR__ . '/mmm/' . $tb . '.PX') ? $tb . '.PX' : null];
     }
     // Tablas que el tpvwin envía enteras
-    foreach (['T80ALM.DB' => ['T80ALM.db', 't80alm', 16], 'T61APC3.DB' => ['T61APC3.db', 't61apc3', 18], 'T52ACC.DB' => ['T52ACC.db', 't52acc', 0], 'T90MENC.db' => ['T90MENC.db', 't90menc', 17]] as $nom => [$pl, $tb, $n])
+    // 4.71 (13/12/2026, l'usuari, amb el paquet R02131210322026.MMM del TPVWIN: «sin los campos que no tiene FACWIN»): T52ACC amb els
+    //   camps exactes del TPVWIN que llegeix FACWIN (T52ACC_FW.db = la capçalera d'aquell paquet, sense dades); els 5 nous (EM_ENCC...) no hi van
+    foreach (['T80ALM.DB' => ['T80ALM.db', 't80alm', 16], 'T61APC3.DB' => ['T61APC3.db', 't61apc3', 18], 'T52ACC.DB' => ['T52ACC_FW.db', 't52acc', 0], 'T90MENC.db' => ['T90MENC.db', 't90menc', 17]] as $nom => [$pl, $tb, $n])
         if (($n === 0 || $on[$n]) && ($f = envio_t([$tb], 'SELECT * FROM {T}', [], true)) !== null) $tablas[$nom] = [$pl, $f];
     // TPVTEMP: una fila con las fechas del envío y quién lo hace (como el tpvwin)
     if ($tablas) $tablas['TPVTEMP.db'] = ['TPVTEMP.db', [['tpv_fec' => $desde, 'tpv_des1' => date('d/m/Y', strtotime($hasta)), 'tpv_des' => mb_substr($quien, 0, 30)]]];
