@@ -625,6 +625,52 @@ document.querySelectorAll('.treuap').forEach(function (b) { b.addEventListener('
     tres.concat([adm]).forEach(function (c) { if (c) c.addEventListener('change', posa); });
     posa();
   })();
+  // 2.728 (l'usuari: «si falta marcar la tienda o algo necesario has de marcar el error antes de salir, que queda mal»): abans de desar
+  // (✓, Sortir › Desar, Ctrl+S) es mira el que falta; el camp es marca en vermell, s'hi posa el cursor i no es desa ni se surt.
+  (function () {
+    var form = document.getElementById('fitxa'); if (!form) return;
+    var $ = function (i) { return document.getElementById(i); }, M = <?= json_encode([
+        'nom' => t('Posa el nom del terminal.'), 'emp' => t('Tria l\'empresa del terminal.'), 'us' => t('Marca on entra el terminal: Oficina, Obrador, Caixa de botiga, PDA o Administrador.'),
+        'tie' => t('Caixa de botiga: tria la botiga (o «Totes les botigues»).'), 'tnum' => t('Caixa de botiga: el número de terminal a la botiga ha de ser de 1 a 99.'),
+        'mp' => t('Monitor de cuina: marca quines comandes rep (cuina, cafeteria...).'), 'fq' => t('Treballs a fer: marca què rep aquest aparell.'),
+        'clau' => t('La contrasenya del terminal ha de ser de 4 xifres (de 4 a 9).')], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?>;
+    var st = document.createElement('style'); st.textContent = '.campErr{outline:3px solid #c62828 !important;outline-offset:2px;background:#fde7e5 !important}#termErr{background:#fde7e5;border:2px solid #c62828;color:#000;border-radius:8px;padding:8px 12px;margin:6px 0;font-weight:700;font-size:18px}'; document.head.appendChild(st);
+    function treu() { form.querySelectorAll('.campErr').forEach(function (x) { x.classList.remove('campErr'); }); var b = $('termErr'); if (b) b.remove(); }
+    function marca(el, tx) {
+      treu(); var box = el && (el.closest('.tria') || el.closest('.fila') && el.type === 'checkbox' && el.closest('.fila')) || el;
+      if (box) box.classList.add('campErr');
+      var b = document.createElement('div'); b.id = 'termErr'; b.setAttribute('role', 'alert'); b.textContent = '⚠ ' + tx; form.insertBefore(b, form.firstChild);
+      if (el) { try { el.scrollIntoView({block: 'center'}); el.focus(); } catch (e) {} } else b.scrollIntoView({block: 'center'});
+      return false;
+    }
+    function falta() {
+      var chk = function (i) { var c = $(i); return !!(c && c.checked && !c.disabled); };
+      var nom = $('em_des'); if (nom && !nom.value.trim()) return marca(nom, M.nom);
+      var emp = $('em_emp'); if (emp && !emp.value) return marca(emp, M.emp);
+      if (!chk('em_ofi') && !chk('em_obr') && !chk('em_tpv') && !chk('em_pda') && !chk('em_adm')) return marca($('em_tpv') || $('em_ofi'), M.us);
+      var mon = $('cusM') && $('cusM').checked;
+      if (chk('em_tpv')) {
+        var tie = $('em_tie'); if (tie && tie.value === '' && (mon || !chk('em_adm'))) return marca(tie, M.tie);
+        if (mon && !form.querySelector('input[name="mp[]"]:checked')) return marca(form.querySelector('input[name="mp[]"]'), M.mp);
+        var tn = $('em_tnum'); if (!mon && tn && tn.value.trim() !== '' && !(+tn.value >= 1 && +tn.value <= 99)) return marca(tn, M.tnum);
+      }
+      if (chk('em_pda') && !chk('em_adm') && !chk('em_ofi') && !form.querySelector('input[name^="fq"]:checked')) return marca(form.querySelector('input[name^="fq"]'), M.fq);
+      var cl = $('em_clau'); if (cl && cl.value.trim() !== '' && !/^\d{4,9}$/.test(cl.value.trim())) return marca(cl, M.clau);
+      return true;
+    }
+    form.addEventListener('submit', function (e) {
+      if (form.hasAttribute('data-no-pregunta') || (e.submitter && e.submitter.name === 'accio' && e.submitter.value === 'esborrar')) return;
+      if (falta()) { treu(); return; }
+      e.preventDefault(); e.stopImmediatePropagation();
+      try { ['erp_sortir', 'erp_sortir_url', 'erp_sortir_doc', 'erp_nou'].forEach(function (k) { sessionStorage.removeItem(k); }); } catch (x) {}   // no se surt
+    }, true);
+    form.addEventListener('change', function () { if ($('termErr')) { treu(); } });
+    // l'error que torna el servidor també marca el seu camp
+    var ev = document.querySelector('.favis .err'); if (ev) {
+      var tx = ev.textContent, m = [[/botiga/i, 'em_tie'], [/nom/i, 'em_des'], [/empresa/i, 'em_emp'], [/contrasenya/i, 'em_clau'], [/comandes rep/i, null], [/marca on/i, 'em_tpv']];
+      for (var i = 0; i < m.length; i++) if (m[i][0].test(tx)) { var el = m[i][1] ? $(m[i][1]) : form.querySelector('input[name="mp[]"]'); if (el) { var bx = el.closest('.tria') || el; bx.classList.add('campErr'); try { el.focus(); } catch (x) {} } break; }
+    }
+  })();
   </script>
 <?php
 // 2.154 (28/11/2026, l'usuari: «podríamos poner las impresoras en una carpeta en el terminal»; «las impresoras van por terminal»):
