@@ -43,7 +43,7 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
   </section>
   <section class="R">
     <?php // 4.33 (l'usuari: «arriba solo ha de quedar Visor, Mensajes e Incidencias, y Sin cliente · Tarifa general»): la resta queda amagada; buscar un article, amb F2 ?>
-    <div class="hdr"><span><span hidden><span id="hdrEmp"></span> <b id="hdrAny"></b> <span id="hdrHora"></span></span></span><button type="button" id="btnVisor" title="Visor de cliente: USB o pantalla / tableta">🖥 Visor</button><button type="button" id="btnMsg" style="color:#000;font-weight:700;margin-left:4px;background:#fff3c4" title="Missatges de l'Oficina d'avui (també els ja llegits: s'hi pot canviar el vot de l'enquesta)" hidden>📩 Missatges</button><button type="button" id="btnInc" hidden></button>
+    <div class="hdr"><span><span hidden><span id="hdrEmp"></span> <b id="hdrAny"></b> <span id="hdrHora"></span></span></span><button type="button" id="btnVisor" title="Visor de cliente: USB o pantalla / tableta">🖥 Visor</button><button type="button" id="btnMsg" style="color:#000;font-weight:700;margin-left:4px;background:#fff3c4" title="Missatges de l'Oficina d'avui (també els ja llegits: s'hi pot canviar el vot de l'enquesta)" hidden>📩 Missatges</button><button type="button" id="btnInc" hidden></button><button type="button" id="btnTnou" hidden style="color:#000;font-weight:800;margin-left:4px;background:#ffb4a8;border:2px solid #c62828;animation:tnouP 1s step-end infinite">⚠ Ordenador nuevo</button>
     <b class="hdrBase" hidden title="Botiga i base de dades amb què treballa aquesta Caixa (per vigilar-ho)"><?php
       // 2.71 (l'usuari): a la dreta de la primera fila, la botiga i la base de dades on treballa (la de l'empresa, si la botiga hi és; si no, la seva)
       if (es_multi()) { $bE = !empty($_SESSION['en_empresa']) ? base_empresa() : ''; echo h('Botiga ' . (int)($_SESSION['tienda_cod'] ?? 0) . ' · base ' . ($bE !== '' ? $bE : ($_SESSION['tienda_db'] ?? '?')) . (cfg('real') ? '' : ' · PROVES')); }
@@ -752,6 +752,40 @@ function incEngega() {
     obert: on => { let m = $('incMarca'); if (on && !m) { m = document.createElement('span'); m.id = 'incMarca'; m.className = 'modal on'; m.style.cssText = 'display:none!important'; document.body.appendChild(m); } else if (!on && m) m.remove(); }});
 }
 
+// 4.83 (l'usuari: «cuando entremos en una tienda que ya tiene un terminal, para controlar la nueva entrada» → «que lo autorice la Caixa que ya está
+// en la tienda» i «aviso a la Oficina siempre»): un ordinador nou demana ser Caixa d'aquesta botiga → avís parpellejant; la dependenta diu Sí o No
+// amb la seva contrasenya (queda apuntat qui ho ha fet). L'Oficina en rep l'avís igualment.
+const TNOU = {l: []};
+(function () { const s = document.createElement('style'); s.textContent = '@keyframes tnouP{50%{background:#fff}}#mTnou .box{max-width:560px;font-size:20px}#mTnou input{font-size:28px;width:10ch;text-align:center}#mTnou .bts{display:flex;gap:14px;justify-content:space-between;margin-top:16px}#mTnou .bts button{flex:1;font:800 20px system-ui;padding:14px;border-radius:10px;color:#000;cursor:pointer}'; document.head.appendChild(s); })();
+function tnouMira() {
+  if (typeof senseXarxa !== 'undefined' && senseXarxa) return;
+  fetch('api.php?a=termnou', {credentials: 'same-origin', cache: 'no-store'}).then(r => r.json()).then(j => {
+    TNOU.l = (j && j.l) || []; const b = $('btnTnou'); if (!b) return; b.hidden = !TNOU.l.length; b.textContent = '⚠ Ordenador nuevo' + (TNOU.l.length > 1 ? ' (' + TNOU.l.length + ')' : '');
+  }).catch(() => {});
+}
+function tnouObre() {
+  const s = TNOU.l[0]; if (!s) return;
+  let m = $('mTnou'); if (m) m.remove();
+  m = document.createElement('div'); m.className = 'modal on'; m.id = 'mTnou'; m.style.zIndex = 9600;
+  const qui = window.cajero ? (cajero.n || cajero.d || ('Dependienta ' + cajero.c)) : '';
+  m.innerHTML = '<div class="box"><h3 style="margin:0 0 8px;color:#c62828">⚠ Ordenador nuevo</h3><p>Un ordenador nuevo (<b></b>) pide entrar como <b>Caja de esta tienda</b> (' + s.h + ').</p>'
+    + '<p>¿Lo aceptas? Escribe <b>tu contraseña</b>' + (qui ? ' (<span class="tq"></span>)' : '') + ':</p><input class="pwd" inputmode="numeric" autocomplete="off" data-lpignore="true" data-1p-ignore>'
+    + '<p class="terr" style="color:#b3261e;font-weight:700;min-height:1.2em;margin:8px 0 0"></p>'
+    + '<div class="bts"><button type="button" data-r="si" style="background:#9be29b;border:2px solid #2e7d32">✔ Sí, aceptar</button><button type="button" data-r="no" style="background:#ffd2cc;border:2px solid #c62828">✖ No</button><button type="button" data-r="" style="background:#eee;border:2px solid #888">Cancelar</button></div></div>';
+  m.querySelector('p b').textContent = s.pc; const tq = m.querySelector('.tq'); if (tq) tq.textContent = qui;
+  document.body.appendChild(m);
+  const inp = m.querySelector('input'), er = m.querySelector('.terr'); setTimeout(() => inp.focus(), 50);
+  m.querySelectorAll('.bts button').forEach(b => b.onclick = async () => {
+    const r = b.dataset.r; if (!r) { m.remove(); return; }
+    if (!inp.value.trim()) { er.textContent = 'Escribe tu contraseña.'; inp.focus(); return; }
+    m.querySelectorAll('.bts button').forEach(x => x.disabled = true);
+    const j = await fetch('api.php?a=termnou', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF': CSRF}, body: JSON.stringify({id: s.id, r, cajero: window.cajero ? cajero.c : 0, clave: inp.value.trim()})}).then(x => x.json()).catch(() => ({error: 'Sin conexión con el servidor.'}));
+    if (j.error) { er.textContent = j.error; inp.value = ''; inp.focus(); m.querySelectorAll('.bts button').forEach(x => x.disabled = false); return; }
+    m.remove(); TNOU.l.shift(); tnouMira();
+  });
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); m.querySelector('[data-r=si]').click(); } if (e.key === 'Escape') { e.preventDefault(); m.remove(); } });
+}
+if ($('btnTnou')) { $('btnTnou').onclick = tnouObre; setTimeout(tnouMira, 4000); setInterval(tnouMira, 20000); }
 // ---------- carga ----------
 async function init() {
   D = await carregaD();

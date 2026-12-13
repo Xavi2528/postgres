@@ -126,6 +126,17 @@ if (empw_max() > 1 && (string)($_COOKIE['f360_web'] ?? '') === '' && !empw_fixat
 }
 if (isset($_GET['mira'])) {   // l'ordinador que espera pregunta cada 4 s
     $s = $solIns();
+    // 2.729 (l'usuari: «que lo autorice la Caixa que ya está en la tienda»): la Caixa de la botiga ha dit Sí (qui, amb la seva contrasenya) → es crea aquí
+    if ($s && $s['estat'] === 'P' && trim((string)($s['ok_botiga'] ?? '')) !== '') {
+        try {
+            $nT = ent_acceptar_ins($s); $qui = trim((string)$s['ok_botiga']);
+            ex('UPDATE terminal_sol SET per = ? WHERE id = ?', [mb_substr('botiga: ' . $qui, 0, 40), (int)$s['id']]);
+            $tN = q1('SELECT em_des FROM terminal WHERE em_ter = ?', [$nT]);
+            terminal_avis_nou('✔ Terminal nou a la botiga ' . (int)$s['tienda'] . ': ' . $nT . ' · ' . trim((string)($tN['em_des'] ?? '')) . ' (ordinador ' . (trim((string)($s['pc'] ?? '')) ?: '?') . ') · autoritzat per ' . $qui . ' a la Caixa de la botiga · ' . date('d/m H:i'));
+            registre('terminal_instal', 'terminal ' . $nT . ' · botiga ' . (int)$s['tienda'] . ' · autoritzat a la Caixa per ' . $qui);
+            $s = $solIns();
+        } catch (Throwable $e) { error_log('erpweb instal_term ok_botiga: ' . $e->getMessage()); }
+    }
     json_out(['estat' => $s ? ($s['estat'] === 'A' && ent_fix_aparell() ? 'A' : (string)$s['estat']) : '']);
 }
 if (isset($_GET['fet']) && ($tF = ent_fix_aparell())) $fet = $fetDe($tF, 'oficina');
@@ -163,6 +174,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         ex("DELETE FROM terminal_sol WHERE disp = ? AND tipus = 'INS' AND estat = 'P'", [disp_token()]);
         registre('terminal_instal', 'terminal ' . (int)$t['em_ter'] . ' ' . trim((string)$t['em_des']) . ' · ' . $prog . ($prog === 'tpv' ? ' botiga ' . (int)$tie : '') . ' · ordinador ' . ($pc ?: aparell_tipus()) . ($mestra ? ' · llau mestra' : ' · codi de l\'Oficina'));
         $fet = $fetDe($t, $mestra ? 'mestra' : 'codi'); unset($_SESSION['it_pre']);
+        terminal_avis_nou('✔ Terminal nou' . ($prog === 'tpv' ? ' a la botiga ' . (int)$tie : ' (' . $prog . ')') . ': ' . (int)$t['em_ter'] . ' · ' . trim((string)$t['em_des']) . ' (ordinador ' . ($pc ?: aparell_tipus()) . ') · ' . ($mestra ? 'amb la llave maestra' : 'amb el codi de l\'Oficina') . ($pre ? ' (instal·lador de la botiga)' : '') . ' · ' . date('d/m H:i'));   // 2.729
     } catch (Throwable $e) { error_log('erpweb instal_term: ' . $e->getMessage()); $err = $e instanceof PDOException ? motivo_bd($e) : $e->getMessage(); }
 }
 $ja = $fet ? null : ent_fix_aparell();
@@ -225,6 +237,7 @@ body.it{min-height:100vh;margin:0;display:flex;align-items:center;justify-conten
   <h1>⏳ Esperando a Oficina…</h1>
   <p style="font-size:20px">Este ordenador<?= $pc !== '' ? ' (<b>' . h($pc) . '</b>)' : '' ?> ha pedido su terminal: <b><?= h(sol_usos_txt($sol + ['em_nom' => ''])) ?></b>.</p>
   <p style="font-size:18px">En Oficina sale arriba el aviso <b>«⚠ Aparells esperant autorització»</b>: tocarlo y decir <b>Sí</b>. Entonces este ordenador entra solo.</p>
+  <?php if ((int)($sol['tienda'] ?? 0) > 0): ?><p style="font-size:18px">O en la <b>Caja de la tienda <?= (int)$sol['tienda'] ?></b>: sale el aviso <b>«⚠ Ordenador nuevo»</b>, la dependienta lo acepta con <b>su contraseña</b>.</p><?php endif; ?>
   <p class="mut" id="itM">Pedido a las <?= h(date('H:i', strtotime((string)$sol['data']))) ?>.</p>
   <form method="post"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="a" value="cancel"><input type="hidden" name="pc" value="<?= h($pc) ?>"><input type="hidden" name="prog" value="<?= h($prog) ?>">
    <button class="ok" style="background:#fff;border-color:#bbb;font-size:18px">✖ Anular la petición</button></form>

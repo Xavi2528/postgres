@@ -119,6 +119,44 @@ if ($a === 'incid') {
     } catch (Throwable $e) { error_log('tpvweb incid: ' . $e->getMessage()); json_out(['error' => 'No s\'ha pogut desar.'], 500); }
 }
 
+// 4.83 (13/12/2026, l'usuari: «cuando entremos en una tienda que ya tiene un terminal, para controlar la nueva entrada» → «la 1 y la 3»):
+// un ordinador nou demana ser Caixa d'AQUESTA botiga (erpweb/instal_term.php, sol·licitud 'INS'): la dependenta l'accepta aquí amb la seva
+// contrasenya. Només s'apunta qui ho ha dit (ok_botiga); el terminal el crea l'ordinador nou en veure-ho, i l'Oficina en rep l'avís.
+if ($a === 'termnou') {
+    if (!directa_oficina() || ($Bn = base_empresa()) === '') json_out(['ok' => 1, 'l' => []]);
+    $tieN = (int)($_SESSION['tienda_cod'] ?? 0); if ($tieN < 1) json_out(['ok' => 1, 'l' => []]);
+    if (empty($_SESSION['termnou_col'])) { try { db()->exec("ALTER TABLE `$Bn`.terminal_sol ADD COLUMN IF NOT EXISTS ok_botiga VARCHAR(60) NULL"); } catch (Throwable $e) {} $_SESSION['termnou_col'] = 1; }
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+        session_write_close();
+        try { $l = q("SELECT id, data, pc, nom FROM `$Bn`.terminal_sol WHERE estat = 'P' AND tipus = 'INS' AND tienda = ? AND (ok_botiga IS NULL OR ok_botiga = '') ORDER BY id", [$tieN]); }
+        catch (Throwable $e) { $l = []; }
+        json_out(['ok' => 1, 'l' => array_map(fn($r) => ['id' => (int)$r['id'], 'pc' => trim((string)($r['pc'] ?: $r['nom'])) ?: '?', 'h' => date('d/m H:i', strtotime((string)$r['data']))], $l)]);
+    }
+    csrf_check();
+    $in = json_decode(file_get_contents('php://input'), true) ?: [];
+    $s = q1("SELECT * FROM `$Bn`.terminal_sol WHERE id = ? AND estat = 'P' AND tipus = 'INS' AND tienda = ?", [(int)($in['id'] ?? 0), $tieN]);
+    if (!$s) json_out(['error' => 'Esta petición ya no está (quizá ya se ha resuelto).'], 409);
+    // qui ho diu: la dependenta, amb la seva contrasenya (com en fitxar); la llave maestra també
+    $t = q1('SELECT g_cod, g_des, g_cla FROM t13tra WHERE g_cod = ? AND g_baja IS NULL', [(int)($in['cajero'] ?? 0)]); if ($t && !in_array((int)$t['g_cod'], array_column(lista_cajeros(), 'c'), true)) $t = null;
+    $clau = trim((string)($in['clave'] ?? ''));
+    if (!$t && !es_maestra($clau)) json_out(['error' => 'Elige quién eres.'], 400);
+    if (freno_bloqueado('cod') && !desbloquear_maestra($clau)) json_out(['error' => 'Demasiados intentos. Espera 15 minutos o escribe la llave maestra.'], 429);
+    $qui = $t ? trim((string)$t['g_des']) . ' (' . (int)$t['g_cod'] . ')' : 'llave maestra';
+    if (!es_maestra($clau)) {
+        $code = trim((string)($t['g_cla'] ?? '')); try { $w = q1("SELECT g_cla FROM `$Bn`.trabajo WHERE g_cod = ?", [(int)$t['g_cod']]); if ($w) $code = trim((string)$w['g_cla']); } catch (Throwable $e) {}
+        if ($code === '' || !preg_match('/^\d{4,9}$/', $clau) || !seg_clau_treb((int)$t['g_cod'], $code, $clau)) { freno_fallo('cod'); usleep(700000); json_out(['error' => 'Contraseña incorrecta.'], 403); }
+    }
+    freno_ok('cod');
+    $si = ($in['r'] ?? '') === 'si'; $pcN = trim((string)($s['pc'] ?: $s['nom']));
+    if ($si) ex("UPDATE `$Bn`.terminal_sol SET ok_botiga = ? WHERE id = ? AND estat = 'P'", [mb_substr($qui, 0, 60), (int)$s['id']]);
+    else {
+        ex("UPDATE `$Bn`.terminal_sol SET estat = 'R', resolt = ?, per = ? WHERE id = ?", [date('Y-m-d H:i:s'), mb_substr('botiga: ' . $qui, 0, 40), (int)$s['id']]);
+        try { ex("INSERT INTO `$Bn`.terminal_avis (data, txt) VALUES (?, ?)", [date('Y-m-d H:i:s'), mb_substr('✖ La botiga ' . $tieN . ' ha rebutjat l\'ordinador nou «' . $pcN . '» · ' . $qui . ' · ' . date('d/m H:i'), 0, 255)]); } catch (Throwable $e) {}
+    }
+    registre_tpv($si ? 'terminal_nou_si' : 'terminal_nou_no', 'ordinador ' . $pcN . ' · ' . $qui, $t ? (int)$t['g_cod'] : null);
+    json_out(['ok' => 1]);
+}
+
 // Todo lo que necesita la pantalla de caja, en una sola llamada.
 if ($a === 'caja') {
     articles_oficina();   // botiga directa: articles i preus de l'Oficina (com a molt un cop per minut)
