@@ -316,6 +316,12 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
   <div class="fila"><?= f_dat('g_baja', 'Data Baixa', $f) ?></div>
   <div class="fila tcats"><?= f_chk('g_tpv', 'Tenda', $f) ?><?= f_chk('g_ob', 'Obrador', $f) ?><?= f_chk('g_ofi', 'Oficina', $f) ?>
    <label class="k"><input type="checkbox" id="tExtern"<?= (int)($f['g_tra'] ?? 0) === 4 ? ' checked' : '' ?>> <?= h(t('Extern')) ?></label></div>
+  <script>// 2.750 (l'usuari: «si la caixera no té ni Oficina ni Obrador, ja no s'haurien de veure ni les carpetes»): sense Oficina / Obrador
+  // marcat, la pestanya Accés Oficina / Accés Obrador no surt (si era l'oberta, s'obre la primera que queda)
+  document.addEventListener('DOMContentLoaded', function () {
+    [['g_ofi', 'to'], ['g_ob', 'tob']].forEach(function (x) { var c = document.getElementById(x[0]), b = document.querySelector('.pestanyes [role="tab"][data-p="' + x[1] + '"]'); if (!c || !b) return;
+      var mira = function () { b.hidden = !c.checked; b.style.display = c.checked ? '' : 'none'; if (!c.checked && b.getAttribute('aria-selected') === 'true') { var d = document.querySelector('.pestanyes [role="tab"][data-p="td"]'); if (d) d.click(); } };
+      c.addEventListener('change', mira); mira(); }); });</script>
   <?php // 2.745 (l'usuari: «amb els treballadors, quan demanem caixa hauria de demanar quina botiga, que són els que surten a la pantalla inicial»):
   // amb Tenda marcat, a quines botigues surt a l'entrada de la Caixa (la mateixa llista que Botigues Caixa › pestanya Caixer/a, t13ten).
   $tbBots = []; $tbSel = [];
