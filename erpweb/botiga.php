@@ -313,10 +313,10 @@ $dis = $buida ? ' disabled' : '';
       echo '<div class="fila" style="align-items:center;gap:8px"><b>🖥️ ' . h(t('Màxim de Caixes')) . ':</b> <input name="max_caixes" inputmode="numeric" class="n" style="width:5ch" value="' . (int)ent_max_caixes((int)$cod) . '"> <span class="mut">' . h(t('ordinadors o tauletes d\'aquesta botiga; la primera (la mare) ha de ser un ordinador. Una de més, només amb la llave maestra.')) . '</span></div>';
       echo '<div class="fila" id="insB" style="align-items:center;gap:8px;flex-wrap:wrap"><b>💾 ' . h(t('Instal·lador d\'aquesta botiga')) . ':</b> '
          . '<select id="insP" style="font-size:16px"><option value="tpv">🛒 Caixa</option><option value="obr">🥖 Obrador</option><option value="ofi">🗂️ Oficina</option></select> '
-         . h(t('Terminal')) . ' <input id="insT" inputmode="numeric" class="n" style="width:6ch" placeholder="' . h(t('següent')) . '"> '
+         . '<input id="insT" type="hidden" value="">'
          . '<select id="insX" style="font-size:16px"><option value="">Windows 64 bits</option><option value="32">Windows 32 bits</option></select> '
          . '<a id="insD" class="bt" style="color:#000;border:2px solid #2e9d3a;border-radius:6px;padding:3px 12px;text-decoration:none;background:#c8efc9;font-weight:700" href="#">⬇ ' . h(t('Descarregar')) . '</a>'
-         . ' <span class="mut">' . h(t('En instal·lar-lo a l\'ordinador demana la llave maestra. Terminal buit = el següent lliure.')) . '</span></div>'
+         . ' <span class="mut">' . h(t('En instal·lar-lo demana el número del terminal (abans fet a Empresa › Terminal), la seva clau i la llave maestra.')) . '</span></div>'
          . '<script>(function () { var d = document.getElementById("insD"); d.onclick = function (e) { e.preventDefault(); var t = (document.getElementById("insT").value || "").replace(/\D/g, "");'
          . ' location.href = "../' . INSTAL_DIR . '/install/baixa.php?tie=' . (int)$cod . '&ter=" + (t || 0) + "&p=" + document.getElementById("insP").value + (document.getElementById("insX").value ? "&b=32" : ""); }; })();</script>';
   }

@@ -13,10 +13,12 @@ $suf = '';
 $p = (string)($_GET['p'] ?? '');
 if (in_array($p, ['tpv', 'obr', 'ofi'], true)) {
     $tie = max(0, min(9999, (int)($_GET['tie'] ?? 0))); $ter = max(0, min(9999, (int)($_GET['ter'] ?? 0)));
-    $suf = '_b' . $tie . '_t' . $ter . '_' . $p;
+    $suf = '';   // 2.735 (l'usuari: «solo ha de preguntar qué terminal»): ja no porta botiga ni terminal al nom
 }
+// 2.735 (l'usuari: «se puede llamar instalarcaixa»): el de botiga = instalarcaixa_<web>_b5_t5.exe (programa 1.29); el general, instalador_acces_fleca360
+$pref = ['tpv' => 'instalarcaixa_', 'obr' => 'instalarobrador_', 'ofi' => 'instalaroficina_'][$p] ?? 'instalador_acces_fleca360_';
 header('Content-Type: application/octet-stream');
-header('Content-Disposition: attachment; filename="instalador_acces_fleca360_' . $dom . $suf . '.exe"');
+header('Content-Disposition: attachment; filename="' . $pref . $dom . $suf . '.exe"');
 header('Content-Length: ' . filesize($f));
 header('Cache-Control: no-store'); header('X-Content-Type-Options: nosniff'); header('X-Robots-Tag: noindex, nofollow');
 readfile($f);
