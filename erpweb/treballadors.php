@@ -346,19 +346,25 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
   // Mateix ordre que les pantalles de la Caixa (tpvweb/funciones.php i gestion.php); les opcions amb el mateix permís canvien juntes.
   // 2.680 (l'usuari: «la caixa té el mateix problema d'organització de menús»): com les pantalles de la Caixa, cada cosa penjant d'on surt:
   //   Funcions › GESTIO › (pantalla Gestió) › INFORMES VENDES › informes. Cada línia: [text, permís (null = títol), nivell].
+  $INF = [['INFORME Z', 19], ['INFORME ARTICLES', 20], ['INFORME MOVIMENTS', 21], ['INFORME CAIXERS', 23], ['INFORME HORARI', 24], ['INFORME CAIXA', 26], ['INFORME STOCK', 28], ['INFORME TRESORERIA', 36]];
+  // 2.743 (l'usuari: «el menú de caixa a treballadors, els semàfors no estan bé» · «tenim icones de pantalla, icones de funcions i icones de
+  //   gestió»): tres blocs, com la Caixa, cadascun amb les icones en l'ordre de la seva pantalla (tpvweb/caja.php, funciones.php 4.77, gestion.php).
+  //   Les de Funcions porten data-f (les compta la pantalla a mida de Funcions: fins a 9, grosses).
+  $FUN = [['GESTIO', 37], ['PREVISIO FORN', 33], ['VALORACIO FULLA', 34], ['REGULARITZAR MAGATZEM', 35], ['COMPRES', 35], ['FABRICACIÓ', 35],
+        ['COPIA SEGURETAT', 4], ['ALBARA MAGATZEM', 35], ['RESUM FACTURES SIMPLIFICADES', 18], ['MODIFICAR CLIENTS', 12], ['CANVI Torn/Calaix', 17], ['TANCAR CAIXA', 6],
+        ['TIQUETS ANTERIORS', 22], ['DEVOLUCIONS', 39], ['TANCAR Torn/Calaix', 17], ['REPARAR', 3], ['MODIFICAR ARTICLES', 31], ['RESUM VENDES', 18],
+        ['PRESENCIA', 24], ['PREVISIÓ OFICINA', 33]];
   $G = [['CONFIGURACIO PROGRAMA', 1], ['CONFIGURACIO TICKET', 2], ['GRUPS', 7], ['TARIFES', 7], ['ARTICLES', 8], ["LLISTAT D'ARTICLES / CANVI PREUS", 9], ['CONFIGURACIO PANTALLA', 10],
         ['TREBALLADORS', 11], ['TAULA', 25], ['TEXTES', 15], ['TEXTES ENCARRECS', 15], ['TIPUS MOVIMENTS', 14], ['UTILITATS', 27], ["CANVI D'ANY", 16], ['RESTAURAR COPIA', 13]];
-  $G2 = [['CAIXA PARCIAL', 17], ['TERMINALS', 1], ['FITXA BOTIGA', 2]];
-  $INF = [['INFORME Z', 19], ['INFORME ARTICLES', 20], ['INFORME MOVIMENTS', 21], ['INFORME CAIXERS', 23], ['INFORME HORARI', 24], ['INFORME CAIXA', 26], ['INFORME STOCK', 28], ['INFORME TRESORERIA', 36]];
-  $FUN = [['COPIA SEGURETAT', 4], ['REBRE DADES', 5], ['ENVIAR DADES CENTRAL', 32], ['PREVISIO FORN', 33], ['VALORACIO FULLA', 34],
-        ['ALBARA MAGATZEM', 35], ['REGULARITZAR MAGATZEM', 35], ['RESUM FACTURES SIMPLIFICADES', 18], ['MODIFICAR CLIENTS', 12], ['CANVI Torn/Calaix', 17], ['TANCAR CAIXA', 6],
-        ['TIQUETS ANTERIORS', 22], ['DEVOLUCIONS', 39], ['TANCAR Torn/Calaix', 17], ['REPARAR', 3], ['MODIFICAR ARTICLES', 31], ['RESUM VENDES', 18], ['PRESENCIA', 24],
-        ['PREVISIÓ OFICINA', 33], ['FABRICACIÓ', 35], ['COMPRES', 35], ['ADREÇA INTERNET', 29], ['MANUAL', 38]];
-  $nodes = [['Pantalla de venda', null, 0], ['ANUL·LAR ENCÀRRECS / ESBORRAR LÍNIES CRÈDIT', 30, 1], ['Funcions', null, 0], ['GESTIO', 37, 1]];
-  foreach ($G as [$tx, $pp]) $nodes[] = [$tx, $pp, 2];
-  $nodes[] = ['INFORMES VENDES', 18, 2]; foreach ($INF as [$tx, $pp]) $nodes[] = [$tx, $pp, 3];
-  foreach ($G2 as [$tx, $pp]) $nodes[] = [$tx, $pp, 2];
-  foreach ($FUN as [$tx, $pp]) $nodes[] = [$tx, $pp, 1];
+  $G2 = [['CAIXA PARCIAL', 17], ['TERMINALS', 1], ['FITXA BOTIGA', 2], ['COMPROVAR DADES TPVWIN', 27]];
+  $nodes = [['Pantalla de venda', null, 0], ['ANUL·LAR ENCÀRRECS / ESBORRAR LÍNIES CRÈDIT', 30, 1], ['Funcions', null, 0]];
+  foreach ($FUN as [$tx, $pp]) $nodes[] = [$tx, $pp, 1, 'f'];
+  $nodes[] = ['Gestió', null, 0];
+  foreach ($G as [$tx, $pp]) { $nodes[] = [$tx, $pp, 1];
+      if ($pp === 1 && $tx === 'CONFIGURACIO PROGRAMA') { $nodes[] = ['REBRE DADES (Comunicacions)', 5, 2]; $nodes[] = ['ENVIAR DADES A LA CENTRAL (Comunicacions)', 32, 2]; } }
+  $nodes[] = ['INFORMES VENDES', 18, 1]; foreach ($INF as [$tx, $pp]) $nodes[] = [$tx, $pp, 2];
+  foreach ($G2 as [$tx, $pp]) $nodes[] = [$tx, $pp, 1];
+  $nodes[] = ['Altres', null, 0]; $nodes[] = ['ADREÇA INTERNET', 29, 1]; $nodes[] = ['MANUAL', 38, 1];
   $mapa = ['x' => array_map(fn($n) => [$n[0], $n[1]], array_filter($nodes, fn($n) => $n[1] !== null))];
   $perNom = []; foreach ($mapa as $ics) foreach ($ics as [$tx, $p]) $perNom[$p][] = $tx; ?>
   <input type="hidden" name="g_acc" id="g_acc" value="<?= h($acc) ?>">
@@ -371,9 +377,9 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
   </div><div>
    <div class="semafor-eines" id="semcEines"><button type="button" class="sec ssi">✔ <?= h(t('Sí')) ?></button><button type="button" class="sec sno">⛔ <?= h(t('No')) ?></button><button type="button" class="sec semtot" data-tot="<?= str_repeat('S', 40) ?>">🟢 <?= h(t('Tot verd')) ?></button><button type="button" class="sec semtot" data-tot="<?= str_repeat('N', 40) ?>">🔴 <?= h(t('Tot vermell')) ?></button><span class="mut"><?= h(t('Tria una opció i prem Sí o No (o doble clic)')) ?></span></div>
    <ul class="semafor semllarg" id="semcaixa" role="tree">
-   <?php $num = []; foreach ($nodes as [$tx, $p, $nv]) { $num[$nv] = ($num[$nv] ?? 0) + 1; foreach ($num as $k => $x) if ($k > $nv) unset($num[$k]);
+   <?php $num = []; foreach ($nodes as $nd) { [$tx, $p, $nv] = $nd; $num[$nv] = ($num[$nv] ?? 0) + 1; foreach ($num as $k => $x) if ($k > $nv) unset($num[$k]);
        $amb = $p ? array_values(array_diff($perNom[$p] ?? [], [$tx])) : [];
-       echo '<li role="treeitem" tabindex="-1" class="n' . $nv . ($p ? ($acc[$p - 1] === 'S' ? '' : ' no') : ' tit') . '" data-niv="' . $nv . '"' . ($p ? ' data-p="' . $p . '"' : '') . ($amb ? ' title="' . h(t('Va junt amb') . ': ' . implode(', ', $amb)) . '"' : '')
+       echo '<li role="treeitem" tabindex="-1" class="n' . $nv . ($p ? ($acc[$p - 1] === 'S' ? '' : ' no') : ' tit') . '" data-niv="' . $nv . '"' . ($p ? ' data-p="' . $p . '"' : '') . (($nd[3] ?? '') === 'f' ? ' data-f="1"' : '') . ($amb ? ' title="' . h(t('Va junt amb') . ': ' . implode(', ', $amb)) . '"' : '')
           . '><span class="llum"></span><b class="snum">' . $num[$nv] . '</b> ' . h($p ? $tx : t($tx)) . '</li>'; } ?>
    </ul>
   </div></div>
@@ -822,15 +828,15 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
 // 2.653 (l'usuari: «por cuántos iconos están en verde en la pantalla del semàfor, en Caixa, Oficina, Obrador»): el compte a cada pestanya, al moment.
 // Oficina i Obrador compten com la pantalla a mida (pagines_verdes + franges_rajola / obPocs): d'1 a <?= MENU_POCS ?>, botons grossos.
 (function () {
-  var T = <?= json_encode(['verd' => t('en verd'), 'gros' => t('veurà la pantalla amb només aquests botons, grossos'), 'menu' => t('veurà el menú de sempre'), 'cap' => t('no podrà entrar a res')], JSON_UNESCAPED_UNICODE) ?>, MAX = <?= MENU_POCS ?>;
+  var T = <?= json_encode(['verd' => t('en verd'), 'gros' => t('veurà la pantalla amb només aquests botons, grossos'), 'menu' => t('veurà el menú de sempre'), 'cap' => t('no podrà entrar a res'), 'fun' => t('icones de Funcions')], JSON_UNESCAPED_UNICODE) ?>, MAX = <?= MENU_POCS ?>;
   function oficina(ul) { var k = {}; ul.querySelectorAll('li[data-k]').forEach(function (li) { if (!li.classList.contains('no')) k[li.dataset.k] = 1; }); return Object.keys(k).length; }   // 2.657: mana cada línia, no el títol
   function simple(ul, sel) { return [].filter.call(ul.querySelectorAll(sel), function (li) { return !li.classList.contains('no'); }).length; }
-  var P = [['tt', 'semcaixa', function (ul) { return simple(ul, 'li[data-p]'); }, false], ['to', 'semafor', oficina, true, 'menu'], ['tob', 'semobrador', function (ul) { return simple(ul, 'li[data-k]'); }, true, 'cap']];
+  var P = [['tt', 'semcaixa', function (ul) { return simple(ul, 'li[data-f]'); }, true, 'menu', 9],   // 2.743: les icones de Funcions (Caixa 5.03: fins a 9, grosses) ['to', 'semafor', oficina, true, 'menu'], ['tob', 'semobrador', function (ul) { return simple(ul, 'li[data-k]'); }, true, 'cap']];
   P.forEach(function (x) {
     var ul = document.getElementById(x[1]), b = document.querySelector('.pestanyes [role="tab"][data-p="' + x[0] + '"]'); if (!ul || !b) return;
     var base = b.textContent, pp = document.createElement('p'); pp.className = 'semcompte'; ul.parentNode.insertBefore(pp, ul.parentNode.firstChild);
     function fes() { var n = x[2](ul); b.textContent = base + ' (' + n + ')';
-      pp.textContent = '🟢 ' + n + ' ' + T.verd + (x[3] ? ' → ' + (n === 0 ? T[x[4]] : n <= MAX ? T.gros : T.menu) : ''); }
+      pp.textContent = '🟢 ' + n + ' ' + T.verd + (x[3] ? ' → ' + (n === 0 ? T[x[4]] : n <= (x[5] || MAX) ? T.gros : T.menu) + (x[5] ? ' (' + T.fun + ')' : '') : ''); }
     new MutationObserver(fes).observe(ul, { subtree: true, attributes: true, attributeFilter: ['class'] }); fes();
   });
 })();
