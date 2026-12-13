@@ -187,7 +187,8 @@ head('Comprovar dades TPVWIN', 'gestion.php');
   var $ = function (i) { return document.getElementById(i); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); };
   var eu = function (v) { return (+v || 0).toLocaleString('es-ES', {minimumFractionDigits: 2, maximumFractionDigits: 2}); };
-  var api = function () { return window.pywebview && window.pywebview.api && window.pywebview.api.tpvwin_fitxer ? window.pywebview.api : null; };
+  var top_ = function () { try { return window.top.pywebview && window.top.pywebview.api ? window.top.pywebview.api : null; } catch (e) { return null; } };   // 4.90: la Caixa va dins del marc de tpv.html: el programa és a dalt
+  var api = function () { var a = top_(); return a && a.tpvwin_fitxer ? a : null; };
   $('nomesD').onchange = function () { $('res').classList.toggle('nomesd', this.checked); };
   function data(f) { return f ? f.slice(8, 10) + '/' + f.slice(5, 7) + '/' + f.slice(0, 4) : ''; }
   function pinta(r) {
@@ -209,6 +210,7 @@ head('Comprovar dades TPVWIN', 'gestion.php');
   }
   function b64aBytes(b) { var s = atob(b), u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
   async function fer() {
+    for (var w = 0; !api() && w < 20; w++) await new Promise(function (r) { setTimeout(r, 300); });
     if (!api()) { $('msg').textContent = avisProg(); return; }
     $('bFer').disabled = true; $('bImp').disabled = $('bXls').disabled = true; $('res').innerHTML = ''; RES = [];
     for (var i = 0; i < TAULES.length; i++) {
@@ -227,8 +229,8 @@ head('Comprovar dades TPVWIN', 'gestion.php');
   $('bFer').onclick = fer;
   $('bImp').onclick = function () { window.print(); };
   $('bXls').onclick = function () { $('xlsR').value = JSON.stringify(RES); $('fXls').submit(); };
-  function avisProg() { return window.pywebview && window.pywebview.api ? '⚠ El programa fleca360 de este ordenador es antiguo: hay que instalar el nuevo (1.31) con instalarcaixa.' : '⚠ Solo funciona dentro del programa fleca360 del ordenador que tiene el TPVWIN (C:\\tpvwin).'; }
-  setTimeout(function () { if (!api()) $('msg').textContent = avisProg(); }, 2500);
+  function avisProg() { return top_() ? '⚠ El programa fleca360 de este ordenador es antiguo: hay que instalar el nuevo (1.32) con instalarcaixa.' : '⚠ Solo funciona dentro del programa fleca360 del ordenador que tiene el TPVWIN (C:\\tpvwin).'; }
+  setTimeout(function () { if (!api()) $('msg').textContent = avisProg(); }, 6000);
 })();
 </script>
 <?php foot();
