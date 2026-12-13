@@ -148,7 +148,13 @@ if ($a === 'termnou') {
     }
     freno_ok('cod');
     $si = ($in['r'] ?? '') === 'si'; $pcN = trim((string)($s['pc'] ?: $s['nom']));
-    if ($si) ex("UPDATE `$Bn`.terminal_sol SET ok_botiga = ? WHERE id = ? AND estat = 'P'", [mb_substr($qui, 0, 60), (int)$s['id']]);
+    if ($si) {   // 4.84 (l'usuari: «máximo 3 terminales» · «la primera no puede ser una tablet»): es diu aquí mateix, abans d'acceptar
+        $nC = (int)(q1("SELECT COUNT(*) n FROM `$Bn`.terminal WHERE em_tpv = 1 AND em_tie = ?", [$tieN])['n'] ?? 0);
+        $mx = 3; try { $v = q1("SELECT v FROM `$Bn`.terminal_cfg WHERE k = ?", ['maxter_' . $tieN]); if ($v && (int)$v['v'] > 0) $mx = (int)$v['v']; } catch (Throwable $e) {}
+        if ($nC >= $mx) json_out(['error' => 'Esta tienda ya tiene ' . $nC . ' Cajas (máximo ' . $mx . '). Para otra más, habla con la Oficina.'], 409);
+        if ($nC === 0 && trim((string)$s['tipo']) !== '' && !str_starts_with((string)$s['tipo'], 'Ordinador')) json_out(['error' => 'La primera Caja de la tienda tiene que ser un ordenador, no una tableta ni un móvil.'], 409);
+        ex("UPDATE `$Bn`.terminal_sol SET ok_botiga = ? WHERE id = ? AND estat = 'P'", [mb_substr($qui, 0, 60), (int)$s['id']]);
+    }
     else {
         ex("UPDATE `$Bn`.terminal_sol SET estat = 'R', resolt = ?, per = ? WHERE id = ?", [date('Y-m-d H:i:s'), mb_substr('botiga: ' . $qui, 0, 40), (int)$s['id']]);
         try { ex("INSERT INTO `$Bn`.terminal_avis (data, txt) VALUES (?, ?)", [date('Y-m-d H:i:s'), mb_substr('✖ La botiga ' . $tieN . ' ha rebutjat l\'ordinador nou «' . $pcN . '» · ' . $qui . ' · ' . date('d/m H:i'), 0, 255)]); } catch (Throwable $e) {}

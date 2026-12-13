@@ -197,6 +197,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             if ($realAra !== $realAbans) registre('botiga_funcionament', 'Botiga ' . $cod . ': ' . ($realAbans ? 'REAL' : 'PROVES') . ' → ' . ($realAra ? 'REAL' : 'PROVES'));
             bot_desar_pestanyes($cod);
             $pdo->commit();
+            // 2.732 (l'usuari: «máximo 3 terminales» · «después se puede modificar en Oficina/Botigues»): fora de la transacció (pot crear terminal_cfg)
+            if (isset($_POST['max_caixes'])) { require_once __DIR__ . '/inc/entrada.php'; $mxN = (int)$_POST['max_caixes']; if ($mxN > 0 && $mxN !== ent_max_caixes($cod)) { ent_max_caixes_desar($cod, $mxN, (string)($_SESSION['usuari'] ?? '')); registre('botiga_max_caixes', 'Botiga ' . $cod . ': màxim ' . $mxN . ' Caixes'); } }
             // 2.172 (l'usuari: «cuando sales de la tienda se queda con el número de la tienda, error»): desar → la fitxa en blanc (norma de les fitxes)
             header('Location: botiga.php?desat=' . $cod . ($existeix ? '' : '&nova=1')); exit;
         }
@@ -307,6 +309,8 @@ $dis = $buida ? ' disabled' : '';
       echo ' <a class="bt" style="color:#000;border:1px solid #777;border-radius:6px;padding:2px 10px;text-decoration:none;background:#fff" href="tpvwin.php?botiga=' . (int)$cod . '">➕ ' . h(t('Donar el codi')) . '</a></div>';
       // 2.726 (l'usuari: «un instalador para cada tienda y poner qué terminal» → «b»: en instal·lar demana la llave maestra): el programa
       // fleca360 amb la botiga, el terminal i on entra al nom (recoger/xavi/install/baixa.php). Sense name: no es desa amb la fitxa.
+      require_once __DIR__ . '/inc/entrada.php';
+      echo '<div class="fila" style="align-items:center;gap:8px"><b>🖥️ ' . h(t('Màxim de Caixes')) . ':</b> <input name="max_caixes" inputmode="numeric" class="n" style="width:5ch" value="' . (int)ent_max_caixes((int)$cod) . '"> <span class="mut">' . h(t('ordinadors o tauletes d\'aquesta botiga; la primera (la mare) ha de ser un ordinador. Una de més, només amb la llave maestra.')) . '</span></div>';
       echo '<div class="fila" id="insB" style="align-items:center;gap:8px;flex-wrap:wrap"><b>💾 ' . h(t('Instal·lador d\'aquesta botiga')) . ':</b> '
          . '<select id="insP" style="font-size:16px"><option value="tpv">🛒 Caixa</option><option value="obr">🥖 Obrador</option><option value="ofi">🗂️ Oficina</option></select> '
          . h(t('Terminal')) . ' <input id="insT" inputmode="numeric" class="n" style="width:6ch" placeholder="' . h(t('següent')) . '"> '

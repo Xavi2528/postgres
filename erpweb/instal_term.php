@@ -144,7 +144,12 @@ if (isset($_GET['mira'])) {   // l'ordinador que espera pregunta cada 4 s
             terminal_avis_nou('✔ Terminal nou a la botiga ' . (int)$s['tienda'] . ': ' . $nT . ' · ' . trim((string)($tN['em_des'] ?? '')) . ' (ordinador ' . (trim((string)($s['pc'] ?? '')) ?: '?') . ') · autoritzat per ' . $qui . ' a la Caixa de la botiga · ' . date('d/m H:i'));
             registre('terminal_instal', 'terminal ' . $nT . ' · botiga ' . (int)$s['tienda'] . ' · autoritzat a la Caixa per ' . $qui);
             $s = $solIns();
-        } catch (Throwable $e) { error_log('erpweb instal_term ok_botiga: ' . $e->getMessage()); }
+        } catch (Throwable $e) {   // 2.732: no s'ha pogut (màxim de Caixes, la primera ha de ser un ordinador...): la petició queda rebutjada i l'Oficina ho sap
+            error_log('erpweb instal_term ok_botiga: ' . $e->getMessage());
+            ex("UPDATE terminal_sol SET estat = 'R', resolt = ?, per = ? WHERE id = ? AND estat = 'P'", [date('Y-m-d H:i:s'), mb_substr($e->getMessage(), 0, 40), (int)$s['id']]);
+            terminal_avis_nou('✖ Ordinador nou a la botiga ' . (int)$s['tienda'] . ' (' . (trim((string)($s['pc'] ?? '')) ?: '?') . '), acceptat per ' . trim((string)$s['ok_botiga']) . ', però no s\'ha pogut crear: ' . $e->getMessage());
+            $s = $solIns();
+        }
     }
     json_out(['estat' => $s ? ($s['estat'] === 'A' && ent_fix_aparell() ? 'A' : (string)$s['estat']) : '']);
 }
@@ -179,7 +184,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             }
         }
         freno_ok('term');
-        $t = ent_crear_fix(disp_token(), $pc, $prog, $tie, $emp, aparell_tipus(), (string)($_SERVER['REMOTE_ADDR'] ?? ''), $nova, $pre ? $terPre : 0);
+        $t = ent_crear_fix(disp_token(), $pc, $prog, $tie, $emp, aparell_tipus(), (string)($_SERVER['REMOTE_ADDR'] ?? ''), $nova, $pre ? $terPre : 0, $mestra);
         ex("DELETE FROM terminal_sol WHERE disp = ? AND tipus = 'INS' AND estat = 'P'", [disp_token()]);
         registre('terminal_instal', 'terminal ' . (int)$t['em_ter'] . ' ' . trim((string)$t['em_des']) . ' · ' . $prog . ($prog === 'tpv' ? ' botiga ' . (int)$tie : '') . ' · ordinador ' . ($pc ?: aparell_tipus()) . ($mestra ? ' · llau mestra' : ' · codi de l\'Oficina'));
         $fet = $fetDe($t, $mestra ? 'mestra' : 'codi'); unset($_SESSION['it_pre']);
@@ -279,7 +284,7 @@ body.it{min-height:100vh;margin:0;display:flex;align-items:center;justify-conten
  <?= ent_tria_empresa('instal_term.php') ?>
  <p class="mut" style="margin:0"><?= $pc !== '' ? 'Ordenador ' . h($pc) . ' · ' : '' ?>se pide el terminal a Oficina; cuando lo acepten, el ordenador entra solo.</p>
  <?php if ($ja): ?><p class="mut" style="background:#fff3cd;border:1px solid #e0b000;border-radius:8px;padding:8px 10px">Este ordenador ya es el terminal <b><?= (int)$ja['em_ter'] ?> · <?= h(trim((string)$ja['em_des'])) ?></b>. Si sigues, se cambia donde entra.</p><?php endif; ?>
- <?php if ($sol && $sol['estat'] === 'R') echo '<p class="err">Oficina no ha aceptado la petición.</p>'; ?>
+ <?php if ($sol && $sol['estat'] === 'R') echo '<p class="err">' . (str_starts_with((string)$sol['per'], 'La ') ? h((string)$sol['per']) . '…' : 'Oficina (o la tienda) no ha aceptado la petición.') . '</p>'; ?>
  <?php if ($err) echo '<p class="err" role="alert">' . h($err) . '</p>'; ?>
  <form method="post" autocomplete="off" id="itF">
   <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="pc" value="<?= h($pc) ?>"><input type="hidden" name="a" value="demanar" id="itA">

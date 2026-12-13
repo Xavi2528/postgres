@@ -16,7 +16,7 @@ if (in_array($p, ['tpv', 'obr', 'ofi'], true)) {
     $suf = '_b' . $tie . '_t' . $ter . '_' . $p;
 }
 header('Content-Type: application/octet-stream');
-header('Content-Disposition: attachment; filename="fleca360_' . $dom . $suf . '.exe"');
+header('Content-Disposition: attachment; filename="instalador_acces_fleca360_' . $dom . $suf . '.exe"');
 header('Content-Length: ' . filesize($f));
 header('Cache-Control: no-store'); header('X-Content-Type-Options: nosniff'); header('X-Robots-Tag: noindex, nofollow');
 readfile($f);

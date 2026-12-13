@@ -52,7 +52,18 @@ function ent_codi_inst(): ?array {
 /** 2.391: crea (o torna a fer servir) el terminal fix de l'aparell $disp: TPV de la botiga $tie, Obrador o Oficina. Si l'aparell (o el mateix
  *  nom d'ordinador) ja era un terminal del programa, el mateix número; si no, el següent. Torna la fila del terminal. */
 /** 2.726: $numF > 0 = aquest número de terminal (instal·lador d'una botiga i un terminal, amb la llave maestra) */
-function ent_crear_fix(string $disp, string $pc, string $prog, string $tie, string $emp, string $tipo = '', string $ip = '', bool $nova = false, int $numF = 0): array {
+/** 2.732 (l'usuari: «en la tienda máximo 3 terminales por normalidad» · «después se puede modificar en Oficina/Botigues»): màxim de Caixes d'una botiga (terminal_cfg maxter_<botiga>, 3 si no s'ha posat) */
+function ent_max_caixes(int $tie): int { ent_taules(); try { $v = q1('SELECT v FROM terminal_cfg WHERE k = ?', ['maxter_' . $tie]); } catch (Throwable $e) { $v = null; } $m = $v ? (int)$v['v'] : 3; return $m > 0 ? $m : 3; }
+function ent_max_caixes_desar(int $tie, int $m, string $per = ''): void { ent_taules(); $m = max(1, min(99, $m)); ex("INSERT INTO terminal_cfg (k, v, canviat, per) VALUES (?, ?, NOW(), ?) ON DUPLICATE KEY UPDATE v = VALUES(v), canviat = NOW(), per = VALUES(per)", ['maxter_' . $tie, (string)$m, mb_substr($per, 0, 40)]); }
+/** 2.732: abans de fer una Caixa nova d'una botiga: no passar del màxim (la llave maestra sí) i la primera (la mare) ha de ser un ordinador */
+function ent_comprova_caixa(int $tie, int $num, string $tipo, bool $mestra): void {
+    if ($tie < 1) return;
+    $ja = q1('SELECT 1 x FROM terminal WHERE em_ter = ? AND em_tpv = 1 AND em_tie = ?', [$num, $tie]); if ($ja) return;   // ja era Caixa d'aquesta botiga
+    $n = (int)(q1('SELECT COUNT(*) n FROM terminal WHERE em_tpv = 1 AND em_tie = ? AND em_ter <> ?', [$tie, $num])['n'] ?? 0); $max = ent_max_caixes($tie);
+    if ($n >= $max && !$mestra) throw new RuntimeException('La tienda ' . $tie . ' ya tiene ' . $n . ' Cajas (máximo ' . $max . '). Otra más solo con la llave maestra, o sube el máximo en Oficina › Botigues.');
+    if ($n === 0 && $tipo !== '' && !str_starts_with($tipo, 'Ordinador')) throw new RuntimeException('La primera Caja de la tienda (la madre) tiene que ser un ordenador, no una tableta ni un móvil.');
+}
+function ent_crear_fix(string $disp, string $pc, string $prog, string $tie, string $emp, string $tipo = '', string $ip = '', bool $nova = false, int $numF = 0, bool $mestra = false): array {
     ent_taules();
     if (!in_array($prog, ['tpv', 'obr', 'ofi'], true)) throw new RuntimeException('Elige Caja, Obrador u Oficina.');
     $vell = null;
@@ -63,10 +74,13 @@ function ent_crear_fix(string $disp, string $pc, string $prog, string $tie, stri
     if ($numF > 0 && $numF !== TERM_MESTRE) $num = $numF;
     elseif ($vell) $num = (int)$vell['em_ter'];
     else { $num = (int)(q1('SELECT COALESCE(MAX(em_ter), 0) + 1 n FROM terminal WHERE em_ter <> ?', [TERM_MESTRE])['n'] ?? 1); if ($num === TERM_MESTRE) $num++; }
+    if ($prog === 'tpv') ent_comprova_caixa((int)$tie, $num, $tipo, $mestra);   // 2.732
     $nom = $vell ? trim((string)$vell['em_des']) : '';
     if ($nom === '') {
         $nomB = $pc !== '' ? mb_strtoupper($pc) : 'TERMINAL ' . $num;
         if ($prog === 'tpv') $nomB = mb_substr('CAIXA ' . $nomB, 0, 20);
+        // 2.732 (l'usuari: «podría ser terminal 1_2 y terminal 1_3 para saber los que hay»): Caixa d'una botiga = CAIXA <botiga>_<número a la botiga>
+        if ($prog === 'tpv' && (int)$tie > 0) { for ($tn = 1; $tn <= 99; $tn++) if (!q1('SELECT 1 x FROM terminal WHERE em_tpv = 1 AND em_tie IN (?, 0) AND em_tnum = ? AND em_ter <> ?', [(int)$tie, $tn, $num])) break; $nomB = 'CAIXA ' . (int)$tie . '_' . $tn; }
         $nom = $nomB; for ($i = 2; terminal_nom_repetit($nom, $num) && $i < 99; $i++) $nom = mb_substr($nomB, 0, 17) . ' ' . $i;
     }
     $clau = $vell && preg_match('/^\d{4,9}$/', trim((string)$vell['em_clau'])) ? trim((string)$vell['em_clau']) : ent_atzar(4);
