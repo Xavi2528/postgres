@@ -52,7 +52,7 @@ if ($ajax) {
     if ($_GET['f'] === 'cre' && $_SERVER['REQUEST_METHOD'] === 'POST') {         // A CRÈDIT (TpvVert.BtnRecu): un tiquet cobrat en efectiu passa a fiat
         csrf_check();
         $in = json_decode(file_get_contents('php://input'), true) ?: [];
-        $tot = round((float)$c['tpv_tot'] + (float)($c['tpv_tot1'] ?? 0), 2);   // 4.86: el total sencer, com a la llista
+        $tot = round((float)($c['tpv_tot'] ?? $c['tpv_tot1'] ?? 0), 2);   // 4.95: només tpv_tot, com al tpvwin (l'usuari: «Oficina tendría de tener 167.98»)
         if ($c['tpv_cob'] !== null && (int)$c['tpv_cob'] !== 0) json_out(['error' => 'Només es pot passar a crèdit un tiquet cobrat en efectiu.'], 400);
         if ((float)$c['tpv_can'] < 0 || (float)$c['tpv_efe'] < $tot) json_out(['error' => 'Aquest tiquet no es va cobrar sencer en efectiu (encàrrec amb entrega a compte o devolució).'], 400);
         if ($tot <= 0) json_out(['error' => 'Un tiquet sense import no es pot fiar.'], 400);
@@ -82,7 +82,7 @@ if ($ajax) {
 // 4.86 (l'usuari, captura de la botiga 5: «no me sale la información correcta, tendría de salir igual que en el día a día, solo que el cerrar
 // caja no ha de ver el total»): el total del tiquet com al Dia a dia de l'Oficina (tpv_tot + tpv_tot1: els tiquets del tpvwin/FACWIN en porten
 // a les dues), la data de començament de la Z (si la Z no en té, la del primer tiquet) i SENSE la suma de la caixa a dalt
-$tics = $z ? q('SELECT h.tpv_doc d, h.tpv_fec f, h.tpv_hor h, h.tpv_nom nom, h.tpv_cli cli, c.cli_nom clin, t.g_des cob, COALESCE(h.tpv_tot, 0) + COALESCE(h.tpv_tot1, 0) tot FROM t21cab h
+$tics = $z ? q('SELECT h.tpv_doc d, h.tpv_fec f, h.tpv_hor h, h.tpv_nom nom, h.tpv_cli cli, c.cli_nom clin, t.g_des cob, COALESCE(h.tpv_tot, h.tpv_tot1, 0) tot FROM t21cab h
                 LEFT JOIN t12cli c ON c.cli_cod = h.tpv_cli LEFT JOIN t41tip t ON t.g_cod = h.tpv_cob WHERE h.tpv_z = ? ORDER BY h.tpv_doc', [$z]) : [];
 $desde = '';
 if ($zr && trim((string)($zr['num_fec'] ?? '')) !== '') $desde = fecha_es($zr['num_fec']) . ' ' . substr((string)($zr['num_hor'] ?? ''), 0, 5);
