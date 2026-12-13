@@ -756,7 +756,7 @@ function incEngega() {
 // en la tienda» i «aviso a la Oficina siempre»): un ordinador nou demana ser Caixa d'aquesta botiga → avís parpellejant; la dependenta diu Sí o No
 // amb la seva contrasenya (queda apuntat qui ho ha fet). L'Oficina en rep l'avís igualment.
 const TNOU = {l: []};
-(function () { const s = document.createElement('style'); s.textContent = '@keyframes tnouP{50%{background:#fff}}#mTnou .box{max-width:560px;font-size:20px}#mTnou input{font-size:28px;width:10ch;text-align:center}#mTnou .bts{display:flex;gap:14px;justify-content:space-between;margin-top:16px}#mTnou .bts button{flex:1;font:800 20px system-ui;padding:14px;border-radius:10px;color:#000;cursor:pointer}'; document.head.appendChild(s); })();
+(function () { const s = document.createElement('style'); s.textContent = '#btnTnou[hidden]{display:none!important}@keyframes tnouP{50%{background:#fff}}#mTnou .box{max-width:560px;font-size:20px}#mTnou input{font-size:28px;width:10ch;text-align:center}#mTnou .bts{display:flex;gap:14px;justify-content:space-between;margin-top:16px}#mTnou .bts button{flex:1;font:800 20px system-ui;padding:14px;border-radius:10px;color:#000;cursor:pointer}'; document.head.appendChild(s); })();
 function tnouMira() {
   if (typeof senseXarxa !== 'undefined' && senseXarxa) return;
   fetch('api.php?a=termnou', {credentials: 'same-origin', cache: 'no-store'}).then(r => r.json()).then(j => {
