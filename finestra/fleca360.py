@@ -15,7 +15,7 @@ import ctypes
 import os
 import sys
 
-VERSIO = '1.25'   # 1.25: instal·lador d'una botiga i un terminal (fleca360_<web>_b2_t3_tpv.exe): només demana la llave maestra   # 1.24: guarda el terminal a C:\ProgramData\fleca360 i el recupera sol en tornar a instal·lar   # 1.23: fa també de «fleca360 Impressió» (cua del servidor): un sol programa per ordinador   # 1.22: «@@CALAIX» només obre el calaix, sense imprimir   # 1.21: CashDro, el menú de Funcions › CASHDRO: comptar (nivells), avisos, pagar, carregar canvi i retirar   # 1.20: pont del CashDro dins del programa (com el de fleca360 Impressió) i Ctrl+D per configurar-lo   # 1.19: un accés directe per cada empresa (entrades separades, cada una amb la seva web, terminal, llave i galetes)   # 1.18: imprimir a doble cara (el document ho diu: doble=1; ERP 2.466)   # 1.17: si no sap quin terminal és, ho pregunta a la web (i demana la llave a l'Oficina); la pàgina d'instal·lar espera el programa   # 1.16: SEGURETAT: llave pròpia de l'ordinador (xifrada amb el Windows), huella de l'ordinador i pase del dia per entrar sol (erpweb/term_pase.php)   # 1.15: les descàrregues de la web (imatge del QR...) van a la carpeta Descàrregues (abans el pywebview les cancel·lava)   # 1.14: en instal·lar, fora les còpies descarregades (i el descarregat en tancar-se)   # 1.13: «Volver al inicio» i «Salir» a totes les pantalles d'instal·lar   # 1.12: en instal·lar, fora els accessos directes d'abans (només queda el nou)   # 1.11: en eliminar, també els fleca360_<web>.exe descarregats   # 1.10: «Eliminar el programa» esborra també el terminal (web, llau mestra) i sense finestra negra   # 1.9: en instal·lar-se, demana el codi de l'Oficina (o la llau mestra) i la botiga: crea el terminal i l'ordinador hi entra sol   # 1.8: s'instal·la sol (web + TPV/Obrador/Oficina, accés directe a l'escriptori) i dona d'alta les impressores de l'ordinador   # 1.7: 1.7: imprimeix ell mateix a les impressores d'aquest ordinador (més de pressa) i sap on treballa (Ctrl+I)   # 1.6: visor de client a la pantalla HDMI (api.visor), a pantalla completa al 2n monitor   # 1.5: la pantalla de sortida es veu 3 s abans de tancar   # 1.4: arreglat l'error «no s'ha pogut engegar el WebView2» de la 1.3   # 1.3: en sortir (adeu.php) el programa es tanca sol; F11 també dins del marc del TPV   # 1.2: la finestra ja no és dins de l'Api (es penjava a l'entrada)   # 1.1: les peticions de la pàgina ja no passen pel Python (anava lent i es penjava)
+VERSIO = '1.26'   # 1.26: l'instal·lador de botiga diu a la web l'últim terminal que recorda l'ordinador (el reaprofita)   # 1.25: instal·lador d'una botiga i un terminal (fleca360_<web>_b2_t3_tpv.exe): només demana la llave maestra   # 1.24: guarda el terminal a C:\ProgramData\fleca360 i el recupera sol en tornar a instal·lar   # 1.23: fa també de «fleca360 Impressió» (cua del servidor): un sol programa per ordinador   # 1.22: «@@CALAIX» només obre el calaix, sense imprimir   # 1.21: CashDro, el menú de Funcions › CASHDRO: comptar (nivells), avisos, pagar, carregar canvi i retirar   # 1.20: pont del CashDro dins del programa (com el de fleca360 Impressió) i Ctrl+D per configurar-lo   # 1.19: un accés directe per cada empresa (entrades separades, cada una amb la seva web, terminal, llave i galetes)   # 1.18: imprimir a doble cara (el document ho diu: doble=1; ERP 2.466)   # 1.17: si no sap quin terminal és, ho pregunta a la web (i demana la llave a l'Oficina); la pàgina d'instal·lar espera el programa   # 1.16: SEGURETAT: llave pròpia de l'ordinador (xifrada amb el Windows), huella de l'ordinador i pase del dia per entrar sol (erpweb/term_pase.php)   # 1.15: les descàrregues de la web (imatge del QR...) van a la carpeta Descàrregues (abans el pywebview les cancel·lava)   # 1.14: en instal·lar, fora les còpies descarregades (i el descarregat en tancar-se)   # 1.13: «Volver al inicio» i «Salir» a totes les pantalles d'instal·lar   # 1.12: en instal·lar, fora els accessos directes d'abans (només queda el nou)   # 1.11: en eliminar, també els fleca360_<web>.exe descarregats   # 1.10: «Eliminar el programa» esborra també el terminal (web, llau mestra) i sense finestra negra   # 1.9: en instal·lar-se, demana el codi de l'Oficina (o la llau mestra) i la botiga: crea el terminal i l'ordinador hi entra sol   # 1.8: s'instal·la sol (web + TPV/Obrador/Oficina, accés directe a l'escriptori) i dona d'alta les impressores de l'ordinador   # 1.7: 1.7: imprimeix ell mateix a les impressores d'aquest ordinador (més de pressa) i sap on treballa (Ctrl+I)   # 1.6: visor de client a la pantalla HDMI (api.visor), a pantalla completa al 2n monitor   # 1.5: la pantalla de sortida es veu 3 s abans de tancar   # 1.4: arreglat l'error «no s'ha pogut engegar el WebView2» de la 1.3   # 1.3: en sortir (adeu.php) el programa es tanca sol; F11 també dins del marc del TPV   # 1.2: la finestra ja no és dins de l'Api (es penjava a l'entrada)   # 1.1: les peticions de la pàgina ja no passen pel Python (anava lent i es penjava)
 WEB = 'https://fleca360.com/'
 BASE = os.path.join(os.environ.get('LOCALAPPDATA') or os.path.expanduser('~'), 'fleca360-finestra')
 # 1.19 (06/12/2026, l'usuari: «¿no puede haber un acceso directo por cada empresa?»): la primera entrada és a BASE, com sempre (id ''); les
@@ -1266,11 +1266,26 @@ def engega(ident, extra):
                      env=dict(os.environ, PYINSTALLER_RESET_ENVIRONMENT='1'), cwd=BASE, close_fds=True)
 
 
+def ter_anterior(web, prog):
+    """1.26 (l'usuari: «tendría que mirar el último terminal, algo tiene en memoria»): el terminal que aquest ordinador ja era
+    (terminal.json de l'entrada o la còpia de C:\\ProgramData\\fleca360), o 0."""
+    try:
+        for d in (DADES, copia_dir(web, prog)):
+            if d:
+                n = int(_json_de(d, 'terminal.json').get('ter') or 0)
+                if n > 0:
+                    return n
+    except Exception:
+        pass
+    return 0
+
+
 def url_term(cfg):
     """La pàgina de la web que dona el terminal a aquest ordinador. nova=1: és una entrada més, no ha d'agafar el terminal de l'altra (ERP 2.521)."""
     return (str(cfg['web']) + 'erpweb/instal_term.php?prog=' + str(cfg.get('prog') or '') + '&pc='
             + re.sub(r'[^A-Za-z0-9_.-]', '', os.environ.get('COMPUTERNAME', ''))[:20] + ('&nova=1' if cfg.get('nova') else '')
-            + ('&pre=1&b=' + str(int(cfg['pre'].get('tie') or 0)) + '&t=' + str(int(cfg['pre'].get('ter') or 0)) if isinstance(cfg.get('pre'), dict) else ''))
+            + ('&pre=1&b=' + str(int(cfg['pre'].get('tie') or 0)) + '&t=' + str(int(cfg['pre'].get('ter') or 0))
+               + '&ant=' + str(ter_anterior(cfg.get('web'), cfg.get('prog'))) if isinstance(cfg.get('pre'), dict) else ''))
 
 
 def desa_json(nom, d):
