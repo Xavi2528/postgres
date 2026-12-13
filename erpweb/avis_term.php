@@ -9,6 +9,8 @@ if (!pot_entrar('terminal.php') || !terminal_te_us()) json_out(['n' => 0, 'l' =>
 terminal_sol_taula();
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     csrf_check();
+    // 2.729: avís «terminal nou» → vist (l'Oficina ja ho sap)
+    if (preg_match('/^a(\d+)$/', (string)($_POST['id'] ?? ''), $mA)) { ex('UPDATE terminal_avis SET vist = 1, per = ? WHERE id = ?', [mb_substr((string)($_SESSION['usuari'] ?? ''), 0, 40), (int)$mA[1]]); json_out(['ok' => 1]); }
     $s = q1("SELECT * FROM terminal_sol WHERE id = ? AND estat = 'P'", [(int)($_POST['id'] ?? 0)]);
     if (!$s) json_out(['error' => t('Aquesta sol·licitud ja no hi és (potser ja s\'ha resolt).')], 409);
     try {
@@ -28,4 +30,5 @@ foreach (q("SELECT s.*, t.em_nom FROM terminal_sol s LEFT JOIN t49ten t ON t.em_
     if ((string)$s['tipus'] === 'INS') { $l[] = ['id' => (int)$s['id'], 'txt' => sprintf(t('Crear el terminal de l\'ordinador «%s» per a %s? (%s)'), trim((string)($s['pc'] ?: $s['nom'])) ?: '?', $on, date('d/m H:i', strtotime((string)$s['data'])))]; continue; }   // 2.391
     $l[] = ['id' => (int)$s['id'], 'txt' => sprintf(t('Autoritzar l\'aparell «%s» com a %s? (%s · IP %s · %s)'), trim((string)($s['pc'] ?: $s['nom'])) ?: '?', $on, (string)$s['tipo'], (string)$s['ip'], date('d/m H:i', strtotime((string)$s['data'])))];
 }
+try { foreach (q('SELECT id, txt FROM terminal_avis WHERE vist = 0 ORDER BY id') as $a) $l[] = ['id' => 'a' . (int)$a['id'], 'txt' => (string)$a['txt'], 'info' => 1]; } catch (Throwable $e) {}   // 2.729
 json_out(['n' => $n, 'l' => $l]);

@@ -716,6 +716,7 @@ function marc_fi(): void {
         if (llista[i].obre) { var fp = document.getElementById("pantalla"), cv = false; try { cv = fp.contentWindow.erpCanvis && fp.contentWindow.erpCanvis(); } catch (e) {}
           if (!cv || await window.erpPregunta(' . json_encode(t('Hi ha dades sense desar a la pantalla oberta. Vols deixar-les i obrir la fitxa del terminal?')) . ')) fp.src = llista[i].obre;
           ocupat = false; return; }
+        if (llista[i].info) { await window.erpPregunta(llista[i].txt, true); var fv = new FormData(); fv.append("csrf", CS); fv.append("id", llista[i].id); fv.append("r", "vist"); await fetch("avis_term.php", {method: "POST", body: fv, credentials: "same-origin"}); continue; }   // 2.729: terminal nou (només avís)
         var si = await window.erpPregunta(llista[i].txt, false, null); if (si === null) break;   // 2.605: Esc = ho deixa pendent (abans rebutjava l\'aparell)
         var fd = new FormData(); fd.append("csrf", CS); fd.append("id", llista[i].id); fd.append("r", si ? "si" : "no");
         var j = await fetch("avis_term.php", {method: "POST", body: fd, credentials: "same-origin"}).then(function (r) { return r.json(); });
