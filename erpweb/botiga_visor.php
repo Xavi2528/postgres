@@ -1,6 +1,7 @@
 <?php
 // Botigues › VISOR (2.52 TPV, 21/11/2026; demanat per l'usuari): imatges i vídeos del visor de client de cada botiga, amb dues condicions:
 //   L = LATERAL (a la dreta del tiquet, mentre es ven) · E = ESPERA (a tota la pantalla quan la caixa està parada) · A = totes dues.
+//   C = CASHDRO (2.723, l'usuari: a la dreta del tiquet, només mentre el client paga al CashDro)
 // Taules a la base de l'empresa: visor_media (una fila per fitxer) i visor_cfg (carpeta de cada botiga, a l'atzar perquè no s'endevini).
 // Fitxers a tpvweb/media/visor/<carpeta>/ (públics: el visor de la tauleta els carrega directament; els vídeos amb salts, com qualsevol web).
 // Es puja a trossos d'1 MB (els vídeos poden ser grans i el servidor té límit per petició). Tot es desa al moment (no cal «Desar» la fitxa).
@@ -39,7 +40,7 @@ try {
     if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') json_out(['error' => 'POST'], 405);
     csrf_check();
     if ($a === 'us') {                                         // canviar LATERAL / ESPERA / TOTES DUES
-        $us = (string)($_POST['us'] ?? ''); if (!in_array($us, ['L', 'E', 'A'], true)) json_out(['error' => 'Ús no vàlid.'], 400);
+        $us = (string)($_POST['us'] ?? ''); if (!in_array($us, ['L', 'E', 'A', 'C'], true)) json_out(['error' => 'Ús no vàlid.'], 400);
         ex('UPDATE visor_media SET us = ? WHERE id = ? AND g_tie = ?', [$us, (int)$_POST['id'], $tie]);
         json_out(['ok' => 1, 'l' => vis_llista($tie)]);
     }
@@ -75,7 +76,7 @@ try {
         $base = substr(trim(preg_replace('/[^a-z0-9]+/', '-', strtolower((string)(@iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', pathinfo((string)$_POST['nom'], PATHINFO_FILENAME)) ?: 'fitxer'))), '-') ?: 'fitxer', 0, 50);
         $nom = "$base.$ext"; $k = 2; while (is_file("$p/$nom")) $nom = $base . '-' . $k++ . ".$ext";
         if (!@rename($tmp, "$p/$nom")) { @unlink($tmp); json_out(['error' => t('No s\'ha pogut desar el fitxer.')], 500); }
-        $us = in_array($_POST['us'] ?? '', ['L', 'E', 'A'], true) ? $_POST['us'] : 'L';
+        $us = in_array($_POST['us'] ?? '', ['L', 'E', 'A', 'C'], true) ? $_POST['us'] : 'L';
         $o = (int)(q1('SELECT COALESCE(MAX(ordre), 0) + 1 o FROM visor_media WHERE g_tie = ?', [$tie])['o'] ?? 1);
         ex('INSERT INTO visor_media (g_tie, nom, tipus, us, ordre, creat) VALUES (?, ?, ?, ?, ?, NOW())', [$tie, $nom, $tipus, $us, $o]);
         registre('visor_pujar', "Botiga $tie: $nom");

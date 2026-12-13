@@ -182,7 +182,9 @@ async function carregaMedia() {
 }
 function pintaPub(m) {
   const tots = (mediaSrv || st.media || []).filter(x => x && typeof x.u === 'string' && /^media\/visor\/[a-f0-9]{20}\/[^/]+$/.test(x.u));
-  const lat = tots.filter(x => x.us === 'L' || x.us === 'A'), esp = tots.filter(x => x.us === 'E' || x.us === 'A');
+  // 4.81 (l'usuari): C = CASHDRO, a la dreta del tiquet només mentre el client paga al CashDro (st.cd); després, les LATERALS de sempre
+  const cdI = tots.filter(x => x.us === 'C'), enCd = m !== 'apagat' && !!(st.cd && !st.cd.can) && cdI.length > 0;
+  const lat = enCd ? cdI : tots.filter(x => x.us === 'L' || x.us === 'A'), esp = tots.filter(x => x.us === 'E' || x.us === 'A');
   // ESPERA: caixa parada i hi ha imatges / vídeos d'espera → a tota la pantalla
   if (m === 'idle' && esp.length) { $esp.classList.add('on'); carEsp.posa(esp); } else { $esp.classList.remove('on'); carEsp.atura(); }
   // LATERAL

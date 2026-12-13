@@ -474,9 +474,9 @@ $nTre = max(8, count($filTre) + 3); ?>
 <?php // VISOR (2.52 TPV): imatges i vídeos del visor de client d'aquesta botiga — es desen al moment (botiga_visor.php), no amb Desar ?>
 <dialog id="tv" class="botpop"><div class="bptit"><b>🖥 <?= h(t('Visor de client')) ?></b><button type="button" class="bptanca"><?= h(t('Tancar')) ?></button></div><div class="bpcos" style="min-width:min(760px,90vw)">
 <?php if ($altaNova): ?><p class="err"><?= h(t('Desa primer la botiga.')) ?></p><?php else: ?>
-  <p class="mut" style="margin:0 0 8px"><?= h(t('Imatges i vídeos del visor (pantalla o tauleta) d\'aquesta botiga. LATERAL: a la dreta del tiquet mentre es ven. ESPERA: a tota la pantalla quan la caixa està parada. Es desa al moment.')) ?></p>
+  <p class="mut" style="margin:0 0 8px"><?= h(t('Imatges i vídeos del visor (pantalla o tauleta) d\'aquesta botiga. LATERAL: a la dreta del tiquet mentre es ven. ESPERA: a tota la pantalla quan la caixa està parada. CASHDRO: a la dreta del tiquet, només mentre el client paga al CashDro. Es desa al moment.')) ?></p>
   <div class="fila" style="align-items:center;gap:10px">
-   <label class="c"><span><?= h(t('Afegir com a')) ?></span><select id="tvUs"><option value="L"><?= h(t('Lateral')) ?></option><option value="E"><?= h(t('Espera')) ?></option><option value="A"><?= h(t('Lateral i espera')) ?></option></select></label>
+   <label class="c"><span><?= h(t('Afegir com a')) ?></span><select id="tvUs"><option value="L"><?= h(t('Lateral')) ?></option><option value="E"><?= h(t('Espera')) ?></option><option value="A"><?= h(t('Lateral i espera')) ?></option><option value="C"><?= h(t('CashDro (mentre cobra)')) ?></option></select></label>
    <label class="botic" style="cursor:pointer"><span class="ic" aria-hidden="true">➕</span><?= h(t('Afegir imatges o vídeos')) ?><input type="file" id="tvFi" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" multiple hidden></label>
    <span id="tvEst" class="blau"></span></div>
   <div class="rej" style="max-height:52vh"><table><thead><tr><th></th><th><?= h(t('Fitxer')) ?></th><th><?= h(t('Ús')) ?></th><th><?= h(t('Ordre')) ?></th><th></th></tr></thead><tbody id="tvL"></tbody></table></div>
@@ -523,13 +523,13 @@ document.addEventListener('DOMContentLoaded', function () {
   // ---- VISOR: llista, ús (desplegable), ordre, treure i pujar a trossos d'1 MB ----
   (function () {
     var L = document.getElementById('tvL'); if (!L) return;
-    var C = <?= (int)$cod ?>, CS = <?= json_encode(csrf()) ?>, US = {L: <?= json_encode(t('Lateral')) ?>, E: <?= json_encode(t('Espera')) ?>, A: <?= json_encode(t('Lateral i espera')) ?>};
+    var C = <?= (int)$cod ?>, CS = <?= json_encode(csrf()) ?>, US = {L: <?= json_encode(t('Lateral')) ?>, E: <?= json_encode(t('Espera')) ?>, A: <?= json_encode(t('Lateral i espera')) ?>, C: <?= json_encode(t('CashDro (mentre cobra)')) ?>};
     var est = document.getElementById('tvEst');
     function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; }); }
     function pinta(l) {
       L.innerHTML = l.length ? l.map(function (x, i) {
         var pre = x.t === 'V' ? '<video src="' + esc(x.u) + '" muted preload="metadata" style="width:120px;height:68px;object-fit:cover;background:#000"></video>' : '<img src="' + esc(x.u) + '" alt="" style="width:120px;height:68px;object-fit:cover;background:#eee">';
-        var sel = '<select data-us="' + x.id + '">' + ['L', 'E', 'A'].map(function (k) { return '<option value="' + k + '"' + (x.us === k ? ' selected' : '') + '>' + esc(US[k]) + '</option>'; }).join('') + '</select>';
+        var sel = '<select data-us="' + x.id + '">' + ['L', 'E', 'A', 'C'].map(function (k) { return '<option value="' + k + '"' + (x.us === k ? ' selected' : '') + '>' + esc(US[k]) + '</option>'; }).join('') + '</select>';
         return '<tr><td>' + pre + '</td><td>' + (x.t === 'V' ? '🎬 ' : '🖼 ') + esc(x.n) + '</td><td>' + sel + '</td><td style="white-space:nowrap"><button type="button" data-mou="' + x.id + '" data-dir="-1"' + (i ? '' : ' disabled') + '>▲</button> <button type="button" data-mou="' + x.id + '" data-dir="1"' + (i < l.length - 1 ? '' : ' disabled') + '>▼</button></td><td><button type="button" data-treu="' + x.id + '">' + <?= json_encode(t('Treure')) ?> + '</button></td></tr>';
       }).join('') : '<tr><td colspan="5" class="mut">' + <?= json_encode(t('Encara no hi ha cap imatge ni vídeo: el visor ensenya el logo i el nom de la botiga.')) ?> + '</td></tr>';
     }
