@@ -335,7 +335,26 @@ if ($api) {
             if ((string)(int)$m[1] !== (string)(int)empresa_actual() && empty($_POST['forcar']))
                 json_out(['ok' => 1, 'pregunta' => sprintf(t('Aquest paquet és de l\'empresa %s i aquesta Oficina és de l\'empresa %s.'), (int)$m[1], empresa_actual()) . "\n" . t('Continuar?')]);
             if ((string)(int)$m[1] !== (string)(int)empresa_actual()) registre('facwin_altra_empresa', $nomP . ' (empresa ' . (int)$m[1] . ') a l\'empresa ' . empresa_actual());
+            // 2.710 (13/12/2026, l'usuari: «al entrar ha de comprobar que lo que entra es correcto, si no existe la tienda o tiene datos
+            //   erróneos no ha de entrar»): paquet de botiga o de caixa → la botiga ha de ser a la fitxa Botigues i no de baixa
+            if ($botiga !== null) {
+                $tb = null; try { $tb = q1('SELECT em_cod, em_nom, em_baja FROM t49ten WHERE em_cod = ?', [$botiga]); } catch (Throwable $e) {}
+                if (!$tb) throw new RuntimeException(sprintf(t('El paquet és de la botiga %s, que no existeix a Botigues. No s\'entra.'), $botiga));
+                if (!empty($tb['em_baja'])) throw new RuntimeException(sprintf(t('El paquet és de la botiga %s (%s), que està de baixa. No s\'entra.'), $botiga, trim((string)$tb['em_nom'])));
+            }
             $fs = fw_mmm_extreure($ruta, $carp);
+            if (!$fs) throw new RuntimeException(t('El paquet és buit o està malmès. No s\'entra.'));
+            // i les taules s'han de poder llegir: si alguna està malmesa (tallada, capçalera dolenta), no entra res del paquet
+            $males = [];
+            foreach ($fs as $desat => $orig) {
+                $rf = $carp . '/' . $desat; if (!preg_match('/\.db$/i', $desat)) continue;
+                try {
+                    if (fw_px_cap($rf) === '') throw new RuntimeException('capçalera');
+                    [$fl, $tot] = fw_px_files($rf, 0, 50);
+                    if ($tot > 0 && !$fl) throw new RuntimeException('sense files');
+                } catch (Throwable $e) { $males[] = $orig; }
+            }
+            if ($males) throw new RuntimeException(t('El paquet té taules malmeses i no s\'entra:') . ' ' . implode(', ', array_slice($males, 0, 10)) . '. ' . t('Torna a demanar el paquet.'));
             $any = preg_match('/(\d{4})\.MMM$/i', $nomP, $mm) ? (int)$mm[1] : any_actual();
             $l = [];
             foreach ($fs as $desat => $orig) {
