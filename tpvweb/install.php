@@ -98,7 +98,7 @@ if (!$ya && $_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             $pasos[] = "$n tablas creadas (vacías).";
             // filas mínimas: solo en tablas vacías
-            $acc = str_repeat('S', 38);
+            $acc = str_repeat('S', 40);
             $rep = ['{NOMBRE}' => $pdo->quote(mb_substr($v['nombre'], 0, 35)), '{BOTIGA}' => $pdo->quote(str_pad($v['botiga'], 2, '0', STR_PAD_LEFT)),
                 '{TERMINAL}' => $pdo->quote(mb_substr($v['terminal'], 0, 20)), '{CLAVE_TRA}' => $pdo->quote($v['clave_tra']), '{ACC}' => $pdo->quote($acc),
                 '{ANY}' => $pdo->quote(date('Y'))];

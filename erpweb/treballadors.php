@@ -214,7 +214,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             }
             // Mapa del que pot fer a la botiga (permisos del TPV, g_acc: 38 lletres S/N)
             $gacc = strtoupper((string)($_POST['g_acc'] ?? ''));
-            if (preg_match('/^[SN]{38}$/', $gacc)) ex('UPDATE trabajo SET g_acc = ? WHERE g_cod = ?', [$gacc, $cod]);
+            if (preg_match('/^[SN]{40}$/', $gacc)) ex('UPDATE trabajo SET g_acc = ? WHERE g_cod = ?', [$gacc, $cod]);
             // (21/11/2026) Ja no hi ha contrasenya de l'Oficina a part: si n'hi havia, es treu
             treb_taula(); ex('UPDATE trabajo SET g_clw = NULL WHERE g_cod = ? AND g_clw IS NOT NULL', [$cod]);
             // permisos: una xifra 0/1 per node
@@ -341,7 +341,7 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
   // Clicar una icona canvia el permís (g_acc, una lletra S/N per permís, 38, com el tpvwin). Les icones amb el mateix permís canvien juntes.
   $acc0 = trim((string)($f['g_acc'] ?? ''));
   if ($acc0 === '') { try { $acc0 = (string)(q1("SELECT g_acc FROM t13tra WHERE g_cod = ? AND COALESCE(g_acc, '') <> '' LIMIT 1", [(int)$f['g_cod']])['g_acc'] ?? ''); } catch (Throwable $e) { $acc0 = ''; } }   // el que ja tenia a la botiga
-  $acc = str_pad(substr(strtoupper($acc0), 0, 38), 38, 'N');
+  $acc = str_pad(substr(strtoupper($acc0), 0, 40), 40, 'N'); if (strlen($acc0) < 39) $acc[38] = $acc[34];   // 5.03 (Caixa): 39 = DEVOLUCIONS, abans anava amb el 35
   // 2.631 (l'usuari: «tot ho posaria com Oficina amb el semàfor, la caixa també»): llista amb semàfor en lloc de les icones.
   // Mateix ordre que les pantalles de la Caixa (tpvweb/funciones.php i gestion.php); les opcions amb el mateix permís canvien juntes.
   // 2.680 (l'usuari: «la caixa té el mateix problema d'organització de menús»): com les pantalles de la Caixa, cada cosa penjant d'on surt:
@@ -352,7 +352,7 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
   $INF = [['INFORME Z', 19], ['INFORME ARTICLES', 20], ['INFORME MOVIMENTS', 21], ['INFORME CAIXERS', 23], ['INFORME HORARI', 24], ['INFORME CAIXA', 26], ['INFORME STOCK', 28], ['INFORME TRESORERIA', 36]];
   $FUN = [['COPIA SEGURETAT', 4], ['REBRE DADES', 5], ['ENVIAR DADES CENTRAL', 32], ['PREVISIO FORN', 33], ['VALORACIO FULLA', 34],
         ['ALBARA MAGATZEM', 35], ['REGULARITZAR MAGATZEM', 35], ['RESUM FACTURES SIMPLIFICADES', 18], ['MODIFICAR CLIENTS', 12], ['CANVI Torn/Calaix', 17], ['TANCAR CAIXA', 6],
-        ['TIQUETS ANTERIORS', 22], ['DEVOLUCIONS', 35], ['TANCAR Torn/Calaix', 17], ['REPARAR', 3], ['MODIFICAR ARTICLES', 31], ['RESUM VENDES', 18], ['PRESENCIA', 24],
+        ['TIQUETS ANTERIORS', 22], ['DEVOLUCIONS', 39], ['TANCAR Torn/Calaix', 17], ['REPARAR', 3], ['MODIFICAR ARTICLES', 31], ['RESUM VENDES', 18], ['PRESENCIA', 24],
         ['PREVISIÓ OFICINA', 33], ['FABRICACIÓ', 35], ['COMPRES', 35], ['ADREÇA INTERNET', 29], ['MANUAL', 38]];
   $nodes = [['Pantalla de venda', null, 0], ['ANUL·LAR ENCÀRRECS / ESBORRAR LÍNIES CRÈDIT', 30, 1], ['Funcions', null, 0], ['GESTIO', 37, 1]];
   foreach ($G as [$tx, $pp]) $nodes[] = [$tx, $pp, 2];
@@ -364,12 +364,12 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
   <input type="hidden" name="g_acc" id="g_acc" value="<?= h($acc) ?>">
   <div class="dues"><div>
    <p class="mut"><?= h(t('Què pot fer a la Caixa: verd = hi pot entrar, vermell = no. Es desa amb Desar.')) ?></p>
-   <div class="mapbot semprest"><button type="button" class="sec" data-pre="NNSSSSNNNNNSNNNNNNNNNNNNNNNNNNNSSSSNNN"><?= h(t('Caixer/a')) ?></button><button type="button" class="sec" data-pre="<?= str_repeat('S', 38) ?>"><?= h(t('Tot verd (supervisor)')) ?></button><button type="button" class="sec" data-pre="<?= str_repeat('N', 38) ?>"><?= h(t('Tot vermell')) ?></button></div>
+   <div class="mapbot semprest"><button type="button" class="sec" data-pre="NNSSSSNNNNNSNNNNNNNNNNNNNNNNNNNSSSSNNNSN"><?= h(t('Caixer/a')) ?></button><button type="button" class="sec" data-pre="<?= str_repeat('S', 40) ?>"><?= h(t('Tot verd (supervisor)')) ?></button><button type="button" class="sec" data-pre="<?= str_repeat('N', 40) ?>"><?= h(t('Tot vermell')) ?></button></div>
    <?= f_chk('g_caj', 'Caixer/a', $f) ?>
    <?= f_radios('g_tra', 'Tipus', $f, ['1' => 'Caixer/a', '2' => 'Supervisor', '3' => 'Altres', '4' => 'Extern']) ?>
    <?= f_num('g_preu', 'Preu hora extra', $f, 7) ?>
   </div><div>
-   <div class="semafor-eines" id="semcEines"><button type="button" class="sec ssi">✔ <?= h(t('Sí')) ?></button><button type="button" class="sec sno">⛔ <?= h(t('No')) ?></button><button type="button" class="sec semtot" data-tot="<?= str_repeat('S', 38) ?>">🟢 <?= h(t('Tot verd')) ?></button><button type="button" class="sec semtot" data-tot="<?= str_repeat('N', 38) ?>">🔴 <?= h(t('Tot vermell')) ?></button><span class="mut"><?= h(t('Tria una opció i prem Sí o No (o doble clic)')) ?></span></div>
+   <div class="semafor-eines" id="semcEines"><button type="button" class="sec ssi">✔ <?= h(t('Sí')) ?></button><button type="button" class="sec sno">⛔ <?= h(t('No')) ?></button><button type="button" class="sec semtot" data-tot="<?= str_repeat('S', 40) ?>">🟢 <?= h(t('Tot verd')) ?></button><button type="button" class="sec semtot" data-tot="<?= str_repeat('N', 40) ?>">🔴 <?= h(t('Tot vermell')) ?></button><span class="mut"><?= h(t('Tria una opció i prem Sí o No (o doble clic)')) ?></span></div>
    <ul class="semafor semllarg" id="semcaixa" role="tree">
    <?php $num = []; foreach ($nodes as [$tx, $p, $nv]) { $num[$nv] = ($num[$nv] ?? 0) + 1; foreach ($num as $k => $x) if ($k > $nv) unset($num[$k]);
        $amb = $p ? array_values(array_diff($perNom[$p] ?? [], [$tx])) : [];

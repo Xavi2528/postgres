@@ -325,7 +325,7 @@ function central_crear_base_tienda(string $db, string $nombre, int $codigo, stri
         $pdo->exec($q);
     }
     $rep = ['{NOMBRE}' => $pdo->quote(mb_substr($nombre, 0, 35)), '{BOTIGA}' => $pdo->quote(str_pad((string)$codigo, 2, '0', STR_PAD_LEFT)),
-        '{TERMINAL}' => $pdo->quote('TPV1'), '{CLAVE_TRA}' => $pdo->quote(mb_substr($claveEnc, 0, 10)), '{ACC}' => $pdo->quote(str_repeat('S', 38)),
+        '{TERMINAL}' => $pdo->quote('TPV1'), '{CLAVE_TRA}' => $pdo->quote(mb_substr($claveEnc, 0, 10)), '{ACC}' => $pdo->quote(str_repeat('S', 40)),
         '{ANY}' => $pdo->quote(date('Y'))];
     foreach (central_sql_sentencias((string)file_get_contents($dir . '/datos_minimos.sql')) as $q) {
         if (!preg_match('/^\s*INSERT\s+INTO\s+`?(\w+)`?/i', $q, $m)) continue;

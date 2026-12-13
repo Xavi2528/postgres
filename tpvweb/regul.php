@@ -5,7 +5,8 @@
 // Con ?m=dev es Funcions > DEVOLUCIONS (el mismo formulario del tpvwin con regul = 'D'): lo que ha sobrado en la tienda.
 // Se puede repetir un artículo y corregir todo el día; al ACEPTAR resta del stock lo devuelto (un artículo del día queda a 0).
 require __DIR__ . '/inc/app.php'; require_login();
-if (!puede(35)) { header('Location: funciones.php?no=35'); exit; }
+$pDev = ($_GET['m'] ?? '') === 'dev' ? 39 : 35;   // 5.03: DEVOLUCIONS té permís propi
+if (!puede($pDev)) { header('Location: funciones.php?no=' . $pDev); exit; }
 $dev = ($_GET['m'] ?? '') === 'dev';
 require_once __DIR__ . '/inc/ajustes.php';
 $sinStock = empty(ajustes()['stock']);
