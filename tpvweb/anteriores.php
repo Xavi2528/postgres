@@ -9,11 +9,17 @@ $zr = z_abierto(); $z = $zr ? (int)$zr['num_z'] : 0;
 // 4.86 (l'usuari, captura de Centelles: la Caixa ensenyava la Z 545 i el Dia a dia de l'Oficina la Z 580 del tpvwin): com el Dia a dia
 // (erpweb/botigues.php), si hi ha tiquets d'una Z MÉS NOVA que la Z oberta d'aquesta Caixa (botiga que encara treballa amb el tpvwin, o Z oberta
 // vella de proves), es veu aquella. Els seus tiquets només es miren i s'imprimeixen: CLIENT i A CRÈDIT, només a la Z oberta d'aquesta Caixa.
-$propia = true;
-try {
-    $nou = q1('SELECT tpv_z z FROM t21cab ORDER BY tpv_z DESC LIMIT 1');
-    if ($nou && (int)$nou['z'] > $z) { $z = (int)$nou['z']; $propia = false; $zr = q1('SELECT * FROM t24cie WHERE num_z = ?', [$z]) ?: ['num_z' => $z]; }
-} catch (Throwable $e) { error_log('tpvweb anteriores z: ' . $e->getMessage()); }
+// 4.87 (l'usuari: «necesito que estén todas las Z»): ◀ ▶ per anar a qualsevol Z de la botiga (?z=); per defecte la Z oberta si ja té tiquets,
+// si no l'última amb tiquets
+$zOb = $z; $zs = [];
+try { $zs = array_map(fn($r) => (int)$r['z'], q('SELECT DISTINCT tpv_z z FROM t21cab ORDER BY tpv_z DESC')); } catch (Throwable $e) { error_log('tpvweb anteriores z: ' . $e->getMessage()); }
+if ($zOb && !in_array($zOb, $zs, true)) { array_unshift($zs, $zOb); rsort($zs); }
+$zDem = (int)($_GET['z'] ?? 0);
+if ($zDem && in_array($zDem, $zs, true)) $z = $zDem;
+elseif ($zOb && !q1('SELECT 1 x FROM t21cab WHERE tpv_z = ? LIMIT 1', [$zOb]) && $zs) { foreach ($zs as $x) if ($x !== $zOb) { $z = $x; break; } }
+$propia = $z === $zOb;
+if (!$propia) $zr = q1('SELECT * FROM t24cie WHERE num_z = ?', [$z]) ?: ['num_z' => $z];
+$zi = array_search($z, $zs, true); $zAnt = $zi !== false && isset($zs[$zi + 1]) ? $zs[$zi + 1] : 0; $zSeg = $zi !== false && $zi > 0 ? $zs[$zi - 1] : 0;
 
 if ($ajax) {
     $doc = (int)($_GET['doc'] ?? 0);
@@ -87,7 +93,8 @@ head('Tiquets anteriors', 'funciones.php', true, true);
 ?>
 <style>
 .ant{display:grid;grid-template-columns:minmax(300px,1fr) minmax(300px,1.2fr) 150px;gap:10px;height:calc(100vh - 90px);min-height:420px}
-.ant h1{grid-column:1/-1;margin:0;font-size:22px}
+.ant h1{grid-column:1/-1;margin:0;font-size:22px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.ant .znav{display:inline-flex;gap:6px;align-items:center;margin-left:auto}.ant .znav .btn,.ant .znav select{font-size:17px;padding:6px 12px;color:#000;font-weight:700}
 .ant .ll{overflow:auto;border:1px solid #bbb;background:#ffffe8}
 .ant table{width:100%;border-collapse:collapse}
 .ant th{position:sticky;top:0;background:#a0522d;color:#fff;padding:6px;text-align:left}
@@ -109,7 +116,8 @@ head('Tiquets anteriors', 'funciones.php', true, true);
 @media (max-width:800px){.ant{grid-template-columns:1fr;height:auto}.ant .ll{max-height:45vh}}
 </style>
 <div class="ant" data-csrf="<?= h(csrf()) ?>">
- <h1>TIQUETS ANTERIORS · Z <?= $z ?: '—' ?><?= $propia ? '' : ' <span style="font-size:15px;color:#7a4b00">(tpvwin)</span>' ?> <small style="font-weight:400;font-size:15px;color:#555"><?= $zr ? ($desde !== '' ? 'des del ' . h(trim($desde)) . ' · ' : '') . count($tics) . ' tiquets' : 'No hi ha cap Z oberta.' ?></small></h1>
+ <h1>TIQUETS ANTERIORS · Z <?= $z ?: '—' ?><?= $propia ? '' : ' <span style="font-size:15px;color:#7a4b00">(només mirar)</span>' ?> <?php // 4.87: ◀ ▶ totes les Z ?>
+  <span class="znav"><?= $zAnt ? '<a class="btn" href="anteriores.php?z=' . $zAnt . '" title="Z anterior">◀ Z ' . $zAnt . '</a>' : '' ?><?php if (count($zs) > 1): ?><select onchange="location.href='anteriores.php?z='+this.value" title="Totes les Z"><?php foreach ($zs as $x) echo '<option value="' . $x . '"' . ($x === $z ? ' selected' : '') . '>Z ' . $x . ($x === $zOb ? ' (oberta)' : '') . '</option>'; ?></select><?php endif; ?><?= $zSeg ? '<a class="btn" href="anteriores.php?z=' . $zSeg . '" title="Z següent">Z ' . $zSeg . ' ▶</a>' : '' ?></span> <small style="font-weight:400;font-size:15px;color:#555"><?= $zr ? ($desde !== '' ? 'des del ' . h(trim($desde)) . ' · ' : '') . count($tics) . ' tiquets' : 'No hi ha cap Z oberta.' ?></small></h1>
  <div class="ll" id="llista" tabindex="0"><table><thead><tr><th class="n">Núm.</th><th><?= $dies > 1 ? 'Dia / hora' : 'Hora' ?></th><th>Dependenta</th><th>Cobrament</th><th class="n">Total</th></tr></thead><tbody id="tics">
  <?php foreach ($tics as $i => $t) echo '<tr data-i="' . $i . '"><td class="n">' . (int)$t['d'] . '</td><td>' . ($dies > 1 && $t['f'] ? h(date('d/m', strtotime((string)$t['f']))) . ' ' : '') . h(substr((string)$t['h'], 0, 5)) . '</td><td>' . h($t['nom']) . '</td><td>' . h($t['cob'] ?: 'Efectiu') . '</td><td class="n">' . number_format((float)$t['tot'], 2, ',', '.') . '</td></tr>';
  if (!$tics) echo '<tr><td colspan="5">No hi ha tiquets des de l\'última Z tancada.</td></tr>'; ?>
@@ -141,7 +149,7 @@ head('Tiquets anteriors', 'funciones.php', true, true);
     var tr = document.querySelector('#tics tr[data-i="' + i + '"]'); if (tr) { tr.classList.add('on'); tr.scrollIntoView({block: 'nearest'}); }
     $('cap').innerHTML = cap(t); $('tot').textContent = eu(t.tot) + ' €'; $('lins').innerHTML = '';
     var n = ++req;
-    fetch('anteriores.php?f=lin&doc=' + t.d).then(function (r) { return r.json(); }).then(function (j) {
+    fetch('anteriores.php?f=lin&z=<?= $z ?>&doc=' + t.d).then(function (r) { return r.json(); }).then(function (j) {
       if (n !== req) return;
       if (!j.error && (j.nom || j.taula)) { t.avis = j.nom; $('cap').innerHTML = cap(t) + (j.taula ? '<br>🍽 Mesa <b>' + esc(j.taula) + '</b>' : ''); }   // 4.40: el nom, al costat del número
       $('lins').innerHTML = j.error ? '<tr><td colspan="4">' + esc(j.error) + '</td></tr>' : j.ls.map(function (l) {
@@ -181,7 +189,7 @@ head('Tiquets anteriors', 'funciones.php', true, true);
     var t = T[sel], efe = parseFloat(String($('creEfe').value).replace(',', '.')) || 0;
     if (!creCli) { alert('Tria el client que ho deu.'); $('cliQ').focus(); return; }
     if (!confirm('Passar a crèdit el tiquet ' + t.d + ': ' + creCli.n + ' deu ' + eu(t.tot - efe) + ' €. És correcte?')) return;
-    fetch('anteriores.php?f=cre&doc=' + t.d, {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF': CSRF}, body: JSON.stringify({cli: creCli.c, efe: efe})})
+    fetch('anteriores.php?f=cre&z=<?= $z ?>&doc=' + t.d, {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF': CSRF}, body: JSON.stringify({cli: creCli.c, efe: efe})})
       .then(function (r) { return r.json(); }).then(function (j) {
         if (j.error) { alert(j.error); return; }
         t.cli = j.cli; t.clin = j.n; t.cob = j.cob; $('mCli').style.display = 'none'; $('cap').innerHTML = cap(t);
@@ -196,7 +204,7 @@ head('Tiquets anteriors', 'funciones.php', true, true);
   }, 250); };
   function posa(cli) {
     var t = T[sel];
-    fetch('anteriores.php?f=cli&doc=' + t.d, {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF': CSRF}, body: JSON.stringify({cli: cli})})
+    fetch('anteriores.php?f=cli&z=<?= $z ?>&doc=' + t.d, {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF': CSRF}, body: JSON.stringify({cli: cli})})
       .then(function (r) { return r.json(); }).then(function (j) {
         if (j.error) { alert(j.error); return; }
         t.cli = j.cli; t.clin = j.n; $('mCli').style.display = 'none'; $('cap').innerHTML = cap(t);
