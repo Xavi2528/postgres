@@ -22,9 +22,15 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET' && isset($_GET['prog'])) $_SESS
 $nova = !empty($_SESSION['it_nova']);
 // 2.726 (l'usuari: «un instalador para cada tienda y poner qué terminal» → amb la llave maestra): el programa descarregat de la fitxa de la
 // botiga (fleca360_<web>_b2_t3_tpv.exe) ve amb pre=1&b=botiga&t=terminal (0 = el següent): només demana la llave maestra
-if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET' && isset($_GET['prog'])) $_SESSION['it_pre'] = !empty($_GET['pre']) ? ['tie' => max(0, (int)($_GET['b'] ?? 0)), 'ter' => max(0, min(9999, (int)($_GET['t'] ?? 0)))] : null;
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET' && isset($_GET['prog'])) $_SESSION['it_pre'] = !empty($_GET['pre']) ? ['tie' => max(0, (int)($_GET['b'] ?? 0)), 'ter' => max(0, min(9999, (int)($_GET['t'] ?? 0))), 'ant' => max(0, min(9999, (int)($_GET['ant'] ?? 0)))] : null;
 $pre = is_array($_SESSION['it_pre'] ?? null) && $prog !== '' ? $_SESSION['it_pre'] : null;
 if ($pre && $pre['tie'] > 0) $tie = (string)$pre['tie'];
+// 2.730 (l'usuari: «tendría que mirar el último terminal, algo tiene en memoria»): sense número triat, el terminal que l'ordinador ja era
+// (programa 1.26, ?ant=), si encara existeix i és d'aquesta botiga (o, si no és Caixa, del mateix ús): es reaprofita, no se'n fa un de nou
+$preAnt = null; ($pre && (int)$pre['ter'] === 0 && (int)($pre['ant'] ?? 0) > 0) {
+    try { $x = q1('SELECT * FROM terminal WHERE em_ter = ?', [(int)$pre['ant']]); } catch (Throwable $e) { $x = null; }
+    if ($x && (($prog === 'tpv' && (int)$x['em_tpv'] === 1 && (int)$x['em_tie'] === (int)$pre['tie']) || ($prog !== 'tpv' && ent_tipus($x) === $prog))) $preAnt = $x;
+}
 
 // 2.388 (04/12/2026, l'usuari: «del ordenador lo ha eliminado pero en el programa el terminal aún está»): «Eliminar el programa» (programa 1.10)
 // passa per aquí: amb la llau mestra s'esborra també la fitxa del terminal (norma: esborrar = llau mestra); «solo el programa» només el deixa
@@ -170,7 +176,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             }
         }
         freno_ok('term');
-        $t = ent_crear_fix(disp_token(), $pc, $prog, $tie, $emp, aparell_tipus(), (string)($_SERVER['REMOTE_ADDR'] ?? ''), $nova, $pre ? (int)$pre['ter'] : 0);
+        $t = ent_crear_fix(disp_token(), $pc, $prog, $tie, $emp, aparell_tipus(), (string)($_SERVER['REMOTE_ADDR'] ?? ''), $nova, $pre ? ((int)$pre['ter'] ?: ($preAnt ? (int)$preAnt['em_ter'] : 0)) : 0);
         ex("DELETE FROM terminal_sol WHERE disp = ? AND tipus = 'INS' AND estat = 'P'", [disp_token()]);
         registre('terminal_instal', 'terminal ' . (int)$t['em_ter'] . ' ' . trim((string)$t['em_des']) . ' · ' . $prog . ($prog === 'tpv' ? ' botiga ' . (int)$tie : '') . ' · ordinador ' . ($pc ?: aparell_tipus()) . ($mestra ? ' · llau mestra' : ' · codi de l\'Oficina'));
         $fet = $fetDe($t, $mestra ? 'mestra' : 'codi'); unset($_SESSION['it_pre']);
@@ -252,7 +258,7 @@ body.it{min-height:100vh;margin:0;display:flex;align-items:center;justify-conten
   $tT = null; if ($pre['ter'] > 0) { try { $tT = q1('SELECT em_ter, em_des FROM terminal WHERE em_ter = ?', [(int)$pre['ter']]); } catch (Throwable $e) {} } ?>
  <h1>🖥 Instalar este ordenador</h1>
  <p class="mut" style="margin:0"><?= $pc !== '' ? 'Ordenador ' . h($pc) : '' ?></p>
- <p style="font-size:24px;margin:12px 0"><b><?= h(strip_tags($PROGS[$prog])) ?></b><?= $pre['tie'] > 0 ? ' · tienda <b>' . h($tieN !== '' ? $tieN : (string)$pre['tie']) . '</b>' : '' ?> · <?= $pre['ter'] > 0 ? 'terminal <b>' . (int)$pre['ter'] . '</b>' : '<b>el siguiente terminal libre</b>' ?></p>
+ <p style="font-size:24px;margin:12px 0"><b><?= h(strip_tags($PROGS[$prog])) ?></b><?= $pre['tie'] > 0 ? ' · tienda <b>' . h($tieN !== '' ? $tieN : (string)$pre['tie']) . '</b>' : '' ?> · <?= $pre['ter'] > 0 ? 'terminal <b>' . (int)$pre['ter'] . '</b>' : ($preAnt ? 'terminal <b>' . (int)$preAnt['em_ter'] . ' · ' . h(trim((string)$preAnt['em_des'])) . '</b> (el que ya era este ordenador)' : '<b>el siguiente terminal libre</b>') ?></p>
  <?php if ($pre['tie'] > 0 && $tieN === '') echo '<p class="err">La tienda ' . (int)$pre['tie'] . ' no existe o está de baja en esta empresa.</p>'; ?>
  <?php if ($tT) echo '<p class="mut" style="background:#fff3cd;border:1px solid #e0b000;border-radius:8px;padding:8px 10px">El terminal <b>' . (int)$tT['em_ter'] . ' · ' . h(trim((string)$tT['em_des'])) . '</b> ya existe: este ordenador pasa a ser ese terminal (el ordenador que lo tenía deja de entrar solo).</p>'; ?>
  <?php if ($ja) echo '<p class="mut" style="background:#fff3cd;border:1px solid #e0b000;border-radius:8px;padding:8px 10px">Este ordenador ahora es el terminal <b>' . (int)$ja['em_ter'] . ' · ' . h(trim((string)$ja['em_des'])) . '</b>. Si sigues, se cambia.</p>'; ?>
