@@ -15,20 +15,17 @@ try { if (!q1("SHOW COLUMNS FROM trabajo LIKE 'g_acob'")) ex('ALTER TABLE trabaj
 /** 2.747 (l'usuari: «Susan i Yolanda tenen en verd el que seria una dependenta; quan li diem que és caixera, els semàfors com aquestes dues»):
  *  el model de caixer/a = els semàfors (g_acc, g_acn, g_acob, g_incid) que tenen més caixers/es d'alta (Caixer/a marcat o Tipus Caixer/a),
  *  sense comptar el treballador $cod. Torna ['r' => columnes, 'noms' => qui els té] o null. */
+// 2.748: el «més repetit» triava 38 treballadors amb els semàfors per defecte. Ara el model és la fitxa marcada amb
+// «⭐ Aquesta és el model de caixer/a» (columna g_model, només n'hi ha una).
+try { if (!q1("SHOW COLUMNS FROM trabajo LIKE 'g_model'")) ex('ALTER TABLE trabajo ADD COLUMN g_model SMALLINT NOT NULL DEFAULT 0'); } catch (Throwable $e) { error_log('erpweb g_model: ' . $e->getMessage()); }
 function treb_model_caixer(int $cod): ?array {
     static $mem = []; if (array_key_exists($cod, $mem)) return $mem[$cod];
-    $av = date('Y-m-d'); $g = [];
-    try { $rs = q('SELECT * FROM trabajo WHERE g_cod <> ? AND (COALESCE(g_caj, 0) = 1 OR COALESCE(g_tra, 0) = 1) ORDER BY g_des', [$cod]); } catch (Throwable $e) { error_log('erpweb model caixer: ' . $e->getMessage()); $rs = []; }
-    foreach ($rs as $r) {
-        if (!empty($r['g_baja']) && substr((string)$r['g_baja'], 0, 10) <= $av) continue;
-        if (trim((string)($r['g_acc'] ?? '')) === '') continue;
-        $sel = []; foreach (['g_acc', 'g_acn', 'g_acob', 'g_incid'] as $k) if (array_key_exists($k, $r)) $sel[$k] = $r[$k];
-        $k = md5(json_encode($sel)); $g[$k]['r'] = $sel; $g[$k]['noms'][] = trim((string)$r['g_des']);
-    }
-    if (!$g) return $mem[$cod] = null;
-    uasort($g, fn($a, $b) => count($b['noms']) <=> count($a['noms']));
-    return $mem[$cod] = reset($g);
+    try { $r = q1('SELECT * FROM trabajo WHERE COALESCE(g_model, 0) = 1 AND g_cod <> ? ORDER BY g_cod LIMIT 1', [$cod]); } catch (Throwable $e) { error_log('erpweb model caixer: ' . $e->getMessage()); $r = null; }
+    if (!$r) return $mem[$cod] = null;
+    $sel = []; foreach (['g_acc', 'g_acn', 'g_acob', 'g_incid'] as $k) if (array_key_exists($k, $r)) $sel[$k] = $r[$k];
+    return $mem[$cod] = ['r' => $sel, 'noms' => [trim((string)$r['g_des'])]];
 }
+function treb_es_model(int $cod): bool { try { return (int)(q1('SELECT g_model FROM trabajo WHERE g_cod = ?', [$cod])['g_model'] ?? 0) === 1; } catch (Throwable $e) { return false; } }
 // 2.221 (l'usuari): l'extern és d'un proveïdor (codi de proveed)
 try { if (!q1("SHOW COLUMNS FROM trabajo LIKE 'g_prov'")) ex('ALTER TABLE trabajo ADD COLUMN g_prov INT NULL'); } catch (Throwable $e) { error_log('erpweb g_prov: ' . $e->getMessage()); }
 try { if (!q1("SHOW COLUMNS FROM trabajo LIKE 'g_rfid'")) ex('ALTER TABLE trabajo ADD COLUMN g_rfid VARCHAR(40) NULL'); } catch (Throwable $e) { error_log('erpweb g_rfid: ' . $e->getMessage()); }
@@ -252,7 +249,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             // 2.601: Incidències (última línia del semàfor): columna pròpia, que les posicions de g_ac no es poden moure
             if (in_array($_POST['g_incid'] ?? '', ['0', '1'], true)) ex('UPDATE trabajo SET g_incid = ? WHERE g_cod = ?', [(int)$_POST['g_incid'], $cod]);
             // 2.747: s'ha marcat Caixer/a i s'ha dit que sí → els semàfors (Caixa, Oficina, Obrador, incidències) com el model de caixer/a
-            if (!empty($_POST['model_caixer']) && ($md = treb_model_caixer($cod))) {
+            if (!empty($_POST['fer_model'])) { ex('UPDATE trabajo SET g_model = 0 WHERE g_model <> 0'); ex('UPDATE trabajo SET g_model = 1 WHERE g_cod = ?', [$cod]); }   // 2.748
+            elseif (!empty($_POST['model_caixer']) && ($md = treb_model_caixer($cod))) {
                 foreach (['g_acc', 'g_acn', 'g_acob', 'g_incid'] as $c) if (array_key_exists($c, $md['r'])) ex("UPDATE trabajo SET `$c` = ? WHERE g_cod = ?", [$md['r'][$c], $cod]);
             }
             // contrasenyes: només si se n'escriu una de nova
@@ -420,8 +418,14 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
    <?= f_chk('g_caj', 'Caixer/a', $f) ?>
    <?php // 2.747 (l'usuari: «quan cliquem una dependenta i li diem que és caixera, que es col·loquin els semàfors com estan aquestes dues»)
    $mdC = treb_model_caixer((int)$f['g_cod']); ?>
-   <input type="hidden" name="model_caixer" id="model_caixer" value="">
-   <?php if ($mdC): ?><p class="mut" id="mdcaixer" style="margin:2px 0 6px"><?= h(t('Model de caixer/a')) ?>: <b style="color:#000"><?= h(implode(', ', $mdC['noms'])) ?></b></p><?php endif; ?>
+   <input type="hidden" name="model_caixer" id="model_caixer" value=""><input type="hidden" name="fer_model" id="fer_model" value="">
+   <?php $esModel = treb_es_model((int)$f['g_cod']); ?>
+   <p class="mut" id="mdcaixer" style="margin:2px 0 6px"><?php if ($esModel) echo '<b style="color:#000">⭐ ' . h(t('Aquesta fitxa és el model de caixer/a')) . '</b>';
+     elseif ($mdC) echo h(t('Model de caixer/a')) . ': <b style="color:#000">' . h(implode(', ', $mdC['noms'])) . '</b>';
+     else echo h(t('Encara no hi ha model de caixer/a.')); ?></p>
+   <?php if (!$esModel): ?><button type="button" class="sec" id="fermodel" style="color:#000;margin-bottom:6px">⭐ <?= h(t('Aquesta és el model de caixer/a')) ?></button>
+   <script>document.getElementById('fermodel').addEventListener('click', function () { var h = document.getElementById('fer_model'); h.value = '1'; h.dispatchEvent(new Event('input', {bubbles: true}));
+     this.textContent = '✔ ' + <?= json_encode(t('Serà el model en prémer Desar')) ?>; this.disabled = true; });</script><?php endif; ?>
    <script>(function () { var M = <?= json_encode($mdC ? implode(', ', $mdC['noms']) : '') ?>, h = document.getElementById('model_caixer'); if (!M || !h) return;
      var pregunta = function () { if (h.value) return;
        var q = <?= json_encode(t('Posar els semàfors (Caixa, Oficina i Obrador) com:')) ?> + ' ' + M + '?\n' + <?= json_encode(t('Es posen en prémer Desar.')) ?>;
