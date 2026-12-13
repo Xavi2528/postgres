@@ -154,7 +154,7 @@ const ENVIO_WEB = [1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18];
 function envio_conf(): array {
     $acc = ajustes_acc();
     $loc = is_file(ajustes_ruta()) ? (array)(include ajustes_ruta()) : [];
-    $s = (string)($acc['EM_CONF'] ?? ($loc['_em_conf'] ?? 'NNNSNNNNSSSSSSSSSS'));
+    $s = (string)($acc['EM_CONF'] ?? ($loc['_em_conf'] ?? 'NNNSSNNNSSSSSSSSSS'));   // 4.71: per defecte com el TPVWIN del paquet R02… (també els Textes, 5a)
     $out = [];
     foreach (ENVIO_DATOS as $i => $n) $out[$i] = ($s[$i - 1] ?? 'S') === 'S';   // las que no están en el campo (17, 18) se envían, como en el tpvwin nuevo
     return $out;
