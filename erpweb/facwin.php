@@ -217,11 +217,18 @@ if ($api && in_array((string)($_POST['a'] ?? ''), ['rec_llista', 'rec_ftp', 'rec
                 @ftp_pasv($con, (bool)$c['pasivo']);
                 require_once __DIR__ . '/inc/facwin_enviar.php';
                 if (!fw_ftp_entrar($con, $dirF)) throw new RuntimeException(t('No es troba la carpeta') . ' ' . $dirF . '. ' . t('Hi ha a') . fw_ftp_que_hi_ha($con));
+                // 2.707 (13/12/2026, l'usuari: «en recoger ha de enseñar lo que llega y hemos de seleccionar lo que queremos»): mirar=1 només
+                //   llista el que hi ha a l'FTP i encara no s'ha recollit (no baixa res); noms = només es baixen els marcats
+                $mirar = !empty($_POST['mirar']); $nomsF = json_decode((string)($_POST['noms'] ?? ''), true); $nomsF = is_array($nomsF) ? array_flip(array_map('strval', $nomsF)) : null;
+                $vist = [];
                 foreach (@ftp_nlist($con, '.') ?: [] as $x) {
                     $n = basename(str_replace('\\', '/', (string)$x));
                     if (!preg_match('/^[A-Za-z0-9_-]{1,80}\.MMM$/i', $n)) continue;
                     $desti = $dirRebre . '/' . $n; $tmp = $desti . '.part';
                     if (is_file($desti) || is_file($dirRebre . '/installats/' . $n) || is_file($dirRebre . '/anul/' . $n)) continue;   // 2.289: ja recollit
+                    if ($mirar) { $b = preg_match('/^[RB](\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(\d{4})\.MMM$/i', $n, $m); $mf = @ftp_size($con, $n); $md = $b ? 0 : @ftp_mdtm($con, $n);
+                        $vist[] = ['nom' => $n, 'mida' => max(0, (int)$mf), 'botiga' => $b ? (int)$m[1] : null, 'data' => $b ? $m[2] . '/' . $m[3] . '/' . $m[6] . ' ' . $m[4] . ':' . $m[5] : ($md > 0 ? date('d/m/Y H:i', $md) : '')]; continue; }
+                    if ($nomsF !== null && !isset($nomsF[$n])) continue;
                     $mida = @ftp_size($con, $n);
                     if (!@ftp_get($con, $tmp, $n, FTP_BINARY) || ($mida > 0 && filesize($tmp) !== $mida)) { @unlink($tmp); $errs[] = $n; continue; }
                     rename($tmp, $desti);
@@ -230,6 +237,7 @@ if ($api && in_array((string)($_POST['a'] ?? ''), ['rec_llista', 'rec_ftp', 'rec
                     $fets[] = $n;
                 }
             } finally { @ftp_close($con); }
+            if ($mirar) { usort($vist, fn($x, $y) => strcmp($x['nom'], $y['nom'])); json_out(['ok' => 1, 'ftp' => $vist, 'llista' => fw_rebre_llista($dirRebre)]); }
             registre('facwin_recollir', count($fets) . ' paquets de ' . $dirF . ($errs ? ' · errors: ' . implode(', ', $errs) : ''));
             json_out(['ok' => 1, 'fets' => $fets, 'errs' => $errs, 'llista' => fw_rebre_llista($dirRebre)]);
         }
@@ -603,6 +611,7 @@ $dema = date('Y-m-d', strtotime('+1 day'));
  .fwenv label.k input[type=checkbox]{width:24px;height:24px;flex:0 0 auto}.fwenv legend{font-size:18px}.fwenvg fieldset{min-width:300px}
  .fwenv #fwenvia,.fwenv #fwebaixa{font-size:20px;padding:14px 24px;min-height:58px;border-radius:10px}.fwenv #fwenvia{font-weight:700}
  #fwenvD .botons button{font-size:20px;padding:12px 26px;min-height:54px}
+ .fwtgran td,.fwtgran th{font-size:17px;padding:6px 10px}.fwtgran input[type=checkbox]{width:24px;height:24px}.fwbgran{font-size:19px;padding:12px 22px;min-height:54px;border-radius:10px}
  #fwenvres table{border-collapse:collapse;background:#fff}#fwenvres td,#fwenvres th{border-bottom:1px solid #e6e1d8;padding:3px 8px;font-size:13px;text-align:left}</style>
 <script>
 (function () {
@@ -733,6 +742,7 @@ $dema = date('Y-m-d', strtotime('+1 day'));
   <label class="k"><input type="radio" name="fwori" value="ftp" checked> 🌐 <?= h(t('D\'Internet (FTP)')) ?></label>
   <button type="button" class="fwtriab" id="fworiok">✔ <?= h(t('Acceptar')) ?></button>
 </div>
+<div id="fwaftp"></div>
 <div id="fwrebuts"></div>
 <?php // 2.263 (30/11/2026, l'usuari, marcat en vermell: «tradueix en català i deixa espai per als noms»): el botó del navegador sortia en castellà
       // («Elegir archivos / No se ha seleccionado ningún archivo») i el títol tallat: ara botó propi en català i els noms dels fitxers triats a sota ?>
@@ -853,15 +863,42 @@ $dema = date('Y-m-d', strtotime('+1 day'));
   document.getElementById('fworiok').addEventListener('click', function () {
     var o = (document.querySelector('input[name="fwori"]:checked') || {}).value || 'ftp';
     document.getElementById('fwxar').hidden = o !== 'xar'; document.getElementById('fwrebuts').hidden = o !== 'ftp';
-    if (o === 'xar') fit.click(); else recollir(false);
+    document.getElementById('fwaftp').hidden = o !== 'ftp';
+    if (o === 'xar') fit.click(); else mirarFtp();
+  });
+  // 2.707 (l'usuari: «en recoger ha de enseñar lo que llega y hemos de seleccionar lo que queremos»): primer es veu el que hi ha a l'FTP
+  //   (sense baixar res), tot desmarcat; es marquen els paquets i ⬇ Recollir els marcats; després surten a la llista de recollits
+  var af = document.getElementById('fwaftp');
+  async function mirarFtp() {
+    ocupat(true); avisa(<?= json_encode(t('Connectant amb l\'FTP…')) ?>);
+    try {
+      var j = await post({ a: 'rec_ftp', mirar: 1 }); ocupat(false); avisa('');
+      pintaRebuts(j.llista);
+      if (!j.ftp.length) { af.innerHTML = '<p class="mut">' + <?= json_encode(t('A l\'FTP no hi ha cap paquet nou.')) ?> + '</p>'; return; }
+      af.innerHTML = '<p><b>🌐 ' + <?= json_encode(t('Paquets que hi ha a l\'FTP (marca els que vols recollir)')) ?> + '</b></p><div class="rej"><table class="fwtgran"><thead><tr><th><input type="checkbox" id="fwafall"></th><th>' + <?= json_encode(t('Paquet')) ?> + '</th><th>' + <?= json_encode(t('Botiga')) ?> + '</th><th>' + <?= json_encode(t('Data')) ?> + '</th><th class="n">KB</th></tr></thead><tbody>'
+        + j.ftp.map(function (x) { return '<tr><td><input type="checkbox" class="fwaf" value="' + esc(x.nom) + '"></td><td>' + esc(x.nom) + '</td><td>' + (x.botiga == null ? '' : x.botiga) + '</td><td>' + esc(x.data) + '</td><td class="n">' + Math.ceil(x.mida / 1024) + '</td></tr>'; }).join('')
+        + '</tbody></table></div><div class="fwfila"><button type="button" class="boto fwbgran" id="fwafok">⬇ ' + <?= json_encode(t('Recollir els marcats')) ?> + '</button></div>';
+    } catch (e) { avisa(T.error + ': ' + e.message, true); ocupat(false); }
+  }
+  af.addEventListener('change', function (e) { if (e.target.id === 'fwafall') af.querySelectorAll('.fwaf').forEach(function (c) { c.checked = e.target.checked; }); });
+  af.addEventListener('click', async function (e) {
+    if (!e.target.closest('#fwafok')) return;
+    var n = [].map.call(af.querySelectorAll('.fwaf:checked'), function (c) { return c.value; });
+    if (!n.length) { avisa(T.cap, true); return; }
+    ocupat(true); avisa(<?= json_encode(t('Recollint…')) ?>);
+    try {
+      var j = await post({ a: 'rec_ftp', noms: JSON.stringify(n) }); ocupat(false);
+      avisa(<?= json_encode(t('Recollits')) ?> + ': ' + j.fets.length + (j.errs.length ? ' · ✗ ' + j.errs.join(', ') : ''), !!j.errs.length);
+      af.innerHTML = ''; pintaRebuts(j.llista);
+    } catch (er) { avisa(T.error + ': ' + er.message, true); ocupat(false); }
   });
   // ---- 2.156: paquets recollits de l'FTP (carpeta RECIBIR de l'empresa): llista, instal·lar els marcats, anul·lar ----
   var rb = document.getElementById('fwrebuts');
   function pintaRebuts(l) {
     if (!l || !l.length) { rb.innerHTML = '<p class="mut">' + <?= json_encode(t('No ha arribat cap paquet. Tria d\'on es recull i prem Acceptar.')) ?> + '</p>'; return; }
-    rb.innerHTML = '<div class="rej"><table><thead><tr><th><input type="checkbox" id="fwrball" checked></th><th>' + <?= json_encode(t('Paquet')) ?> + '</th><th>' + <?= json_encode(t('Botiga')) ?> + '</th><th>' + <?= json_encode(t('Data')) ?> + '</th><th class="n">KB</th></tr></thead><tbody>'
-      + l.map(function (x) { return '<tr><td><input type="checkbox" class="fwrb" value="' + esc(x.nom) + '" checked></td><td>' + esc(x.nom) + '</td><td>' + (x.botiga == null ? '' : x.botiga) + '</td><td>' + esc(x.data) + '</td><td class="n">' + Math.ceil(x.mida / 1024) + '</td></tr>'; }).join('')
-      + '</tbody></table></div><div class="fwfila"><button type="button" class="boto" id="fwrbins">⇄ ' + <?= json_encode(t('Entrar els marcats')) ?> + '</button><button type="button" class="boto sec" id="fwrbanul">✖ ' + <?= json_encode(t('Anul·lar els marcats')) ?> + '</button></div>';
+    rb.innerHTML = '<p><b>📥 ' + <?= json_encode(t('Recollits (marca els que vols entrar)')) ?> + '</b></p><div class="rej"><table class="fwtgran"><thead><tr><th><input type="checkbox" id="fwrball"></th><th>' + <?= json_encode(t('Paquet')) ?> + '</th><th>' + <?= json_encode(t('Botiga')) ?> + '</th><th>' + <?= json_encode(t('Data')) ?> + '</th><th class="n">KB</th></tr></thead><tbody>'
+      + l.map(function (x) { return '<tr><td><input type="checkbox" class="fwrb" value="' + esc(x.nom) + '"></td><td>' + esc(x.nom) + '</td><td>' + (x.botiga == null ? '' : x.botiga) + '</td><td>' + esc(x.data) + '</td><td class="n">' + Math.ceil(x.mida / 1024) + '</td></tr>'; }).join('')
+      + '</tbody></table></div><div class="fwfila"><button type="button" class="boto fwbgran" id="fwrbins">⇄ ' + <?= json_encode(t('Entrar els marcats')) ?> + '</button><button type="button" class="boto sec fwbgran" id="fwrbanul">✖ ' + <?= json_encode(t('Anul·lar els marcats')) ?> + '</button></div>';
   }
   var marcats = function () { return [].map.call(rb.querySelectorAll('.fwrb:checked'), function (c) { return c.value; }); };
   async function instalaRebuts(noms) {
