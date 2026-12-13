@@ -6,10 +6,19 @@ $ajax = isset($_GET['f']);
 require_login($ajax);
 if (!puede(22)) { if ($ajax) json_out(['error' => 'Sense permís.'], 403); header('Location: funciones.php?no=22'); exit; }
 $zr = z_abierto(); $z = $zr ? (int)$zr['num_z'] : 0;
+// 4.86 (l'usuari, captura de Centelles: la Caixa ensenyava la Z 545 i el Dia a dia de l'Oficina la Z 580 del tpvwin): com el Dia a dia
+// (erpweb/botigues.php), si hi ha tiquets d'una Z MÉS NOVA que la Z oberta d'aquesta Caixa (botiga que encara treballa amb el tpvwin, o Z oberta
+// vella de proves), es veu aquella. Els seus tiquets només es miren i s'imprimeixen: CLIENT i A CRÈDIT, només a la Z oberta d'aquesta Caixa.
+$propia = true;
+try {
+    $nou = q1('SELECT tpv_z z FROM t21cab ORDER BY tpv_z DESC LIMIT 1');
+    if ($nou && (int)$nou['z'] > $z) { $z = (int)$nou['z']; $propia = false; $zr = q1('SELECT * FROM t24cie WHERE num_z = ?', [$z]) ?: ['num_z' => $z]; }
+} catch (Throwable $e) { error_log('tpvweb anteriores z: ' . $e->getMessage()); }
 
 if ($ajax) {
     $doc = (int)($_GET['doc'] ?? 0);
-    $c = q1('SELECT tpv_doc, tpv_cli, tpv_fec, tpv_hor, tpv_cai, tpv_nom, tpv_tot, tpv_efe, tpv_can, tpv_cob FROM t21cab WHERE tpv_z = ? AND tpv_doc = ?', [$z, $doc]);
+    if ($_GET['f'] !== 'lin' && !$propia) json_out(['error' => 'Aquest tiquet és del tpvwin (Z ' . $z . '): aquí només es pot mirar i imprimir.'], 400);
+    $c = q1('SELECT tpv_doc, tpv_cli, tpv_fec, tpv_hor, tpv_cai, tpv_nom, tpv_tot, tpv_tot1, tpv_efe, tpv_can, tpv_cob FROM t21cab WHERE tpv_z = ? AND tpv_doc = ?', [$z, $doc]);
     if (!$c) json_out(['error' => 'Aquest tiquet no és de la Z oberta.'], 404);
     if ($_GET['f'] === 'lin') {
         $ls = q('SELECT tpv_art a, tpv_des d, tpv_can c, tpv_pre p, tpv_imp i FROM t21lin WHERE tpv_z = ? AND tpv_doc = ? ORDER BY tpv_num', [$z, $doc]); $pr = ['nom' => '', 'taula' => '', 'arts' => []];
@@ -37,7 +46,7 @@ if ($ajax) {
     if ($_GET['f'] === 'cre' && $_SERVER['REQUEST_METHOD'] === 'POST') {         // A CRÈDIT (TpvVert.BtnRecu): un tiquet cobrat en efectiu passa a fiat
         csrf_check();
         $in = json_decode(file_get_contents('php://input'), true) ?: [];
-        $tot = round((float)$c['tpv_tot'], 2);
+        $tot = round((float)$c['tpv_tot'] + (float)($c['tpv_tot1'] ?? 0), 2);   // 4.86: el total sencer, com a la llista
         if ($c['tpv_cob'] !== null && (int)$c['tpv_cob'] !== 0) json_out(['error' => 'Només es pot passar a crèdit un tiquet cobrat en efectiu.'], 400);
         if ((float)$c['tpv_can'] < 0 || (float)$c['tpv_efe'] < $tot) json_out(['error' => 'Aquest tiquet no es va cobrar sencer en efectiu (encàrrec amb entrega a compte o devolució).'], 400);
         if ($tot <= 0) json_out(['error' => 'Un tiquet sense import no es pot fiar.'], 400);
@@ -64,8 +73,15 @@ if ($ajax) {
     json_out(['error' => 'Petició no vàlida.'], 400);
 }
 
-$tics = $z ? q('SELECT h.tpv_doc d, h.tpv_hor h, h.tpv_nom nom, h.tpv_cli cli, c.cli_nom clin, t.g_des cob, h.tpv_tot tot FROM t21cab h
+// 4.86 (l'usuari, captura de la botiga 5: «no me sale la información correcta, tendría de salir igual que en el día a día, solo que el cerrar
+// caja no ha de ver el total»): el total del tiquet com al Dia a dia de l'Oficina (tpv_tot + tpv_tot1: els tiquets del tpvwin/FACWIN en porten
+// a les dues), la data de començament de la Z (si la Z no en té, la del primer tiquet) i SENSE la suma de la caixa a dalt
+$tics = $z ? q('SELECT h.tpv_doc d, h.tpv_fec f, h.tpv_hor h, h.tpv_nom nom, h.tpv_cli cli, c.cli_nom clin, t.g_des cob, COALESCE(h.tpv_tot, 0) + COALESCE(h.tpv_tot1, 0) tot FROM t21cab h
                 LEFT JOIN t12cli c ON c.cli_cod = h.tpv_cli LEFT JOIN t41tip t ON t.g_cod = h.tpv_cob WHERE h.tpv_z = ? ORDER BY h.tpv_doc', [$z]) : [];
+$desde = '';
+if ($zr && trim((string)($zr['num_fec'] ?? '')) !== '') $desde = fecha_es($zr['num_fec']) . ' ' . substr((string)($zr['num_hor'] ?? ''), 0, 5);
+elseif ($tics) { $p = $tics[0]; foreach ($tics as $x) if ((string)$x['f'] . (string)$x['h'] < (string)$p['f'] . (string)$p['h']) $p = $x; $desde = ($p['f'] ? fecha_es($p['f']) : '') . ' ' . substr((string)$p['h'], 0, 5); }
+$dies = count(array_unique(array_filter(array_map(fn($x) => (string)$x['f'], $tics))));   // més d'un dia a la Z oberta: es veu la data a cada tiquet
 $tornar = (string)($_SESSION['menu'] ?? 'funciones.php');
 head('Tiquets anteriors', 'funciones.php', true, true);
 ?>
@@ -93,15 +109,15 @@ head('Tiquets anteriors', 'funciones.php', true, true);
 @media (max-width:800px){.ant{grid-template-columns:1fr;height:auto}.ant .ll{max-height:45vh}}
 </style>
 <div class="ant" data-csrf="<?= h(csrf()) ?>">
- <h1>TIQUETS ANTERIORS · Z <?= $z ?: '—' ?> <small style="font-weight:400;font-size:15px;color:#555"><?= $zr ? 'des del ' . h(fecha_es($zr['num_fec'])) . ' ' . h(substr((string)$zr['num_hor'], 0, 5)) . ' · ' . count($tics) . ' tiquets · ' . money(array_sum(array_column($tics, 'tot'))) : 'No hi ha cap Z oberta.' ?></small></h1>
- <div class="ll" id="llista" tabindex="0"><table><thead><tr><th class="n">Núm.</th><th>Hora</th><th>Dependenta</th><th>Cobrament</th><th class="n">Total</th></tr></thead><tbody id="tics">
- <?php foreach ($tics as $i => $t) echo '<tr data-i="' . $i . '"><td class="n">' . (int)$t['d'] . '</td><td>' . h($t['h']) . '</td><td>' . h($t['nom']) . '</td><td>' . h($t['cob'] ?: 'Efectiu') . '</td><td class="n">' . number_format((float)$t['tot'], 2, ',', '.') . '</td></tr>';
+ <h1>TIQUETS ANTERIORS · Z <?= $z ?: '—' ?><?= $propia ? '' : ' <span style="font-size:15px;color:#7a4b00">(tpvwin)</span>' ?> <small style="font-weight:400;font-size:15px;color:#555"><?= $zr ? ($desde !== '' ? 'des del ' . h(trim($desde)) . ' · ' : '') . count($tics) . ' tiquets' : 'No hi ha cap Z oberta.' ?></small></h1>
+ <div class="ll" id="llista" tabindex="0"><table><thead><tr><th class="n">Núm.</th><th><?= $dies > 1 ? 'Dia / hora' : 'Hora' ?></th><th>Dependenta</th><th>Cobrament</th><th class="n">Total</th></tr></thead><tbody id="tics">
+ <?php foreach ($tics as $i => $t) echo '<tr data-i="' . $i . '"><td class="n">' . (int)$t['d'] . '</td><td>' . ($dies > 1 && $t['f'] ? h(date('d/m', strtotime((string)$t['f']))) . ' ' : '') . h(substr((string)$t['h'], 0, 5)) . '</td><td>' . h($t['nom']) . '</td><td>' . h($t['cob'] ?: 'Efectiu') . '</td><td class="n">' . number_format((float)$t['tot'], 2, ',', '.') . '</td></tr>';
  if (!$tics) echo '<tr><td colspan="5">No hi ha tiquets des de l\'última Z tancada.</td></tr>'; ?>
  </tbody></table></div>
  <div class="det"><div class="cap" id="cap"></div><div class="ll"><table><thead><tr><th>Article</th><th class="n">Quant.</th><th class="n">Preu</th><th class="n">Import</th></tr></thead><tbody id="lins"></tbody><tfoot><tr><td colspan="3">TOTAL</td><td class="n" id="tot"></td></tr></tfoot></table></div></div>
  <div class="bts">
   <button type="button" id="bAmunt">▲</button><button type="button" id="bAvall">▼</button>
-  <button type="button" id="bImp">🖨 IMPRIMIR</button><button type="button" id="bCli">👥 CLIENT</button><button type="button" id="bCre">💳 A CRÈDIT</button>
+  <button type="button" id="bImp">🖨 IMPRIMIR</button><button type="button" id="bCli"<?= $propia ? '' : ' hidden' ?>>👥 CLIENT</button><button type="button" id="bCre"<?= $propia ? '' : ' hidden' ?>>💳 A CRÈDIT</button>
   <span class="sp"></span><a class="btn bad" href="<?= h($tornar) ?>">🚪 SORTIR</a>
  </div>
 </div>
