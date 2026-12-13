@@ -538,7 +538,7 @@ return [
     // Treballadors
     'Treballadors' => 'Trabajadores', 'Llistat Treballadors' => 'Listado Trabajadores', 'Alta Treballador' => 'Alta Trabajador', 'Cercar treballador' => 'Buscar trabajador', 'Codi o nom...' => 'Código o nombre...',
     'Es de TPV' => 'Es de TPV', 'Imatge' => 'Imagen', 'Dades' => 'Datos', 'Oficina' => 'Oficina', 'TPV E-Mail' => 'TPV E-Mail', 'Nom 1' => 'Nombre 1', 'Clau' => 'Clave', 'Categoria' => 'Categoría',
-    'DNI' => 'DNI', 'Veure avisos' => 'Ver avisos', 'Botiga' => 'Tienda', 'Comentari' => 'Comentario', 'Caixer/a' => 'Cajero/a', 'Supervisor' => 'Supervisor', 'Altres' => 'Otros', 'Extern' => 'Externo',
+    'DNI' => 'DNI', 'Veure avisos' => 'Ver avisos', 'Botiga' => 'Tienda', 'Comentari' => 'Comentario', 'Caixer/a' => 'Cajero/a', 'Supervisor' => 'Supervisor', 'Encarregat/da' => 'Encargado/a', 'Encarregat/da: Caixa tota en verd.' => 'Encargado/a: Caja toda en verde.', 'Altres' => 'Otros', 'Extern' => 'Externo',
     'Tipus' => 'Tipo', 'Preu hora extra' => 'Precio hora extra', 'Total Hores jornada laboral' => 'Total Horas jornada laboral', 'Jornada' => 'Jornada', 'Entrada' => 'Entrada', 'Sortida' => 'Salida',
     'Port' => 'Puerto', 'Compta' => 'Cuenta', 'Password' => 'Contraseña', 'Servidor amb Autentificació' => 'Servidor con Autenticación', 'El destinatari confirma la recepció' => 'El destinatario confirma la recepción',
     'Permís per enviar per un altre Mail' => 'Permiso para enviar por otro Mail', 'Escriu-la només per canviar-la' => 'Escríbela solo para cambiarla', 'Sí' => 'Sí', 'No' => 'No',

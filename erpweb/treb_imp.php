@@ -14,7 +14,7 @@ try {
 $botigues = []; try { $botigues = f_opciones('t49ten', 'em_cod', 'em_nom'); } catch (Throwable $e) {}
 $centres = []; try { $centres = f_opciones('gcentro'); } catch (Throwable $e) {}
 $emp = ficha_empresa() ?? [];
-$tipus = ['1' => 'Caixer/a', '2' => 'Supervisor', '3' => 'Altres', '4' => 'Extern'];
+$tipus = ['1' => 'Caixer/a', '2' => 'Encarregat/da', '3' => 'Altres', '4' => 'Extern'];
 $dies = ['Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres', 'Dissabte', 'Diumenge'];
 $d = fn($v) => !empty($v) ? date('d/m/Y', strtotime((string)$v)) : '';
 $s = fn($v) => trim((string)($v ?? ''));

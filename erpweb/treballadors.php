@@ -426,7 +426,7 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
      var p = document.getElementById('mdcaixer'), diu = function (t) { p.hidden = false; p.textContent = '✔ ' + t; };
      var posa = function () { if (window.semCaixaPosa) semCaixaPosa(<?= json_encode(CAIXERA_ACC) ?>); h.value = '1'; h.dispatchEvent(new Event('input', {bubbles: true}));
        diu(<?= json_encode(t('Semàfors de caixera: Caixa posada; Oficina i Obrador en vermell en prémer Desar.')) ?>); };
-     var sup = function () { if (window.semCaixaPosa) semCaixaPosa(<?= json_encode(str_repeat('S', 40)) ?>); h.value = ''; diu(<?= json_encode(t('Supervisor: Caixa tota en verd.')) ?>); };
+     var sup = function () { if (window.semCaixaPosa) semCaixaPosa(<?= json_encode(str_repeat('S', 40)) ?>); h.value = ''; diu(<?= json_encode(t('Encarregat/da: Caixa tota en verd.')) ?>); };
      // 2.753 (l'usuari: «es clica una de les quatre, i el botó ACTIVAR vol dir que la fitxa s'omple com a caixera»): no es posa sol,
      // es posa amb ACTIVAR segons el Tipus triat. Altres i Extern: Caixa tota en vermell.
      var verm = function () { if (window.semCaixaPosa) semCaixaPosa(<?= json_encode(str_repeat('N', 40)) ?>); h.value = ''; diu(<?= json_encode(t('Caixa tota en vermell.')) ?>); };
@@ -438,7 +438,7 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
          if (window.semCaixaPosa) semCaixaPosa(<?= json_encode(substr_replace(str_repeat('N', 40), 'S', 23, 1)) ?>); h.value = '1'; h.dispatchEvent(new Event('input', {bubbles: true}));
          diu(<?= json_encode(t('Extern: només PRESENCIA; Oficina i Obrador en vermell en prémer Desar.')) ?>); }
        else verm(); }); });</script>
-   <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><?= f_radios('g_tra', 'Tipus', $f, ['1' => 'Caixer/a', '2' => 'Supervisor', '3' => 'Altres', '4' => 'Extern']) ?>
+   <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><?= f_radios('g_tra', 'Tipus', $f, ['1' => 'Caixer/a', '2' => 'Encarregat/da', '3' => 'Altres', '4' => 'Extern']) ?><?php // 2.755 (l'usuari): «en lloc de supervisor és encarregada» ?>
     <button type="button" id="tactivar" style="font-size:18px;font-weight:800;padding:10px 26px;color:#000;background:#e9f7ea;border:2px solid #2e7d32;border-radius:10px">✔ <?= h(t('ACTIVAR')) ?></button></div>
    <?= f_num('g_preu', 'Preu hora extra', $f, 7) ?>
   </div><div>
