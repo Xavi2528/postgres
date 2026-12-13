@@ -71,7 +71,7 @@ const MENUS = [
                     ['Revisió', [['Recollir dades', 'facwin.php', 'nova'], ['Connexió tpvwin (dades al moment)', 'tpvwin.php', 'nova'], ['Enviar dades a les botigues', 'facwin.php', 'nova'], '-', ['Actualitzar dades de FACWIN', 'facwin.php', 'nova']], 'nova'],
                     // 2.524 (l'usuari): APPCC, de Botigues Caixa a aquí
                     ['APPCC', [['Configuració', 'appcc.php?m=conf', 'nova'], ['Tasca', 'appcc.php?m=cat', 'nova'], ['Llistat Resposta tasca', 'appcc.php?m=llist', 'nova']], 'nova'], '-',
-                    ['Espai al servidor', 'espai.php', 'nova'], '-',
+                    ['Espai al servidor', 'espai.php', 'nova'], ['Fer còpia de l\'empresa', 'copia.php', 'nova'], ['Restaurar còpia', 'restaurar.php', 'nova'], '-',
                     ['Imprimir tots els menús', 'menus_imp.php', 'nova']],   // 2.447 (l'usuari: «una impresión de todos los menús con sus submenús para ordenarlo todo»)
 ];
 // Barra de iconos (como FACWIN): [texto, página, icono]
