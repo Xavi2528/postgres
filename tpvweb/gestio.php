@@ -162,7 +162,7 @@ form.ge{flex:1;display:flex;flex-direction:column;min-height:0;max-width:1220px}
       <button class="ib" name="ir" value="internet.php"><b>🌐</b>Configuració FTP</button>
       <button class="ib" name="ir" value="enviardades.php"><b>📂</b>Configuració</button></div>
     <?= $chk('rebre_auto') ?><div class="row"><?= $chk('enviar_auto') ?><span style="width:30px"></span><?= $chk('enviar_cierre') ?></div>
-    <div class="box"><div class="aviso">ANTES DE ADQUIRIR PERIFERICOS SI NO SON DE SIAC CONTACTAR PARA VERIFICAR COMPATIBILIDAD.<br>ALGUNOS FABRICANTES CAMBIAN LOS PROTOCOLOS SIN PREVIO AVISO.</div>
+    <div class="box"><?php // 4.73 (l'usuari: «me sacas el letrero rojo»): fora l'avís de perifèrics de SIAC ?>
       <div class="row"><?= $chk('balanza') ?> <?= $sel('balanza_mod', array_column(balanzas(), 'nom')) ?> <span class="lb">Port</span><?= $txt('balanza_port', 40) ?>
         <button class="ib" name="ir" value="balanzas.php" title="Arxiu de balances: protocols i provar la balança"><b>⚖️</b>Balances</button></div></div>
     <div class="box" style="margin-top:6px"><h4 style="color:#111">🖨️ IMPRESSORA DE TIQUETS</h4>
