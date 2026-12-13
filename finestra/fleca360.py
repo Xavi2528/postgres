@@ -15,7 +15,7 @@ import ctypes
 import os
 import sys
 
-VERSIO = '1.30'   # 1.30: Funcions › Gestió › Comprovar dades: dona les taules de C:\tpvwin a la pàgina comprova.php   # 1.29: l'instal·lador de botiga es diu instalarcaixa_<web>_b5_t5.exe (l'usuari: «se puede llamar instalarcaixa»)   # 1.28: instal·lador de botiga: va directe a la pantalla del terminal (número, clau del terminal, llave maestra), sense preguntar   # 1.27: l'instal·lador es diu instalador_acces_fleca360_<web>.exe (l'usuari: «el programa se puede decir instalador_acces_fleca360»)   # 1.26: l'instal·lador de botiga diu a la web l'últim terminal que recorda l'ordinador (el reaprofita)   # 1.25: instal·lador d'una botiga i un terminal (fleca360_<web>_b2_t3_tpv.exe): només demana la llave maestra   # 1.24: guarda el terminal a C:\ProgramData\fleca360 i el recupera sol en tornar a instal·lar   # 1.23: fa també de «fleca360 Impressió» (cua del servidor): un sol programa per ordinador   # 1.22: «@@CALAIX» només obre el calaix, sense imprimir   # 1.21: CashDro, el menú de Funcions › CASHDRO: comptar (nivells), avisos, pagar, carregar canvi i retirar   # 1.20: pont del CashDro dins del programa (com el de fleca360 Impressió) i Ctrl+D per configurar-lo   # 1.19: un accés directe per cada empresa (entrades separades, cada una amb la seva web, terminal, llave i galetes)   # 1.18: imprimir a doble cara (el document ho diu: doble=1; ERP 2.466)   # 1.17: si no sap quin terminal és, ho pregunta a la web (i demana la llave a l'Oficina); la pàgina d'instal·lar espera el programa   # 1.16: SEGURETAT: llave pròpia de l'ordinador (xifrada amb el Windows), huella de l'ordinador i pase del dia per entrar sol (erpweb/term_pase.php)   # 1.15: les descàrregues de la web (imatge del QR...) van a la carpeta Descàrregues (abans el pywebview les cancel·lava)   # 1.14: en instal·lar, fora les còpies descarregades (i el descarregat en tancar-se)   # 1.13: «Volver al inicio» i «Salir» a totes les pantalles d'instal·lar   # 1.12: en instal·lar, fora els accessos directes d'abans (només queda el nou)   # 1.11: en eliminar, també els fleca360_<web>.exe descarregats   # 1.10: «Eliminar el programa» esborra també el terminal (web, llau mestra) i sense finestra negra   # 1.9: en instal·lar-se, demana el codi de l'Oficina (o la llau mestra) i la botiga: crea el terminal i l'ordinador hi entra sol   # 1.8: s'instal·la sol (web + TPV/Obrador/Oficina, accés directe a l'escriptori) i dona d'alta les impressores de l'ordinador   # 1.7: 1.7: imprimeix ell mateix a les impressores d'aquest ordinador (més de pressa) i sap on treballa (Ctrl+I)   # 1.6: visor de client a la pantalla HDMI (api.visor), a pantalla completa al 2n monitor   # 1.5: la pantalla de sortida es veu 3 s abans de tancar   # 1.4: arreglat l'error «no s'ha pogut engegar el WebView2» de la 1.3   # 1.3: en sortir (adeu.php) el programa es tanca sol; F11 també dins del marc del TPV   # 1.2: la finestra ja no és dins de l'Api (es penjava a l'entrada)   # 1.1: les peticions de la pàgina ja no passen pel Python (anava lent i es penjava)
+VERSIO = '1.31'   # 1.31: Comprovar dades: el programa llegeix la taula Paradox i passa només les columnes · 1.30: Funcions › Gestió › Comprovar dades: dona les taules de C:\tpvwin a la pàgina comprova.php   # 1.29: l'instal·lador de botiga es diu instalarcaixa_<web>_b5_t5.exe (l'usuari: «se puede llamar instalarcaixa»)   # 1.28: instal·lador de botiga: va directe a la pantalla del terminal (número, clau del terminal, llave maestra), sense preguntar   # 1.27: l'instal·lador es diu instalador_acces_fleca360_<web>.exe (l'usuari: «el programa se puede decir instalador_acces_fleca360»)   # 1.26: l'instal·lador de botiga diu a la web l'últim terminal que recorda l'ordinador (el reaprofita)   # 1.25: instal·lador d'una botiga i un terminal (fleca360_<web>_b2_t3_tpv.exe): només demana la llave maestra   # 1.24: guarda el terminal a C:\ProgramData\fleca360 i el recupera sol en tornar a instal·lar   # 1.23: fa també de «fleca360 Impressió» (cua del servidor): un sol programa per ordinador   # 1.22: «@@CALAIX» només obre el calaix, sense imprimir   # 1.21: CashDro, el menú de Funcions › CASHDRO: comptar (nivells), avisos, pagar, carregar canvi i retirar   # 1.20: pont del CashDro dins del programa (com el de fleca360 Impressió) i Ctrl+D per configurar-lo   # 1.19: un accés directe per cada empresa (entrades separades, cada una amb la seva web, terminal, llave i galetes)   # 1.18: imprimir a doble cara (el document ho diu: doble=1; ERP 2.466)   # 1.17: si no sap quin terminal és, ho pregunta a la web (i demana la llave a l'Oficina); la pàgina d'instal·lar espera el programa   # 1.16: SEGURETAT: llave pròpia de l'ordinador (xifrada amb el Windows), huella de l'ordinador i pase del dia per entrar sol (erpweb/term_pase.php)   # 1.15: les descàrregues de la web (imatge del QR...) van a la carpeta Descàrregues (abans el pywebview les cancel·lava)   # 1.14: en instal·lar, fora les còpies descarregades (i el descarregat en tancar-se)   # 1.13: «Volver al inicio» i «Salir» a totes les pantalles d'instal·lar   # 1.12: en instal·lar, fora els accessos directes d'abans (només queda el nou)   # 1.11: en eliminar, també els fleca360_<web>.exe descarregats   # 1.10: «Eliminar el programa» esborra també el terminal (web, llau mestra) i sense finestra negra   # 1.9: en instal·lar-se, demana el codi de l'Oficina (o la llau mestra) i la botiga: crea el terminal i l'ordinador hi entra sol   # 1.8: s'instal·la sol (web + TPV/Obrador/Oficina, accés directe a l'escriptori) i dona d'alta les impressores de l'ordinador   # 1.7: 1.7: imprimeix ell mateix a les impressores d'aquest ordinador (més de pressa) i sap on treballa (Ctrl+I)   # 1.6: visor de client a la pantalla HDMI (api.visor), a pantalla completa al 2n monitor   # 1.5: la pantalla de sortida es veu 3 s abans de tancar   # 1.4: arreglat l'error «no s'ha pogut engegar el WebView2» de la 1.3   # 1.3: en sortir (adeu.php) el programa es tanca sol; F11 també dins del marc del TPV   # 1.2: la finestra ja no és dins de l'Api (es penjava a l'entrada)   # 1.1: les peticions de la pàgina ja no passen pel Python (anava lent i es penjava)
 WEB = 'https://fleca360.com/'
 BASE = os.path.join(os.environ.get('LOCALAPPDATA') or os.path.expanduser('~'), 'fleca360-finestra')
 # 1.19 (06/12/2026, l'usuari: «¿no puede haber un acceso directo por cada empresa?»): la primera entrada és a BASE, com sempre (id ''); les
@@ -155,6 +155,65 @@ JS = r"""
 VISOR = None      # 1.6: la finestra del visor de client a la pantalla HDMI
 ESBORRA_EN_SORTIR = False   # 1.14: el programa descarregat s'esborra de Descàrregues en tancar-se (ja és instal·lat)
 FINESTRA = None   # 1.2: fora de l'Api (el pywebview recorre tots els atributs de l'Api per passar-los a la pàgina: amb la finestra a dins es penjava)
+
+
+def paradox_llegir(b, cols=None):
+    """1.31: llegeix una taula Paradox del tpvwin (com tpvweb/inc/recibir.php px_leer). cols = noms de columna a donar (buit = totes).
+    Torna (noms, files): files = llistes de valors (text, número, data 'AAAA-MM-DD', hora 'HH:MM:SS' o None)."""
+    import struct
+    rs, hs, ft, mts = struct.unpack_from('<HHBB', b, 0)
+    nf = struct.unpack_from('<H', b, 0x21)[0]
+    ver = b[0x39]
+    fi = 0x78 if (ver >= 5 and ft in (0, 2, 3, 5)) else 0x58
+    tipus = {1: 'A', 2: 'D', 3: 'S', 4: 'I', 5: '$', 6: 'N', 9: 'L', 0x14: 'T', 0x15: '@', 0x16: '+'}
+    camps = [[None, tipus.get(b[fi + 2 * i], '?'), b[fi + 2 * i + 1]] for i in range(nf)]
+    p = fi + 2 * nf + 4 + 4 * nf + (261 if ver >= 0x0c else 79)
+    for c in camps:
+        e = b.index(b'\0', p)
+        c[0] = b[p:e].decode('cp1252', 'replace').upper()
+        p = e + 1
+    bs = mts * 1024
+    pos, off = {}, 0
+    for c in camps:
+        pos[c[0]] = (off, c[1], c[2])
+        off += c[2]
+    noms = [c for c in cols if c in pos] if cols else [c[0] for c in camps]
+    sel = [pos[n] for n in noms]
+
+    def valor(t, raw):
+        if not raw.strip(b'\0'):
+            return None
+        if t == 'A':
+            return raw.split(b'\0', 1)[0].decode('cp1252', 'replace')
+        if t in ('S', 'I', '+', 'D', 'T'):
+            u = (struct.unpack('>H', raw)[0] - 0x8000) if t == 'S' else (struct.unpack('>I', raw)[0] - 0x80000000)
+            if t == 'D':
+                import datetime
+                try:
+                    return (datetime.date(1, 1, 1) + datetime.timedelta(days=u - 1)).isoformat()
+                except Exception:
+                    return None
+            if t == 'T':
+                return '%02d:%02d:%02d' % (u // 3600000, u // 60000 % 60, u // 1000 % 60)
+            return u
+        if t in ('N', '$'):
+            r = bytes([raw[0] & 0x7F]) + raw[1:] if raw[0] & 0x80 else bytes(x ^ 0xFF for x in raw)
+            return round(struct.unpack('>d', r)[0], 4)
+        if t == 'L':
+            return raw[0] & 0x7F
+        return None
+    files, vistos = [], set()
+    blk = struct.unpack_from('<H', b, 0x0E)[0]
+    while blk and blk not in vistos and hs + (blk - 1) * bs + 6 <= len(b):
+        vistos.add(blk)
+        o = hs + (blk - 1) * bs
+        nxt, _prev, add = struct.unpack_from('<HHh', b, o)
+        nreg = add // rs + 1 if add >= 0 else 0
+        for i in range(nreg):
+            r0 = o + 6 + i * rs
+            files.append([valor(t, b[r0 + of:r0 + of + sz]) for (of, t, sz) in sel])
+        blk = nxt
+    return noms, files
 
 
 class Api:
@@ -365,11 +424,12 @@ class Api:
             return {'error': str(e) or e.__class__.__name__}
 
     # ---- 1.16 (05/12/2026, l'usuari: «el programa en python que controle los terminales, para tener más seguridad» → «1, 2 i 4 adelante»)
-    def tpvwin_fitxer(self, nom, any_=None):
+    def tpvwin_fitxer(self, nom, any_=None, cols=None):
         """1.30 (l'usuari: «en TPV Funciones, un icono comprobar datos de C:\\tpvwin\\2026 con tu terminal: tickets, encargos, plantillas,
-        movimientos, créditos»): dona a la pàgina tpvweb/comprova.php (només a ella) una taula del tpvwin d'aquest ordinador, en base64.
+        movimientos, créditos»): dona a la pàgina tpvweb/comprova.php (només a ella) una taula del tpvwin d'aquest ordinador.
+        1.31 (l'usuari: «comprobar no hace nada»): el fitxer sencer (T21CAB 5 MB) era massa gros per passar-lo a la pàgina; ara el programa
+        llegeix la taula Paradox i només en dona les columnes que demana la pàgina (files = llistes de valors).
         Primer C:\\tpvwin\\<any>\\<NOM>.DB; si no hi és, C:\\tpvwin\\<NOM>.DB (el T44CRE hi és)."""
-        import base64
         import datetime
         try:
             try:
@@ -381,6 +441,7 @@ class Api:
             nom = str(nom or '').upper()
             if nom not in ('T21CAB', 'T42MOV', 'T44CRE', 'T71ENC', 'T71ENCL', 'T72PED', 'T24CIE'):
                 return {'error': 'Taula no permesa.'}
+            cols = [str(c).upper() for c in (cols or [])][:12]
             any_ = int(any_ or datetime.date.today().year)
             arrel = r'C:\tpvwin'
             for d in (os.path.join(arrel, str(any_)), arrel):
@@ -391,10 +452,11 @@ class Api:
                         ruta = os.path.join(d, f)
                         with open(ruta, 'rb') as fh:
                             dades = fh.read()
-                        return {'ok': 1, 'b64': base64.b64encode(dades).decode('ascii'), 'mida': len(dades), 'ruta': ruta}
-            return {'error': 'No hi ha ' + nom + '.DB a ' + os.path.join(arrel, str(any_)) + '.'}
+                        noms, files = paradox_llegir(dades, cols)
+                        return {'ok': 1, 'cols': noms, 'files': files, 'ruta': ruta}
+            return {'error': 'No hay ' + nom + '.DB en ' + os.path.join(arrel, str(any_)) + '.'}
         except Exception as e:
-            return {'error': 'No s\'ha pogut llegir: ' + str(e)[:150]}
+            return {'error': 'No se ha podido leer ' + str(nom) + ': ' + str(e)[:150]}
 
     def clau_alta(self):
         """La pàgina d'instal·lar (instal_term.php), just després de crear el terminal, dona d'alta la llave d'aquest ordinador al servidor.
