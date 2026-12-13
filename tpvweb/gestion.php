@@ -13,8 +13,7 @@ $tiles = [
     ['UTILITATS', '🛠️', 'utilidades.php', 27], ["CANVI D'ANY", '📂', count(cfg('years')) > 1 ? '#any' : null, 16], ['RESTAURAR COPIA', '🗄️', null, 13], ['INFORMES VENDES', '🗒️', 'ventas.php', 18],
     ['CAIXA PARCIAL', '💰', 'parcial.php', 17], ['TERMINALS', '🖥️', 'terminals.php', 1], directa_oficina() ? ['FITXA BOTIGA', '🏪', 'botiga.php', 2] : null,
     ['COMPROVAR TERMINAL', '🩺', 'comprovar.php', 0],   // 4.65 (l'usuari: «el programa se pierde con los terminales y sus impresoras»)
-    ['CONNEXIÓ AMB FACWIN', '🔁', 'facwin_con.php', 1],   // 4.72 (l'usuari: «una cajita que ponga conexión con FACWIN»)
-    null, null, 'SORTIR',
+    null, null, null, 'SORTIR',   // 4.75: CONNEXIÓ AMB FACWIN passa a Configuració programa › Comunicacions
 ];
 echo MENU_CSS;
 // Sin línea de arriba (como el tpvwin); solo un aviso flotante un momento al guardar
