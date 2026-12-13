@@ -831,7 +831,8 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
   var T = <?= json_encode(['verd' => t('en verd'), 'gros' => t('veurà la pantalla amb només aquests botons, grossos'), 'menu' => t('veurà el menú de sempre'), 'cap' => t('no podrà entrar a res'), 'fun' => t('icones de Funcions')], JSON_UNESCAPED_UNICODE) ?>, MAX = <?= MENU_POCS ?>;
   function oficina(ul) { var k = {}; ul.querySelectorAll('li[data-k]').forEach(function (li) { if (!li.classList.contains('no')) k[li.dataset.k] = 1; }); return Object.keys(k).length; }   // 2.657: mana cada línia, no el títol
   function simple(ul, sel) { return [].filter.call(ul.querySelectorAll(sel), function (li) { return !li.classList.contains('no'); }).length; }
-  var P = [['tt', 'semcaixa', function (ul) { return simple(ul, 'li[data-f]'); }, true, 'menu', 9],   // 2.743: les icones de Funcions (Caixa 5.03: fins a 9, grosses) ['to', 'semafor', oficina, true, 'menu'], ['tob', 'semobrador', function (ul) { return simple(ul, 'li[data-k]'); }, true, 'cap']];
+  // 2.743: Caixa = les icones de Funcions (Caixa 5.03: fins a 9, grosses)
+  var P = [['tt', 'semcaixa', function (ul) { return simple(ul, 'li[data-f]'); }, true, 'menu', 9], ['to', 'semafor', oficina, true, 'menu'], ['tob', 'semobrador', function (ul) { return simple(ul, 'li[data-k]'); }, true, 'cap']];
   P.forEach(function (x) {
     var ul = document.getElementById(x[1]), b = document.querySelector('.pestanyes [role="tab"][data-p="' + x[0] + '"]'); if (!ul || !b) return;
     var base = b.textContent, pp = document.createElement('p'); pp.className = 'semcompte'; ul.parentNode.insertBefore(pp, ul.parentNode.firstChild);
