@@ -147,7 +147,7 @@ function envio_al_cerrar(int $z): ?string {
     try {
         $f = q1('SELECT c.num_fec, t.g_des FROM t24cie c LEFT JOIN t13tra t ON t.g_cod = c.num_cai WHERE c.num_z = ?', [$z]);
         $dia = substr((string)($f['num_fec'] ?? date('Y-m-d')), 0, 10);
-        $ult = envio_carpeta() . '/ultimo_envio.txt';
+        $ult = envio_carpeta() . '/ultimo_envio' . (directa_oficina() ? '_' . (int)envio_tienda() : '') . '.txt';   // 4.70: botigues directes, cadascuna el seu
         $desde = trim((string)@file_get_contents($ult));
         if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $desde) || $desde > $dia || $desde < date('Y-m-d', strtotime($dia . ' -31 days'))) $desde = $dia;
         [$nombre, $bytes] = envio_paquete($desde, $dia, null, trim((string)($f['g_des'] ?? '')));
