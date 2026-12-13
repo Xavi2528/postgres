@@ -30,10 +30,13 @@ if ($pre && $pre['tie'] > 0) $tie = (string)$pre['tie'];
 $preAnt = null;
 if ($pre && (int)$pre['ter'] === 0 && (int)($pre['ant'] ?? 0) > 0) {
     try { $x = q1('SELECT * FROM terminal WHERE em_ter = ?', [(int)$pre['ant']]); } catch (Throwable $e) { $x = null; }
-    if ($x && (($prog === 'tpv' && (int)$x['em_tpv'] === 1 && (int)$x['em_tie'] === (int)$pre['tie']) || ($prog !== 'tpv' && ent_tipus($x) === $prog))) $preAnt = $x;
+    if ($x && (($prog === 'tpv' && (int)$x['em_tpv'] === 1 && ((int)$pre['tie'] === 0 || (int)$x['em_tie'] === (int)$pre['tie'])) || ($prog !== 'tpv' && ent_tipus($x) === $prog))) $preAnt = $x;
 }
 // 2.731 (l'usuari: «o me pides el número de terminal, si no pongo número es el siguiente»): la pantalla el demana (ve posat de l'instal·lador)
 $terPre = 0; if ($pre) { $terPre = isset($_POST['ter_n']) ? max(0, min(9999, (int)preg_replace('/\D/', '', (string)$_POST['ter_n']))) : ((int)$pre['ter'] ?: ($preAnt ? (int)$preAnt['em_ter'] : 0)); }
+// 2.735 (l'usuari: «solo ha de preguntar qué terminal; si no existe no deja entrar, no existe = salir» · «el terminal 5 ya sabe qué tienda es»):
+// el terminal s'ha de fer abans a l'Oficina; la botiga és la del terminal
+$preT = null; if ($pre && $terPre > 0) { try { $preT = q1('SELECT * FROM terminal WHERE em_ter = ?', [$terPre]) ?: null; } catch (Throwable $e) {} } ($preT && $prog === 'tpv' && (int)$preT['em_tie'] > 0) $tie = (string)(int)$preT['em_tie'];
 
 // 2.388 (04/12/2026, l'usuari: «del ordenador lo ha eliminado pero en el programa el terminal aún está»): «Eliminar el programa» (programa 1.10)
 // passa per aquí: amb la llau mestra s'esborra també la fitxa del terminal (norma: esborrar = llau mestra); «solo el programa» només el deixa
@@ -159,6 +162,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         csrf_check();
         $a = (string)($_POST['a'] ?? '');
         if ($a === 'cancel') { ex("DELETE FROM terminal_sol WHERE disp = ? AND tipus = 'INS' AND estat = 'P'", [disp_token()]); header('Location: instal_term.php?pc=' . rawurlencode($pc) . '&prog=' . $prog . ($nova ? '&nova=1' : '')); exit; }
+        if ($pre && $a === 'pre') {   // 2.735
+            if ($terPre <= 0) throw new RuntimeException('Escribe el número del terminal.');
+            if (!$preT) throw new RuntimeException('El terminal ' . $terPre . ' no existe. Primero se crea en la Oficina (Empresa › Terminal).');
+            if ($prog === 'tpv' && ((int)$preT['em_tpv'] !== 1 || (int)$preT['em_tie'] < 1)) throw new RuntimeException('El terminal ' . $terPre . ' no es una Caja de una tienda.');
+            if ($prog !== 'tpv' && ent_tipus($preT) !== $prog) throw new RuntimeException('El terminal ' . $terPre . ' no es de ' . strip_tags($PROGS[$prog] ?? $prog) . '.');
+        }
         if ($prog === '') throw new RuntimeException('Elige Caja, Obrador u Oficina.');
         if ($prog === 'tpv' && !array_filter($botigues, fn($b) => (string)(int)$b['em_cod'] === $tie)) throw new RuntimeException('Elige la tienda.');
         if ($pre && $a !== 'pre') throw new RuntimeException('Escribe la llave maestra.');
@@ -186,9 +195,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         // 2.734 (l'usuari: «pedir qué terminal, poner el terminal su clave, y después la maestra para que haga el acceso directo, y entrar, nada más»)
         $clauT = trim((string)($_POST['clau_t'] ?? ''));
         if ($pre) {
-            if (!preg_match('/^\d{4,9}$/', $clauT)) throw new RuntimeException('Escribe la clave del terminal (de 4 a 9 números).');
+            if ($clauT === '') throw new RuntimeException('Escribe la clave del terminal.');
             $tX = null; $nX = $terPre ?: ($preAnt ? (int)$preAnt['em_ter'] : 0); if ($nX > 0) { try { $tX = q1('SELECT em_ter, em_clau FROM terminal WHERE em_ter = ?', [$nX]); } catch (Throwable $e) {} }
             $clV = $tX ? trim((string)$tX['em_clau']) : '';
+            if ($clV === '') throw new RuntimeException('El terminal ' . $nX . ' no tiene clave: pónsela en la Oficina (Empresa › Terminal).');
             if ($clV !== '' && !hash_equals($clV, $clauT)) { freno_fallo('term'); usleep(600000); registre('terminal_instal_error', 'instal·lador · clau del terminal ' . $nX . ' incorrecta · ' . ($pc ?: aparell_tipus())); throw new RuntimeException('La clave del terminal ' . $nX . ' no es correcta.'); }
         }
         freno_ok('term');
@@ -274,16 +284,14 @@ body.it{min-height:100vh;margin:0;display:flex;align-items:center;justify-conten
   $tT = null; if ($pre['ter'] > 0) { try { $tT = q1('SELECT em_ter, em_des FROM terminal WHERE em_ter = ?', [(int)$pre['ter']]); } catch (Throwable $e) {} } ?>
  <h1>🖥 Instalar este ordenador</h1>
  <p class="mut" style="margin:0"><?= $pc !== '' ? 'Ordenador ' . h($pc) : '' ?></p>
- <p style="font-size:24px;margin:12px 0"><b><?= h(strip_tags($PROGS[$prog])) ?></b><?= $pre['tie'] > 0 ? ' · tienda <b>' . h($tieN !== '' ? $tieN : (string)$pre['tie']) . '</b>' : '' ?> · <?= $pre['ter'] > 0 ? 'terminal <b>' . (int)$pre['ter'] . '</b>' : ($preAnt ? 'terminal <b>' . (int)$preAnt['em_ter'] . ' · ' . h(trim((string)$preAnt['em_des'])) . '</b> (el que ya era este ordenador)' : '<b>el siguiente terminal libre</b>') ?></p>
- <?php if ($pre['tie'] > 0 && $tieN === '') echo '<p class="err">La tienda ' . (int)$pre['tie'] . ' no existe o está de baja en esta empresa.</p>'; ?>
- <?php if ($tT) echo '<p class="mut" style="background:#fff3cd;border:1px solid #e0b000;border-radius:8px;padding:8px 10px">El terminal <b>' . (int)$tT['em_ter'] . ' · ' . h(trim((string)$tT['em_des'])) . '</b> ya existe: este ordenador pasa a ser ese terminal (el ordenador que lo tenía deja de entrar solo).</p>'; ?>
+ <p style="font-size:24px;margin:12px 0"><b><?= h(strip_tags($PROGS[$prog])) ?></b> · escribe el número del terminal (ya creado en la Oficina), su clave y la llave maestra.</p>
  <?php if ($ja) echo '<p class="mut" style="background:#fff3cd;border:1px solid #e0b000;border-radius:8px;padding:8px 10px">Este ordenador ahora es el terminal <b>' . (int)$ja['em_ter'] . ' · ' . h(trim((string)$ja['em_des'])) . '</b>. Si sigues, se cambia.</p>'; ?>
  <?php if ($err) echo '<p class="err" role="alert">' . h($err) . '</p>'; ?>
  <form method="post" autocomplete="off">
   <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="pc" value="<?= h($pc) ?>"><input type="hidden" name="prog" value="<?= h($prog) ?>"><input type="hidden" name="a" value="pre">
-  <label class="c">Número de terminal <span class="mut" style="font-weight:400">(vacío = el siguiente libre)</span>
+  <label class="c">Número de terminal
    <input name="ter_n" class="cod" inputmode="numeric" autocomplete="off" autofocus value="<?= $terPre > 0 ? (int)$terPre : '' ?>" style="width:8ch"></label>
-  <label class="c">Clave del terminal <span class="mut" style="font-weight:400">(de 4 a 9 números; si el terminal es nuevo, será su clave)</span>
+  <label class="c">Clave del terminal
    <input name="clau_t" class="cod pwd" inputmode="numeric" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore style="width:10ch"></label>
   <label class="c">Llave maestra
    <input name="codi" class="cod pwd" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore></label>
