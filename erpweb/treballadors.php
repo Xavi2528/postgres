@@ -427,9 +427,15 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
      var posa = function () { if (window.semCaixaPosa) semCaixaPosa(<?= json_encode(CAIXERA_ACC) ?>); h.value = '1'; h.dispatchEvent(new Event('input', {bubbles: true}));
        diu(<?= json_encode(t('Semàfors de caixera: Caixa posada; Oficina i Obrador en vermell en prémer Desar.')) ?>); };
      var sup = function () { if (window.semCaixaPosa) semCaixaPosa(<?= json_encode(str_repeat('S', 40)) ?>); h.value = ''; diu(<?= json_encode(t('Supervisor: Caixa tota en verd.')) ?>); };
-     var c = document.getElementById('g_caj'); if (c) c.addEventListener('change', function () { if (c.checked) posa(); });
-     document.querySelectorAll('input[name="g_tra"]').forEach(function (r) { r.addEventListener('change', function () { if (!r.checked) return; if (r.value === '1') posa(); else if (r.value === '2') sup(); }); }); });</script>
-   <?= f_radios('g_tra', 'Tipus', $f, ['1' => 'Caixer/a', '2' => 'Supervisor', '3' => 'Altres', '4' => 'Extern']) ?>
+     // 2.753 (l'usuari: «es clica una de les quatre, i el botó ACTIVAR vol dir que la fitxa s'omple com a caixera»): no es posa sol,
+     // es posa amb ACTIVAR segons el Tipus triat. Altres i Extern: Caixa tota en vermell.
+     var verm = function () { if (window.semCaixaPosa) semCaixaPosa(<?= json_encode(str_repeat('N', 40)) ?>); h.value = ''; diu(<?= json_encode(t('Caixa tota en vermell.')) ?>); };
+     var ac = document.getElementById('tactivar'); if (ac) ac.addEventListener('click', function () { var r = document.querySelector('input[name="g_tra"]:checked');
+       if (!r) { if (window.erpPregunta) window.erpPregunta(<?= json_encode(t('Tria primer el Tipus.')) ?>, true); return; }
+       if (r.value === '1') { var c = document.getElementById('g_caj'); if (c && !c.checked) { c.checked = true; c.dispatchEvent(new Event('change', {bubbles: true})); } posa(); }
+       else if (r.value === '2') sup(); else verm(); }); });</script>
+   <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><?= f_radios('g_tra', 'Tipus', $f, ['1' => 'Caixer/a', '2' => 'Supervisor', '3' => 'Altres', '4' => 'Extern']) ?>
+    <button type="button" id="tactivar" style="font-size:18px;font-weight:800;padding:10px 26px;color:#000;background:#e9f7ea;border:2px solid #2e7d32;border-radius:10px">✔ <?= h(t('ACTIVAR')) ?></button></div>
    <?= f_num('g_preu', 'Preu hora extra', $f, 7) ?>
   </div><div>
    <div class="semafor-eines" id="semcEines"><button type="button" class="sec ssi">✔ <?= h(t('Sí')) ?></button><button type="button" class="sec sno">⛔ <?= h(t('No')) ?></button><button type="button" class="sec semtot" data-tot="<?= str_repeat('S', 40) ?>">🟢 <?= h(t('Tot verd')) ?></button><button type="button" class="sec semtot" data-tot="<?= str_repeat('N', 40) ?>">🔴 <?= h(t('Tot vermell')) ?></button><span class="mut"><?= h(t('Tria una opció i prem Sí o No (o doble clic)')) ?></span></div>
