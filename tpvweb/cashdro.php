@@ -31,22 +31,30 @@ head('CashDro', 'funciones.php');
 #opPanel:not(:empty){margin-top:14px;padding-top:10px;border-top:2px dashed #ccc}
 </style>
 <div class="cd">
+  <?php // 4.79 (l'usuari: «entrar: icono de cargar, retirar, pagar, contar y conexión; en conexión los datos IP, probar conexión y activar») ?>
+  <div id="vMain">
   <h2>💶 CashDro · <?= h(term_txt()) ?></h2>
   <div class="cx">
     <div id="est" class="est gr">Mirant...</div>
+    <div id="opsBox" style="display:none"><div id="opsBtns" class="tiles"><button type="button" id="oCar"><span class="ic">➕</span>CARREGAR CANVI</button><button type="button" id="oRet"><span class="ic">🏧</span>RETIRAR</button><button type="button" id="oPag"><span class="ic">➖</span>PAGAR</button><button type="button" id="oCom"><span class="ic">🧮</span>COMPTAR<br>QUÈ HI HA</button></div></div>
+    <div class="tiles"><button type="button" id="bCon"><span class="ic">🔌</span>CONNEXIÓ</button><a href="funciones.php" class="bsurt"><span class="ic">🚪</span>SORTIR</a></div>
+    <div id="opPanel"></div>
+  </div>
+  </div>
+
+  <div id="vCon" hidden>
+  <h2>🔌 Connexió del CashDro · <?= h(term_txt()) ?></h2>
+  <div class="cx">
+    <div id="estC" class="est gr"></div>
     <div id="det" class="mut"></div>
     <div class="tiles">
-      <button type="button" id="bProva"><span class="ic">🔌</span>PROVAR CONNEXIÓ</button>
-      <button type="button" id="bConf" style="display:none"><span class="ic">⚙️</span>CONFIGURAR</button>
+      <button type="button" id="bConf" style="display:none"><span class="ic">⚙️</span>DADES IP<br><small>adreça, usuari, clau</small></button>
+      <button type="button" id="bProva"><span class="ic">📡</span>PROVAR CONNEXIÓ</button>
       <button type="button" id="bOnOff"></button>
-      <a href="funciones.php" class="bsurt"><span class="ic">🚪</span>SORTIR</a>
+      <button type="button" id="bTorna"><span class="ic">⬅️</span>TORNAR</button>
     </div>
     <div id="msg" class="msg"></div>
   </div>
-
-  <div id="opsBox" style="display:none"><h2>Operacions</h2>
-  <div class="cx"><div id="opsBtns" class="tiles"><button type="button" id="oCom"><span class="ic">🧮</span>COMPTAR<br>QUÈ HI HA</button><button type="button" id="oPag"><span class="ic">➖</span>PAGAR</button><button type="button" id="oCar"><span class="ic">➕</span>CARREGAR CANVI</button><button type="button" id="oRet"><span class="ic">🏧</span>RETIRAR</button></div>
-    <div id="opPanel"></div></div></div>
 
   <h2>🖥️ Caixa del CashDro de la botiga</h2>
   <div class="cx"><div id="mare" class="est gr">...</div>
@@ -57,6 +65,7 @@ head('CashDro', 'funciones.php');
 
   <div id="pendBox" style="display:none"><h2>⚠️ Operacions del CashDro sense tiquet</h2>
   <div class="cx"><div id="pend"></div><div class="mut">Cobraments acabats a la màquina que la Caixa encara no ha donat per gravats. En obrir la Caixa es pregunta si el tiquet hi és.</div></div></div>
+  </div>
 </div>
 <script>window.CSRF = <?= json_encode(csrf()) ?>;</script>
 <script>window.CDM = <?= json_encode(['pot' => $cdmPot, 'caj' => $cdmCaj, 'nom' => $cdmNom], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?>;</script>
@@ -118,6 +127,10 @@ head('CashDro', 'funciones.php');
   };
   $('bConf').onclick = async () => { if (!await CD.configura()) msg('Això només es pot fer dins del programa fleca360 d\'aquest ordinador (Ctrl+D).', true); else { msg('Posa-hi les dades i toca «Desar»: aquesta pantalla ho veurà sola en uns segons.'); let n = 0; const t = setInterval(async () => { await mira(); if (CD.actiu && !CD.remot || ++n > 60) clearInterval(t); }, 3000); } };
   $('bOnOff').onclick = () => { try { if (apagat()) localStorage.removeItem('tpv_cashdro'); else localStorage.setItem('tpv_cashdro', '0'); } catch (e) {} msg(''); mira(); };
+  // 4.79: dues pantalles (principal / connexió); l'estat surt a totes dues
+  new MutationObserver(() => { $('estC').textContent = $('est').textContent; $('estC').className = $('est').className; }).observe($('est'), {childList: true, characterData: true, subtree: true, attributes: true});
+  $('bCon').onclick = () => { $('vMain').hidden = true; $('vCon').hidden = false; scrollTo(0, 0); };
+  $('bTorna').onclick = () => { $('vCon').hidden = true; $('vMain').hidden = false; scrollTo(0, 0); };
   mira(); llista(); setInterval(llista, 3000);
 })();
 </script>
