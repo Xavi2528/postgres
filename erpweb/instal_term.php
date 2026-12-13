@@ -36,7 +36,8 @@ if ($pre && (int)$pre['ter'] === 0 && (int)($pre['ant'] ?? 0) > 0) {
 $terPre = 0; if ($pre) { $terPre = isset($_POST['ter_n']) ? max(0, min(9999, (int)preg_replace('/\D/', '', (string)$_POST['ter_n']))) : ((int)$pre['ter'] ?: ($preAnt ? (int)$preAnt['em_ter'] : 0)); }
 // 2.735 (l'usuari: «solo ha de preguntar qué terminal; si no existe no deja entrar, no existe = salir» · «el terminal 5 ya sabe qué tienda es»):
 // el terminal s'ha de fer abans a l'Oficina; la botiga és la del terminal
-$preT = null; if ($pre && $terPre > 0) { try { $preT = q1('SELECT * FROM terminal WHERE em_ter = ?', [$terPre]) ?: null; } catch (Throwable $e) {} } ($preT && $prog === 'tpv' && (int)$preT['em_tie'] > 0) $tie = (string)(int)$preT['em_tie'];
+$preT = null; if ($pre && $terPre > 0) { try { $preT = q1('SELECT * FROM terminal WHERE em_ter = ?', [$terPre]) ?: null; } catch (Throwable $e) {} }
+if ($preT && $prog === 'tpv' && (int)$preT['em_tie'] > 0) $tie = (string)(int)$preT['em_tie'];
 
 // 2.388 (04/12/2026, l'usuari: «del ordenador lo ha eliminado pero en el programa el terminal aún está»): «Eliminar el programa» (programa 1.10)
 // passa per aquí: amb la llau mestra s'esborra també la fitxa del terminal (norma: esborrar = llau mestra); «solo el programa» només el deixa
