@@ -582,13 +582,11 @@ $dema = date('Y-m-d', strtotime('+1 day'));
 ?>
 <form id="fwenv" class="fitxa fwenv" hidden onsubmit="return false">
  <div class="fwenvg">
+  <?php // 2.708 (13/12/2026, l'usuari: «opciones puede estar debajo de las tiendas y lo que envías a la derecha empezando por arriba») ?>
+  <div class="fwenvesq">
   <fieldset class="caixeta"><legend><b><?= h(t('Botigues')) ?></b></legend>
    <label class="k"><input type="checkbox" id="fwetot"> <b><?= h(t('Totes')) ?></b></label>
    <div class="fwellista"><?php foreach ($eTen as $b) if (empty($b['em_baja'])) echo '<label class="k"><input type="checkbox" name="tie[]" value="' . (int)$b['em_cod'] . '"> ' . (int)$b['em_cod'] . ' - ' . h((string)$b['em_nom']) . '</label>'; ?></div>
-  </fieldset>
-  <fieldset class="caixeta"><legend><b><?= h(t('Què s\'envia')) ?></b></legend>
-   <label class="k"><input type="checkbox" id="fwetots"> <b><?= h(t('Tot')) ?></b></label>
-   <div class="fwellista"><?php foreach (FW_ENV as $n => $nom) echo '<label class="k"><input type="checkbox" name="on[]" value="' . $n . '"> ' . h(t($nom)) . '</label>'; ?></div>
   </fieldset>
   <fieldset class="caixeta"><legend><b><?= h(t('Opcions')) ?></b></legend>
    <label class="c"><span><?= h(t('Tarifa del període')) ?></span><select name="per"><?php for ($i = 1; $i <= 8; $i++) { if ($i > 1 && empty($eConf['art_fec' . $i])) continue; echo '<option value="' . $i . '"' . ($i === $ePer ? ' selected' : '') . '>' . $i . ($eConf['art_fec' . $i] ?? '' ? ' · ' . $dm($eConf['art_fec' . $i]) . ' al ' . $dm($eConf['art_fec' . $i . 'f'] ?? '') : '') . ($i === $ePer ? ' (' . h(t('ara')) . ')' : '') . '</option>'; } ?></select></label>
@@ -596,6 +594,11 @@ $dema = date('Y-m-d', strtotime('+1 day'));
    <div class="fwfila"><label class="c"><span><?= h(t('Data inicial')) ?></span><input type="date" name="des" value="<?= $dema ?>"></label><label class="c"><span><?= h(t('Data final')) ?></span><input type="date" name="fin" value="<?= $dema ?>"></label></div>
    <p class="mut"><?= h(t('Missatges per enviar:')) ?></p>
    <div class="fwellista"><?php foreach ($eMsg as $m) echo '<label class="k"><input type="checkbox" name="msg[]" value="' . h((string)$m['g_doc']) . '"> ' . h($m['g_doc'] . ' - ' . $m['g_nom']) . '</label>'; if (!$eMsg) echo '<span class="mut">' . h(t('Cap missatge pendent.')) . '</span>'; ?></div>
+  </fieldset>
+  </div>
+  <fieldset class="caixeta fwenvque"><legend><b><?= h(t('Què s\'envia')) ?></b></legend>
+   <label class="k"><input type="checkbox" id="fwetots"> <b><?= h(t('Tot')) ?></b></label>
+   <div class="fwellista"><?php foreach (FW_ENV as $n => $nom) echo '<label class="k"><input type="checkbox" name="on[]" value="' . $n . '"> ' . h(t($nom)) . '</label>'; ?></div>
   </fieldset>
  </div>
  <?php // 2.264 (l'usuari: «Enviar és marcar les botigues i quins arxius envies: primer marques i després Enviar a xarxa i Acceptar») ?>
@@ -611,6 +614,8 @@ $dema = date('Y-m-d', strtotime('+1 day'));
  .fwenv label.k input[type=checkbox]{width:24px;height:24px;flex:0 0 auto}.fwenv legend{font-size:18px}.fwenvg fieldset{min-width:300px}
  .fwenv #fwenvia,.fwenv #fwebaixa{font-size:20px;padding:14px 24px;min-height:58px;border-radius:10px}.fwenv #fwenvia{font-weight:700}
  #fwenvD .botons button{font-size:20px;padding:12px 26px;min-height:54px}
+ .fwenvg{flex-wrap:nowrap}.fwenvesq{display:flex;flex-direction:column;gap:12px;flex:1 1 50%}.fwenvque{flex:1 1 50%;align-self:stretch}
+ @media (max-width:700px){.fwenvg{flex-wrap:wrap}}
  .fwtgran td,.fwtgran th{font-size:17px;padding:6px 10px}.fwtgran input[type=checkbox]{width:24px;height:24px}.fwbgran{font-size:19px;padding:12px 22px;min-height:54px;border-radius:10px}
  #fwenvres table{border-collapse:collapse;background:#fff}#fwenvres td,#fwenvres th{border-bottom:1px solid #e6e1d8;padding:3px 8px;font-size:13px;text-align:left}</style>
 <script>
