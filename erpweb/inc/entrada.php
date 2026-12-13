@@ -63,7 +63,7 @@ function ent_comprova_caixa(int $tie, int $num, string $tipo, bool $mestra): voi
     if ($n >= $max && !$mestra) throw new RuntimeException('La tienda ' . $tie . ' ya tiene ' . $n . ' Cajas (máximo ' . $max . '). Otra más solo con la llave maestra, o sube el máximo en Oficina › Botigues.');
     if ($n === 0 && $tipo !== '' && !str_starts_with($tipo, 'Ordinador')) throw new RuntimeException('La primera Caja de la tienda (la madre) tiene que ser un ordenador, no una tableta ni un móvil.');
 }
-function ent_crear_fix(string $disp, string $pc, string $prog, string $tie, string $emp, string $tipo = '', string $ip = '', bool $nova = false, int $numF = 0, bool $mestra = false): array {
+function ent_crear_fix(string $disp, string $pc, string $prog, string $tie, string $emp, string $tipo = '', string $ip = '', bool $nova = false, int $numF = 0, bool $mestra = false, string $clauF = ''): array {
     ent_taules();
     if (!in_array($prog, ['tpv', 'obr', 'ofi'], true)) throw new RuntimeException('Elige Caja, Obrador u Oficina.');
     $vell = null;
@@ -83,7 +83,7 @@ function ent_crear_fix(string $disp, string $pc, string $prog, string $tie, stri
         if ($prog === 'tpv' && (int)$tie > 0) { for ($tn = 1; $tn <= 99; $tn++) if (!q1('SELECT 1 x FROM terminal WHERE em_tpv = 1 AND em_tie IN (?, 0) AND em_tnum = ? AND em_ter <> ?', [(int)$tie, $tn, $num])) break; $nomB = 'CAIXA ' . (int)$tie . '_' . $tn; }
         $nom = $nomB; for ($i = 2; terminal_nom_repetit($nom, $num) && $i < 99; $i++) $nom = mb_substr($nomB, 0, 17) . ' ' . $i;
     }
-    $clau = $vell && preg_match('/^\d{4,9}$/', trim((string)$vell['em_clau'])) ? trim((string)$vell['em_clau']) : ent_atzar(4);
+    $clau = $vell && preg_match('/^\d{4,9}$/', trim((string)$vell['em_clau'])) ? trim((string)$vell['em_clau']) : (preg_match('/^\d{4,9}$/', $clauF) ? $clauF : ent_atzar(4));   // 2.734: la clau escrita a l'instal·lador
     ent_desar_fitxa(['num' => $num, 'nom' => $nom, 'tip' => $prog, 'tie' => $tie, 'clau' => $clau, 'emp' => $emp]);
     terminal_subst($disp, $num);
     ex('UPDATE terminal SET em_disp = NULL WHERE em_disp = ? AND em_ter <> ?', [$disp, $num]);   // un aparell = un terminal

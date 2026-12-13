@@ -183,11 +183,19 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 throw new RuntimeException('La llave maestra o el código no son correctos.');
             }
         }
+        // 2.734 (l'usuari: «pedir qué terminal, poner el terminal su clave, y después la maestra para que haga el acceso directo, y entrar, nada más»)
+        $clauT = trim((string)($_POST['clau_t'] ?? ''));
+        if ($pre) {
+            if (!preg_match('/^\d{4,9}$/', $clauT)) throw new RuntimeException('Escribe la clave del terminal (de 4 a 9 números).');
+            $tX = null; $nX = $terPre ?: ($preAnt ? (int)$preAnt['em_ter'] : 0); if ($nX > 0) { try { $tX = q1('SELECT em_ter, em_clau FROM terminal WHERE em_ter = ?', [$nX]); } catch (Throwable $e) {} }
+            $clV = $tX ? trim((string)$tX['em_clau']) : '';
+            if ($clV !== '' && !hash_equals($clV, $clauT)) { freno_fallo('term'); usleep(600000); registre('terminal_instal_error', 'instal·lador · clau del terminal ' . $nX . ' incorrecta · ' . ($pc ?: aparell_tipus())); throw new RuntimeException('La clave del terminal ' . $nX . ' no es correcta.'); }
+        }
         freno_ok('term');
-        $t = ent_crear_fix(disp_token(), $pc, $prog, $tie, $emp, aparell_tipus(), (string)($_SERVER['REMOTE_ADDR'] ?? ''), $nova, $pre ? $terPre : 0, $mestra);
+        $t = ent_crear_fix(disp_token(), $pc, $prog, $tie, $emp, aparell_tipus(), (string)($_SERVER['REMOTE_ADDR'] ?? ''), $nova, $pre ? $terPre : 0, $mestra, $pre ? $clauT : '');
         ex("DELETE FROM terminal_sol WHERE disp = ? AND tipus = 'INS' AND estat = 'P'", [disp_token()]);
         registre('terminal_instal', 'terminal ' . (int)$t['em_ter'] . ' ' . trim((string)$t['em_des']) . ' · ' . $prog . ($prog === 'tpv' ? ' botiga ' . (int)$tie : '') . ' · ordinador ' . ($pc ?: aparell_tipus()) . ($mestra ? ' · llau mestra' : ' · codi de l\'Oficina'));
-        $fet = $fetDe($t, $mestra ? 'mestra' : 'codi'); unset($_SESSION['it_pre']);
+        $fet = $fetDe($t, $pre ? 'pre' : ($mestra ? 'mestra' : 'codi')); unset($_SESSION['it_pre']);
         terminal_avis_nou('✔ Terminal nou' . ($prog === 'tpv' ? ' a la botiga ' . (int)$tie : ' (' . $prog . ')') . ': ' . (int)$t['em_ter'] . ' · ' . trim((string)$t['em_des']) . ' (ordinador ' . ($pc ?: aparell_tipus()) . ') · ' . ($mestra ? 'amb la llave maestra' : 'amb el codi de l\'Oficina') . ($pre ? ' (instal·lador de la botiga)' : '') . ' · ' . date('d/m H:i'));   // 2.729
     } catch (Throwable $e) { error_log('erpweb instal_term: ' . $e->getMessage()); $err = $e instanceof PDOException ? motivo_bd($e) : $e->getMessage(); }
 }
@@ -244,7 +252,7 @@ body.it{min-height:100vh;margin:0;display:flex;align-items:center;justify-conten
    }).catch(function () {});
    var anar = function () { clauFeta.then(function () { location.href = d.desti; }); };
    document.getElementById('seg').onclick = anar;
-   var s = 6, b = document.getElementById('seg'); (function tic() { if (s <= 0) { anar(); return; } b.textContent = 'Entrar ⏎ (' + s + ')'; s--; setTimeout(tic, 1000); })();
+   var s = d.via === 'pre' ? 1 : 6, b = document.getElementById('seg');   // 2.734: instal·lador de botiga → entra de seguida (function tic() { if (s <= 0) { anar(); return; } b.textContent = 'Entrar ⏎ (' + s + ')'; s--; setTimeout(tic, 1000); })();
  })();</script>
 <?php elseif ($espera): ?>
  <div class="fet">
@@ -274,9 +282,11 @@ body.it{min-height:100vh;margin:0;display:flex;align-items:center;justify-conten
  <form method="post" autocomplete="off">
   <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="pc" value="<?= h($pc) ?>"><input type="hidden" name="prog" value="<?= h($prog) ?>"><input type="hidden" name="a" value="pre">
   <label class="c">Número de terminal <span class="mut" style="font-weight:400">(vacío = el siguiente libre)</span>
-   <input name="ter_n" class="cod" inputmode="numeric" autocomplete="off" value="<?= $terPre > 0 ? (int)$terPre : '' ?>" style="width:8ch"></label>
+   <input name="ter_n" class="cod" inputmode="numeric" autocomplete="off" autofocus value="<?= $terPre > 0 ? (int)$terPre : '' ?>" style="width:8ch"></label>
+  <label class="c">Clave del terminal <span class="mut" style="font-weight:400">(de 4 a 9 números; si el terminal es nuevo, será su clave)</span>
+   <input name="clau_t" class="cod pwd" inputmode="numeric" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore style="width:10ch"></label>
   <label class="c">Llave maestra
-   <input name="codi" class="cod pwd" type="text" autofocus autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore></label>
+   <input name="codi" class="cod pwd" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore></label>
   <button class="ok">✔ Instalar</button>
  </form>
 <?php else: ?>
