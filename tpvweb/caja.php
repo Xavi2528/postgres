@@ -381,7 +381,7 @@ tr.wnou td{background:#c8f7d0!important;font-weight:800}
       <div class="encdet"><div style="flex:1"><table class="encl" id="encLin"></table></div><div style="flex:1;padding:6px" id="encInf"></div></div>
      </div>
       <div class="encbtn"><button type="button" id="encTiq" style="color:#080">🎫 A TIQUET</button><button type="button" id="encUp">⬆</button><button type="button" id="encDown">⬇</button>
-        <button type="button" id="encSer">✔ MARCAR SERVIT</button><button type="button" id="encTots">PENDENTS</button><button type="button" id="encFil" title="Quins encàrrecs es veuen">VEURE: TOTS</button><button type="button" id="encImp">🖨 IMPRIMIR</button></div>
+        <button type="button" id="encSer">✔ MARCAR SERVIT</button><button type="button" id="encFil" title="Quins encàrrecs es veuen">VEURE: TOTS</button><button type="button" id="encImp">🖨 IMPRIMIR</button></div>
     </div>
     <div class="encbot"><button type="button" class="bad" id="encAnu">🗑 ANUL·LAR ENCARREC</button><button type="button" id="encBus">🔍 BUSCAR nº</button><button type="button" id="encNou">💬 ENTRAR ENCARREC</button><button type="button" id="encMod">📌 MODIFICAR</button>
       <button type="button" id="encGen">⚙ GENERAR ENCARRECS</button><button type="button" id="encPlan">📅 PLANTILLA ENCARRECS</button><button type="button" data-close>🚪 SORTIR</button></div>
@@ -1185,17 +1185,16 @@ async function avisVerd(t) {
   await avis(t); e.style.cssText = s;
 }
 async function pintaEncLista(doc) {
-  const j = await api('enc_dia', doc ? '&doc=' + doc : '&f=' + encF + (encTots ? '' : '&pend=1')); if (!j) return;
+  const j = await api('enc_dia', doc ? '&doc=' + doc : '&f=' + encF + (encFil !== 4 ? '' : '&pend=1')); if (!j) return;
   if (j.error) { $('encErr').textContent = j.error; return; }
   encF = j.f; $('encFecD').value = encF; $('encN').textContent = '';
   $('encDia').textContent = encF.split('-').reverse().join('/') + ' ' + DIES[new Date(encF + 'T12:00').getDay()];
-  $('encTots').textContent = encTots ? 'PENDENTS' : 'TOTS';
   const q = $('encQ').value.trim().toLowerCase(), k = encOrd, num = ['doc', 'cli', 't', 'efe'].includes(k);
   // TPV 4.04 (l'usuari: «els encàrrecs web han d'estar al mateix espai que els de cada botiga, només amb una marca WEB, igual que els de plantilla»)
-  $('encFil').textContent = ['VEURE: TOTS', '📅 DE PLANTILLA', '✍ FETS A MÀ', '🌐 PER INTERNET'][encFil];
+  $('encFil').textContent = ['VEURE: TOTS', '📅 DE PLANTILLA', '✍ FETS A MÀ', '🌐 PER INTERNET', '⏳ PENDENTS'][encFil];
   $('encFil').style.color = encFil === 1 ? '#7b1fa2' : encFil === 3 ? '#0057b8' : '';
   encL = j.l.filter(e => (!q || String(e.n || '').toLowerCase().includes(q) || String(e.cli) === q)
-    && (!encFil || (encFil === 1 ? !!+e.pl : encFil === 3 ? !!+e.wb : !+e.pl && !+e.wb)));
+    && (!encFil || encFil === 4 || (encFil === 1 ? !!+e.pl : encFil === 3 ? !!+e.wb : !+e.pl && !+e.wb)));
   encL.sort((a, b) => num ? (+a[k] || 0) - (+b[k] || 0) : String(a[k] || '').localeCompare(String(b[k] || '')));
   if (doc) encSel = +doc; else if (!encE()) encSel = encL.length ? +encL[0].doc : null;
   $('encLista').innerHTML = encL.length ? encL.map(e => `<tr data-r="${e.doc}" class="${+e.doc === encSel ? 'on' : ''}${encWVistos.has(+e.doc) ? ' wnou' : ''}${e.tic === 'SI' ? ' serv' : (+e.pl ? ' plan' : (+e.wb ? ' web' : ''))}"><td>${+e.pl ? '📅 ' : ''}${+e.wb ? '<span class="mwb">WEB</span>' : ''}${e.doc}</td><td>${esc(e.caj || '')}</td><td class="n">${e.cli ?? ''}</td><td>${esc(e.n || '')}</td><td class="n">${es(+e.t)}</td><td class="n">${+e.efe > 0 ? es(+e.efe) : ''}</td><td>${esc(e.h || '')}</td><td>${esc(e.tel || '')}</td><td class="n">${+e.per ? +e.per : ''}</td></tr>`).join('') : '<tr><td colspan="9">' + (encFil ? 'No hi ha encàrrecs ' + (encFil === 1 ? 'de plantilla' : encFil === 3 ? 'per internet' : 'fets a mà') + ' aquest dia.' : 'No hi ha encàrrecs aquest dia.') + '</td></tr>';
@@ -1217,9 +1216,8 @@ $('encAnt').onclick = () => encMou(-1); $('encSeg').onclick = () => encMou(1);
 $('encHoy').onclick = () => { encF = isoD(new Date()); encSel = null; pintaEncLista(); };
 $('encFecD').onchange = () => { if ($('encFecD').value) { encF = $('encFecD').value; encSel = null; pintaEncLista(); } };
 $('encQ').onclick = () => encKbAbre('cerca');   // la lupa: teclat gran i cerca d'encàrrecs de qualsevol dia
-$('encTots').onclick = () => { encTots = !encTots; pintaEncLista(); };
-let encFil = 0;                                   // 0 = tots, 1 = només els de plantilla, 2 = només els fets a mà, 3 = els de la botiga web
-$('encFil').onclick = () => { encFil = (encFil + 1) % 4; encSel = null; pintaEncLista(); };
+let encFil = 0;                                   // 0 = tots, 1 = només els de plantilla, 2 = només els fets a mà, 3 = els de la botiga web, 4 = pendents (4.98, l'usuari: el botó PENDENTS fora, va dins de VEURE)
+$('encFil').onclick = () => { encFil = (encFil + 1) % 5; encSel = null; pintaEncLista(); };
 $('encBus').onclick = async () => { const n = ((await demana('Número d\'encàrrec', '', 'num')) || '').trim(); if (/^\d+$/.test(n)) { $('encQ').value = ''; pintaEncLista(n); } };
 const encPas = n => { const i = encL.findIndex(x => +x.doc === encSel); const t = encL[Math.min(encL.length - 1, Math.max(0, i + n))]; if (t) { encSel = +t.doc; pintaEncDet(); } };
 $('encUp').onclick = () => encPas(-1); $('encDown').onclick = () => encPas(1);
