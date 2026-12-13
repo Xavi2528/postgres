@@ -588,7 +588,9 @@ $fc = fw_ftp_cfg();
 ?>
 <?php // 2.155: carpetes «Paquets» i «Connexió FACWIN» (la fitxa FTP) ?>
 <?php // 2.264 (30/11/2026, l'usuari: «les carpetes: una és l'FTP i després les altres són Enviar i Recollir»): FTP · Enviar · Recollir ?>
-<div class="fwcarp" role="tablist"><button type="button" data-c="ftp"><?= icona_f('ftp', 16) ?> <?= h(t('Connexió FTP')) ?></button><button type="button" data-c="env">⬆ <?= h(t('Enviar')) ?></button><button type="button" data-c="paq">⬇ <?= h(t('Recollir')) ?></button><button type="button" data-c="cop">📂 <?= h(t('Entrar còpies')) ?></button><button type="button" data-c="rep">🔍 <?= h(t('Apunts repetits')) ?></button></div><?php // 2.291 (01/12/2026, l'usuari: «la entrada de estos archivos está en la pantalla principal, ponla en una carpeta Entrar còpies»): els paquets de còpia de FACWIN (FAC…MMM) tenen la seva carpeta ?>
+<div class="fwcarp" role="tablist"><button type="button" data-c="er" class="fwer1">⇅ <?= h(t('Enviar i rebre FACWIN')) ?></button><button type="button" data-c="ftp"><?= icona_f('ftp', 16) ?> <?= h(t('Connexió FTP')) ?></button><button type="button" data-c="env">⬆ <?= h(t('Enviar')) ?></button><button type="button" data-c="paq">⬇ <?= h(t('Recollir')) ?></button><button type="button" data-c="cop">📂 <?= h(t('Entrar còpies')) ?></button><button type="button" data-c="rep">🔍 <?= h(t('Apunts repetits')) ?></button></div><?php // 2.718 (13/12/2026, l'usuari: «dentro de Actualizar datos FACWIN, junto a Conexión FTP, Enviar, Recoger, Entrar copias y Apuntes repetidos, otra carpeta en grande, Enviar y recibir FACWIN, que al entrar solo tenga los dos botones») ?>
+<div id="fwer" class="fwer" hidden><button type="button" data-ir="env"><?= icona_f('ftp', 120) ?><span><?= h(t('Enviar')) ?></span></button><button type="button" data-ir="paq"><?= icona_f('refrescar', 120) ?><span><?= h(t('Rebre')) ?></span></button></div>
+<?php // 2.291 (01/12/2026, l'usuari: «la entrada de estos archivos está en la pantalla principal, ponla en una carpeta Entrar còpies»): els paquets de còpia de FACWIN (FAC…MMM) tenen la seva carpeta ?>
 <?php // 2.157: ENVIAR DADES A LES BOTIGUES (com FACWIN): botigues, què s'envia (selector), període de tarifa, dates dels albarans, missatges
 require_once __DIR__ . '/inc/facwin_enviar.php';
 $eTen = []; try { $eTen = q('SELECT em_cod, em_nom, em_baja FROM t49ten ORDER BY em_cod'); } catch (Throwable $e) {}
@@ -725,20 +727,22 @@ $dema = date('Y-m-d', strtotime('+1 day'));
 </form>
 <style>/* 2.261: lletra negra a les pestanyes (sortia en blanc i «Paquets» no es veia) */
  .fwcarp{display:flex;gap:2px;margin:4px 8px 0;border-bottom:2px solid #c9a46b}.fwcarp button{color:#000;font-weight:600;border:1px solid #c9a46b;border-bottom:0;background:#efe6d6;padding:5px 14px;border-radius:5px 5px 0 0;cursor:pointer;display:inline-flex;align-items:center;gap:5px;font:inherit}
- .fwcarp button.on{background:#fff;font-weight:700;margin-bottom:-2px;border-bottom:2px solid #fff}.fwgrid{display:grid;grid-template-columns:110px 1fr;gap:8px 10px;align-items:center;max-width:760px;margin:10px 0}</style>
+ .fwcarp button.fwer1{color:#c00;font-weight:800;font-size:17px;padding:7px 18px}.fwer{display:flex;gap:40px;justify-content:center;flex-wrap:wrap;padding:40px 10px}.fwer[hidden]{display:none}.fwer button{display:flex;flex-direction:column;align-items:center;gap:14px;width:260px;padding:30px 10px;border:2px solid #b9b9b9;border-radius:18px;background:linear-gradient(#fff,#eee);box-shadow:0 3px 8px #0003;color:#000;font:800 30px system-ui,sans-serif;cursor:pointer}.fwer button:hover{background:#fff7d6}
+  .fwcarp button.on{background:#fff;font-weight:700;margin-bottom:-2px;border-bottom:2px solid #fff}.fwgrid{display:grid;grid-template-columns:110px 1fr;gap:8px 10px;align-items:center;max-width:760px;margin:10px 0}</style>
 <script>
 (function () {
   var cs = <?= json_encode(csrf()) ?>, fp = document.getElementById('fwftp'), est = document.getElementById('fwftpest');
   function carpeta(c) { document.querySelectorAll('.fwcarp button').forEach(function (b) { b.classList.toggle('on', b.dataset.c === c); });
     fp.hidden = c !== 'ftp'; document.getElementById('fwenv').hidden = c !== 'env'; document.getElementById('fitxa').hidden = c !== 'paq' && c !== 'cop';
-    document.getElementById('fwrep').hidden = c !== 'rep'; try { history.replaceState(null, '', c === 'rep' ? '#rep' : location.pathname + location.search); } catch (e) {} if (c === 'rep') window.fwRepetits();   // 2.590 (#rep: en tornar de l'apunt, la llista)
+    document.getElementById('fwrep').hidden = c !== 'rep'; document.getElementById('fwer').hidden = c !== 'er'; try { history.replaceState(null, '', c === 'rep' ? '#rep' : location.pathname + location.search); } catch (e) {} if (c === 'rep') window.fwRepetits();   // 2.590 (#rep: en tornar de l'apunt, la llista)
     // 2.291: Recollir = de l'FTP; Entrar còpies = els fitxers de còpia de FACWIN (abans, «De la xarxa» dins de Recollir)
     var cop = c === 'cop'; document.querySelector('.fwori').hidden = cop; document.getElementById('fwrebuts').hidden = cop; document.getElementById('fwxar').hidden = !cop; }
   document.querySelector('.fwcarp').addEventListener('click', function (e) { var b = e.target.closest('button[data-c]'); if (b) carpeta(b.dataset.c); });
   document.getElementById('fwftpb').addEventListener('click', function () { carpeta('ftp'); });
+  document.getElementById('fwer').addEventListener('click', function (e) { var b = e.target.closest('button[data-ir]'); if (b) carpeta(b.dataset.ir); });   // 2.718
   if (location.hash === '#rep') document.addEventListener('DOMContentLoaded', function () { carpeta('rep'); });
   // 2.711: des del menú «Enviar i rebre FACWIN» (facwin.php?c=env / ?c=paq) s'obre directament aquella carpeta
-  var cIni = (location.search.match(/[?&]c=(ftp|env|paq|cop|rep)\b/) || [])[1]; if (cIni) document.addEventListener('DOMContentLoaded', function () { carpeta(cIni); });
+  var cIni = (location.search.match(/[?&]c=(ftp|env|paq|cop|rep|er)\b/) || [])[1]; if (cIni) document.addEventListener('DOMContentLoaded', function () { carpeta(cIni); });
   fp.addEventListener('click', function (e) {
     var b = e.target.closest('button[data-f]'); if (!b) return;
     var fd = new FormData(fp); fd.append('csrf', cs); fd.append('a', b.dataset.f); est.textContent = '…'; est.className = 'fwestat treballa';

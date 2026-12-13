@@ -47,11 +47,10 @@ const FRANGES = [
         'Fitxes' => ['articles.php', 'clients.php', 'proveidors.php', 'treballadors.php', 'fitxes_tpv.php'],
         'Empresa' => ['empresa.php', 'actius.php?v=treb', 'registre.php', 'empresa.php?fitxa=1', 'avisos_inc.php?menu=1', 'treballs.php'],
         'Terminals' => ['terminal.php', 'terminal.php?codiinst=1', 'impressores.php', 'formats.php'],
-        'Utilitats' => ['facwin.php', 'tpvwin.php', 'facwin.php|Actualitzar dades de FACWIN', 'pdfs.php', 'espai.php', 'menus_imp.php'],
-        // 2.711 (13/12/2026, l'usuari: «una carpeta que se diga enviar i recibir FACWIN, en rojo; dentro dos iconos: enviar i recibir») — al final: no canvien les dreceres
-        'Enviar i rebre FACWIN' => ['facwin.php?c=env|Enviar', 'facwin.php?c=paq|Rebre']],
+        // 2.718 (l'usuari: «no en el 7.5: dentro de Actualizar datos de FACWIN»): fora la carpeta 7.5; ara és una carpeta (pestanya) d'aquella pantalla
+        'Utilitats' => ['facwin.php', 'tpvwin.php', 'facwin.php|Actualitzar dades de FACWIN', 'pdfs.php', 'espai.php', 'menus_imp.php']],
 ];
-const FRANGES_VERMELLES = ['Enviar i rebre FACWIN'];   // 2.711: carpetes amb el nom en vermell
+const FRANGES_VERMELLES = [];   // 2.711: carpetes amb el nom en vermell
 
 // 2.597: la icona gran de cada opció als submenús (ICONES_F o ICONOS d'inc/menu.php), per pàgina. La que no hi és: 'llistat'.
 const FRANGES_ICONES = [
@@ -144,7 +143,7 @@ function franges_menu(): void {
             $cos .= '<div class="frops" data-c="' . $j . '" hidden>';
             foreach ($ops as [$txt, $p]) {
                 $n++; $ic = $q(1) . icona_f(FRANGES_ICONES[$p] ?? FRANGES_ICONES[(string)strtok($p, '?')] ?? 'llistat', 48);
-                $cos .= pot_entrar($p) ? '<a class="fro" data-o="' . $n . '" href="' . h($p) . '">' . $k($n) . $ic . '<span>' . h(t($txt)) . '</span></a>'
+                $cos .= pot_entrar($p) ? '<a class="fro' . '' . '" data-o="' . $n . '" href="' . h($p) . '">' . $k($n) . $ic . '<span>' . h(t($txt)) . '</span></a>'
                                        : '<span class="fro off" data-o="' . $n . '" title="' . h(t('Sense permís')) . '">' . $k($n) . $ic . '<span>' . h(t($txt)) . '</span></span>';
             }
             $cos .= '</div>';
