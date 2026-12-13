@@ -88,7 +88,7 @@ if ($ajax && $_GET['f'] === 'comp' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($t === 'T42MOV') { $L = $mk($L); $O = $mk($O); }
     if ($t === 'T44CRE') { $pend = fn($r) => strtoupper(trim((string)($r['G_PAG'] ?? ''))) !== 'C'; $L = array_values(array_filter($L, $pend)); $O = array_values(array_filter($O, $pend)); }
     $res = ['colsL' => $colsL, 't' => $t, 'nom' => CP_TAULES[$t], 'nL' => count($L), 'nO' => count($O), 'grups' => [], 'mode' => 'grup'];
-    $tot = fn($r) => (float)($r['TPV_TOT'] ?? 0) + (float)($r['TPV_TOT1'] ?? 0);
+    $tot = fn($r) => (float)($r['TPV_TOT'] ?? $r['TPV_TOT1'] ?? 0);   // 4.95: el total del tiquet és només tpv_tot (com tic_tot de l'Oficina)
     switch ($t) {
         case 'T21CAB': $res['grups'] = cp_comparar_grups(cp_grups($L, 'TPV_Z', $tot, 'TPV_DOC', 'TPV_FEC'), cp_grups($O, 'TPV_Z', $tot, 'TPV_DOC', 'TPV_FEC'), 'Z'); $res['qui'] = 'tiquets'; break;
         case 'T42MOV': $imp = fn($r) => (float)($r['G_IMP'] ?? 0);
