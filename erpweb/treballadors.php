@@ -15,17 +15,9 @@ try { if (!q1("SHOW COLUMNS FROM trabajo LIKE 'g_acob'")) ex('ALTER TABLE trabaj
 /** 2.747 (l'usuari: «Susan i Yolanda tenen en verd el que seria una dependenta; quan li diem que és caixera, els semàfors com aquestes dues»):
  *  el model de caixer/a = els semàfors (g_acc, g_acn, g_acob, g_incid) que tenen més caixers/es d'alta (Caixer/a marcat o Tipus Caixer/a),
  *  sense comptar el treballador $cod. Torna ['r' => columnes, 'noms' => qui els té] o null. */
-// 2.748: el «més repetit» triava 38 treballadors amb els semàfors per defecte. Ara el model és la fitxa marcada amb
-// «⭐ Aquesta és el model de caixer/a» (columna g_model, només n'hi ha una).
-try { if (!q1("SHOW COLUMNS FROM trabajo LIKE 'g_model'")) ex('ALTER TABLE trabajo ADD COLUMN g_model SMALLINT NOT NULL DEFAULT 0'); } catch (Throwable $e) { error_log('erpweb g_model: ' . $e->getMessage()); }
-function treb_model_caixer(int $cod): ?array {
-    static $mem = []; if (array_key_exists($cod, $mem)) return $mem[$cod];
-    try { $r = q1('SELECT * FROM trabajo WHERE COALESCE(g_model, 0) = 1 AND g_cod <> ? ORDER BY g_cod LIMIT 1', [$cod]); } catch (Throwable $e) { error_log('erpweb model caixer: ' . $e->getMessage()); $r = null; }
-    if (!$r) return $mem[$cod] = null;
-    $sel = []; foreach (['g_acc', 'g_acn', 'g_acob', 'g_incid'] as $k) if (array_key_exists($k, $r)) $sel[$k] = $r[$k];
-    return $mem[$cod] = ['r' => $sel, 'noms' => [trim((string)$r['g_des'])]];
-}
-function treb_es_model(int $cod): bool { try { return (int)(q1('SELECT g_model FROM trabajo WHERE g_cod = ?', [$cod])['g_model'] ?? 0) === 1; } catch (Throwable $e) { return false; } }
+// 2.751 (l'usuari: «una caixera és Caixa així, Oficina i Obrador en vermell» · «això de fitxa marcada no, ho has d'esborrar»):
+// el semàfor de Caixa d'una caixera, el de la Yolanda a fleca360.com: TANCAR CAIXA (6), TIQUETS ANTERIORS (22) i DEVOLUCIONS (39) en verd.
+const CAIXERA_ACC = 'NNNNNSNNNNNNNNNNNNNNNSNNNNNNNNNNNNNNNNSN';
 // 2.221 (l'usuari): l'extern és d'un proveïdor (codi de proveed)
 try { if (!q1("SHOW COLUMNS FROM trabajo LIKE 'g_prov'")) ex('ALTER TABLE trabajo ADD COLUMN g_prov INT NULL'); } catch (Throwable $e) { error_log('erpweb g_prov: ' . $e->getMessage()); }
 try { if (!q1("SHOW COLUMNS FROM trabajo LIKE 'g_rfid'")) ex('ALTER TABLE trabajo ADD COLUMN g_rfid VARCHAR(40) NULL'); } catch (Throwable $e) { error_log('erpweb g_rfid: ' . $e->getMessage()); }
@@ -249,11 +241,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             // 2.601: Incidències (última línia del semàfor): columna pròpia, que les posicions de g_ac no es poden moure
             if (in_array($_POST['g_incid'] ?? '', ['0', '1'], true)) ex('UPDATE trabajo SET g_incid = ? WHERE g_cod = ?', [(int)$_POST['g_incid'], $cod]);
             // 2.747: s'ha marcat Caixer/a i s'ha dit que sí → els semàfors (Caixa, Oficina, Obrador, incidències) com el model de caixer/a
-            if (!empty($_POST['fer_model'])) { ex('UPDATE trabajo SET g_model = 0 WHERE g_model <> 0'); ex('UPDATE trabajo SET g_model = 1 WHERE g_cod = ?', [$cod]); }   // 2.748
-            elseif (!empty($_POST['model_caixer']) && ($md = treb_model_caixer($cod))) {
-                // 2.749 (l'usuari: «una caixera és Caixa així, Oficina i Obrador en vermell»): la Caixa i les incidències com el model;
-                // l'Oficina tota en vermell (totes les línies del menú a g_acn) i l'Obrador tot en vermell ('1' a cada botó)
-                foreach (['g_acc', 'g_incid'] as $c) if (array_key_exists($c, $md['r'])) ex("UPDATE trabajo SET `$c` = ? WHERE g_cod = ?", [$md['r'][$c], $cod]);
+            if (!empty($_POST['model_caixer'])) {
+                // 2.751: s'ha marcat Caixer/a → la Caixa ja ve posada (CAIXERA_ACC, al formulari); l'Oficina tota en vermell (totes les
+                // línies del menú a g_acn) i l'Obrador tot en vermell ('1' a cada botó)
                 $totes = []; foreach (sem_nodes() as $nd) if ($nd['p']) $totes[$nd['p']] = true;
                 treb_taula(); ex('UPDATE trabajo SET g_acn = ? WHERE g_cod = ?', [json_encode(array_keys($totes), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $cod]);
                 ex('UPDATE trabajo SET g_acob = ? WHERE g_cod = ?', [str_repeat('1', count(BOTONS_OBRADOR)), $cod]);
@@ -425,25 +415,17 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
   <input type="hidden" name="g_acc" id="g_acc" value="<?= h($acc) ?>">
   <div class="dues"><div>
    <p class="mut"><?= h(t('Què pot fer a la Caixa: verd = hi pot entrar, vermell = no. Es desa amb Desar.')) ?></p>
-   <div class="mapbot semprest"><button type="button" class="sec" data-pre="NNSSSSNNNNNSNNNNNNNNNNNNNNNNNNNSSSSNNNSN"><?= h(t('Caixer/a')) ?></button><button type="button" class="sec" data-pre="<?= str_repeat('S', 40) ?>"><?= h(t('Tot verd (supervisor)')) ?></button><button type="button" class="sec" data-pre="<?= str_repeat('N', 40) ?>"><?= h(t('Tot vermell')) ?></button></div>
+   <div class="mapbot semprest"><button type="button" class="sec" data-pre="<?= CAIXERA_ACC ?>"><?= h(t('Caixer/a')) ?></button><button type="button" class="sec" data-pre="<?= str_repeat('S', 40) ?>"><?= h(t('Tot verd (supervisor)')) ?></button><button type="button" class="sec" data-pre="<?= str_repeat('N', 40) ?>"><?= h(t('Tot vermell')) ?></button></div>
    <?= f_chk('g_caj', 'Caixer/a', $f) ?>
-   <?php // 2.747 (l'usuari: «quan cliquem una dependenta i li diem que és caixera, que es col·loquin els semàfors com estan aquestes dues»)
-   $mdC = treb_model_caixer((int)$f['g_cod']); ?>
-   <input type="hidden" name="model_caixer" id="model_caixer" value=""><input type="hidden" name="fer_model" id="fer_model" value="">
-   <?php $esModel = treb_es_model((int)$f['g_cod']); ?>
-   <p class="mut" id="mdcaixer" style="margin:2px 0 6px"><?php if ($esModel) echo '<b style="color:#000">⭐ ' . h(t('Aquesta fitxa és el model de caixer/a')) . '</b>';
-     elseif ($mdC) echo h(t('Model de caixer/a')) . ': <b style="color:#000">' . h(implode(', ', $mdC['noms'])) . '</b>';
-     else echo h(t('Encara no hi ha model de caixer/a.')); ?></p>
-   <?php if (!$esModel): ?><button type="button" class="sec" id="fermodel" style="color:#000;margin-bottom:6px">⭐ <?= h(t('Aquesta és el model de caixer/a')) ?></button>
-   <script>document.getElementById('fermodel').addEventListener('click', function () { var h = document.getElementById('fer_model'); h.value = '1'; h.dispatchEvent(new Event('input', {bubbles: true}));
-     this.textContent = '✔ ' + <?= json_encode(t('Serà el model en prémer Desar')) ?>; this.disabled = true; });</script><?php endif; ?>
-   <script>(function () { var M = <?= json_encode($mdC ? implode(', ', $mdC['noms']) : '') ?>, h = document.getElementById('model_caixer'); if (!M || !h) return;
-     var pregunta = function () { if (h.value) return;
-       var q = <?= json_encode(t('Posar el semàfor de Caixa com:')) ?> + ' ' + M + '?\n' + <?= json_encode(t('Oficina i Obrador, tot en vermell. Es posen en prémer Desar.')) ?>;
-       (window.erpPregunta ? window.erpPregunta(q) : Promise.resolve(confirm(q))).then(function (si) { if (!si) return; h.value = '1'; h.dispatchEvent(new Event('input', {bubbles: true}));
-         var p = document.getElementById('mdcaixer'); if (p) { p.style.color = '#000'; p.style.fontWeight = '700'; p.textContent = '✔ ' + <?= json_encode(t('En desar: Caixa com')) ?> + ' ' + M + ' · ' + <?= json_encode(t('Oficina i Obrador en vermell')) ?>; } }); };
-     var c = document.getElementById('g_caj'); if (c) c.addEventListener('change', function () { if (c.checked) pregunta(); });
-     document.querySelectorAll('input[name="g_tra"]').forEach(function (r) { r.addEventListener('change', function () { if (r.checked && r.value === '1') pregunta(); }); }); })();</script>
+   <?php // 2.751 (l'usuari: «quan li diem que és caixera, que es col·loquin els semàfors» · «una caixera és Caixa així, Oficina i Obrador en vermell»):
+   // en marcar Caixer/a (la casella o el Tipus), el semàfor de Caixa es posa sol (botó Caixer/a = CAIXERA_ACC) i, en desar, Oficina i Obrador en vermell ?>
+   <input type="hidden" name="model_caixer" id="model_caixer" value="">
+   <p id="mdcaixer" style="margin:2px 0 6px;color:#000;font-weight:700" hidden></p>
+   <script>document.addEventListener('DOMContentLoaded', function () { var h = document.getElementById('model_caixer');
+     var posa = function () { var b = document.querySelector('#tt .semprest [data-pre="<?= CAIXERA_ACC ?>"]'); if (b) b.click(); h.value = '1'; h.dispatchEvent(new Event('input', {bubbles: true}));
+       var p = document.getElementById('mdcaixer'); p.hidden = false; p.textContent = '✔ ' + <?= json_encode(t('Semàfors de caixera: Caixa posada; Oficina i Obrador en vermell en prémer Desar.')) ?>; };
+     var c = document.getElementById('g_caj'); if (c) c.addEventListener('change', function () { if (c.checked) posa(); });
+     document.querySelectorAll('input[name="g_tra"]').forEach(function (r) { r.addEventListener('change', function () { if (r.checked && r.value === '1') posa(); }); }); });</script>
    <?= f_radios('g_tra', 'Tipus', $f, ['1' => 'Caixer/a', '2' => 'Supervisor', '3' => 'Altres', '4' => 'Extern']) ?>
    <?= f_num('g_preu', 'Preu hora extra', $f, 7) ?>
   </div><div>
