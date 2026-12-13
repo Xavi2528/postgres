@@ -689,7 +689,7 @@ function pintaMissatge() {
   // revisant: la llista dels missatges d'avui per anar a qualsevol
   $('msgLl').innerHTML = MSG.revisa && MSG.l.length > 1 ? MSG.l.map((x, i) => `<button type="button" data-i="${i}" class="${i === MSG.i ? 'on' : ''}">${x.ll ? '✔' : '📩'} ${esc(x.tit)}</button>`).join('') : '';
   const a = $('msgAdj'), u = 'api.php?a=missatge_adj&id=' + m.id;
-  if (m.adj === 'jpg' || m.adj === 'png') a.innerHTML = `<img src="${u}" alt="">`;
+  if (m.adj === 'jpg' || m.adj === 'png' || m.adj === 'webp') a.innerHTML = `<img src="${u}" alt="">`;
   else if (m.adj === 'pdf' && (pasPdf || MSG.pdfVeure === m.id) && m.pags > 0)   // 3.98: les pàgines fetes imatge a l'Oficina (no es descarrega res)
     a.innerHTML = '<div id="msgPdf">' + Array.from({length: m.pags}, (_, i) => `<img class="msgpag" src="${u}&p=${i + 1}" alt="" draggable="false">`).join('') + '</div>';
   else if (m.adj === 'pdf' && (pasPdf || MSG.pdfVeure === m.id)) { a.innerHTML = '<div id="msgPdf">Carregant el PDF…</div>'; pintaPdfMsg(u, m.id); }

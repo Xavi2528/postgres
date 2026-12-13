@@ -86,7 +86,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             if ($u['error'] === UPLOAD_ERR_INI_SIZE || $u['error'] === UPLOAD_ERR_FORM_SIZE || $u['size'] > MSG_MAX_MB * 1024 * 1024) throw new RuntimeException('El fitxer és massa gran (màxim ' . MSG_MAX_MB . ' MB).');
             if ($u['error'] !== UPLOAD_ERR_OK || !is_uploaded_file($u['tmp_name'])) throw new RuntimeException('No s\'ha pogut pujar el fitxer.');
             $tip = msg_tipus_real($u['tmp_name']);
-            if ($tip === null) throw new RuntimeException('El fitxer ha de ser un PDF o una foto JPG o PNG.');
+            if ($tip === null) throw new RuntimeException('El fitxer ha de ser un PDF o una foto JPG, PNG o WEBP.');
             $nomA = basename(str_replace('\\', '/', (string)$u['name']));
             $nomA = mb_substr(preg_replace('/[^\p{L}\p{N} ._()\-]/u', '_', $nomA) ?: ('adjunt.' . $tip), 0, 120);
             $bin = (string)file_get_contents($u['tmp_name']);
@@ -228,10 +228,10 @@ if ($resp):
    <label style="display:block;margin-top:4px"><input type="checkbox" name="multi" value="1"<?= $multiV ? ' checked' : '' ?>> <?= h(t('Es poden triar diverses opcions')) ?></label>
    <small class="mut"><?= h(t('El treballador pot canviar el vot mentre dura el missatge. Si ja hi ha vots, no canviïs l\'ordre de les opcions.')) ?></small></div></div>
   <div class="mlin"><span><?= h(t('Adjunt')) ?></span><div class="madj">
-   <label class="boto mmes">📎 <?= h(t('Posar PDF o foto')) ?><input type="file" name="adj" id="madj" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" hidden></label>
+   <label class="boto mmes">📎 <?= h(t('Posar PDF o foto')) ?><input type="file" name="adj" id="madj" hidden><?php // 2.741 (l'usuari: «cuando vas a buscar el fichero no busca PDF»): sense «accept», la finestra de Windows ensenya tots els fitxers; el tipus es comprova després ?></label>
    <span id="mnom"><?php if ($teAdj) echo '<a href="missatges.php?adj=' . $id . '" target="_blank" rel="noopener">' . ($f['adj_tip'] === 'pdf' ? '📄 ' : '📷 ') . h((string)$f['adj_nom']) . '</a> <small class="mut">(' . h(number_format((int)$f['adj_mida'] / 1024, 0, ',', '.')) . ' KB)</small>'; ?></span>
    <button type="button" class="mtreub" id="mtreub" title="<?= h(t('Treure l\'adjunt')) ?>"<?= $teAdj ? '' : ' hidden' ?>>✖</button>
-   <small class="mut" style="width:100%"><?= h(t('PDF, JPG o PNG, fins a')) ?> <?= MSG_MAX_MB ?> MB. <?= h(t('Es desa amb Desar.')) ?></small>
+   <small class="mut" style="width:100%"><?= h(t('PDF, JPG, PNG o WEBP, fins a')) ?> <?= MSG_MAX_MB ?> MB. <?= h(t('Es desa amb Desar.')) ?></small>
    <small id="mpags" class="mut" style="width:100%" hidden></small></div></div>
  </div>
  <div class="mcol mdreta">
@@ -289,7 +289,7 @@ if ($resp):
   var tip = document.getElementById('mtipus');
   tip.addEventListener('change', function () { tip.querySelectorAll('label').forEach(marca); document.getElementById('menq').hidden = !tip.querySelector('input[value=E]').checked; });
   fit.addEventListener('change', function () { var f = fit.files[0]; prev.hidden = true; if (!f) return;
-    if (!/\.(pdf|jpe?g|png)$/i.test(f.name)) { fit.value = ''; if (window.erpPregunta) window.erpPregunta(<?= json_encode(t('El fitxer ha de ser un PDF o una foto JPG o PNG.')) ?>, true); return; }
+    if (!/\.(pdf|jpe?g|png|webp)$/i.test(f.name)) { fit.value = ''; if (window.erpPregunta) window.erpPregunta(<?= json_encode(t('El fitxer ha de ser un PDF o una foto JPG, PNG o WEBP.')) ?>, true); return; }
     if (f.size > max) { fit.value = ''; if (window.erpPregunta) window.erpPregunta(<?= json_encode(t('El fitxer és massa gran (màxim ' . MSG_MAX_MB . ' MB).')) ?>, true); return; }
     nom.textContent = (/\.pdf$/i.test(f.name) ? '📄 ' : '📷 ') + f.name + ' (' + Math.round(f.size / 1024) + ' KB)'; treu.value = ''; tb.hidden = false;
     document.querySelectorAll('.mdreta .mfoto:not(#mprev), .mdreta .mpdf').forEach(function (x) { x.hidden = true; });

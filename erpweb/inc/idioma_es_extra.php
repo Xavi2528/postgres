@@ -844,7 +844,7 @@ return [
     'Aquest missatge no existeix.' => 'Este mensaje no existe.', 'Posa la data «Del dia».' => 'Pon la fecha «Del día».', 'Posa la data «Al dia».' => 'Pon la fecha «Al día».',
     'La data «Al dia» no pot ser abans de «Del dia».' => 'La fecha «Al día» no puede ser anterior a «Del día».', 'Tria la botiga.' => 'Elige la tienda.',
     'Posa el títol del missatge.' => 'Pon el título del mensaje.', 'El fitxer és massa gran (màxim 10 MB).' => 'El archivo es demasiado grande (máximo 10 MB).',
-    'No s\'ha pogut pujar el fitxer.' => 'No se ha podido subir el archivo.', 'El fitxer ha de ser un PDF o una foto JPG o PNG.' => 'El archivo tiene que ser un PDF o una foto JPG o PNG.',
+    'No s\'ha pogut pujar el fitxer.' => 'No se ha podido subir el archivo.', 'El fitxer ha de ser un PDF o una foto JPG o PNG.' => 'El archivo tiene que ser un PDF o una foto JPG o PNG.', 'El fitxer ha de ser un PDF o una foto JPG, PNG o WEBP.' => 'El archivo tiene que ser un PDF o una foto JPG, PNG o WEBP.', 'PDF, JPG, PNG o WEBP, fins a' => 'PDF, JPG, PNG o WEBP, hasta',
     'Escriu el text del missatge o posa-hi un PDF o una foto.' => 'Escribe el texto del mensaje o ponle un PDF o una foto.',
     'Només amb resposta' => 'Solo con respuesta', 'Tots els llegits' => 'Todos los leídos', 'Llegit' => 'Leído', 'Llegits' => 'Leídos', 'Treballador' => 'Trabajador',
     'Encara no l\'ha llegit ningú.' => 'Todavía no lo ha leído nadie.', 'No hi ha cap resposta.' => 'No hay ninguna respuesta.', 'Vigents i futurs' => 'Vigentes y futuros',
