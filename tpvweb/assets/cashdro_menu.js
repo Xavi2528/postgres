@@ -16,6 +16,38 @@
   let ocupat = false, tipus = null;
 
   const panel = html => { $('opPanel').innerHTML = html; };
+  // 4.80 (13/12/2026, l'usuari: «al cargar y retirar saldrá la pantalla de monedas; y en contar la pantalla de monedas y sus movimientos»):
+  //   una fitxa per cada valor (moneda 🪙 / bitllet 💵) amb quantes n'hi ha; a RETIRAR, amb − i + per tocar amb el dit
+  const MCSS = '<style>.mon{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:10px 0}'
+    + '.mon .pc{border:2px solid #c9c9c9;border-radius:16px;padding:10px 8px;text-align:center;background:linear-gradient(#fff,#f1f1f1);color:#000}'
+    + '.mon .pc.b{border-color:#7fae7f;background:linear-gradient(#f6fff4,#e3f3df)}.mon .pc.av{border-color:#c00}'
+    + '.mon .pc .ico{font-size:34px;line-height:1}.mon .pc .v{font:900 26px system-ui,sans-serif}.mon .pc .q{font:800 22px system-ui,sans-serif}'
+    + '.mon .pc .e{font-size:16px;color:#333}.mon .pc .cs{font-size:15px;color:#444}.mon .pc .avs{font-size:14px;color:#c00;font-weight:700}'
+    + '.mon .pc .pm{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:6px}'
+    + '.mon .pc .pm button{min-width:52px;min-height:52px;margin:0;padding:0;font:900 28px system-ui;border-radius:12px}'
+    + '.mon .pc .pm b{min-width:44px;font:900 26px system-ui}.mon .pc.sel{outline:4px solid #e0a000}</style>';
+  const ordena = ll => (ll || []).slice().sort((x, y) => y.valor - x.valor);
+  function fitxes(p, opc) {   // opc: {casete: true} (COMPTAR), {retira: true} (RETIRAR, amb − i +)
+    opc = opc || {};
+    return MCSS + '<div class="mon">' + p.map((x, i) => {
+      const bit = x.tipus === 2, av = x.estat >= 0 ? (ALERTA[x.estat] || 'avís ' + x.estat) : '';
+      return '<div class="pc' + (bit ? ' b' : '') + (av ? ' av' : '') + '" data-i="' + i + '"><div class="ico">' + (bit ? '💵' : '🪙') + '</div><div class="v">' + den(x.valor) + '</div>'
+        + '<div class="q">× ' + x.recicl + '</div><div class="e">' + es(x.recicl * x.valor / 100) + ' €</div>'
+        + (opc.casete && x.casete ? '<div class="cs">casete ' + x.casete + ' · ' + es(x.casete * x.valor / 100) + ' €</div>' : '')
+        + (av ? '<div class="avs">⚠ ' + h(av) + '</div>' : '')
+        + (opc.retira ? '<div class="pm"><button type="button" data-m="-1">−</button><b id="mQ' + i + '">0</b><button type="button" data-m="1">+</button></div><div class="e" id="mE' + i + '">0,00 €</div>' : '')
+        + '</div>';
+    }).join('') + '</div>';
+  }
+  async function moviments() {   // els moviments de caixa del CashDro d'aquesta Z (els que apunten PAGAR, CARREGAR i RETIRAR)
+    let j = null; try { j = await (await fetch('api.php?a=movs', {cache: 'no-store', credentials: 'same-origin'})).json(); } catch (e) {}
+    const ll = ((j && j.movs) || []).filter(m => /CASHDRO/i.test((m.n || '') + ' ' + (m.d || '')));
+    return '<h3>📋 Moviments del CashDro (aquesta Z)</h3>' + (ll.length
+      ? '<table><thead><tr><th>Hora</th><th>Moviment</th><th>Concepte</th><th>Qui</th><th class="n">Import</th></tr></thead><tbody>'
+        + ll.map(m => '<tr><td>' + h(String(m.h || '').slice(0, 5)) + '</td><td>' + (+m.t === 0 ? '➕ ' : +m.t === 1 ? '➖ ' : '') + h(m.d) + '</td><td>' + h(m.n) + '</td><td>' + h(m.j) + '</td><td class="n ' + (+m.t === 1 ? 'no' : 'ok') + '"><b>' + (+m.t === 1 ? '−' : '+') + es(+m.i) + ' €</b></td></tr>').join('')
+        + '</tbody></table>'
+      : '<p class="mut">Encara cap moviment del CashDro en aquesta Z.</p>');
+  }
   const err = t => '<p class="no"><b>❌ ' + h(t) + '</b></p>';
   function errProg(e) {
     const t = (e && (e.error || e.message)) || 'Sense resposta';
@@ -66,22 +98,17 @@
     try {
       const [n, a, d] = await Promise.all([crida('nivells', '', 15000), crida('alertes', '', 15000), crida('diagnosi', '', 15000)]);
       if (!n || !n.ok) { panel(err(errProg(n))); return; }
-      const p = (n.peces || []).slice().sort((x, y) => y.valor - x.valor);
+      const p = ordena(n.peces);
       let tR = 0, tC = 0, bR = 0, mR = 0;
-      const fil = p.map(x => {
-        const r = x.recicl * x.valor / 100, c = x.casete * x.valor / 100; tR += r; tC += c; if (x.tipus === 2) bR += r; else mR += r;
-        const av = x.estat >= 0 ? (ALERTA[x.estat] || 'avís ' + x.estat) : '';
-        return '<tr><td><b>' + den(x.valor) + '</b> <span class="mut">' + (x.tipus === 2 ? 'bitllet' : 'moneda') + '</span></td><td class="n">' + x.recicl + '</td><td class="n">' + es(r) + ' €</td><td class="n">' + x.casete + '</td><td class="n">' + es(c) + ' €</td><td class="' + (av ? 'no' : '') + '">' + h(av) + '</td></tr>';
-      }).join('');
+      p.forEach(x => { const r = x.recicl * x.valor / 100, c = x.casete * x.valor / 100; tR += r; tC += c; if (x.tipus === 2) bR += r; else mR += r; });
       const al = a && a.ok ? (a.alertes || []) : [];
       panel((d && d.ok && d.error_maquina ? '<p class="no"><b>⚠ El CashDro diu que té un error: mira la pantalla de Diagnòstic de la màquina.</b></p>' : '')
-        + '<p class="est ok">TOTAL ' + es(tR + tC) + ' €</p>'
-        + '<p>Per tornar canvi (recicladors): <b>' + es(tR) + ' €</b> (bitllets ' + es(bR) + ' € · monedes ' + es(mR) + ' €) · Al casete: <b>' + es(tC) + ' €</b></p>'
-        + '<table><thead><tr><th></th><th class="n">Reciclador</th><th class="n">€</th><th class="n">Casete</th><th class="n">€</th><th>Avís</th></tr></thead><tbody>' + fil
-        + '<tr><th>TOTAL</th><th></th><th class="n">' + es(tR) + ' €</th><th></th><th class="n">' + es(tC) + ' €</th><th></th></tr></tbody></table>'
+        + '<h3>🧮 Què hi ha al CashDro</h3><p class="est ok">TOTAL ' + es(tR + tC) + ' €</p>'
+        + '<p>Per tornar canvi: <b>' + es(tR) + ' €</b> (💵 bitllets ' + es(bR) + ' € · 🪙 monedes ' + es(mR) + ' €) · Al casete: <b>' + es(tC) + ' €</b></p>'
+        + fitxes(p, {casete: true})
         + (al.length ? '<p class="no"><b>Avisos:</b> ' + al.map(x => h(den(x.valor) + ' (' + (ORIGEN[x.origen] || '') + '): ' + (ALERTA[x.tipus] || x.tipus))).join(' · ') + '</p>' : '<p class="ok">Cap avís de canvi.</p>')
-        + '<p class="mut">' + new Date().toLocaleTimeString() + '</p>');
-    } finally { botons(true); }
+        + '<p class="mut">' + new Date().toLocaleTimeString() + '</p><div id="mMov"><p class="mut">Mirant els moviments...</p></div>');
+      $('mMov').innerHTML = await moviments();    } finally { botons(true); }
   }
 
   // ---------------- PAGAR ----------------
@@ -113,10 +140,11 @@
 
   // ---------------- CARREGAR CANVI ----------------
   async function carregar() {
-    await carregaTipus();
+    botons(false); let n0 = null; try { [n0] = await Promise.all([crida('nivells', '', 15000), carregaTipus()]); } finally { botons(true); }
     panel('<h3>➕ CARREGAR CANVI: posar monedes i bitllets al CashDro</h3>'
       + '<p>Concepte <input id="mTxt" maxlength="22" value="CÀRREGA CANVI" style="font-size:18px;width:260px;padding:6px"></p>'
-      + '<p>Apuntar-ho a la caixa com a ' + selTipus(0, 'carrega') + '</p><p><button type="button" id="mOk" class="on">➕ COMENÇAR</button></p><div id="mRes"></div>');
+      + '<p>Apuntar-ho a la caixa com a ' + selTipus(0, 'carrega') + '</p><p><button type="button" id="mOk" class="on">➕ COMENÇAR</button></p><div id="mRes"></div>'
+      + '<div id="mMon">' + (n0 && n0.ok ? '<h3>Ara hi ha</h3>' + fitxes(ordena(n0.peces)) : '') + '</div>');
     $('mOk').onclick = async () => {
       const tip = $('mTip').value, txt = $('mTxt').value.trim(); botons(false); $('mOk').disabled = true;
       try {
@@ -130,6 +158,7 @@
         if (o.error) { $('mRes').innerHTML = err(o.error + ' (operació ' + j.id + '): mira la pantalla del CashDro.'); return; }
         const entrat = o.totalin / 100; await CD.importa(j.id);
         $('mRes').innerHTML = '<p class="est ok">Carregat ' + es(entrat) + ' €</p>' + await apunta(tip, entrat, 'CASHDRO ' + (txt || 'CÀRREGA'), 'carrega');
+        const n1 = await crida('nivells', '', 15000); if (n1 && n1.ok) $('mMon').innerHTML = '<h3>Després de carregar hi ha</h3>' + fitxes(ordena(n1.peces));
       } finally { botons(true); }
     };
   }
@@ -139,21 +168,20 @@
     botons(false); panel('<p><b>Mirant què hi ha al CashDro...</b></p>');
     let n; try { [n] = await Promise.all([crida('nivells', '', 15000), carregaTipus()]); } finally { botons(true); }
     if (!n || !n.ok) { panel(err(errProg(n))); return; }
-    const p = (n.peces || []).filter(x => x.recicl > 0).sort((x, y) => y.valor - x.valor);
+    const p = ordena((n.peces || []).filter(x => x.recicl > 0));
     if (!p.length) { panel('<p>Als recicladors no hi ha res per retirar.</p>'); return; }
-    panel('<h3>🏧 RETIRAR DINERS DEL CASHDRO</h3><p class="mut">Tria quantes peces de cada valor (de les que hi ha als recicladors). El que es retira ja no es pot tornar de canvi.</p>'
-      + '<p><button type="button" id="mBit">TOTS ELS BITLLETS</button><button type="button" id="mRes0">RES</button></p>'
-      + '<table><thead><tr><th></th><th class="n">Hi ha</th><th class="n">Retirar</th><th class="n">€</th></tr></thead><tbody>'
-      + p.map((x, i) => '<tr><td><b>' + den(x.valor) + '</b> <span class="mut">' + (x.tipus === 2 ? 'bitllet' : 'moneda') + '</span></td><td class="n">' + x.recicl + '</td><td class="n"><input data-i="' + i + '" type="number" min="0" max="' + x.recicl + '" value="0" style="font-size:18px;width:90px;padding:4px"></td><td class="n" id="mE' + i + '">0,00 €</td></tr>').join('')
-      + '<tr><th>TOTAL</th><th></th><th></th><th class="n" id="mTot">0,00 €</th></tr></tbody></table>'
-      + '<p>Concepte <input id="mTxt" maxlength="22" value="RETIRADA" style="font-size:18px;width:260px;padding:6px"> &nbsp; Apuntar-ho a la caixa com a ' + selTipus(1, 'retira') + '</p>'
+    panel('<h3>🏧 RETIRAR DINERS DEL CASHDRO</h3><p class="mut">Toca + i − a cada moneda o bitllet (dels que hi ha per tornar canvi). El que es retira ja no es pot tornar de canvi.</p>'
+      + '<p><button type="button" id="mBit">💵 TOTS ELS BITLLETS</button><button type="button" id="mRes0">↺ RES</button></p>'
+      + fitxes(p, {retira: true})
+      + '<p class="est">TOTAL A RETIRAR <span id="mTot">0,00 €</span></p>'
+      + '<p>Concepte <input id="mTxt" maxlength="22" value="RETIRADA" style="width:260px"> &nbsp; Apuntar-ho a la caixa com a ' + selTipus(1, 'retira') + '</p>'
       + '<p><button type="button" id="mOk" class="on">🏧 RETIRAR</button></p><div id="mRes"></div>');
-    const ins = [...document.querySelectorAll('#opPanel input[data-i]')];
-    const llista = () => ins.map(e => { const x = p[+e.dataset.i]; let q = Math.max(0, Math.min(x.recicl, parseInt(e.value, 10) || 0)); return {valor: x.valor, nivell: q, bitllet: x.tipus === 2}; }).filter(x => x.nivell > 0);
-    const total = () => { let t = 0; ins.forEach(e => { const x = p[+e.dataset.i], q = Math.max(0, Math.min(x.recicl, parseInt(e.value, 10) || 0)); $('mE' + e.dataset.i).textContent = es(q * x.valor / 100) + ' €'; t += q * x.valor / 100; }); $('mTot').textContent = es(t) + ' €'; return t; };
-    ins.forEach(e => { e.oninput = total; });
-    $('mBit').onclick = () => { ins.forEach(e => { const x = p[+e.dataset.i]; if (x.tipus === 2) e.value = x.recicl; }); total(); };
-    $('mRes0').onclick = () => { ins.forEach(e => { e.value = 0; }); total(); };
+    const q = p.map(() => 0);
+    const total = () => { let t = 0; p.forEach((x, i) => { $('mQ' + i).textContent = q[i]; $('mE' + i).textContent = es(q[i] * x.valor / 100) + ' €'; document.querySelector('#opPanel .pc[data-i="' + i + '"]').classList.toggle('sel', q[i] > 0); t += q[i] * x.valor / 100; }); $('mTot').textContent = es(t) + ' €'; return t; };
+    const llista = () => p.map((x, i) => ({valor: x.valor, nivell: q[i], bitllet: x.tipus === 2})).filter(x => x.nivell > 0);
+    document.querySelector('#opPanel .mon').addEventListener('click', e => { const b = e.target.closest('button[data-m]'); if (!b) return; const i = +b.closest('.pc').dataset.i; q[i] = Math.max(0, Math.min(p[i].recicl, q[i] + (+b.dataset.m))); total(); });
+    $('mBit').onclick = () => { p.forEach((x, i) => { if (x.tipus === 2) q[i] = x.recicl; }); total(); };
+    $('mRes0').onclick = () => { q.fill(0); total(); };
     $('mOk').onclick = async () => {
       const ll = llista(), t = total(); if (!ll.length) { $('mRes').innerHTML = err('Posa quantes peces vols retirar.'); return; }
       if (!confirm('El CashDro donarà ' + es(t) + ' €:\n' + ll.map(x => x.nivell + ' × ' + den(x.valor)).join('\n') + '\n\nContinuar?')) return;
