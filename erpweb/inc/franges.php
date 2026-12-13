@@ -47,8 +47,11 @@ const FRANGES = [
         'Fitxes' => ['articles.php', 'clients.php', 'proveidors.php', 'treballadors.php', 'fitxes_tpv.php'],
         'Empresa' => ['empresa.php', 'actius.php?v=treb', 'registre.php', 'empresa.php?fitxa=1', 'avisos_inc.php?menu=1', 'treballs.php'],
         'Terminals' => ['terminal.php', 'terminal.php?codiinst=1', 'impressores.php', 'formats.php'],
-        'Utilitats' => ['facwin.php', 'tpvwin.php', 'facwin.php|Actualitzar dades de FACWIN', 'pdfs.php', 'espai.php', 'menus_imp.php']],
+        'Utilitats' => ['facwin.php', 'tpvwin.php', 'facwin.php|Actualitzar dades de FACWIN', 'pdfs.php', 'espai.php', 'menus_imp.php'],
+        // 2.711 (13/12/2026, l'usuari: «una carpeta que se diga enviar i recibir FACWIN, en rojo; dentro dos iconos: enviar i recibir») — al final: no canvien les dreceres
+        'Enviar i rebre FACWIN' => ['facwin.php?c=env|Enviar', 'facwin.php?c=paq|Rebre']],
 ];
+const FRANGES_VERMELLES = ['Enviar i rebre FACWIN'];   // 2.711: carpetes amb el nom en vermell
 
 // 2.597: la icona gran de cada opció als submenús (ICONES_F o ICONOS d'inc/menu.php), per pàgina. La que no hi és: 'llistat'.
 const FRANGES_ICONES = [
@@ -63,7 +66,7 @@ const FRANGES_ICONES = [
     'recollides.php' => 'euro', 'llibreiva.php' => 'llibre_jornada', 'modmajor.php' => 'major', 'conceptes.php' => 'concepte_jornada', 'resum.php' => 'estadistica', 'costos.php' => 'estadistica', 'infanu.php' => 'estadistica', 'vendev.php' => 'estadistica', 'resum_ia.php' => 'estadistica',
     'compranu.php' => 'estadistica', 'setmana.php' => 'calendari', 'articles.php' => 'article', 'clients.php' => 'clients', 'proveidors.php' => 'proveidors', 'treballadors.php' => 'treb_actius', 'fitxes_tpv.php' => 'eines', 'empresa.php' => 'tresoreria',
     'actius.php' => 'treb_actius', 'avisos_inc.php' => 'incid_treb', 'treballs.php' => 'llibre_jornada', 'registre.php' => 'llibre_jornada', 'terminal.php' => 'pantalla', 'terminal.php?codiinst=1' => 'pc_nou', 'impressores.php' => 'imprimir', 'formats.php' => 'imprimir', 'menus_imp.php' => 'imprimir',
-    'holding_ops.php' => 'cobrament', 'holding_grup.php' => 'tresoreria', 'holding_fiscal.php' => 'llibre_jornada', 'facwin.php' => 'refrescar', 'tpvwin.php' => 'ftp', 'pdfs.php' => 'pdf', 'espai.php' => 'eines',
+    'holding_ops.php' => 'cobrament', 'holding_grup.php' => 'tresoreria', 'holding_fiscal.php' => 'llibre_jornada', 'facwin.php' => 'refrescar', 'facwin.php?c=env' => 'ftp', 'facwin.php?c=paq' => 'refrescar', 'tpvwin.php' => 'ftp', 'pdfs.php' => 'pdf', 'espai.php' => 'eines',
 ];
 
 /** Totes les opcions fetes dels menús de l'empresa: pàgina => text (la primera vegada que surt). Sense «Sortir» (és l'Esc). */
@@ -80,7 +83,7 @@ function franges(): array {
     $m = []; $vistes = [];
     foreach (FRANGES as $franja => $carpetes) foreach ($carpetes as $carpeta => $ops) foreach ($ops as $o) {
         [$p, $txt] = explode('|', $o, 2) + [1 => ''];
-        if (!isset($pg[$p])) continue;
+        if (!isset($pg[$p]) && !($txt !== '' && str_contains($p, '?') && isset($pg[strtok($p, '?')]))) continue;   // 2.711: 'pàgina?x|text' si la pàgina és al menú
         $vistes[$p] = 1; $m[$franja][$carpeta][] = [$txt !== '' ? $txt : $pg[$p], $p];
     }
     foreach (array_diff_key($pg, $vistes) as $p => $txt) $m['General']['Altres'][] = [$txt, $p];
@@ -137,7 +140,7 @@ function franges_menu(): void {
         $i++; $j = 0; $caps = ''; $cos = '';
         foreach ($carpetes as $carpeta => $ops) {
             $j++; $n = 0;
-            $caps .= '<button type="button" class="frc" data-c="' . $j . '" aria-expanded="false">' . $k($j) . $q(2) . $carp . '<span>' . h(t($carpeta)) . '</span></button>';
+            $caps .= '<button type="button" class="frc' . (in_array($carpeta, FRANGES_VERMELLES, true) ? ' frvermell' : '') . '" data-c="' . $j . '" aria-expanded="false">' . $k($j) . $q(2) . $carp . '<span>' . h(t($carpeta)) . '</span></button>';
             $cos .= '<div class="frops" data-c="' . $j . '" hidden>';
             foreach ($ops as [$txt, $p]) {
                 $n++; $ic = $q(1) . icona_f(FRANGES_ICONES[$p] ?? FRANGES_ICONES[(string)strtok($p, '?')] ?? 'llistat', 48);
