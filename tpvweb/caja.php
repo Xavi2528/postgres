@@ -381,7 +381,7 @@ tr.wnou td{background:#c8f7d0!important;font-weight:800}
       <div class="encdet"><div style="flex:1"><table class="encl" id="encLin"></table></div><div style="flex:1;padding:6px" id="encInf"></div></div>
      </div>
       <div class="encbtn"><button type="button" id="encTiq" style="color:#080">🎫 A TIQUET</button><button type="button" id="encUp">⬆</button><button type="button" id="encDown">⬇</button>
-        <button type="button" id="encSer">✔ MARCAR SERVIT</button><button type="button" id="encTots">PENDENTS</button><button type="button" id="encFil" title="Quins encàrrecs es veuen">VEURE: TOTS</button><button type="button" id="encImpT">🖨 IMPRIMIR TOTS</button><button type="button" id="encImp">🖨 IMPRIMIR sele.</button></div>
+        <button type="button" id="encSer">✔ MARCAR SERVIT</button><button type="button" id="encTots">PENDENTS</button><button type="button" id="encFil" title="Quins encàrrecs es veuen">VEURE: TOTS</button><button type="button" id="encImp">🖨 IMPRIMIR</button></div>
     </div>
     <div class="encbot"><button type="button" class="bad" id="encAnu">🗑 ANUL·LAR ENCARREC</button><button type="button" id="encBus">🔍 BUSCAR nº</button><button type="button" id="encNou">💬 ENTRAR ENCARREC</button><button type="button" id="encMod">📌 MODIFICAR</button>
       <button type="button" id="encGen">⚙ GENERAR ENCARRECS</button><button type="button" id="encPlan">📅 PLANTILLA ENCARRECS</button><button type="button" data-close>🚪 SORTIR</button></div>
@@ -1501,18 +1501,45 @@ function encObsImp(e) {
   return (o ? `<p style="border-top:1px dashed #000;border-bottom:1px dashed #000;padding:4px 0"><b>OBSERVACIONS:</b><br>${esc(o)}</p>` : '')
        + (ret.length ? '<p>' + ret.map(esc).join('<br>') + '</p>' : '');
 }
+/** El paper d'un encàrrec (el mateix per a la impressora i per a la pantalla). */
+async function encPaper(d, tit) {
+  let e = encL.find(x => +x.doc === +d); if (!e) { const j = await api('enc_dia', '&doc=' + d); e = j && j.l ? j.l.find(x => +x.doc === +d) : null; }
+  const l = await api('enc_lin', '&doc=' + d); if (!e || !l) return '';
+  return `<div class="t"><h3>${tit ? tit + ' · ' : ''}ENCÀRREC Nº ${e.doc}</h3>${barresSvg('ENC' + (+e.doc))}<p><b>${esc(e.n || '')}</b>${e.tel ? '<br>Tel. ' + esc(e.tel) : ''}<br>${esc((e.f || encF).split('-').reverse().join('/'))}${e.h ? ' · ' + esc(e.h) : ''}${+e.per ? ' · ' + +e.per + ' pers.' : ''}</p><table>${l.map(x => `<tr><td>${+x.can}</td><td>${esc(x.d || '')}</td><td style="text-align:right">${es(+x.imp)}</td></tr>` + (x.nota ? `<tr><td></td><td colspan="2"><b>** ${esc(x.nota)}</b></td></tr>` : '')).join('')}</table><p><b>TOTAL ${es(+e.t)} €</b>${+e.efe > 0 ? '<br>A compte ' + es(+e.efe) + ' €' : ''}</p>${encObsImp(e)}<p><small>Caixer/a: ${esc(e.caj || '')}</small></p></div>`;
+}
 async function encImprimir(docs, tit) {
   docs = docs.filter(Boolean); if (!docs.length) return;
   const w = window.open('', '_blank', 'width=420,height=640'); if (!w) { toast('Permet les finestres emergents per imprimir'); return; }
   let h = '';
-  for (const d of docs) {
-    let e = encL.find(x => +x.doc === +d); if (!e) { const j = await api('enc_dia', '&doc=' + d); e = j && j.l ? j.l.find(x => +x.doc === +d) : null; }
-    const l = await api('enc_lin', '&doc=' + d); if (!e || !l) continue;
-    h += `<div class="t"><h3>${tit ? tit + ' · ' : ''}ENCÀRREC Nº ${e.doc}</h3>${barresSvg('ENC' + (+e.doc))}<p><b>${esc(e.n || '')}</b>${e.tel ? '<br>Tel. ' + esc(e.tel) : ''}<br>${esc((e.f || encF).split('-').reverse().join('/'))}${e.h ? ' · ' + esc(e.h) : ''}${+e.per ? ' · ' + +e.per + ' pers.' : ''}</p><table>${l.map(x => `<tr><td>${+x.can}</td><td>${esc(x.d || '')}</td><td style="text-align:right">${es(+x.imp)}</td></tr>` + (x.nota ? `<tr><td></td><td colspan="2"><b>** ${esc(x.nota)}</b></td></tr>` : '')).join('')}</table><p><b>TOTAL ${es(+e.t)} €</b>${+e.efe > 0 ? '<br>A compte ' + es(+e.efe) + ' €' : ''}</p>${encObsImp(e)}<p><small>Caixer/a: ${esc(e.caj || '')}</small></p></div>`;
-  }
+  for (const d of docs) h += await encPaper(d, tit);
   w.document.write(`<!doctype html><meta charset="utf-8"><title>Encàrrecs</title><style>body{font:14px monospace;width:72mm;margin:0}.t{page-break-after:always;padding:4px}h3{margin:4px 0}table{width:100%;border-collapse:collapse}</style>${h}<script>onload=()=>{print();setTimeout(close,500)}<\/script>`); w.document.close();
 }
-$('encImp').onclick = () => encImprimir([encSel]); $('encImpT').onclick = () => encImprimir(encL.map(e => +e.doc));
+// 4.97 (l'usuari: «imprimir tots o selecció és lo mateix, només una icona, i demana que surti de client a client per pantalla o impressora»):
+// un sol botó 🖨 IMPRIMIR → PER PANTALLA (un client rere l'altre, amb ◀ ▶, començant pel marcat) o PER IMPRESSORA (tots els de la llista)
+async function encPantalla(docs, i) {
+  const m = document.createElement('div'); m.className = 'modal on'; m.style.zIndex = '60';
+  m.innerHTML = '<div class="box" style="max-width:520px"><h2 style="margin-top:0" id="epTit"></h2><div id="epPap" style="font:15px monospace;background:#fff;color:#000;border:1px solid #bbb;padding:8px;max-height:60vh;overflow:auto"></div>'
+    + '<p style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" data-a="ant" style="font-size:20px;padding:10px 18px;color:#000">◀ ANTERIOR</button><button type="button" data-a="seg" style="font-size:20px;padding:10px 18px;color:#000">SEGÜENT ▶</button>'
+    + '<button type="button" data-a="imp" style="font-size:18px;padding:10px 18px;color:#000">🖨 IMPRIMIR AQUEST</button><button type="button" class="sec" data-a="x" style="font-size:18px;padding:10px 18px;color:#000">🚪 TANCAR</button></p></div>';
+  document.body.appendChild(m);
+  const mostra = async () => {
+    m.querySelector('#epTit').textContent = 'Encàrrec ' + (i + 1) + ' de ' + docs.length;
+    m.querySelector('#epPap').innerHTML = (await encPaper(docs[i])) || 'No s\'ha pogut llegir aquest encàrrec.';
+    m.querySelector('[data-a=ant]').disabled = i === 0; m.querySelector('[data-a=seg]').disabled = i >= docs.length - 1;
+  };
+  const tecla = ev => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); tanca(); } else if (ev.key === 'ArrowRight' && i < docs.length - 1) { i++; mostra(); } else if (ev.key === 'ArrowLeft' && i > 0) { i--; mostra(); } };
+  const tanca = () => { document.removeEventListener('keydown', tecla, true); m.remove(); };
+  document.addEventListener('keydown', tecla, true);
+  m.onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a;
+    if (a === 'x') tanca(); else if (a === 'imp') encImprimir([docs[i]]); else if (a === 'ant' && i > 0) { i--; mostra(); } else if (a === 'seg' && i < docs.length - 1) { i++; mostra(); } };
+  await mostra();
+}
+$('encImp').onclick = async () => {
+  const docs = encL.map(e => +e.doc).filter(Boolean); if (!docs.length) { toast('No hi ha encàrrecs a la llista'); return; }
+  const op = await triaOp('🖨 Encàrrecs de la llista (' + docs.length + ')', [{c: 1, d: '🖥 PER PANTALLA (de client a client)'}, {c: 2, d: '🖨 PER IMPRESSORA (tots)'}]);
+  if (op === 1) encPantalla(docs, Math.max(0, docs.indexOf(+encSel)));
+  else if (op === 2) encImprimir(docs);
+};
 
 // ---------- PLANTILLA ENCARRECS (com TpvEncP / TpvEncM del tpvwin) ----------
 // Cada client té, per a cada dia (Dilluns..Diumenge, Festiu 1 i 2), els articles que s'emporta. Un dia s'edita al tiquet
