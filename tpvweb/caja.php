@@ -1217,7 +1217,9 @@ $('encHoy').onclick = () => { encF = isoD(new Date()); encSel = null; pintaEncLi
 $('encFecD').onchange = () => { if ($('encFecD').value) { encF = $('encFecD').value; encSel = null; pintaEncLista(); } };
 $('encQ').onclick = () => encKbAbre('cerca');   // la lupa: teclat gran i cerca d'encàrrecs de qualsevol dia
 let encFil = 0;                                   // 0 = tots, 1 = només els de plantilla, 2 = només els fets a mà, 3 = els de la botiga web, 4 = pendents (4.98, l'usuari: el botó PENDENTS fora, va dins de VEURE)
-$('encFil').onclick = () => { encFil = (encFil + 1) % 5; encSel = null; pintaEncLista(); };
+$('encFil').onclick = async () => {   // 4.99: en lloc de passar d'un a l'altre, surten totes les opcions per triar
+  const op = await triaOp('Quins encàrrecs vols veure?', [{c: 1, d: '📋 TOTS'}, {c: 5, d: '⏳ PENDENTS'}, {c: 2, d: '📅 DE PLANTILLA'}, {c: 3, d: '✍ FETS A MÀ'}, {c: 4, d: '🌐 PER INTERNET'}]);
+  if (!op) return; encFil = [0, 0, 1, 2, 3, 4][op]; encSel = null; pintaEncLista(); };
 $('encBus').onclick = async () => { const n = ((await demana('Número d\'encàrrec', '', 'num')) || '').trim(); if (/^\d+$/.test(n)) { $('encQ').value = ''; pintaEncLista(n); } };
 const encPas = n => { const i = encL.findIndex(x => +x.doc === encSel); const t = encL[Math.min(encL.length - 1, Math.max(0, i + n))]; if (t) { encSel = +t.doc; pintaEncDet(); } };
 $('encUp').onclick = () => encPas(-1); $('encDown').onclick = () => encPas(1);
