@@ -66,3 +66,5 @@ body.franges.obert header.titol .fresc{display:inline-block}
 .frp > span{max-width:100%;overflow-wrap:break-word}
 main:has(> .frmenu.pocs) > .benvinguda ~ .frmenu.pocs{min-height:60vh}
 @media (max-width:700px){.frmenu.pocs[data-n]{grid-template-columns:repeat(2,1fr)}.frmenu.pocs[data-n="1"]{grid-template-columns:1fr}}
+/* 2.711 (l'usuari: «una carpeta enviar i recibir FACWIN, en rojo») */
+.frc.frvermell span{color:#c00;font-weight:800}

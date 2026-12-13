@@ -737,6 +737,8 @@ $dema = date('Y-m-d', strtotime('+1 day'));
   document.querySelector('.fwcarp').addEventListener('click', function (e) { var b = e.target.closest('button[data-c]'); if (b) carpeta(b.dataset.c); });
   document.getElementById('fwftpb').addEventListener('click', function () { carpeta('ftp'); });
   if (location.hash === '#rep') document.addEventListener('DOMContentLoaded', function () { carpeta('rep'); });
+  // 2.711: des del menú «Enviar i rebre FACWIN» (facwin.php?c=env / ?c=paq) s'obre directament aquella carpeta
+  var cIni = (location.search.match(/[?&]c=(ftp|env|paq|cop|rep)\b/) || [])[1]; if (cIni) document.addEventListener('DOMContentLoaded', function () { carpeta(cIni); });
   fp.addEventListener('click', function (e) {
     var b = e.target.closest('button[data-f]'); if (!b) return;
     var fd = new FormData(fp); fd.append('csrf', cs); fd.append('a', b.dataset.f); est.textContent = '…'; est.className = 'fwestat treballa';
