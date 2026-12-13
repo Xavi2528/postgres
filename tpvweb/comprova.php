@@ -77,8 +77,8 @@ if ($ajax && $_GET['f'] === 'comp' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     unset($in);
     try { $O = cp_oficina($t); } catch (Throwable $e) { error_log('tpvweb comprova ' . $t . ': ' . $e->getMessage()); json_out(['error' => 'No es pot llegir ' . strtolower($t) . ' a l\'Oficina.'], 500); }
     // C:\tpvwin\<any> porta també els anys d'abans (tiquets des del 2020): només l'any de treball, a les dues bandes
-    $dc = ['T21CAB' => 'TPV_FEC', 'T42MOV' => 'G_FEC', 'T44CRE' => 'G_FEC', 'T71ENC' => 'TPV_FEC', 'T72PED' => 'LIN_FEC'][$t] ?? null;   // 4.91 (l'usuari: «tiene de ver año 2026»): totes
-    if ($dc !== null) { $y = (string)year(); $fy = fn($r) => substr((string)($r[$dc] ?? ''), 0, 4) === $y; $L = array_values(array_filter($L, $fy)); $O = array_values(array_filter($O, $fy)); }
+    $dc = ['T21CAB' => 'TPV_FEC', 'T42MOV' => 'G_FEC', 'T44CRE' => 'G_FEC', 'T71ENC' => 'TPV_FEC', 'T72PED' => 'LIN_FEC'][$t] ?? null;   // 4.91 (l'usuari: «tiene de ver año 2026», «año en curso»): totes, l'any d'avui
+    if ($dc !== null) { $y = (string)(int)date('Y'); $fy = fn($r) => substr((string)($r[$dc] ?? ''), 0, 4) === $y; $L = array_values(array_filter($L, $fy)); $O = array_values(array_filter($O, $fy)); }
     $res = ['t' => $t, 'nom' => CP_TAULES[$t], 'nL' => count($L), 'nO' => count($O), 'grups' => [], 'mode' => 'grup'];
     $tot = fn($r) => (float)($r['TPV_TOT'] ?? 0) + (float)($r['TPV_TOT1'] ?? 0);
     switch ($t) {
@@ -168,7 +168,7 @@ head('Comprovar dades TPVWIN', 'gestion.php');
 </style>
 <div class="cd" data-csrf="<?= h(csrf()) ?>">
  <h1>🔎 Comprovar dades del TPVWIN</h1>
- <p>Compara <b>C:\tpvwin\<?= (int)year() ?></b> (només l'any <b><?= (int)year() ?></b>) d'aquest ordinador amb el que té l'Oficina de la botiga <b><?= h((string)($_SESSION['tienda_cod'] ?? '')) ?></b>: tiquets, moviments, crèdits, encàrrecs i plantilles. Només mira: no canvia res.</p>
+ <p>Compara <b>C:\tpvwin\<?= (int)date('Y') ?></b> (només l'any <b><?= (int)date('Y') ?></b>) d'aquest ordinador amb el que té l'Oficina de la botiga <b><?= h((string)($_SESSION['tienda_cod'] ?? '')) ?></b>: tiquets, moviments, crèdits, encàrrecs i plantilles. Només mira: no canvia res.</p>
  <div class="bt">
   <button type="button" class="gran" id="bFer">▶ Comprovar</button>
   <label><input type="checkbox" id="nomesD" checked> Només el que no quadra</label>
@@ -182,7 +182,7 @@ head('Comprovar dades TPVWIN', 'gestion.php');
 </div>
 <script>
 (function () {
-  var TAULES = <?= json_encode(array_keys(CP_TAULES)) ?>, COLS = <?= json_encode(CP_COLS) ?>, NOMS = <?= json_encode(CP_TAULES, JSON_UNESCAPED_UNICODE) ?>, ANY = <?= (int)year() ?>;
+  var TAULES = <?= json_encode(array_keys(CP_TAULES)) ?>, COLS = <?= json_encode(CP_COLS) ?>, NOMS = <?= json_encode(CP_TAULES, JSON_UNESCAPED_UNICODE) ?>, ANY = <?= (int)date('Y') ?>;
   var CSRF = document.querySelector('.cd').dataset.csrf, RES = [];
   var $ = function (i) { return document.getElementById(i); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); };
