@@ -42,7 +42,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
         ajustes_guardar($n);
         $fc = ftp_cfg(); $fc['auto'] = $n['enviar_cierre']; ftp_cfg_guardar($fc);   // "Enviar dades al tancar caixa"
-        $ir = in_array($_POST['ir'] ?? '', ['internet.php', 'enviardades.php', 'balanzas.php', 'terminals.php'], true) ? $_POST['ir'] : 'gestion.php';
+        $ir = in_array($_POST['ir'] ?? '', ['internet.php', 'enviardades.php', 'balanzas.php', 'terminals.php', 'facwin_con.php'], true) ? $_POST['ir'] : 'gestion.php';
         header('Location: ' . $ir . ($ir === 'gestion.php' ? '?ok=gestio' : '?de=gestio') . ($ir === 'terminals.php' ? '#imp' : '')); exit;
     } catch (Throwable $e) { $err = err_msg($e); }
 }
@@ -160,7 +160,9 @@ form.ge{flex:1;display:flex;flex-direction:column;min-height:0;max-width:1220px}
   <div style="display:grid;grid-template-columns:1.9fr 1fr;gap:8px"><div>
     <div class="row" style="align-items:stretch"><div class="box"><h4 style="color:#111">ENVIAR/REBRE DADES</h4><div class="row"><?= $radio('envio_por', AJUSTES['envio_por'][5]) ?></div></div>
       <button class="ib" name="ir" value="internet.php"><b>🌐</b>Configuració FTP</button>
-      <?php // 4.74 (l'usuari: «esta carpeta amarilla no la quiero»): fora el botó 📂 Configuració (enviardades.php); el que s'envia ja és com el TPVWIN ?></div>
+      <?php // 4.74 (l'usuari: «esta carpeta amarilla no la quiero»): fora el botó 📂 Configuració (enviardades.php); el que s'envia ja és com el TPVWIN
+            // 4.75 (l'usuari: «la conexión con FACWIN tendría que estar en configurar programa»): aquí, i no al menú de Gestió ?>
+      <button class="ib" name="ir" value="facwin_con.php"><b>🔁</b>Connexió amb FACWIN</button></div>
     <?= $chk('rebre_auto') ?><div class="row"><?= $chk('enviar_auto') ?><span style="width:30px"></span><?= $chk('enviar_cierre') ?></div>
     <div class="box"><?php // 4.73 (l'usuari: «me sacas el letrero rojo»): fora l'avís de perifèrics de SIAC ?>
       <div class="row"><?= $chk('balanza') ?> <?= $sel('balanza_mod', array_column(balanzas(), 'nom')) ?> <span class="lb">Port</span><?= $txt('balanza_port', 40) ?>

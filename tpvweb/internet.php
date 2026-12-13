@@ -4,6 +4,8 @@ require __DIR__ . '/inc/app.php'; require_login();
 require_once __DIR__ . '/inc/ftp.php';
 
 $c = ftp_cfg(); $msg = ''; $err = '';
+// 4.75 (l'usuari: «al aceptar me salgo a Comunicaciones»): si s'ha obert des de Connexió amb FACWIN, Acceptar i Cancel·lar hi tornen
+$torna = ($_GET['de'] ?? $_POST['de'] ?? '') === 'fw' ? 'facwin_con.php' : 'gestio.php?tab=comun';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     $host = trim((string)($_POST['host'] ?? ''));
@@ -25,7 +27,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ((string)($_POST['clave'] ?? '') === '' && seg_canvi_servidor($abans, $c)) throw new RuntimeException('Has cambiado el servidor o el usuario: vuelve a escribir la clave.');   // 4.20
         ftp_cfg_guardar($c); $c = ftp_cfg();
         if (($_POST['acc'] ?? '') === 'probar') $msg = ftp_probar($c);
-        else { header('Location: gestio.php?tab=comun'); exit; }
+        else { header('Location: ' . $torna); exit; }
     } catch (Throwable $e) { $err = $e->getMessage(); }
 }
 
@@ -50,7 +52,7 @@ h1{color:#1d2fd0;margin:6px 0 10px;font-size:24px}
 .tq-f{display:flex;flex:1}.tq button{font:700 clamp(14px,2.6vh,26px) system-ui,sans-serif;border:1px solid #aaa;background:linear-gradient(#fff,#e8e8e8);min-width:0;cursor:pointer;color:#111}
 .tq button.vac{visibility:hidden}.tq button.on,.tq button:active{background:#ffe08a}
 </style>
-<form method="post" class="it" data-sin-enter autocomplete="off"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
+<form method="post" class="it" data-sin-enter autocomplete="off"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><?php if ($torna === 'facwin_con.php') echo '<input type="hidden" name="de" value="fw">'; ?>
 <h1>INTERNET</h1>
 <?php if ($msg) echo '<p class="ok">' . h($msg) . '</p>'; if ($err) echo '<p class="ko">' . h($err) . '</p>';
 if (!function_exists('ftp_connect')) echo '<p class="ko">El PHP del servidor no tiene activada la extensión FTP: en php.ini quita el ; de la línea extension=ftp y reinicia Apache.</p>'; ?>
@@ -62,7 +64,7 @@ if (!function_exists('ftp_connect')) echo '<p class="ko">El PHP del servidor no 
   <div class="box"><label class="ck"><input type="checkbox" name="proxy" value="1"<?= $ck('proxy') ?>> Proxy Server</label><span></span><span>Proxy Server</span><input name="proxy_host" value="<?= h($c['proxy_host']) ?>" style="width:420px"></div>
   <span>Carpetes</span><div style="display:flex;gap:10px;align-items:center"><span title="Donde se dejan los envíos a la central">Enviar</span><input name="carpeta" value="<?= h($c['carpeta']) ?>" style="width:110px"><span title="De donde se recogen los datos que manda la central">Rebre</span><input name="carpeta_rebre" value="<?= h($c['carpeta_rebre']) ?>" style="width:110px"><span title="Se cambia en GESTIO > CONFIGURACIO TICKET">Botiga <b><?= h(envio_tienda()) ?></b></span><label class="ck"><input type="checkbox" name="ftps" value="1"<?= $ck('ftps') ?>> FTPS</label></div>
 </div>
-<div class="bt"><a href="gestio.php?tab=comun"><span class="x">✖</span>CANCEL·LAR</a><button name="acc" value="ok"><span class="v">✔</span>ACEPTAR</button><button name="acc" value="probar" style="height:50px;font-size:15px">Probar conexión</button></div></div>
+<div class="bt"><a href="<?= h($torna) ?>"><span class="x">✖</span>CANCEL·LAR</a><button name="acc" value="ok"><span class="v">✔</span>ACEPTAR</button><button name="acc" value="probar" style="height:50px;font-size:15px">Probar conexión</button></div></div>
 <div data-teclado></div>
 </form>
 <script src="assets/teclado.js"></script>

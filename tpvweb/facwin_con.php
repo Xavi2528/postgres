@@ -21,7 +21,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 $si = fw_treballa($c);
 $nomb = trim((string)(tiquet_fila()['em_nom'] ?? '')); if ($nomb === '' && directa_oficina()) $nomb = trim((string)($_SESSION['tienda_nom'] ?? ''));
-head('Connexió amb FACWIN', 'gestion.php', true, true);
+head('Connexió amb FACWIN', 'gestio.php?tab=comun', true, true);   // 4.75: es surt a Configuració programa › Comunicacions
 ?>
 <style>
 main.wide{margin:6px 30px}
@@ -52,9 +52,9 @@ h1{color:#c00;margin:6px 0 12px;font-size:26px}
  <div class="bt">
   <a href="rebre.php"><span class="ic">⬇</span>RECOLLIR</a>
   <a href="central.php"><span class="ic">⬆</span>ENVIAR ARA</a>
-  <a href="internet.php"><span class="ic">🌐</span>CONFIGURACIÓ FTP</a>
+  <a href="internet.php?de=fw"><span class="ic">🌐</span>CONFIGURACIÓ FTP</a>
   <button name="acc" value="probar"><span class="ic">🔌</span>PROVAR CONNEXIÓ</button>
-  <a href="gestion.php"><span class="ic" style="color:#d00">✖</span>SORTIR</a>
+  <a href="gestio.php?tab=comun"><span class="ic" style="color:#d00">✖</span>SORTIR</a>
  </div>
 </div>
 </form>
