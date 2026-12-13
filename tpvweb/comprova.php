@@ -9,10 +9,12 @@ require __DIR__ . '/inc/app.php';
 $ajax = isset($_GET['f']);
 require_login($ajax);
 if (!puede(27)) { if ($ajax) json_out(['error' => 'Sense permís.'], 403); header('Location: gestion.php?no=27'); exit; }
-require_once __DIR__ . '/inc/recibir.php';
 @set_time_limit(300); @ini_set('memory_limit', '512M');
 
 const CP_TAULES = ['T21CAB' => 'Tiquets', 'T42MOV' => 'Moviments', 'T44CRE' => 'Crèdits', 'T71ENC' => 'Encàrrecs', 'T72PED' => 'Plantilles'];
+/** 4.89: les columnes que el programa llegeix de cada taula del tpvwin */
+const CP_COLS = ['T21CAB' => ['TPV_Z', 'TPV_DOC', 'TPV_FEC', 'TPV_TOT', 'TPV_TOT1'], 'T42MOV' => ['G_NUMZ', 'G_FEC', 'G_IMP'], 'T44CRE' => ['G_CLI', 'G_DOC', 'G_FEC', 'G_IMP', 'G_NOMC'],
+                 'T71ENC' => ['TPV_DOC'], 'T72PED' => ['LIN_FEC', 'LIN_VIA', 'LIN_NUM']];
 
 /** Un valor per comparar: dates Y-m-d, números arrodonits, text sense espais i en majúscules. */
 function cp_norm($v): string {
@@ -67,11 +69,16 @@ if ($ajax && $_GET['f'] === 'comp' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     $t = strtoupper((string)($_GET['t'] ?? ''));
     if (!isset(CP_TAULES[$t])) json_out(['error' => 'Taula no vàlida.'], 400);
-    $b = (string)file_get_contents('php://input');
-    if (strlen($b) < 0x80) json_out(['error' => 'No ha arribat el fitxer ' . $t . '.DB (massa gros per al servidor?).'], 400);
-    try { $L = px_leer($b); } catch (Throwable $e) { json_out(['error' => 'No es pot llegir ' . $t . '.DB: ' . $e->getMessage()], 400); }
-    unset($b);
+    // 4.89 (l'usuari: «comprobar no hace nada»): el programa ja no passa el fitxer sencer; llegeix la taula i envia {cols, files} (només les columnes de CP_COLS)
+    $in = json_decode((string)file_get_contents('php://input'), true);
+    if (!is_array($in) || !is_array($in['cols'] ?? null) || !is_array($in['files'] ?? null)) json_out(['error' => 'No han llegado los datos de ' . $t . '.DB.'], 400);
+    $cn = array_map(fn($c) => strtoupper((string)$c), $in['cols']); $L = [];
+    foreach ($in['files'] as $f) if (is_array($f)) $L[] = array_combine($cn, array_pad(array_slice($f, 0, count($cn)), count($cn), null));
+    unset($in);
     try { $O = cp_oficina($t); } catch (Throwable $e) { error_log('tpvweb comprova ' . $t . ': ' . $e->getMessage()); json_out(['error' => 'No es pot llegir ' . strtolower($t) . ' a l\'Oficina.'], 500); }
+    // C:\tpvwin\<any> porta també els anys d'abans (tiquets des del 2020): només l'any de treball, a les dues bandes
+    $dc = ['T21CAB' => 'TPV_FEC', 'T42MOV' => 'G_FEC', 'T72PED' => 'LIN_FEC'][$t] ?? null;
+    if ($dc !== null) { $y = (string)year(); $fy = fn($r) => substr((string)($r[$dc] ?? ''), 0, 4) === $y; $L = array_values(array_filter($L, $fy)); $O = array_values(array_filter($O, $fy)); }
     $res = ['t' => $t, 'nom' => CP_TAULES[$t], 'nL' => count($L), 'nO' => count($O), 'grups' => [], 'mode' => 'grup'];
     $tot = fn($r) => (float)($r['TPV_TOT'] ?? 0) + (float)($r['TPV_TOT1'] ?? 0);
     switch ($t) {
@@ -175,7 +182,7 @@ head('Comprovar dades TPVWIN', 'gestion.php');
 </div>
 <script>
 (function () {
-  var TAULES = <?= json_encode(array_keys(CP_TAULES)) ?>, NOMS = <?= json_encode(CP_TAULES, JSON_UNESCAPED_UNICODE) ?>, ANY = <?= (int)year() ?>;
+  var TAULES = <?= json_encode(array_keys(CP_TAULES)) ?>, COLS = <?= json_encode(CP_COLS) ?>, NOMS = <?= json_encode(CP_TAULES, JSON_UNESCAPED_UNICODE) ?>, ANY = <?= (int)year() ?>;
   var CSRF = document.querySelector('.cd').dataset.csrf, RES = [];
   var $ = function (i) { return document.getElementById(i); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); };
@@ -202,13 +209,13 @@ head('Comprovar dades TPVWIN', 'gestion.php');
   }
   function b64aBytes(b) { var s = atob(b), u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
   async function fer() {
-    if (!api()) { $('msg').textContent = '⚠ Només funciona dins del programa fleca360 de l\'ordinador que té el TPVWIN (C:\\tpvwin).'; return; }
+    if (!api()) { $('msg').textContent = avisProg(); return; }
     $('bFer').disabled = true; $('bImp').disabled = $('bXls').disabled = true; $('res').innerHTML = ''; RES = [];
     for (var i = 0; i < TAULES.length; i++) {
       var t = TAULES[i]; $('msg').textContent = '⏳ ' + NOMS[t] + ' (' + t + '.DB)…';
-      var f = await api().tpvwin_fitxer(t, ANY);
+      var f = await api().tpvwin_fitxer(t, ANY, COLS[t]);
       if (!f || f.error) { var s = document.createElement('section'); s.className = 'r'; s.innerHTML = '<h2>✖ ' + esc(NOMS[t]) + ': ' + esc((f && f.error) || 'no s\'ha pogut llegir') + '</h2>'; $('res').appendChild(s); continue; }
-      var j = await fetch('comprova.php?f=comp&t=' + t, {method: 'POST', headers: {'Content-Type': 'application/octet-stream', 'X-CSRF': CSRF}, body: b64aBytes(f.b64)})
+      var j = await fetch('comprova.php?f=comp&t=' + t, {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF': CSRF}, body: JSON.stringify({cols: f.cols, files: f.files})})
         .then(function (x) { return x.json(); }).catch(function () { return {error: 'Sense connexió amb el servidor.'}; });
       if (j.error) { var s2 = document.createElement('section'); s2.className = 'r'; s2.innerHTML = '<h2>✖ ' + esc(NOMS[t]) + ': ' + esc(j.error) + '</h2>'; $('res').appendChild(s2); continue; }
       RES.push(j.r); pinta(j.r);
@@ -220,7 +227,8 @@ head('Comprovar dades TPVWIN', 'gestion.php');
   $('bFer').onclick = fer;
   $('bImp').onclick = function () { window.print(); };
   $('bXls').onclick = function () { $('xlsR').value = JSON.stringify(RES); $('fXls').submit(); };
-  if (!api()) setTimeout(function () { if (!api()) $('msg').textContent = '⚠ Només funciona dins del programa fleca360 (1.30 o més nou) de l\'ordinador que té el TPVWIN.'; }, 2500);
+  function avisProg() { return window.pywebview && window.pywebview.api ? '⚠ El programa fleca360 de este ordenador es antiguo: hay que instalar el nuevo (1.31) con instalarcaixa.' : '⚠ Solo funciona dentro del programa fleca360 del ordenador que tiene el TPVWIN (C:\\tpvwin).'; }
+  setTimeout(function () { if (!api()) $('msg').textContent = avisProg(); }, 2500);
 })();
 </script>
 <?php foot();

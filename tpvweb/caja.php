@@ -762,13 +762,13 @@ function tnouMira() {
   fetch('api.php?a=termnou', {credentials: 'same-origin', cache: 'no-store'}).then(r => r.json()).then(j => {
     TNOU.l = (j && j.l) || []; const b = $('btnTnou'); if (!b) return;
     // 4.85 (l'usuari: «al darle desaparece»): una petició ja tocada no torna a parpellejar (fins que n'arribi una de nova)
-    let vist = []; try { vist = JSON.parse(sessionStorage.getItem('tnouVist') || '[]'); } catch (e) {}
+    let vist = []; try { vist = JSON.parse(localStorage.getItem('tnouVist') || '[]'); } catch (e) {}
     b.hidden = !TNOU.l.some(x => !vist.includes(x.id)); b.textContent = '⚠ Ordenador nuevo' + (TNOU.l.length > 1 ? ' (' + TNOU.l.length + ')' : '');
   }).catch(() => {});
 }
 function tnouObre() {
   const s = TNOU.l[0]; if (!s) return;
-  try { const v = JSON.parse(sessionStorage.getItem('tnouVist') || '[]'); TNOU.l.forEach(x => { if (!v.includes(x.id)) v.push(x.id); }); sessionStorage.setItem('tnouVist', JSON.stringify(v.slice(-50))); } catch (e) {}
+  try { const v = JSON.parse(localStorage.getItem('tnouVist') || '[]'); TNOU.l.forEach(x => { if (!v.includes(x.id)) v.push(x.id); }); localStorage.setItem('tnouVist', JSON.stringify(v.slice(-50))); } catch (e) {}   // 4.89 (l'usuari: «me está saliendo ordenador nuevo»): tocat = no torna a sortir en aquest aparell, encara que es torni a entrar
   if ($('btnTnou')) $('btnTnou').hidden = true;   // 4.85: en tocar-lo, fora
   let m = $('mTnou'); if (m) m.remove();
   m = document.createElement('div'); m.className = 'modal on'; m.id = 'mTnou'; m.style.zIndex = 9600;

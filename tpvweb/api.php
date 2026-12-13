@@ -131,10 +131,13 @@ if ($a === 'termnou') {
         // 4.85 (l'usuari: «se ha quedado el ordenador nuevo parpadeando, solo ha de salir a partir del segundo»): fora les peticions d'un
         // ordinador que JA és terminal (pel seu aparell o pel nom del PC: p. ex. la petició vella del mateix ordinador que ja s'ha instal·lat)
         // i les de més de 2 dies
+        // 4.89 (l'usuari: «me está saliendo ordenador nuevo»): tampoc les del mateix ordinador d'aquesta Caixa (pel nom del PC del seu terminal)
+        $jo = ''; try { $te = term_oficina() !== '' ? (int)(term_actual()['em_ter'] ?? 0) : 0; if ($te) $jo = strtoupper(trim((string)(q1("SELECT em_pc FROM `$Bn`.terminal WHERE em_ter = ?", [$te])['em_pc'] ?? ''))); } catch (Throwable $e) {}
         try { $l = q("SELECT s.id, s.data, s.pc, s.nom FROM `$Bn`.terminal_sol s WHERE s.estat = 'P' AND s.tipus = 'INS' AND s.tienda = ? AND (s.ok_botiga IS NULL OR s.ok_botiga = '')
+                       AND (? = '' OR UPPER(TRIM(COALESCE(s.pc, ''))) <> ?)
                        AND s.data > ? AND NOT EXISTS (SELECT 1 FROM `$Bn`.terminal t WHERE COALESCE(t.em_fix, 0) = 1
                            AND ((s.disp IS NOT NULL AND s.disp <> '' AND t.em_disp = s.disp) OR (TRIM(COALESCE(s.pc, '')) <> '' AND UPPER(TRIM(t.em_pc)) = UPPER(TRIM(s.pc))))) ORDER BY s.id",
-                     [$tieN, date('Y-m-d H:i:s', time() - 2 * 86400)]); }
+                     [$tieN, $jo, $jo, date('Y-m-d H:i:s', time() - 2 * 86400)]); }
         catch (Throwable $e) { $l = []; }
         json_out(['ok' => 1, 'l' => array_map(fn($r) => ['id' => (int)$r['id'], 'pc' => trim((string)($r['pc'] ?: $r['nom'])) ?: '?', 'h' => date('d/m H:i', strtotime((string)$r['data']))], $l)]);
     }
