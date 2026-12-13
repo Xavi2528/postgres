@@ -13,7 +13,7 @@ if (!puede(27)) { if ($ajax) json_out(['error' => 'Sense permís.'], 403); heade
 
 const CP_TAULES = ['T21CAB' => 'Tiquets', 'T42MOV' => 'Moviments', 'T44CRE' => 'Crèdits', 'T71ENC' => 'Encàrrecs', 'T72PED' => 'Plantilles'];
 /** 4.89: les columnes que el programa llegeix de cada taula del tpvwin */
-const CP_COLS = ['T21CAB' => ['TPV_Z', 'TPV_DOC', 'TPV_FEC', 'TPV_TOT', 'TPV_TOT1'], 'T42MOV' => ['G_NUMZ', 'G_FEC', 'G_IMP'], 'T44CRE' => ['G_CLI', 'G_DOC', 'G_FEC', 'G_IMP', 'G_NOMC'],
+const CP_COLS = ['T21CAB' => ['TPV_Z', 'TPV_DOC', 'TPV_FEC', 'TPV_TOT', 'TPV_TOT1'], 'T42MOV' => ['G_NUMZ', 'G_FEC', 'G_IMP', 'G_DOC', 'G_COD', 'G_DES'], 'T44CRE' => ['G_CLI', 'G_DOC', 'G_FEC', 'G_IMP', 'G_NOMC', 'G_PAG'],
                  'T71ENC' => ['TPV_DOC', 'TPV_FEC'], 'T72PED' => ['LIN_FEC', 'LIN_VIA', 'LIN_NUM']];
 
 /** Un valor per comparar: dates Y-m-d, números arrodonits, text sense espais i en majúscules. */
@@ -43,7 +43,7 @@ function cp_grups(array $rows, string $kc, callable $imp, ?string $dc, ?string $
         $k = cp_norm($r[$kc] ?? null);
         $g[$k] ??= ['n' => 0, 'i' => 0.0, 'i0' => 0.0, 'docs' => [], 'f' => '', 'nom' => ''];
         $g[$k]['n']++; $g[$k]['i'] += (float)$imp($r); $g[$k]['i0'] += (float)($r['TPV_TOT'] ?? $r['G_IMP'] ?? 0);   // 4.93: i0 = només tpv_tot (sense tpv_tot1)
-        if ($dc !== null) $g[$k]['docs'][cp_norm($r[$dc] ?? null)] = 1;
+        if ($dc !== null) $g[$k]['docs'][cp_norm($r[$dc] ?? null)] = (string)($r['ETQ'] ?? cp_norm($r[$dc] ?? null));   // 4.94: clau => el que s'ensenya
         if ($fc !== null) { $f = cp_norm($r[$fc] ?? null); if ($f !== '' && ($g[$k]['f'] === '' || $f < $g[$k]['f'])) $g[$k]['f'] = $f; }
         if ($nc !== null && $g[$k]['nom'] === '') $g[$k]['nom'] = trim((string)($r[$nc] ?? ''));
     }
@@ -55,8 +55,8 @@ function cp_comparar_grups(array $L, array $O, string $etq): array {
     $out = [];
     foreach ($ks as $k) {
         $l = $L[$k] ?? ['n' => 0, 'i' => 0.0, 'i0' => 0.0, 'docs' => [], 'f' => '', 'nom' => '']; $o = $O[$k] ?? ['n' => 0, 'i' => 0.0, 'i0' => 0.0, 'docs' => [], 'f' => '', 'nom' => ''];
-        $falten = array_keys(array_diff_key($l['docs'], $o['docs'])); $sobren = array_keys(array_diff_key($o['docs'], $l['docs']));
-        sort($falten, SORT_NUMERIC); sort($sobren, SORT_NUMERIC);
+        $falten = array_values(array_diff_key($l['docs'], $o['docs'])); $sobren = array_values(array_diff_key($o['docs'], $l['docs']));
+        sort($falten, SORT_NATURAL); sort($sobren, SORT_NATURAL);
         $ok = $l['n'] === $o['n'] && abs($l['i'] - $o['i']) < 0.005 && !$falten && !$sobren;
         // 4.93 (l'usuari: «no puede ser que todas estén mal»): mateixos tiquets i mateix tpv_tot; la diferència és només el tpv_tot1 de l'Oficina
         $nomesB = !$ok && $l['n'] === $o['n'] && !$falten && !$sobren && abs($l['i0'] - $o['i0']) < 0.005;
@@ -81,12 +81,18 @@ if ($ajax && $_GET['f'] === 'comp' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     // C:\tpvwin\<any> porta també els anys d'abans (tiquets des del 2020): només l'any de treball, a les dues bandes
     $dc = ['T21CAB' => 'TPV_FEC', 'T42MOV' => 'G_FEC', 'T44CRE' => 'G_FEC', 'T71ENC' => 'TPV_FEC', 'T72PED' => 'LIN_FEC'][$t] ?? null;   // 4.91 (l'usuari: «tiene de ver año 2026», «año en curso»): totes, l'any d'avui
     if ($dc !== null) { $y = (string)(int)date('Y'); $fy = fn($r) => substr((string)($r[$dc] ?? ''), 0, 4) === $y; $L = array_values(array_filter($L, $fy)); $O = array_values(array_filter($O, $fy)); }
+    // 4.94 (l'usuari: «sigues comprobando para que esté bien»): moviments = tipus + tiquet + import (les retirades no tenen tiquet);
+    // crèdits = només els PENDENTS: el tpvwin guarda els cobrats amb G_PAG = 'C' i l'Oficina només té els pendents
+    $mk = function (array $rows): array { foreach ($rows as &$r) { $im = round((float)($r['G_IMP'] ?? 0), 2); $dd = cp_norm($r['G_DOC'] ?? null);
+        $r['CLAU'] = cp_norm($r['G_COD'] ?? null) . '|' . $dd . '|' . $im; $r['ETQ'] = trim((string)($r['G_DES'] ?? '')) . ($dd !== '' ? ' tiq. ' . $dd : '') . ' ' . number_format($im, 2, ',', '.') . ' €'; } unset($r); return $rows; };
+    if ($t === 'T42MOV') { $L = $mk($L); $O = $mk($O); }
+    if ($t === 'T44CRE') { $pend = fn($r) => strtoupper(trim((string)($r['G_PAG'] ?? ''))) !== 'C'; $L = array_values(array_filter($L, $pend)); $O = array_values(array_filter($O, $pend)); }
     $res = ['colsL' => $colsL, 't' => $t, 'nom' => CP_TAULES[$t], 'nL' => count($L), 'nO' => count($O), 'grups' => [], 'mode' => 'grup'];
     $tot = fn($r) => (float)($r['TPV_TOT'] ?? 0) + (float)($r['TPV_TOT1'] ?? 0);
     switch ($t) {
         case 'T21CAB': $res['grups'] = cp_comparar_grups(cp_grups($L, 'TPV_Z', $tot, 'TPV_DOC', 'TPV_FEC'), cp_grups($O, 'TPV_Z', $tot, 'TPV_DOC', 'TPV_FEC'), 'Z'); $res['qui'] = 'tiquets'; break;
         case 'T42MOV': $imp = fn($r) => (float)($r['G_IMP'] ?? 0);
-            $res['grups'] = cp_comparar_grups(cp_grups($L, 'G_NUMZ', $imp, null, 'G_FEC'), cp_grups($O, 'G_NUMZ', $imp, null, 'G_FEC'), 'Z'); $res['qui'] = 'moviments'; break;
+            $res['grups'] = cp_comparar_grups(cp_grups($L, 'G_NUMZ', $imp, 'CLAU', 'G_FEC'), cp_grups($O, 'G_NUMZ', $imp, 'CLAU', 'G_FEC'), 'Z'); $res['qui'] = 'moviments'; break;
         case 'T44CRE': $imp = fn($r) => (float)($r['G_IMP'] ?? 0);
             $res['grups'] = cp_comparar_grups(cp_grups($L, 'G_CLI', $imp, 'G_DOC', 'G_FEC', 'G_NOMC'), cp_grups($O, 'G_CLI', $imp, 'G_DOC', 'G_FEC', 'G_NOMC'), 'Client'); $res['qui'] = 'crèdits'; break;
         default:   // encàrrecs i plantilles: fila a fila, per les dues primeres columnes
@@ -96,7 +102,8 @@ if ($ajax && $_GET['f'] === 'comp' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             $f = array_keys(array_diff_key($kL, $kO)); $s = array_keys(array_diff_key($kO, $kL));
             $res['cols'] = $cols; $res['falten'] = array_slice($f, 0, 200); $res['nfalten'] = count($f); $res['sobren'] = array_slice($s, 0, 200); $res['nsobren'] = count($s);
     }
-    $res['ok'] = $res['mode'] === 'grup' ? !array_filter($res['grups'], fn($g) => !$g['ok']) : ($res['nfalten'] === 0 && $res['nsobren'] === 0 && $res['nL'] === $res['nO']);
+    if ($t === 'T44CRE') $res['nom'] = 'Crèdits pendents de cobrar';
+    $res['ok'] = $res['mode'] === 'grup' ? !array_filter($res['grups'], fn($g) => !$g['ok'] && empty($g['b'])) : ($res['nfalten'] === 0 && $res['nsobren'] === 0 && $res['nL'] === $res['nO']);
     registre_tpv('comprovar_dades', $t . ': tpvwin ' . $res['nL'] . ' · oficina ' . $res['nO'] . ($res['ok'] ? ' · quadra' : ' · NO quadra'));
     json_out(['ok' => 1, 'r' => $res]);
 }
@@ -199,8 +206,8 @@ head('Comprovar dades TPVWIN', 'gestion.php');
     if (r.mode === 'grup') {
       h += '<table><thead><tr><th></th><th>Data</th><th class="n">TPVWIN</th><th class="n">Oficina</th><th class="n">Import TPVWIN</th><th class="n">Import Oficina</th><th>Estat</th></tr></thead><tbody>';
       r.grups.forEach(function (g) {
-        var e = g.ok ? '✔' : g.b ? 'Mismos tiquets e igual TPV_TOT; la Oficina tiene además TPV_TOT1 (' + eu(g.b1) + ' €)' : ((g.nfalten ? 'Falten a l\'Oficina: ' + g.falten.join(', ') + (g.nfalten > g.falten.length ? '… (' + g.nfalten + ')' : '') + ' ' : '') + (g.nsobren ? 'Només a l\'Oficina: ' + g.sobren.join(', ') + (g.nsobren > g.sobren.length ? '… (' + g.nsobren + ')' : '') : '') || 'Import diferent');
-        h += '<tr class="' + (g.ok ? 'v' : 'r') + '"><td>' + esc(g.k) + '</td><td>' + data(g.f) + '</td><td class="n">' + g.nL + '</td><td class="n">' + g.nO + '</td><td class="n">' + eu(g.iL) + '</td><td class="n">' + eu(g.iO) + '</td><td class="e">' + esc(e) + '</td></tr>';
+        var e = g.ok ? '✔' : g.b ? '✔ Igual (la Oficina suma además TPV_TOT1: ' + eu(g.b1) + ' €)' : ((g.nfalten ? 'Falten a l\'Oficina: ' + g.falten.join(', ') + (g.nfalten > g.falten.length ? '… (' + g.nfalten + ')' : '') + ' ' : '') + (g.nsobren ? 'Només a l\'Oficina: ' + g.sobren.join(', ') + (g.nsobren > g.sobren.length ? '… (' + g.nsobren + ')' : '') : '') || 'Import diferent');
+        h += '<tr class="' + (g.ok || g.b ? 'v' : 'r') + '"><td>' + esc(g.k) + '</td><td>' + data(g.f) + '</td><td class="n">' + g.nL + '</td><td class="n">' + g.nO + '</td><td class="n">' + eu(g.iL) + '</td><td class="n">' + eu(g.iO) + '</td><td class="e">' + esc(e) + '</td></tr>';
       });
       h += '</tbody></table>';
       if (r.ok) h += '<p style="margin:6px 12px">Totes les ' + r.grups.length + ' quadren.</p>';
