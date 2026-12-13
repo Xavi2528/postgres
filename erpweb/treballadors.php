@@ -415,17 +415,20 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
   <input type="hidden" name="g_acc" id="g_acc" value="<?= h($acc) ?>">
   <div class="dues"><div>
    <p class="mut"><?= h(t('Què pot fer a la Caixa: verd = hi pot entrar, vermell = no. Es desa amb Desar.')) ?></p>
-   <div class="mapbot semprest"><button type="button" class="sec" data-pre="<?= CAIXERA_ACC ?>"><?= h(t('Caixer/a')) ?></button><button type="button" class="sec" data-pre="<?= str_repeat('S', 40) ?>"><?= h(t('Tot verd (supervisor)')) ?></button><button type="button" class="sec" data-pre="<?= str_repeat('N', 40) ?>"><?= h(t('Tot vermell')) ?></button></div>
    <?= f_chk('g_caj', 'Caixer/a', $f) ?>
    <?php // 2.751 (l'usuari: «quan li diem que és caixera, que es col·loquin els semàfors» · «una caixera és Caixa així, Oficina i Obrador en vermell»):
    // en marcar Caixer/a (la casella o el Tipus), el semàfor de Caixa es posa sol (botó Caixer/a = CAIXERA_ACC) i, en desar, Oficina i Obrador en vermell ?>
    <input type="hidden" name="model_caixer" id="model_caixer" value="">
    <p id="mdcaixer" style="margin:2px 0 6px;color:#000;font-weight:700" hidden></p>
    <script>document.addEventListener('DOMContentLoaded', function () { var h = document.getElementById('model_caixer');
-     var posa = function () { var b = document.querySelector('#tt .semprest [data-pre="<?= CAIXERA_ACC ?>"]'); if (b) b.click(); h.value = '1'; h.dispatchEvent(new Event('input', {bubbles: true}));
-       var p = document.getElementById('mdcaixer'); p.hidden = false; p.textContent = '✔ ' + <?= json_encode(t('Semàfors de caixera: Caixa posada; Oficina i Obrador en vermell en prémer Desar.')) ?>; };
+     // 2.752 (l'usuari, amb un dibuix: fora els botons Caixer/a · Tot verd (supervisor) · Tot vermell; el Tipus és el que ho activa):
+     // Tipus Caixer/a (o la casella) = semàfor de caixera; Tipus Supervisor = Caixa tota en verd
+     var p = document.getElementById('mdcaixer'), diu = function (t) { p.hidden = false; p.textContent = '✔ ' + t; };
+     var posa = function () { if (window.semCaixaPosa) semCaixaPosa(<?= json_encode(CAIXERA_ACC) ?>); h.value = '1'; h.dispatchEvent(new Event('input', {bubbles: true}));
+       diu(<?= json_encode(t('Semàfors de caixera: Caixa posada; Oficina i Obrador en vermell en prémer Desar.')) ?>); };
+     var sup = function () { if (window.semCaixaPosa) semCaixaPosa(<?= json_encode(str_repeat('S', 40)) ?>); h.value = ''; diu(<?= json_encode(t('Supervisor: Caixa tota en verd.')) ?>); };
      var c = document.getElementById('g_caj'); if (c) c.addEventListener('change', function () { if (c.checked) posa(); });
-     document.querySelectorAll('input[name="g_tra"]').forEach(function (r) { r.addEventListener('change', function () { if (r.checked && r.value === '1') posa(); }); }); });</script>
+     document.querySelectorAll('input[name="g_tra"]').forEach(function (r) { r.addEventListener('change', function () { if (!r.checked) return; if (r.value === '1') posa(); else if (r.value === '2') sup(); }); }); });</script>
    <?= f_radios('g_tra', 'Tipus', $f, ['1' => 'Caixer/a', '2' => 'Supervisor', '3' => 'Altres', '4' => 'Extern']) ?>
    <?= f_num('g_preu', 'Preu hora extra', $f, 7) ?>
   </div><div>
@@ -514,7 +517,7 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
     var pinta = semLlista(ul, document.getElementById('semcEines'),
       function (ls, no) { var v = i.value.split(''); ls.forEach(function (li) { v[+li.dataset.p - 1] = no ? 'N' : 'S'; }); i.value = v.join(''); semAvisa(i); },
       function (li) { return i.value.charAt(+li.dataset.p - 1) !== 'S'; });
-    document.querySelectorAll('#tt .semprest [data-pre]').forEach(function (b) { b.addEventListener('click', function () { i.value = b.dataset.pre; semAvisa(i); pinta(); }); });
+    window.semCaixaPosa = function (v) { i.value = v; semAvisa(i); pinta(); };   // 2.752: el Tipus (Caixer/a, Supervisor) posa el semàfor de Caixa
     document.querySelectorAll('#semcEines [data-tot]').forEach(function (b) { b.addEventListener('click', function () { i.value = b.dataset.tot; semAvisa(i); pinta(); }); });   // 2.653: tot verd / tot vermell
   })();
   (function () { var i = document.getElementById('g_acob'), ul = document.getElementById('semobrador'); if (!i || !ul) return; var N = <?= count(BOTONS_OBRADOR) ?>;
