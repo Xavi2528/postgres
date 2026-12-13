@@ -20,6 +20,11 @@ $tie = (string)($_POST['tie'] ?? '');
 $err = ''; $fet = null;
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET' && isset($_GET['prog'])) $_SESSION['it_nova'] = !empty($_GET['nova']);   // 2.521: entrada d'una altra empresa al mateix ordinador
 $nova = !empty($_SESSION['it_nova']);
+// 2.726 (l'usuari: «un instalador para cada tienda y poner qué terminal» → amb la llave maestra): el programa descarregat de la fitxa de la
+// botiga (fleca360_<web>_b2_t3_tpv.exe) ve amb pre=1&b=botiga&t=terminal (0 = el següent): només demana la llave maestra
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET' && isset($_GET['prog'])) $_SESSION['it_pre'] = !empty($_GET['pre']) ? ['tie' => max(0, (int)($_GET['b'] ?? 0)), 'ter' => max(0, min(9999, (int)($_GET['t'] ?? 0)))] : null;
+$pre = is_array($_SESSION['it_pre'] ?? null) && $prog !== '' ? $_SESSION['it_pre'] : null;
+if ($pre && $pre['tie'] > 0) $tie = (string)$pre['tie'];
 
 // 2.388 (04/12/2026, l'usuari: «del ordenador lo ha eliminado pero en el programa el terminal aún está»): «Eliminar el programa» (programa 1.10)
 // passa per aquí: amb la llau mestra s'esborra també la fitxa del terminal (norma: esborrar = llau mestra); «solo el programa» només el deixa
@@ -131,6 +136,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         if ($a === 'cancel') { ex("DELETE FROM terminal_sol WHERE disp = ? AND tipus = 'INS' AND estat = 'P'", [disp_token()]); header('Location: instal_term.php?pc=' . rawurlencode($pc) . '&prog=' . $prog . ($nova ? '&nova=1' : '')); exit; }
         if ($prog === '') throw new RuntimeException('Elige Caja, Obrador u Oficina.');
         if ($prog === 'tpv' && !array_filter($botigues, fn($b) => (string)(int)$b['em_cod'] === $tie)) throw new RuntimeException('Elige la tienda.');
+        if ($pre && $a !== 'pre') throw new RuntimeException('Escribe la llave maestra.');
         if ($a === 'demanar') {
             terminal_demanar('INS', $prog === 'tpv' ? (int)$tie : null, null, $pc !== '' ? $pc : mb_substr(aparell_tipus(), 0, 20), $pc, '', [['tpv' => 'TPV', 'obr' => 'OBR', 'ofi' => 'OFI'][$prog]]);
             ex("UPDATE terminal_sol SET emp = ?, nova = ? WHERE disp = ? AND tipus = 'INS' AND estat = 'P'", [$emp !== '' ? $emp : null, $nova ? 1 : 0, disp_token()]);
@@ -139,6 +145,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         }
         $codi = trim((string)($_POST['codi'] ?? ''));
         $mestra = $codi !== '' && es_maestra($codi);
+        if ($pre && !$mestra) {   // 2.726: l'instal·lador d'una botiga i un terminal, només amb la llave maestra
+            if (freno_bloqueado('term')) throw new RuntimeException('Demasiados intentos. Espera 15 minutos.');
+            freno_fallo('term'); usleep(600000); registre('terminal_instal_error', 'instal·lador botiga · llave incorrecta · ' . ($pc ?: aparell_tipus()));
+            throw new RuntimeException('La llave maestra no es correcta.');
+        }
         if (!$mestra) {
             if (freno_bloqueado('term')) throw new RuntimeException('Demasiados intentos. Espera 15 minutos o escribe la llave maestra.');
             $ci = ent_codi_inst();
@@ -148,10 +159,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             }
         }
         freno_ok('term');
-        $t = ent_crear_fix(disp_token(), $pc, $prog, $tie, $emp, aparell_tipus(), (string)($_SERVER['REMOTE_ADDR'] ?? ''), $nova);
+        $t = ent_crear_fix(disp_token(), $pc, $prog, $tie, $emp, aparell_tipus(), (string)($_SERVER['REMOTE_ADDR'] ?? ''), $nova, $pre ? (int)$pre['ter'] : 0);
         ex("DELETE FROM terminal_sol WHERE disp = ? AND tipus = 'INS' AND estat = 'P'", [disp_token()]);
         registre('terminal_instal', 'terminal ' . (int)$t['em_ter'] . ' ' . trim((string)$t['em_des']) . ' · ' . $prog . ($prog === 'tpv' ? ' botiga ' . (int)$tie : '') . ' · ordinador ' . ($pc ?: aparell_tipus()) . ($mestra ? ' · llau mestra' : ' · codi de l\'Oficina'));
-        $fet = $fetDe($t, $mestra ? 'mestra' : 'codi');
+        $fet = $fetDe($t, $mestra ? 'mestra' : 'codi'); unset($_SESSION['it_pre']);
     } catch (Throwable $e) { error_log('erpweb instal_term: ' . $e->getMessage()); $err = $e instanceof PDOException ? motivo_bd($e) : $e->getMessage(); }
 }
 $ja = $fet ? null : ent_fix_aparell();
@@ -224,6 +235,21 @@ body.it{min-height:100vh;margin:0;display:flex;align-items:center;justify-conten
      if (d.estat === 'R' || d.estat === 'C' || d.estat === '') { location.href = 'instal_term.php?pc=<?= rawurlencode($pc) ?>&prog=<?= h($prog) ?><?= $nova ? '&nova=1' : '' ?>'; return; }
      setTimeout(mira, 4000); }).catch(function () { setTimeout(mira, 8000); }); })();
  })();</script>
+<?php elseif ($pre): $tieN = ''; foreach ($botigues as $b) if ((int)$b['em_cod'] === (int)$pre['tie']) $tieN = (int)$b['em_cod'] . ' ' . trim((string)$b['em_nom']);
+  $tT = null; if ($pre['ter'] > 0) { try { $tT = q1('SELECT em_ter, em_des FROM terminal WHERE em_ter = ?', [(int)$pre['ter']]); } catch (Throwable $e) {} } ?>
+ <h1>🖥 Instalar este ordenador</h1>
+ <p class="mut" style="margin:0"><?= $pc !== '' ? 'Ordenador ' . h($pc) : '' ?></p>
+ <p style="font-size:24px;margin:12px 0"><b><?= h(strip_tags($PROGS[$prog])) ?></b><?= $pre['tie'] > 0 ? ' · tienda <b>' . h($tieN !== '' ? $tieN : (string)$pre['tie']) . '</b>' : '' ?> · <?= $pre['ter'] > 0 ? 'terminal <b>' . (int)$pre['ter'] . '</b>' : '<b>el siguiente terminal libre</b>' ?></p>
+ <?php if ($pre['tie'] > 0 && $tieN === '') echo '<p class="err">La tienda ' . (int)$pre['tie'] . ' no existe o está de baja en esta empresa.</p>'; ?>
+ <?php if ($tT) echo '<p class="mut" style="background:#fff3cd;border:1px solid #e0b000;border-radius:8px;padding:8px 10px">El terminal <b>' . (int)$tT['em_ter'] . ' · ' . h(trim((string)$tT['em_des'])) . '</b> ya existe: este ordenador pasa a ser ese terminal (el ordenador que lo tenía deja de entrar solo).</p>'; ?>
+ <?php if ($ja) echo '<p class="mut" style="background:#fff3cd;border:1px solid #e0b000;border-radius:8px;padding:8px 10px">Este ordenador ahora es el terminal <b>' . (int)$ja['em_ter'] . ' · ' . h(trim((string)$ja['em_des'])) . '</b>. Si sigues, se cambia.</p>'; ?>
+ <?php if ($err) echo '<p class="err" role="alert">' . h($err) . '</p>'; ?>
+ <form method="post" autocomplete="off">
+  <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="pc" value="<?= h($pc) ?>"><input type="hidden" name="prog" value="<?= h($prog) ?>"><input type="hidden" name="a" value="pre">
+  <label class="c">Llave maestra
+   <input name="codi" class="cod pwd" type="text" autofocus autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore></label>
+  <button class="ok">✔ Instalar</button>
+ </form>
 <?php else: ?>
  <h1>🖥 Terminal de este ordenador</h1>
  <?= ent_tria_empresa('instal_term.php') ?>

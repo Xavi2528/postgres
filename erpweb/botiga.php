@@ -305,6 +305,16 @@ $dis = $buida ? ' disabled' : '';
              . (!empty($a['error']) ? ' · <span style="color:#b00000">⚠ ' . h((string)$a['error']) . '</span>' : '') . '</span>';
       }
       echo ' <a class="bt" style="color:#000;border:1px solid #777;border-radius:6px;padding:2px 10px;text-decoration:none;background:#fff" href="tpvwin.php?botiga=' . (int)$cod . '">➕ ' . h(t('Donar el codi')) . '</a></div>';
+      // 2.726 (l'usuari: «un instalador para cada tienda y poner qué terminal» → «b»: en instal·lar demana la llave maestra): el programa
+      // fleca360 amb la botiga, el terminal i on entra al nom (recoger/xavi/install/baixa.php). Sense name: no es desa amb la fitxa.
+      echo '<div class="fila" id="insB" style="align-items:center;gap:8px;flex-wrap:wrap"><b>💾 ' . h(t('Instal·lador d\'aquesta botiga')) . ':</b> '
+         . '<select id="insP" style="font-size:16px"><option value="tpv">🛒 Caixa</option><option value="obr">🥖 Obrador</option><option value="ofi">🗂️ Oficina</option></select> '
+         . h(t('Terminal')) . ' <input id="insT" inputmode="numeric" class="n" style="width:6ch" placeholder="' . h(t('següent')) . '"> '
+         . '<select id="insX" style="font-size:16px"><option value="">Windows 64 bits</option><option value="32">Windows 32 bits</option></select> '
+         . '<a id="insD" class="bt" style="color:#000;border:2px solid #2e9d3a;border-radius:6px;padding:3px 12px;text-decoration:none;background:#c8efc9;font-weight:700" href="#">⬇ ' . h(t('Descarregar')) . '</a>'
+         . ' <span class="mut">' . h(t('En instal·lar-lo a l\'ordinador demana la llave maestra. Terminal buit = el següent lliure.')) . '</span></div>'
+         . '<script>(function () { var d = document.getElementById("insD"); d.onclick = function (e) { e.preventDefault(); var t = (document.getElementById("insT").value || "").replace(/\D/g, "");'
+         . ' location.href = "../' . INSTAL_DIR . '/install/baixa.php?tie=' . (int)$cod . '&ter=" + (t || 0) + "&p=" + document.getElementById("insP").value + (document.getElementById("insX").value ? "&b=32" : ""); }; })();</script>';
   }
   $fr = $f; $fr['em_real'] = (string)(int)($f['em_real'] ?? 0); ?>
   <input type="hidden" name="em_real" id="em_real" value="<?= h($fr['em_real']) ?>">

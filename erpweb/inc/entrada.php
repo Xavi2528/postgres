@@ -51,14 +51,17 @@ function ent_codi_inst(): ?array {
 }
 /** 2.391: crea (o torna a fer servir) el terminal fix de l'aparell $disp: TPV de la botiga $tie, Obrador o Oficina. Si l'aparell (o el mateix
  *  nom d'ordinador) ja era un terminal del programa, el mateix número; si no, el següent. Torna la fila del terminal. */
-function ent_crear_fix(string $disp, string $pc, string $prog, string $tie, string $emp, string $tipo = '', string $ip = '', bool $nova = false): array {
+/** 2.726: $numF > 0 = aquest número de terminal (instal·lador d'una botiga i un terminal, amb la llave maestra) */
+function ent_crear_fix(string $disp, string $pc, string $prog, string $tie, string $emp, string $tipo = '', string $ip = '', bool $nova = false, int $numF = 0): array {
     ent_taules();
     if (!in_array($prog, ['tpv', 'obr', 'ofi'], true)) throw new RuntimeException('Elige Caja, Obrador u Oficina.');
     $vell = null;
     try { $vell = q1('SELECT * FROM terminal WHERE em_disp = ? AND COALESCE(em_fix, 0) = 1 ORDER BY em_ter LIMIT 1', [$disp]); } catch (Throwable $e) {}
     // 2.521 (l'usuari: «un acceso directo por cada empresa»): $nova = una entrada més del mateix ordinador (programa 1.19): no agafa el terminal de l'altra
-    if (!$vell && !$nova && $pc !== '') { try { $vell = q1('SELECT * FROM terminal WHERE COALESCE(em_fix, 0) = 1 AND UPPER(TRIM(em_pc)) = UPPER(?) ORDER BY em_ter LIMIT 1', [$pc]); } catch (Throwable $e) {} }
-    if ($vell) $num = (int)$vell['em_ter'];
+    if ($numF > 0 && $numF !== TERM_MESTRE) { $vell = null; try { $vell = q1('SELECT * FROM terminal WHERE em_ter = ?', [$numF]) ?: null; } catch (Throwable $e) {} }
+    if ($numF <= 0 && !$vell && !$nova && $pc !== '') { try { $vell = q1('SELECT * FROM terminal WHERE COALESCE(em_fix, 0) = 1 AND UPPER(TRIM(em_pc)) = UPPER(?) ORDER BY em_ter LIMIT 1', [$pc]); } catch (Throwable $e) {} }
+    if ($numF > 0 && $numF !== TERM_MESTRE) $num = $numF;
+    elseif ($vell) $num = (int)$vell['em_ter'];
     else { $num = (int)(q1('SELECT COALESCE(MAX(em_ter), 0) + 1 n FROM terminal WHERE em_ter <> ?', [TERM_MESTRE])['n'] ?? 1); if ($num === TERM_MESTRE) $num++; }
     $nom = $vell ? trim((string)$vell['em_des']) : '';
     if ($nom === '') {
