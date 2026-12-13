@@ -64,12 +64,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             // 4.70 (13/12/2026, l'usuari: «para que el FACWIN los pueda tratar» → que la Caixa pugi sola el paquet a /CENTRAL): la botiga directa
             //   ja té les dades a l'Oficina, però si hi ha l'FTP posat (Oficina › FACWIN › Connexió FTP) i «Enviar dades al tancar caixa», també fa
             //   el paquet del tpvwin i el puja, perquè FACWIN el reculli com el d'una botiga. Sense FTP, com abans.
+            // 4.72: mana el SÍ / NO de Funcions › Gestió › Connexió amb FACWIN (fw_treballa)
             $fcD = directa_oficina() ? ftp_cfg() : null;
-            if ($fcD !== null && !($fcD['auto'] && $fcD['host'] !== '')) $_SESSION['envio_msg'] = "🔗 Botiga directa amb l'Oficina: les dades ja hi són, no cal enviar res.";
+            if ($fcD !== null && !(fw_treballa($fcD) && $fcD['host'] !== '')) $_SESSION['envio_msg'] = "🔗 Botiga directa amb l'Oficina: les dades ja hi són, no cal enviar res.";
             elseif ($fcD !== null || term_es_mare()) {                   // com el tpvwin, envia el terminal mare; els Z dels altres terminals van en el seu paquet (per dates)
                 envio_al_cerrar($z); $envZ = envio_zs_txt();            // paquete .MMM para la central (si falla, queda en el registro y no impide el cierre)
                 $fc = ftp_cfg();
-                if ($fc['auto'] && $fc['host'] !== '') {   // y lo sube por FTP con lo que hubiera pendiente; si no puede, se queda para el próximo
+                if (fw_treballa($fc) && $fc['host'] !== '') {   // y lo sube por FTP con lo que hubiera pendiente; si no puede, se queda para el próximo
                     [$nOk, $fErr] = ftp_enviar_pendientes($fc, 8);
                     $_SESSION['envio_msg'] = $fErr === null ? '📤 Datos enviados a la central (' . $envZ . ').' : '⚠️ No se han podido enviar los datos a la central: ' . $fErr . ' Se volverán a enviar en el próximo cierre o desde Funciones > Enviament central.';
                 }

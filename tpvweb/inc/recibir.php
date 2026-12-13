@@ -291,6 +291,8 @@ function rebre_ftp(?array $c = null): array {
 /** Paquetes recibidos pendientes de poner, del más antiguo al más nuevo. */
 function rebre_pendientes(): array {
     $f = glob(rebre_carpeta() . '/*.[mM][mM][mM]') ?: [];
+    // 4.72: botigues directes (la mateixa web per a totes): cada una només veu els seus paquets (T/R + el seu número)
+    if (directa_oficina()) { $tie = str_pad(envio_tienda(), 2, '0', STR_PAD_LEFT); $f = array_values(array_filter($f, fn($x) => (bool)preg_match('/^[TR]' . $tie . '/i', basename($x)))); }
     usort($f, fn($a, $b) => filemtime($a) <=> filemtime($b));
     return $f;
 }
