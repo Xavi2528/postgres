@@ -12,7 +12,7 @@ ent_taules();
 $PROGS = ['tpv' => '🛒 Caixa', 'obr' => '🥖 Obrador', 'ofi' => '🗂️ Oficina'];
 $prog = (string)($_REQUEST['prog'] ?? ''); if (!isset($PROGS[$prog])) $prog = '';
 $pc = mb_substr(trim((string)preg_replace('/[^\w .-]/u', '', (string)($_REQUEST['pc'] ?? ''))), 0, 20);
-$botigues = []; try { $botigues = q("SELECT em_cod, em_nom FROM t49ten WHERE em_cod > 0 AND NOT (COALESCE(em_baja, 0) <> 0) ORDER BY em_cod"); } catch (Throwable $e) {}
+$botigues = []; $botErr = ''; try { $botigues = q("SELECT em_cod, em_nom FROM t49ten WHERE em_cod > 0 AND NOT (COALESCE(em_baja, 0) <> 0) ORDER BY em_cod"); } catch (Throwable $e) { $botErr = $e->getMessage(); error_log('erpweb instal_term botigues: ' . $botErr); }
 $empreses = ent_empreses();
 $emp = (string)preg_replace('/\D/', '', (string)($_POST['emp'] ?? ''));
 if (!isset($empreses[$emp])) $emp = isset($empreses[(string)cfg('empresa')]) ? (string)cfg('empresa') : (string)(array_key_first($empreses) ?? cfg('empresa'));
@@ -168,6 +168,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             if (!$preT) throw new RuntimeException('El terminal ' . $terPre . ' no existe. Primero se crea en la Oficina (Empresa › Terminal).');
             if ($prog === 'tpv' && ((int)$preT['em_tpv'] !== 1 || (int)$preT['em_tie'] < 1)) throw new RuntimeException('El terminal ' . $terPre . ' no es una Caja de una tienda.');
             if ($prog !== 'tpv' && ent_tipus($preT) !== $prog) throw new RuntimeException('El terminal ' . $terPre . ' no es de ' . strip_tags($PROGS[$prog] ?? $prog) . '.');
+            // 2.737 (captura «Elige la tienda.» amb el terminal 5): la botiga del terminal no és a la llista de botigues actives → dir-ho clar
+            if ($prog === 'tpv' && !$botigues) throw new RuntimeException('No se puede leer la lista de tiendas de esta empresa' . ($botErr !== '' ? ' (error de la base de datos)' : ' (no hay ninguna activa)') . '.');
+            if ($prog === 'tpv' && !array_filter($botigues, fn($b) => (int)$b['em_cod'] === (int)$preT['em_tie']))
+                throw new RuntimeException('El terminal ' . $terPre . ' (' . trim((string)$preT['em_des']) . ') es de la tienda ' . (int)$preT['em_tie'] . ', que no existe o está de baja en esta empresa. Arréglalo en la Oficina (Empresa › Terminal o Botigues).');
         }
         if ($prog === '') throw new RuntimeException('Elige Caja, Obrador u Oficina.');
         if ($prog === 'tpv' && !array_filter($botigues, fn($b) => (string)(int)$b['em_cod'] === $tie)) throw new RuntimeException('Elige la tienda.');
