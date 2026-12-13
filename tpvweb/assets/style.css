@@ -138,6 +138,7 @@ main.wide{max-width:none;margin:4px 6px;padding:0}
 
 /* claves: texto tapado, así el navegador no ofrece guardarlas */
 input.pwd{-webkit-text-security:disc;text-security:disc;font-family:Verdana,sans-serif;letter-spacing:.1em}
+input.pwd.vist{-webkit-text-security:none;text-security:none;letter-spacing:normal}
 .aviso{background:#fdecea;border:2px solid var(--bad);color:var(--bad);font-weight:700;border-radius:8px;padding:10px 12px;margin:8px 0}
 /* 3.77-3.78 (01/12/2026; 3.78: al final del fitxer, perquè guanyi a les regles normals), l'usuari: «con la tablet está cortado por abajo, no salen los iconos de SALIR y COBRAR»): a la tauleta l'alçada visible és menor (barra del navegador);
    s'usa l'alçada que es veu de debò (dvh) i, si la pantalla és baixa, els botons s'encongeixen perquè hi càpiga tot */
