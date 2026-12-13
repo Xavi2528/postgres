@@ -15,7 +15,7 @@ import ctypes
 import os
 import sys
 
-VERSIO = '1.24'   # 1.24: guarda el terminal a C:\ProgramData\fleca360 i el recupera sol en tornar a instal·lar   # 1.23: fa també de «fleca360 Impressió» (cua del servidor): un sol programa per ordinador   # 1.22: «@@CALAIX» només obre el calaix, sense imprimir   # 1.21: CashDro, el menú de Funcions › CASHDRO: comptar (nivells), avisos, pagar, carregar canvi i retirar   # 1.20: pont del CashDro dins del programa (com el de fleca360 Impressió) i Ctrl+D per configurar-lo   # 1.19: un accés directe per cada empresa (entrades separades, cada una amb la seva web, terminal, llave i galetes)   # 1.18: imprimir a doble cara (el document ho diu: doble=1; ERP 2.466)   # 1.17: si no sap quin terminal és, ho pregunta a la web (i demana la llave a l'Oficina); la pàgina d'instal·lar espera el programa   # 1.16: SEGURETAT: llave pròpia de l'ordinador (xifrada amb el Windows), huella de l'ordinador i pase del dia per entrar sol (erpweb/term_pase.php)   # 1.15: les descàrregues de la web (imatge del QR...) van a la carpeta Descàrregues (abans el pywebview les cancel·lava)   # 1.14: en instal·lar, fora les còpies descarregades (i el descarregat en tancar-se)   # 1.13: «Volver al inicio» i «Salir» a totes les pantalles d'instal·lar   # 1.12: en instal·lar, fora els accessos directes d'abans (només queda el nou)   # 1.11: en eliminar, també els fleca360_<web>.exe descarregats   # 1.10: «Eliminar el programa» esborra també el terminal (web, llau mestra) i sense finestra negra   # 1.9: en instal·lar-se, demana el codi de l'Oficina (o la llau mestra) i la botiga: crea el terminal i l'ordinador hi entra sol   # 1.8: s'instal·la sol (web + TPV/Obrador/Oficina, accés directe a l'escriptori) i dona d'alta les impressores de l'ordinador   # 1.7: 1.7: imprimeix ell mateix a les impressores d'aquest ordinador (més de pressa) i sap on treballa (Ctrl+I)   # 1.6: visor de client a la pantalla HDMI (api.visor), a pantalla completa al 2n monitor   # 1.5: la pantalla de sortida es veu 3 s abans de tancar   # 1.4: arreglat l'error «no s'ha pogut engegar el WebView2» de la 1.3   # 1.3: en sortir (adeu.php) el programa es tanca sol; F11 també dins del marc del TPV   # 1.2: la finestra ja no és dins de l'Api (es penjava a l'entrada)   # 1.1: les peticions de la pàgina ja no passen pel Python (anava lent i es penjava)
+VERSIO = '1.25'   # 1.25: instal·lador d'una botiga i un terminal (fleca360_<web>_b2_t3_tpv.exe): només demana la llave maestra   # 1.24: guarda el terminal a C:\ProgramData\fleca360 i el recupera sol en tornar a instal·lar   # 1.23: fa també de «fleca360 Impressió» (cua del servidor): un sol programa per ordinador   # 1.22: «@@CALAIX» només obre el calaix, sense imprimir   # 1.21: CashDro, el menú de Funcions › CASHDRO: comptar (nivells), avisos, pagar, carregar canvi i retirar   # 1.20: pont del CashDro dins del programa (com el de fleca360 Impressió) i Ctrl+D per configurar-lo   # 1.19: un accés directe per cada empresa (entrades separades, cada una amb la seva web, terminal, llave i galetes)   # 1.18: imprimir a doble cara (el document ho diu: doble=1; ERP 2.466)   # 1.17: si no sap quin terminal és, ho pregunta a la web (i demana la llave a l'Oficina); la pàgina d'instal·lar espera el programa   # 1.16: SEGURETAT: llave pròpia de l'ordinador (xifrada amb el Windows), huella de l'ordinador i pase del dia per entrar sol (erpweb/term_pase.php)   # 1.15: les descàrregues de la web (imatge del QR...) van a la carpeta Descàrregues (abans el pywebview les cancel·lava)   # 1.14: en instal·lar, fora les còpies descarregades (i el descarregat en tancar-se)   # 1.13: «Volver al inicio» i «Salir» a totes les pantalles d'instal·lar   # 1.12: en instal·lar, fora els accessos directes d'abans (només queda el nou)   # 1.11: en eliminar, també els fleca360_<web>.exe descarregats   # 1.10: «Eliminar el programa» esborra també el terminal (web, llau mestra) i sense finestra negra   # 1.9: en instal·lar-se, demana el codi de l'Oficina (o la llau mestra) i la botiga: crea el terminal i l'ordinador hi entra sol   # 1.8: s'instal·la sol (web + TPV/Obrador/Oficina, accés directe a l'escriptori) i dona d'alta les impressores de l'ordinador   # 1.7: 1.7: imprimeix ell mateix a les impressores d'aquest ordinador (més de pressa) i sap on treballa (Ctrl+I)   # 1.6: visor de client a la pantalla HDMI (api.visor), a pantalla completa al 2n monitor   # 1.5: la pantalla de sortida es veu 3 s abans de tancar   # 1.4: arreglat l'error «no s'ha pogut engegar el WebView2» de la 1.3   # 1.3: en sortir (adeu.php) el programa es tanca sol; F11 també dins del marc del TPV   # 1.2: la finestra ja no és dins de l'Api (es penjava a l'entrada)   # 1.1: les peticions de la pàgina ja no passen pel Python (anava lent i es penjava)
 WEB = 'https://fleca360.com/'
 BASE = os.path.join(os.environ.get('LOCALAPPDATA') or os.path.expanduser('~'), 'fleca360-finestra')
 # 1.19 (06/12/2026, l'usuari: «¿no puede haber un acceso directo por cada empresa?»): la primera entrada és a BASE, com sempre (id ''); les
@@ -228,7 +228,7 @@ class Api:
     def instal_dades(self):
         """1.8: el que necessita la pantalla d'instal·lació: ordinador, impressores, webs i el que ja hi havia triat."""
         cfg = llegeix_config()
-        return {'pc': os.environ.get('COMPUTERNAME', ''), 'versio': VERSIO, 'impressores': impressores(), 'domini': domini_exe(),
+        return {'pc': os.environ.get('COMPUTERNAME', ''), 'versio': VERSIO, 'impressores': impressores(), 'domini': domini_exe(), 'pre': preset_exe(),
                 'entrades': entrades(), 'ent': ENTRADA, 'mode': MODE, **cfg}
 
     def obre(self, ident, que=''):
@@ -323,6 +323,9 @@ class Api:
             while nom.lower() in usats:
                 nom, i = nom0 + ' ' + str(i), i + 1
             cfg = {'web': web, 'prog': prog, 'url': url, 'nom': nom}
+            pre = preset_exe()   # 1.25: botiga i terminal de l'instal·lador
+            if pre and pre.get('prog') == prog and not nova:
+                cfg['pre'] = {'tie': pre['tie'], 'ter': pre['ter']}
             if nova:   # 1.19: una altra empresa: carpeta pròpia, accés directe propi, i s'obre a part per demanar el seu terminal
                 os.makedirs(os.path.join(ENTRADES, ident), exist_ok=True)
                 with open(os.path.join(ENTRADES, ident, 'config.json'), 'w', encoding='utf-8') as f:
@@ -350,7 +353,7 @@ class Api:
                 except Exception:
                     pass
             # 1.24: si aquest ordinador ja era un terminal d'aquesta web (còpia a C:\ProgramData), el mateix terminal, i entra directe
-            rec = recupera_copia(web, prog)
+            rec = {} if cfg.get('pre') else recupera_copia(web, prog)   # 1.25: amb l'instal·lador d'un terminal, el que diu l'instal·lador
             if rec.get('ter'):   # s'obre de nou el programa instal·lat, que fa el pase amb la llave recuperada
                 engega(ENTRADA, ['--directe'])
                 threading.Timer(2.5, FINESTRA.destroy).start()
@@ -1266,7 +1269,8 @@ def engega(ident, extra):
 def url_term(cfg):
     """La pàgina de la web que dona el terminal a aquest ordinador. nova=1: és una entrada més, no ha d'agafar el terminal de l'altra (ERP 2.521)."""
     return (str(cfg['web']) + 'erpweb/instal_term.php?prog=' + str(cfg.get('prog') or '') + '&pc='
-            + re.sub(r'[^A-Za-z0-9_.-]', '', os.environ.get('COMPUTERNAME', ''))[:20] + ('&nova=1' if cfg.get('nova') else ''))
+            + re.sub(r'[^A-Za-z0-9_.-]', '', os.environ.get('COMPUTERNAME', ''))[:20] + ('&nova=1' if cfg.get('nova') else '')
+            + ('&pre=1&b=' + str(int(cfg['pre'].get('tie') or 0)) + '&t=' + str(int(cfg['pre'].get('ter') or 0)) if isinstance(cfg.get('pre'), dict) else ''))
 
 
 def desa_json(nom, d):
@@ -1526,8 +1530,16 @@ def domini_exe():
     """1.8 (l'usuari: «si entramos en cangirabent.es, solo un dominio, el que hemos entrado» · «por ejemplo cangirabent/install»):
     la web el dona amb el domini al nom (fleca360_cangirabent.es.exe, de https://cangirabent.es/install): aquest és el domini."""
     n = os.path.basename(sys.executable if getattr(sys, 'frozen', False) else sys.argv[0]).lower()
-    m = re.match(r'^fleca360[ _-]+([a-z0-9-]+(?:\.[a-z0-9-]+)+?)(?:\s*\(\d+\))?\.exe$', n)
+    m = re.match(r'^fleca360[ _-]+([a-z0-9-]+(?:\.[a-z0-9-]+)+?)(?:_b\d+_t\d+_(?:tpv|obr|ofi))?(?:\s*\(\d+\))?\.exe$', n)
     return m.group(1) if m else ''
+
+
+def preset_exe():
+    """1.25 (ERP 2.726, l'usuari: «un instalador para cada tienda y poner qué terminal»): la fitxa de la botiga dona
+    fleca360_<web>_b2_t3_tpv.exe: botiga 2, terminal 3 (0 = el següent), Caixa. La web només hi demana la llave maestra."""
+    n = os.path.basename(sys.executable if getattr(sys, 'frozen', False) else sys.argv[0]).lower()
+    m = re.search(r'_b(\d{1,4})_t(\d{1,4})_(tpv|obr|ofi)(?:\s*\(\d+\))?\.exe$', n)
+    return {'tie': int(m.group(1)), 'ter': int(m.group(2)), 'prog': m.group(3)} if m else {}
 
 
 def carpeta_descarregues():
@@ -1549,7 +1561,7 @@ def carpeta_descarregues():
 
 def descarregats():
     """1.11: els fleca360_<web>.exe descarregats (Descàrregues i el que s'està fent servir si no és l'instal·lat). Només aquest nom."""
-    pat = re.compile(r'^fleca360[ _-]+[a-z0-9-]+(\.[a-z0-9-]+)+?(\s*\(\d+\))?\.exe$', re.I)
+    pat = re.compile(r'^fleca360[ _-]+[a-z0-9-]+(\.[a-z0-9-]+)+?(_b\d+_t\d+_(tpv|obr|ofi))?(\s*\(\d+\))?\.exe$', re.I)
     fs = []
     try:
         d = carpeta_descarregues()
@@ -1634,7 +1646,7 @@ fieldset{border:1px solid #d9cdb8;border-radius:10px;background:#fff;margin:14px
 <fieldset id="fnom" hidden><legend>Nombre del icono</legend><input id="nom" maxlength="60" placeholder="Se pone solo: el dominio" style="font:inherit;font-size:20px;padding:6px 8px;width:min(34ch,95%)">
  <div class="mut">Si lo dejas vacío, el icono se llama como el dominio. Si son dos empresas de la misma web, escribe el nombre de la empresa.</div></fieldset>
 <fieldset><legend>2 · ¿Dónde entra este ordenador?</legend><div class="progs">
- <button type="button" data-p="tpv">🛒 Caja</button><button type="button" data-p="obr">🥖 Obrador</button><button type="button" data-p="ofi">🗂️ Oficina</button></div></fieldset>
+ <button type="button" data-p="tpv">🛒 Caja</button><button type="button" data-p="obr">🥖 Obrador</button><button type="button" data-p="ofi">🗂️ Oficina</button></div><div id="prinfo" style="font-weight:700;font-size:20px;margin-top:8px"></div></fieldset>
 <fieldset><legend>Impresoras de este ordenador</legend><ul id="imps"></ul>
  <div class="mut">Al entrar en fleca360 se dan de alta solas: en Oficina › Utilitats › Impressores ya se pueden asignar a los documentos.</div></fieldset>
 <div class="mut">El acceso directo se pone en el escritorio.</div>
@@ -1660,6 +1672,11 @@ function comenca() {
     // 1.19: la llista d'empreses (entrades) d'aquest ordinador; «refer» = tornar a instal·lar una d'elles
     var l = d.entrades || [];
     if (d.mode === 'refer') { $('bvolver').hidden = false; $('fnom').hidden = !d.ent; $('nom').value = d.nom || ''; if (d.web) { $('altra').hidden = true; $('domajuda').hidden = true; D.domini = net(d.web); $('dom').textContent = D.domini; } return; }
+    if (d.pre && d.pre.prog) {   // 1.25: instal·lador d'una botiga i un terminal: només el seu botó
+      document.querySelectorAll('.progs button').forEach(function (b) { b.hidden = b.dataset.p !== d.pre.prog; });
+      $('prinfo').textContent = (d.pre.tie ? 'Tienda ' + d.pre.tie + ' · ' : '') + (d.pre.ter ? 'terminal ' + d.pre.ter : 'el siguiente terminal libre') + ' · pedirá la llave maestra';
+      return;
+    }
     if (!l.length) return;
     $('ja').hidden = false; $('cos').hidden = true; $('tit').textContent = 'fleca360 en este ordenador';
     if (d.domini && !l.some(function (e) { return net(e.web) === d.domini; })) $('bmes').textContent = '➕ Añadir ' + d.domini;
