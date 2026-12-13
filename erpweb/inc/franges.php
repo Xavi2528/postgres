@@ -48,7 +48,7 @@ const FRANGES = [
         'Empresa' => ['empresa.php', 'actius.php?v=treb', 'registre.php', 'empresa.php?fitxa=1', 'avisos_inc.php?menu=1', 'treballs.php'],
         'Terminals' => ['terminal.php', 'terminal.php?codiinst=1', 'impressores.php', 'formats.php'],
         // 2.718 (l'usuari: «no en el 7.5: dentro de Actualizar datos de FACWIN»): fora la carpeta 7.5; ara és una carpeta (pestanya) d'aquella pantalla
-        'Utilitats' => ['facwin.php', 'tpvwin.php', 'facwin.php|Actualitzar dades de FACWIN', 'pdfs.php', 'espai.php', 'menus_imp.php', 'copia.php', 'restaurar.php']],   // 2.733 (l'usuari): còpia i restaurar, al final (no canvien les dreceres)
+        'Utilitats' => ['facwin.php', 'tpvwin.php', 'facwin.php|Actualitzar dades de FACWIN', 'pdfs.php', 'espai.php', 'menus_imp.php', 'copia.php', 'restaurar.php', 'fitxer_facwin.php']],   // 2.740: fitxer de tiquets per a FACWIN, al final   // 2.733 (l'usuari): còpia i restaurar, al final (no canvien les dreceres)
 ];
 const FRANGES_VERMELLES = [];   // 2.711: carpetes amb el nom en vermell
 
@@ -65,7 +65,7 @@ const FRANGES_ICONES = [
     'recollides.php' => 'euro', 'llibreiva.php' => 'llibre_jornada', 'modmajor.php' => 'major', 'conceptes.php' => 'concepte_jornada', 'resum.php' => 'estadistica', 'costos.php' => 'estadistica', 'infanu.php' => 'estadistica', 'vendev.php' => 'estadistica', 'resum_ia.php' => 'estadistica',
     'compranu.php' => 'estadistica', 'setmana.php' => 'calendari', 'articles.php' => 'article', 'clients.php' => 'clients', 'proveidors.php' => 'proveidors', 'treballadors.php' => 'treb_actius', 'fitxes_tpv.php' => 'eines', 'empresa.php' => 'tresoreria',
     'actius.php' => 'treb_actius', 'avisos_inc.php' => 'incid_treb', 'treballs.php' => 'llibre_jornada', 'registre.php' => 'llibre_jornada', 'terminal.php' => 'pantalla', 'terminal.php?codiinst=1' => 'pc_nou', 'impressores.php' => 'imprimir', 'formats.php' => 'imprimir', 'menus_imp.php' => 'imprimir',
-    'holding_ops.php' => 'cobrament', 'holding_grup.php' => 'tresoreria', 'holding_fiscal.php' => 'llibre_jornada', 'facwin.php' => 'refrescar', 'facwin.php?c=env' => 'ftp', 'facwin.php?c=paq' => 'refrescar', 'tpvwin.php' => 'ftp', 'pdfs.php' => 'pdf', 'espai.php' => 'eines', 'copia.php' => 'desar', 'restaurar.php' => 'refrescar',
+    'holding_ops.php' => 'cobrament', 'holding_grup.php' => 'tresoreria', 'holding_fiscal.php' => 'llibre_jornada', 'facwin.php' => 'refrescar', 'facwin.php?c=env' => 'ftp', 'facwin.php?c=paq' => 'refrescar', 'tpvwin.php' => 'ftp', 'fitxer_facwin.php' => 'ftp', 'pdfs.php' => 'pdf', 'espai.php' => 'eines', 'copia.php' => 'desar', 'restaurar.php' => 'refrescar',
 ];
 
 /** Totes les opcions fetes dels menús de l'empresa: pàgina => text (la primera vegada que surt). Sense «Sortir» (és l'Esc). */
