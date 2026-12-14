@@ -48,7 +48,7 @@
   }
   function tornaCapa(c) {
     if (c.id === 'quad') { var q = $('qOk'); if (q) q.click(); return; }   // ERROR QUADRAMENT: revisar les monedes (l'altre botó tancaria la caixa)
-    if (c.id === 'mDlg' && /^Sortir sense desar/.test(text($('dlgTxt')))) { $('dlgOk').click(); return; }   // la pregunta ja és «sortir sense desar?»: un altre Esc surt
+    if (c.id === 'mDlg' && /^¿?(Sortir sense desar|Salir sin guardar)/.test(text($('dlgTxt')))) { $('dlgOk').click(); return; }   // la pregunta ja és «sortir sense desar?»: un altre Esc surt (5.34: també en castellà)
     if (c.classList.contains('anyd')) { location.hash = ''; return; }
     var bs = DINS.map($).filter(function (e) { return e && c.contains(e) && lliure(e); });
     var b = bs[0] || Array.prototype.filter.call(c.querySelectorAll('[data-close]'), lliure)[0]
@@ -60,7 +60,7 @@
     var b = ['bSor', 'bCan'].map($).filter(lliure)[0]; if (b) return b;
     var l = Array.prototype.filter.call(document.querySelectorAll('a[href], button[type=button]'), function (e) { return lliure(e) && !e.closest(CAPES); });
     var t = function (re) { return l.filter(function (e) { return re.test(text(e)); })[0]; };
-    return t(/^← (?!Anterior)/) || document.querySelector('a.salir, a.sal') || t(/^\W*(SORTIR|Volver)\b/i);
+    return t(/^← (?!Anterior)/) || document.querySelector('a.salir, a.sal') || t(/^\W*(SORTIR|SALIR|Volver)\b/i);   // 5.34: SALIR = la Caixa en castellà
   }
   function surt() { var b = boto(); if (b) b.click(); }
   window.f360Esc = function () {
