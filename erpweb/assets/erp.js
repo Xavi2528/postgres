@@ -888,7 +888,9 @@
   document.querySelectorAll('input[type=password], input.pwd').forEach(function (i) {
     var b = document.createElement('button'); b.type = 'button'; b.className = 'ull'; b.tabIndex = -1; b.textContent = '👁';
     b.title = document.documentElement.lang === 'es' ? 'Ver lo escrito' : 'Veure el que has escrit';
-    b.addEventListener('click', function () {
+    b.addEventListener('click', function (ev) {
+      // 2.761 (14/12/2026, l'usuari: «no funciona» veure la clau de l'FTP): casella buida amb data-veure (clau desada) → el mateix que el botó dret: llave maestra i es veu la desada
+      if (i.value === '' && i.hasAttribute('data-veure') && window.erpVeureClau) { var rc = b.getBoundingClientRect(); window.erpVeureClau(i, rc.left, rc.bottom + 4); return; }
       var veu = i.type === 'password' || (i.classList.contains('pwd') && !i.classList.contains('vist'));
       if (i.classList.contains('pwd') && i.type !== 'password') i.classList.toggle('vist', veu); else i.type = veu ? 'text' : 'password';
       b.classList.toggle('on', veu); i.focus(); });
@@ -927,6 +929,7 @@
       m.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); ev.stopPropagation(); veure(); } if (ev.key === 'Escape') { ev.stopPropagation(); tanca(); } });
       setTimeout(function () { m.focus(); }, 0);
     }
+    window.erpVeureClau = obre;   // 2.761: també des de l'ull
     document.addEventListener('contextmenu', function (ev) {
       var i = ev.target && ev.target.closest && ev.target.closest('input.pwd, input[type=password]');
       if (!i || (box && box.contains(i))) return;
