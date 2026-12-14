@@ -17,9 +17,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ftp_cfg_guardar($c); $c = ftp_cfg();
             $msg = $acc === 'si' ? 'Botiga ' . $b . ': SÍ treballa amb FACWIN. En tancar la Z, el paquet s\'enviarà sol a l\'FTP de FACWIN.' : 'Botiga ' . $b . ': NO treballa amb FACWIN. En tancar la Z no s\'envia res.';
         } elseif ($acc === 'probar') $msg = ftp_probar($c);
+        // 5.45 (14/12/2026, l'usuari: «tengo que enviar el archivo del día a FACWIN que no se ha enviado, lo que envía la caja cuando cierras:
+        // pon enviar archivo Z del día marcado»): el mateix paquet que fa el tancament (envio_paquete del dia de la Z) i es puja a l'FTP de FACWIN
+        elseif ($acc === 'envz') {
+            $zE = (int)($_POST['zenv'] ?? 0);
+            $f = q1('SELECT c.num_fec, t.g_des FROM t24cie c LEFT JOIN t13tra t ON t.g_cod = c.num_cai WHERE c.num_z = ? AND c.num_fec IS NOT NULL', [$zE]);
+            if (!$f) throw new RuntimeException('Tria una Z tancada.');
+            if ($c['host'] === '') throw new RuntimeException("Falta l'FTP de FACWIN: CONFIGURACIÓ FTP.");
+            $dia = substr((string)$f['num_fec'], 0, 10);
+            [$nombre, $bytes] = envio_paquete($dia, $dia, null, trim((string)($f['g_des'] ?? '')));
+            if (@file_put_contents(envio_carpeta() . '/' . $nombre, $bytes, LOCK_EX) === false) throw new RuntimeException('No es pot desar el paquet.');
+            $zsT = envio_zs_txt();
+            [$nOk, $fErr] = ftp_enviar_pendientes($c, 8);
+            if ($fErr !== null) throw new RuntimeException('Paquet ' . $nombre . ' (' . $zsT . ') preparat, però no s\'ha pogut enviar: ' . $fErr . ' Queda pendent.');
+            $msg = '📤 Enviat a FACWIN: ' . $nombre . ' (' . $zsT . ' del ' . fecha_es($dia) . ').';
+            registre_tpv('facwin_envz', 'Z ' . $zE . ' · ' . $nombre);
+        }
     } catch (Throwable $e) { $err = $e->getMessage(); }
 }
 $si = fw_treballa($c);
+$zsE = []; try { $zsE = q('SELECT num_z, num_fec, num_hor FROM t24cie WHERE num_fec IS NOT NULL ORDER BY num_z DESC LIMIT 60'); } catch (Throwable $e) { error_log('facwin_con zs: ' . $e->getMessage()); }   // 5.45
 $nomb = trim((string)(tiquet_fila()['em_nom'] ?? '')); if ($nomb === '' && directa_oficina()) $nomb = trim((string)($_SESSION['tienda_nom'] ?? ''));
 head('Connexió amb FACWIN', 'gestio.php?tab=comun', true, true);   // 4.75: es surt a Configuració programa › Comunicacions
 ?>
@@ -36,6 +53,7 @@ h1{color:#c00;margin:6px 0 12px;font-size:26px}
 .bt .ic{font-size:30px}
 .ok{background:#e5f4e5;padding:8px 12px;border-radius:6px;font-size:18px}.ko{background:#fde8ea;color:#b00020;padding:8px 12px;border-radius:6px;font-weight:700;font-size:18px}
 .mut{color:#333;font-size:16px}
+.envz{display:flex;gap:10px;align-items:center}.envz select{font-size:19px;padding:6px;color:#000}.envz button{font:800 19px system-ui;height:56px;padding:0 18px;border:1px solid #999;background:linear-gradient(#fff,#e6e6e6);color:#000;border-radius:8px;cursor:pointer}
 </style>
 <form method="post" data-sin-enter autocomplete="off"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
 <h1>CONNEXIÓ AMB FACWIN</h1>
@@ -47,6 +65,8 @@ h1{color:#c00;margin:6px 0 12px;font-size:26px}
   <div class="sn"><button name="acc" value="si" class="s<?= $si ? ' on' : '' ?>">SÍ</button><button name="acc" value="no" class="n<?= !$si ? ' on' : '' ?>">NO</button></div>
   <span>FTP de FACWIN</span><span><?= $c['host'] !== '' ? h($c['host']) . ' · ' . h($c['usuario']) : '<b style="color:#c00">sense posar</b>' ?></span>
   <span>Carpetes</span><span>Enviar <b><?= h($c['carpeta'] ?: '/CENTRAL') ?></b> · Recollir <b><?= h($c['carpeta_rebre'] ?: '/TPVWIN') ?></b></span>
+  <span>Enviar la Z</span><span class="envz"><select name="zenv"><?php foreach ($zsE as $r) echo '<option value="' . (int)$r['num_z'] . '">Z ' . (int)$r['num_z'] . ' · ' . h(fecha_es($r['num_fec'])) . ' ' . h(substr(trim((string)$r['num_hor']), 0, 5)) . '</option>'; ?></select>
+   <button name="acc" value="envz"<?= $zsE ? '' : ' disabled' ?>>⬆ ENVIAR Z</button></span>
   <span></span><span class="mut">Amb <b>SÍ</b>: en tancar la Z, el paquet de la Z (com el del TPVWIN) s'envia sol a l'FTP de FACWIN.<br><b>Recollir</b>: el que FACWIN hagi enviat a aquesta botiga (articles, preus, pantalles…); es marca què es posa.</span>
  </div>
  <div class="bt">
