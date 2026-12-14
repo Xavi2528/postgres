@@ -15,7 +15,7 @@ import ctypes
 import os
 import sys
 
-VERSIO = '1.33'   # 1.33: datàfon Redsys (TPV-PC Implantado Slim Pack): la Caixa cobra la targeta amb el datàfon d'aquest ordinador, Ctrl+B per configurar-lo   # 1.32: Comprovar dades també des del marc de tpv.html · 1.31: Comprovar dades: el programa llegeix la taula Paradox i passa només les columnes · 1.30: Funcions › Gestió › Comprovar dades: dona les taules de C:\tpvwin a la pàgina comprova.php   # 1.29: l'instal·lador de botiga es diu instalarcaixa_<web>_b5_t5.exe (l'usuari: «se puede llamar instalarcaixa»)   # 1.28: instal·lador de botiga: va directe a la pantalla del terminal (número, clau del terminal, llave maestra), sense preguntar   # 1.27: l'instal·lador es diu instalador_acces_fleca360_<web>.exe (l'usuari: «el programa se puede decir instalador_acces_fleca360»)   # 1.26: l'instal·lador de botiga diu a la web l'últim terminal que recorda l'ordinador (el reaprofita)   # 1.25: instal·lador d'una botiga i un terminal (fleca360_<web>_b2_t3_tpv.exe): només demana la llave maestra   # 1.24: guarda el terminal a C:\ProgramData\fleca360 i el recupera sol en tornar a instal·lar   # 1.23: fa també de «fleca360 Impressió» (cua del servidor): un sol programa per ordinador   # 1.22: «@@CALAIX» només obre el calaix, sense imprimir   # 1.21: CashDro, el menú de Funcions › CASHDRO: comptar (nivells), avisos, pagar, carregar canvi i retirar   # 1.20: pont del CashDro dins del programa (com el de fleca360 Impressió) i Ctrl+D per configurar-lo   # 1.19: un accés directe per cada empresa (entrades separades, cada una amb la seva web, terminal, llave i galetes)   # 1.18: imprimir a doble cara (el document ho diu: doble=1; ERP 2.466)   # 1.17: si no sap quin terminal és, ho pregunta a la web (i demana la llave a l'Oficina); la pàgina d'instal·lar espera el programa   # 1.16: SEGURETAT: llave pròpia de l'ordinador (xifrada amb el Windows), huella de l'ordinador i pase del dia per entrar sol (erpweb/term_pase.php)   # 1.15: les descàrregues de la web (imatge del QR...) van a la carpeta Descàrregues (abans el pywebview les cancel·lava)   # 1.14: en instal·lar, fora les còpies descarregades (i el descarregat en tancar-se)   # 1.13: «Volver al inicio» i «Salir» a totes les pantalles d'instal·lar   # 1.12: en instal·lar, fora els accessos directes d'abans (només queda el nou)   # 1.11: en eliminar, també els fleca360_<web>.exe descarregats   # 1.10: «Eliminar el programa» esborra també el terminal (web, llau mestra) i sense finestra negra   # 1.9: en instal·lar-se, demana el codi de l'Oficina (o la llau mestra) i la botiga: crea el terminal i l'ordinador hi entra sol   # 1.8: s'instal·la sol (web + TPV/Obrador/Oficina, accés directe a l'escriptori) i dona d'alta les impressores de l'ordinador   # 1.7: 1.7: imprimeix ell mateix a les impressores d'aquest ordinador (més de pressa) i sap on treballa (Ctrl+I)   # 1.6: visor de client a la pantalla HDMI (api.visor), a pantalla completa al 2n monitor   # 1.5: la pantalla de sortida es veu 3 s abans de tancar   # 1.4: arreglat l'error «no s'ha pogut engegar el WebView2» de la 1.3   # 1.3: en sortir (adeu.php) el programa es tanca sol; F11 també dins del marc del TPV   # 1.2: la finestra ja no és dins de l'Api (es penjava a l'entrada)   # 1.1: les peticions de la pàgina ja no passen pel Python (anava lent i es penjava)
+VERSIO = '1.34'   # 1.34: finestra Ctrl+B: si el programa no contesta ho diu, versió a baix, registre a datafon.log   # 1.33: 1.33: datàfon Redsys (TPV-PC Implantado Slim Pack): la Caixa cobra la targeta amb el datàfon d'aquest ordinador, Ctrl+B per configurar-lo   # 1.32: Comprovar dades també des del marc de tpv.html · 1.31: Comprovar dades: el programa llegeix la taula Paradox i passa només les columnes · 1.30: Funcions › Gestió › Comprovar dades: dona les taules de C:\tpvwin a la pàgina comprova.php   # 1.29: l'instal·lador de botiga es diu instalarcaixa_<web>_b5_t5.exe (l'usuari: «se puede llamar instalarcaixa»)   # 1.28: instal·lador de botiga: va directe a la pantalla del terminal (número, clau del terminal, llave maestra), sense preguntar   # 1.27: l'instal·lador es diu instalador_acces_fleca360_<web>.exe (l'usuari: «el programa se puede decir instalador_acces_fleca360»)   # 1.26: l'instal·lador de botiga diu a la web l'últim terminal que recorda l'ordinador (el reaprofita)   # 1.25: instal·lador d'una botiga i un terminal (fleca360_<web>_b2_t3_tpv.exe): només demana la llave maestra   # 1.24: guarda el terminal a C:\ProgramData\fleca360 i el recupera sol en tornar a instal·lar   # 1.23: fa també de «fleca360 Impressió» (cua del servidor): un sol programa per ordinador   # 1.22: «@@CALAIX» només obre el calaix, sense imprimir   # 1.21: CashDro, el menú de Funcions › CASHDRO: comptar (nivells), avisos, pagar, carregar canvi i retirar   # 1.20: pont del CashDro dins del programa (com el de fleca360 Impressió) i Ctrl+D per configurar-lo   # 1.19: un accés directe per cada empresa (entrades separades, cada una amb la seva web, terminal, llave i galetes)   # 1.18: imprimir a doble cara (el document ho diu: doble=1; ERP 2.466)   # 1.17: si no sap quin terminal és, ho pregunta a la web (i demana la llave a l'Oficina); la pàgina d'instal·lar espera el programa   # 1.16: SEGURETAT: llave pròpia de l'ordinador (xifrada amb el Windows), huella de l'ordinador i pase del dia per entrar sol (erpweb/term_pase.php)   # 1.15: les descàrregues de la web (imatge del QR...) van a la carpeta Descàrregues (abans el pywebview les cancel·lava)   # 1.14: en instal·lar, fora les còpies descarregades (i el descarregat en tancar-se)   # 1.13: «Volver al inicio» i «Salir» a totes les pantalles d'instal·lar   # 1.12: en instal·lar, fora els accessos directes d'abans (només queda el nou)   # 1.11: en eliminar, també els fleca360_<web>.exe descarregats   # 1.10: «Eliminar el programa» esborra també el terminal (web, llau mestra) i sense finestra negra   # 1.9: en instal·lar-se, demana el codi de l'Oficina (o la llau mestra) i la botiga: crea el terminal i l'ordinador hi entra sol   # 1.8: s'instal·la sol (web + TPV/Obrador/Oficina, accés directe a l'escriptori) i dona d'alta les impressores de l'ordinador   # 1.7: 1.7: imprimeix ell mateix a les impressores d'aquest ordinador (més de pressa) i sap on treballa (Ctrl+I)   # 1.6: visor de client a la pantalla HDMI (api.visor), a pantalla completa al 2n monitor   # 1.5: la pantalla de sortida es veu 3 s abans de tancar   # 1.4: arreglat l'error «no s'ha pogut engegar el WebView2» de la 1.3   # 1.3: en sortir (adeu.php) el programa es tanca sol; F11 també dins del marc del TPV   # 1.2: la finestra ja no és dins de l'Api (es penjava a l'entrada)   # 1.1: les peticions de la pàgina ja no passen pel Python (anava lent i es penjava)
 WEB = 'https://fleca360.com/'
 BASE = os.path.join(os.environ.get('LOCALAPPDATA') or os.path.expanduser('~'), 'fleca360-finestra')
 # 1.19 (06/12/2026, l'usuari: «¿no puede haber un acceso directo por cada empresa?»): la primera entrada és a BASE, com sempre (id ''); les
@@ -591,7 +591,7 @@ class Api:
             if DF_FIN is not None:
                 DF_FIN.show()
                 return True
-            DF_FIN = webview.create_window('fleca360 · Datáfono', html=DF_HTML, js_api=DfApi(), width=640, height=600,
+            DF_FIN = webview.create_window('fleca360 · Datáfono', html=DF_HTML, js_api=DfApi(), width=660, height=700,
                                            resizable=False, on_top=True)
 
             def tancat():
@@ -1287,8 +1287,9 @@ class DfApi:
     """La finestreta Ctrl+B. La clau desada no torna mai a la pantalla: si el camp es deixa buit, es queda la que hi havia."""
     def dades(self):
         c = df_llegeix() or {}
+        df_registre('finestra Ctrl+B oberta')
         return {'dll': c.get('dll', ''), 'comercio': c.get('comercio', ''), 'terminal': c.get('terminal', ''), 'te_clau': bool(c.get('clau')),
-                'bits': ctypes.sizeof(ctypes.c_void_p) * 8}
+                'bits': ctypes.sizeof(ctypes.c_void_p) * 8, 'versio': VERSIO}
 
     def busca(self):
         try:
@@ -1317,11 +1318,14 @@ class DfApi:
         try:
             c = self._de_pantalla(d)
             r = df_atendre('inicia', {'_cfg': c}, 120)
+            df_registre('Probar · ' + c.get('dll', '') + ' → ' + ('ok' if r.get('ok') else str(r.get('error'))))
             return {'ok': 1} if r.get('ok') else {'error': r.get('error') or 'No contesta.'}
         except Exception as e:
+            df_registre('Probar · error · ' + str(e))
             return {'error': str(e)}
 
     def desa(self, d):
+        df_registre('Guardar · ' + str((d or {}).get('dll', '')))
         try:
             c = self._de_pantalla(d)
             if '_clau' in c:
@@ -1334,6 +1338,7 @@ class DfApi:
             df_registre('configurat · comerç %s · terminal %s · %s' % (c['comercio'], c['terminal'], c['dll']))
             return {'ok': 1}
         except Exception as e:
+            df_registre('Guardar · error · ' + str(e))
             return {'error': str(e)}
 
     def treu(self):
@@ -1369,20 +1374,28 @@ El recibo de la tarjeta lo imprime el programa del banco en la impresora <b>pred
 <label>Clave de firma</label><input id="clau" class="pwd" autocomplete="off" spellcheck="false">
 <div id="msg"></div>
 <div class="bt"><span><button id="bp">Probar</button> <button id="bt">Quitar</button></span><span><button id="bd">Guardar</button> <button id="bs" class="bsurt">🚪 Salir</button></span></div>
+<small id="ver"></small>
 <script>
 var $ = function (i) { return document.getElementById(i); };
 function api() { return window.pywebview && window.pywebview.api && window.pywebview.api.dades ? window.pywebview.api : null; }
 function msg(t, k) { $('msg').textContent = t; $('msg').className = k || ''; }
 function dades() { return { dll: $('dll').value, comercio: $('com').value, terminal: $('ter').value, clau: $('clau').value }; }
-(function espera(n) { var a = api(); if (!a) { if (n < 50) setTimeout(function () { espera(n + 1); }, 200); return; }
+// 1.34: si el programa no contesta, ho diu (abans semblava que el botó no feia res)
+function fes(nom, arg, ok) {
+  var a = api(); if (!a || !a[nom]) { msg('El programa fleca360 no contesta. Cierra esta ventana y vuelve a pulsar Ctrl+B.', 'err'); return; }
+  try { (arg === undefined ? a[nom]() : a[nom](arg)).then(ok, function (e) { msg('Error: ' + (e && e.message || e), 'err'); }); }
+  catch (e) { msg('Error: ' + e.message, 'err'); }
+}
+(function espera(n) { var a = api(); if (!a) { if (n < 50) setTimeout(function () { espera(n + 1); }, 200); else msg('El programa fleca360 no contesta. Cierra esta ventana y vuelve a pulsar Ctrl+B.', 'err'); return; }
   a.dades().then(function (d) { $('dll').value = d.dll || ''; $('com').value = d.comercio || ''; $('ter').value = d.terminal || '';
-    if (d.te_clau) $('clau').placeholder = '(guardada: déjala vacía para no cambiarla)'; ($('dll').value ? $('clau') : $('dll')).focus(); }); })(0);
-$('bb').onclick = function () { api().busca().then(function (r) { if (r) $('dll').value = r; }); };
-$('bp').onclick = function () { msg('Probando... (puede tardar: busca el datáfono)'); api().prova(dades()).then(function (r) { r && r.ok ? msg('✔ Datáfono a punto. Pulsa «Guardar».', 'ok') : msg((r && r.error) || 'Sin respuesta', 'err'); }); };
-$('bd').onclick = function () { api().desa(dades()).then(function (r) { if (r && r.ok) { msg('✔ Guardado. Vuelve a entrar en la Caixa (o F5).', 'ok'); setTimeout(function () { api().tanca(); }, 1500); } else msg((r && r.error) || 'No se ha podido guardar', 'err'); }); };
-$('bt').onclick = function () { if (!confirm('La Caixa de este ordenador dejará de cobrar con el datáfono. ¿Seguir?')) return; api().treu().then(function () { $('dll').value = ''; $('com').value = ''; $('ter').value = ''; $('clau').value = ''; msg('Quitado.', 'ok'); }); };
-$('bs').onclick = function () { api().tanca(); };
-document.addEventListener('keydown', function (e) { if (e.key === 'Escape') api().tanca(); if (e.key === 'Enter') $('bd').click(); });
+    if (d.te_clau) $('clau').placeholder = '(guardada: déjala vacía para no cambiarla)'; ($('dll').value ? $('clau') : $('dll')).focus();
+    $('ver').textContent = 'fleca360 ' + (d.versio || '') + ' · ' + (d.bits || '') + ' bits'; }); })(0);
+$('bb').onclick = function () { fes('busca', undefined, function (r) { if (r) $('dll').value = r; }); };
+$('bp').onclick = function () { msg('Probando... (puede tardar: busca el datáfono)'); fes('prova', dades(), function (r) { r && r.ok ? msg('✔ Datáfono a punto. Pulsa «Guardar».', 'ok') : msg((r && r.error) || 'Sin respuesta', 'err'); }); };
+$('bd').onclick = function () { msg('Guardando...'); fes('desa', dades(), function (r) { if (r && r.ok) { msg('✔ Guardado. Vuelve a entrar en la Caixa (o F5).', 'ok'); setTimeout(function () { api().tanca(); }, 2500); } else msg((r && r.error) || 'No se ha podido guardar', 'err'); }); };
+$('bt').onclick = function () { if (!confirm('La Caixa de este ordenador dejará de cobrar con el datáfono. ¿Seguir?')) return; fes('treu', undefined, function () { $('dll').value = ''; $('com').value = ''; $('ter').value = ''; $('clau').value = ''; msg('Quitado.', 'ok'); }); };
+$('bs').onclick = function () { fes('tanca'); };
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') fes('tanca'); if (e.key === 'Enter') $('bd').click(); });
 </script></body></html>"""
 
 
