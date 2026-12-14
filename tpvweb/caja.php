@@ -324,7 +324,7 @@ tr.wnou td{background:#c8f7d0!important;font-weight:800}
 #mCaj .sortir{gap:10px}#mCaj .sortir .bext{background:linear-gradient(#fff8e6,#ffe3b0);border:2px solid #e09a00;color:#000}
 #mExt .box{width:min(820px,96vw)}#mExt .sortir{gap:10px}
 #extEmp .extG{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}@media (max-width:640px){#extEmp .extG{grid-template-columns:repeat(2,minmax(0,1fr))}}
-#extEmp .extE{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:120px;padding:10px;font:700 18px system-ui,sans-serif;color:#000;background:#fff8e6;border:2px solid #e09a00;border-radius:10px;cursor:pointer;text-align:center}#extEmp .extE .ic{font-size:44px;line-height:1}#extEmp .extE small{font-size:14px;color:#000;font-weight:600}
+#extEmp .extE{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:120px;padding:10px;font:700 18px system-ui,sans-serif;color:#000;background:#fff8e6;border:2px solid #e09a00;border-radius:10px;cursor:pointer;text-align:center}#extEmp .extW.on{background:#d9f5d9;border-color:#2e7d32}#extEmp .extE .ic{font-size:44px;line-height:1}#extEmp .extE small{font-size:14px;color:#000;font-weight:600}
 .extk{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}.extk button{font:700 28px system-ui,sans-serif;padding:14px 0;color:#000;background:linear-gradient(#fff,#e6e6e6);border:1px solid #999;border-radius:8px;cursor:pointer}.extk button.ok{background:#c8e9cb;border-color:#2e7d32}
 #mCaj .cajicons{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:8px}
 #mCaj .cajicons button{display:flex;flex-direction:column;align-items:center;gap:6px;min-height:130px;padding:10px 6px;font:700 18px system-ui,sans-serif;color:#1d2fd0;background:linear-gradient(#fff,#e6e6e6);border:2px outset #ccc;border-radius:6px;cursor:pointer}
@@ -2032,23 +2032,33 @@ async function abreCajeros(obligatorio) {
 }
 $('btnCaj').onclick = () => abreCajeros(false);
 // 5.24 (l'usuari: «al costat del Sortir, una icona perquè els treballadors externs es presenciïn; sortiran les icones de l'empresa i ha de posar el seu codi»)
-let extProv = null;
+let extProv = null, extL = [], extTreb = null;   // 5.25: empresa → noms en icones → codi
 async function abreExt() {
-  extProv = null; $('extCod').hidden = true; $('extTorna').hidden = true; $('extEmp').hidden = false; $('extTit').textContent = '🦺 Treballadors externs';
+  extProv = null; extTreb = null; $('extCod').hidden = true; $('extTorna').hidden = true; $('extEmp').hidden = false; $('extTit').textContent = '🦺 Treballadors externs';
   $('extEmp').innerHTML = '<p class="mut">Carregant…</p>'; open('mExt');
   let l; try { l = await api('ext_empreses', ''); } catch (e) { l = {error: 'Error de xarxa'}; }
   if (!l || l.error) { $('extEmp').innerHTML = '<p style="color:#b00020;font-weight:700">' + esc((l && l.error) || 'Error') + '</p>'; return; }
+  extL = l;
   if (!l.length) { $('extEmp').innerHTML = '<p style="font-size:18px">No hi ha cap treballador extern. A l\'Oficina, a la fitxa del treballador, marca <b>Extern</b> i posa el seu proveïdor.</p>'; return; }
   $('extEmp').innerHTML = '<p style="font-size:18px;margin:0 0 8px">Toca la teva empresa:</p><div class="extG">' + l.map(e => `<button type="button" class="extE" data-p="${e.p}" data-n="${esc(e.n)}"><span class="ic">🏢</span>${esc(e.n)}${e.d ? `<small>🟢 ${e.d} dins</small>` : ''}</button>`).join('') + '</div>';
 }
-$('extEmp').onclick = e => { const b = e.target.closest('[data-p]'); if (!b) return;
-  extProv = +b.dataset.p; $('extEmp').hidden = true; $('extCod').hidden = false; $('extTorna').hidden = false; $('extTit').textContent = '🦺 ' + b.dataset.n;
-  $('extQui').textContent = 'Escriu el teu codi i prem OK'; $('extIn').value = ''; $('extErr').textContent = ''; setTimeout(() => $('extIn').focus(), 50); };
+function extNoms(p) {   // 5.25 (l'usuari: «sale los nombres en icono»): els treballadors de l'empresa, en verd els que són dins
+  const e = extL.find(x => x.p === p); if (!e) return;
+  extProv = p; extTreb = null; $('extCod').hidden = true; $('extEmp').hidden = false; $('extTorna').hidden = false; $('extTit').textContent = '🦺 ' + e.n;
+  $('extEmp').innerHTML = (e.w || []).length ? '<p style="font-size:18px;margin:0 0 8px">Toca el teu nom:</p><div class="extG">' + e.w.map(w => `<button type="button" class="extE extW${w.a ? ' on' : ''}" data-w="${w.c}"><span class="ic">👤</span>${esc(w.n)}<small>${w.a ? '🟢 dins' : 'fora'}</small></button>`).join('') + '</div>'
+    : '<p style="font-size:18px">Aquesta empresa no té cap treballador extern.</p>';
+}
+$('extEmp').onclick = e => {
+  const w = e.target.closest('[data-w]');
+  if (w) { const em = extL.find(x => x.p === extProv), tr = em && em.w.find(x => x.c === +w.dataset.w); if (!tr) return; extTreb = tr;
+    $('extEmp').hidden = true; $('extCod').hidden = false;
+    $('extQui').textContent = tr.n + (tr.a ? ' · SORTIDA' : ' · ENTRADA') + ' — escriu el teu codi i prem OK'; $('extIn').value = ''; $('extErr').textContent = ''; setTimeout(() => $('extIn').focus(), 50); return; }
+  const b = e.target.closest('[data-p]'); if (b) extNoms(+b.dataset.p); };
 $('extKeys').innerHTML = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'del', '0', 'ok'].map(k => `<button type="button" data-k="${k}"${k === 'ok' ? ' class="ok"' : ''}>${k === 'del' ? '⌫' : k === 'ok' ? 'OK' : k}</button>`).join('');
 async function extFicha() {
-  const cod = $('extIn').value.trim(); if (!cod || !extProv) return;
+  const cod = $('extIn').value.trim(); if (!cod || !extProv || !extTreb) return;
   $('extErr').textContent = '';
-  const j = await apiPost('ext_fichar', {prov: extProv, cod: cod}).catch(() => ({error: 'Error de xarxa'}));
+  const j = await apiPost('ext_fichar', {prov: extProv, cod: extTreb.c, clau: cod}).catch(() => ({error: 'Error de xarxa'}));
   if (!j || j.error) { $('extErr').textContent = '⚠️ ' + ((j && j.error) || 'Error'); $('extIn').value = ''; $('extIn').focus(); return; }
   shut('mExt');
   toast((j.accion === 'entrada' ? '🟢 Entrada de ' : '🔴 Sortida de ') + j.nombre + ' a les ' + j.hora + (j.desde ? ' (des de les ' + j.desde + ')' : ''), 5000);
@@ -2056,7 +2066,7 @@ async function extFicha() {
 $('extKeys').onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; const k = b.dataset.k, i = $('extIn');
   if (k === 'ok') extFicha(); else if (k === 'del') i.value = i.value.slice(0, -1); else i.value += k; i.focus({preventScroll: true}); };
 $('extIn').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); extFicha(); } else if (e.key === 'Escape') { e.stopPropagation(); shut('mExt'); } };
-$('extTorna').onclick = abreExt; $('extCerrar').onclick = () => shut('mExt');
+$('extTorna').onclick = () => { if (extTreb) extNoms(extProv); else abreExt(); }; $('extCerrar').onclick = () => shut('mExt');
 $('cajExt').onclick = abreExt;
 // 2.78 (l'usuari): en lloc de «Todas», la LUPA (com la de clients): codi o nom, teclat numèric, ENTER → es demana la contrasenya
 function selTotes(vistes, llista) {
