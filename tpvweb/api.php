@@ -393,13 +393,13 @@ if ($a === 'ext_empreses') {
     try {
         $l = q("SELECT w.g_prov p, MAX(p.g_des) n, COUNT(*) k FROM `$B`.trabajo w LEFT JOIN `$B`.proveed p ON p.g_cod = w.g_prov
                 WHERE w.g_tra = 4 AND w.g_baja IS NULL AND COALESCE(w.g_prov, 0) > 0 GROUP BY w.g_prov ORDER BY 2");
-        $dins = []; foreach (q('SELECT g_cod, g_hore FROM t13tra WHERE g_act = 1 AND g_tra = 4') as $r) $dins[(int)$r['g_cod']] = substr((string)$r['g_hore'], 0, 5);
+        $dins = []; $falta = []; foreach (q('SELECT g_cod, g_fec, g_hore FROM t13tra WHERE g_act = 1 AND g_tra = 4') as $r) { if (substr((string)$r['g_fec'], 0, 10) === date('Y-m-d')) $dins[(int)$r['g_cod']] = substr((string)$r['g_hore'], 0, 5); else $falta[(int)$r['g_cod']] = 1; }   // 5.27: d'un altre dia = falta despedir-se
         $act = []; if ($dins) foreach (q("SELECT g_prov p, g_cod c FROM `$B`.trabajo WHERE g_tra = 4 AND g_cod IN (" . implode(',', array_keys($dins)) . ')') as $r) $act[(int)$r['p']] = ($act[(int)$r['p']] ?? 0) + 1;
         // 5.25 (l'usuari: «sale los nombres en icono»): els treballadors de cada empresa, per tocar el nom i posar el codi
         // 5.26 (l'usuari: «en los externos pone de entrada y salida»): l'hora d'entrada (dins) o l'última entrada i sortida d'avui (fora)
         $avui = []; try { foreach (q('SELECT g_cod, g_hore, g_hors FROM t60pres WHERE g_fec = ? ORDER BY g_hors', [date('Y-m-d')]) as $r) $avui[(int)$r['g_cod']] = ['e' => substr((string)$r['g_hore'], 0, 5), 's' => substr((string)$r['g_hors'], 0, 5)]; } catch (Throwable $e) {}
         $ws = []; foreach (q("SELECT g_prov p, g_cod c, g_des n FROM `$B`.trabajo WHERE g_tra = 4 AND g_baja IS NULL AND COALESCE(g_prov, 0) > 0 ORDER BY g_des") as $r)
-            $ws[(int)$r['p']][] = ['c' => (int)$r['c'], 'n' => trim((string)$r['n']), 'a' => isset($dins[(int)$r['c']]) ? 1 : 0, 'e' => $dins[(int)$r['c']] ?? ($avui[(int)$r['c']]['e'] ?? ''), 's' => isset($dins[(int)$r['c']]) ? '' : ($avui[(int)$r['c']]['s'] ?? '')];
+            $ws[(int)$r['p']][] = ['c' => (int)$r['c'], 'n' => trim((string)$r['n']), 'a' => isset($dins[(int)$r['c']]) ? 1 : 0, 'e' => $dins[(int)$r['c']] ?? ($avui[(int)$r['c']]['e'] ?? ''), 's' => isset($dins[(int)$r['c']]) ? '' : ($avui[(int)$r['c']]['s'] ?? ''), 'f' => isset($falta[(int)$r['c']]) ? 1 : 0];
         json_out(array_map(fn($r) => ['p' => (int)$r['p'], 'n' => trim((string)($r['n'] ?? '')) ?: 'Proveïdor ' . (int)$r['p'], 'k' => (int)$r['k'], 'd' => $act[(int)$r['p']] ?? 0, 'w' => $ws[(int)$r['p']] ?? []], $l));
     } catch (Throwable $e) { error_log('tpvweb ext_empreses: ' . $e->getMessage()); json_out(['error' => 'No se pudo leer la Oficina: ' . err_msg($e)], 500); }
 }
@@ -411,10 +411,19 @@ if ($a === 'ext_fichar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     if (freno_bloqueado('cod')) json_out(['error' => 'Demasiados intentos. Espera 15 minutos.'], 429);
     $w = q1("SELECT * FROM `$B`.trabajo WHERE g_cod = ? AND g_tra = 4 AND g_prov = ? AND g_baja IS NULL", [$cod, $prov]);
     if (!$w) { freno_fallo('cod'); usleep(500000); json_out(['error' => 'Este código no es de un trabajador de esta empresa.'], 403); }
-    // 5.25: s'ha tocat el nom (cod) i s'escriu el codi: val el seu número de treballador o la seva contrasenya (o la llave maestra)
-    if (isset($in['clau'])) { $cl = trim((string)$in['clau']);
-        if ($cl !== (string)$cod && !es_maestra($cl) && !(trim((string)($w['g_cla'] ?? '')) !== '' && preg_match('/^\d{4,9}$/', $cl) && seg_clau_treb($cod, trim((string)$w['g_cla']), $cl))) {
-            freno_fallo('cod'); usleep(500000); json_out(['error' => 'Código incorrecto.'], 403); } }
+    // 5.27 (l'usuari: «pide código, i pide contraseña, estarán la fecha, la hora y minutos rellenos i pedirá correcto sí/no»):
+    //   s'ha tocat el nom (cod); el codi escrit ha de ser el seu número de treballador i després la seva contrasenya (o la llave maestra)
+    $cl = trim((string)($in['clau'] ?? ''));
+    if (trim((string)($in['codi'] ?? '')) !== (string)$cod) { freno_fallo('cod'); usleep(500000); json_out(['error' => 'Código incorrecto.', 'pas' => 'cod'], 403); }
+    if (!es_maestra($cl)) {
+        $gc = trim((string)($w['g_cla'] ?? ''));
+        if ($gc === '') json_out(['error' => trim((string)$w['g_des']) . ' no tiene contraseña: ponla en la Oficina (Treballadors › Dades › Clau).', 'pas' => 'clau'], 403);
+        if (!preg_match('/^\d{4,9}$/', $cl) || !seg_clau_treb($cod, $gc, $cl)) { freno_fallo('cod'); usleep(500000); json_out(['error' => 'Contraseña incorrecta.', 'pas' => 'clau'], 403); }
+    }
+    if (!empty($in['prova'])) {   // només comprovar: què farà (entrada o sortida), amb la data i l'hora d'ara, per preguntar «Correcte?»
+        $ta = q1('SELECT g_act, g_fec FROM t13tra WHERE g_cod = ?', [$cod]); $vell = !empty($ta['g_act']) && substr((string)$ta['g_fec'], 0, 10) !== date('Y-m-d');
+        json_out(['ok' => true, 'falta' => $vell ? 1 : 0, 'accion' => !empty($ta['g_act']) && !$vell ? 'salida' : 'entrada', 'nombre' => trim((string)$w['g_des']), 'fecha' => date('d/m/Y'), 'hora' => date('H:i')]);
+    }
     $tda = (int)($_SESSION['tienda_cod'] ?? 0); $nom = mb_substr(trim((string)$w['g_des']), 0, 25);
     $pdo = db();
     try {
@@ -423,6 +432,12 @@ if ($a === 'ext_fichar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         $t = q1('SELECT g_cod, g_des, g_act, g_fec, g_hore FROM t13tra WHERE g_cod = ?', [$cod]);
         if (!$t) json_out(['error' => 'No se pudo anotar a ' . $nom . ' en esta tienda.'], 500);
         $pdo->beginTransaction();
+        // 5.27 (l'usuari: «si se deja la hora final a 0, faltará despedirse»): fitxat d'un altre dia sense sortida → aquell dia queda amb sortida 00:00 i avui és una ENTRADA
+        if (!empty($t['g_act']) && !empty($t['g_fec']) && substr((string)$t['g_fec'], 0, 10) !== date('Y-m-d')) {
+            ex('INSERT INTO t60pres (g_cod, g_des, g_fec, g_hore, g_hors) VALUES (?,?,?,?,?)', [$cod, $nom, $t['g_fec'], $t['g_hore'], '00:00:00']);
+            try { registre_tpv('presencia_sense_acomiadar', $cod . ' ' . $nom . ' (extern): no va fitxar la sortida del ' . substr((string)$t['g_fec'], 0, 10) . '; hora final 0, falta despedir-se'); } catch (Throwable $e) {}
+            $t['g_act'] = 0;
+        }
         if (empty($t['g_act'])) {
             ex('UPDATE t13tra SET g_act = 1, g_fec = ?, g_hore = ?, g_des = ? WHERE g_cod = ?', [date('Y-m-d'), date('H:i:s'), $nom, $cod]);
             $res = ['ok' => true, 'accion' => 'entrada', 'nombre' => $nom, 'hora' => date('H:i')];
