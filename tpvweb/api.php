@@ -385,6 +385,47 @@ if ($a === 'fichar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); json_out(['error' => 'No se pudo fichar: ' . err_msg($e)], 500); }
     json_out($res);
 }
+// ---------- 5.24 (l'usuari: «a la pantalla de dependentes, al costat del Sortir, una icona perquè els treballadors externs es presenciïn;
+// sortiran les icones de l'empresa i ha de posar el seu codi»): EXTERNS = Treballadors de l'Oficina amb Extern marcat (g_tra 4) i el seu
+// proveïdor (g_prov). Fitxen entrada / sortida a la presència de la botiga (t13tra + t60pres, com les dependentes); no atenen la caixa.
+if ($a === 'ext_empreses') {
+    if (!directa_oficina() || ($B = base_empresa()) === '') json_out(['error' => 'Esta tienda no trabaja con la Oficina: no hay trabajadores externos.'], 400);
+    try {
+        $l = q("SELECT w.g_prov p, MAX(p.g_des) n, COUNT(*) k FROM `$B`.trabajo w LEFT JOIN `$B`.proveed p ON p.g_cod = w.g_prov
+                WHERE w.g_tra = 4 AND w.g_baja IS NULL AND COALESCE(w.g_prov, 0) > 0 GROUP BY w.g_prov ORDER BY 2");
+        $dins = []; foreach (q('SELECT g_cod FROM t13tra WHERE g_act = 1 AND g_tra = 4') as $r) $dins[(int)$r['g_cod']] = 1;
+        $act = []; if ($dins) foreach (q("SELECT g_prov p, g_cod c FROM `$B`.trabajo WHERE g_tra = 4 AND g_cod IN (" . implode(',', array_keys($dins)) . ')') as $r) $act[(int)$r['p']] = ($act[(int)$r['p']] ?? 0) + 1;
+        json_out(array_map(fn($r) => ['p' => (int)$r['p'], 'n' => trim((string)($r['n'] ?? '')) ?: 'Proveïdor ' . (int)$r['p'], 'k' => (int)$r['k'], 'd' => $act[(int)$r['p']] ?? 0], $l));
+    } catch (Throwable $e) { error_log('tpvweb ext_empreses: ' . $e->getMessage()); json_out(['error' => 'No se pudo leer la Oficina: ' . err_msg($e)], 500); }
+}
+if ($a === 'ext_fichar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_check(); $in = json_decode(file_get_contents('php://input'), true) ?: [];
+    if (!directa_oficina() || ($B = base_empresa()) === '') json_out(['error' => 'Esta tienda no trabaja con la Oficina.'], 400);
+    $prov = (int)($in['prov'] ?? 0); $cod = (int)($in['cod'] ?? 0);
+    if ($cod <= 0) json_out(['error' => 'Escribe tu código.'], 400);
+    if (freno_bloqueado('cod')) json_out(['error' => 'Demasiados intentos. Espera 15 minutos.'], 429);
+    $w = q1("SELECT * FROM `$B`.trabajo WHERE g_cod = ? AND g_tra = 4 AND g_prov = ? AND g_baja IS NULL", [$cod, $prov]);
+    if (!$w) { freno_fallo('cod'); usleep(500000); json_out(['error' => 'Este código no es de un trabajador de esta empresa.'], 403); }
+    $tda = (int)($_SESSION['tienda_cod'] ?? 0); $nom = mb_substr(trim((string)$w['g_des']), 0, 25);
+    $pdo = db();
+    try {
+        if (!q1('SELECT g_cod FROM t13tra WHERE g_cod = ?', [$cod]))   // la primera vegada, a la presència d'aquesta botiga (no atén: g_caj 0)
+            ex("INSERT IGNORE INTO `$B`.t13tra (tienda, g_cod, g_des, g_tra, g_tpv, g_tie, g_caj, g_alta) VALUES (?,?,?,4,1,0,0,?)", [$tda, $cod, $nom, date('Y-m-d')]);
+        $t = q1('SELECT g_cod, g_des, g_act, g_fec, g_hore FROM t13tra WHERE g_cod = ?', [$cod]);
+        if (!$t) json_out(['error' => 'No se pudo anotar a ' . $nom . ' en esta tienda.'], 500);
+        $pdo->beginTransaction();
+        if (empty($t['g_act'])) {
+            ex('UPDATE t13tra SET g_act = 1, g_fec = ?, g_hore = ?, g_des = ? WHERE g_cod = ?', [date('Y-m-d'), date('H:i:s'), $nom, $cod]);
+            $res = ['ok' => true, 'accion' => 'entrada', 'nombre' => $nom, 'hora' => date('H:i')];
+        } else {
+            if (!empty($t['g_fec'])) ex('INSERT INTO t60pres (g_cod, g_des, g_fec, g_hore, g_hors) VALUES (?,?,?,?,?)', [$cod, $nom, $t['g_fec'], $t['g_hore'], date('H:i:s')]);
+            ex('UPDATE t13tra SET g_act = 0 WHERE g_cod = ?', [$cod]);
+            $res = ['ok' => true, 'accion' => 'salida', 'nombre' => $nom, 'hora' => date('H:i'), 'desde' => substr((string)$t['g_hore'], 0, 5)];
+        }
+        $pdo->commit();
+    } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); error_log('tpvweb ext_fichar: ' . $e->getMessage()); json_out(['error' => 'No se pudo fichar: ' . err_msg($e)], 500); }
+    json_out($res);
+}
 if ($a === 'movs') {
     $zr = z_abierto(); $z = (int)($zr['num_z'] ?? 0);
     $r = resumen_z($z); $caja = round((float)($zr['tic_zant'] ?? 0) + $r['efe'] + $r['ent'] - $r['sal'], 2);
