@@ -1656,6 +1656,8 @@ if ($a === 'enc_borrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 // tpv_cai / tpv_nom: el treballador que ha fet (o canviat) la plantilla. L'encàrrec generat porta qui el genera; el tiquet, qui el cobra.
 // Historial de canvis de la plantilla (qui, quan, quin dia, com estava abans i com queda). Es crea sol la primera vegada.
 // Amb multiempresa la taula és a la base de vistes, compartida per les botigues: cada fila porta la botiga (@tienda).
+/** 5.09: els textos de la plantilla (12 línies, separades per salt de línia) a t70encl.tpv_txt, a cada línia del dia. */
+function plan_txt_col(): void { static $f = false; if ($f) return; $f = true; try { ex('ALTER TABLE t70encl ADD COLUMN IF NOT EXISTS tpv_txt VARCHAR(500) NULL'); } catch (Throwable $e) { error_log('tpvweb t70encl tpv_txt: ' . $e->getMessage()); } }
 function plan_log_tabla(): void {
     static $fet = false; if ($fet) return; $fet = true;
     try { db()->query('SELECT 1 FROM tpw_planlog LIMIT 1'); return; } catch (Throwable $e) {}
@@ -1708,9 +1710,10 @@ if ($a === 'plan_cli') {
             $ult[(int)$r['d']] = ['f' => $r['f'], 'caj' => $r['caj']];
     } catch (Throwable $e) {}
     $cl['ult'] = (object)$ult;
+    plan_txt_col();
     foreach (q("SELECT * FROM t70encl WHERE tpv_cli = ? AND COALESCE(tpv_tra, '') = ? ORDER BY tpv_dia, tpv_num", [$c, $tra]) as $r) {
         $d = (int)$r['tpv_dia'];
-        $dias[$d] ??= ['hor' => (string)($r['tpv_hor'] ?? ''), 'fes' => (int)$r['tpv_fes'], 'caj' => (string)($r['tpv_nom'] ?? ''), 'lin' => []];
+        $dias[$d] ??= ['hor' => (string)($r['tpv_hor'] ?? ''), 'fes' => (int)$r['tpv_fes'], 'caj' => (string)($r['tpv_nom'] ?? ''), 'txt' => explode("\n", (string)($r['tpv_txt'] ?? '')), 'lin' => []];
         $dias[$d]['lin'][] = ['art' => (int)$r['tpv_art'], 'd' => (string)$r['tpv_des'], 'can' => (float)$r['tpv_can'], 'pre' => (float)$r['tpv_pre'], 'imp' => (float)$r['tpv_imp'],
             'tar' => trim((string)$r['tpv_tar']), 'ex' => (string)$r['tpv_ex'] === '0' ? 1 : 0, 'can1' => $r['tpv_can1'] === null ? null : (float)$r['tpv_can1'], 'f1' => $r['tpv_fec1'], 'f2' => $r['tpv_fec2']];
     }
@@ -1739,6 +1742,8 @@ if ($a === 'plan_guardar' && $_SERVER['REQUEST_METHOD'] === 'POST') {        // 
         $ex = $f1 && $c1 !== null;
         $ls[] = [(int)$art['art_cod'], mb_substr((string)$art['art_des'], 0, 30), $can, $pre, round($can * $pre, 2), $tar, $ex ? '0' : null, $ex ? $c1 : null, $ex ? $f1 : null, $ex ? $f2 : null];
     }
+    plan_txt_col(); $txt = implode("\n", array_map(fn($v) => (string)$v, enc_obs_cols((array)($in['txt'] ?? []))));   // 5.09
+    if (trim($txt) === '') $txt = null;
     $abans = []; foreach ($dias as $d) $abans[$d] = plan_resum($c, $tra, $d);
     $pdo = db(); $pdo->beginTransaction();
     try {
@@ -1750,6 +1755,8 @@ if ($a === 'plan_guardar' && $_SERVER['REQUEST_METHOD'] === 'POST') {        // 
         }
         $pdo->commit();
     } catch (Throwable $e) { $pdo->rollBack(); json_out(['error' => 'No s\'ha pogut desar la plantilla: ' . err_msg($e)], 500); }
+    try { foreach ($dias as $d) ex("UPDATE t70encl SET tpv_txt = ? WHERE tpv_cli = ? AND COALESCE(tpv_tra, '') = ? AND tpv_dia = ?", [$txt, $c, $tra, $d]); }   // 5.09: els textos
+    catch (Throwable $e) { error_log('tpvweb plan txt: ' . $e->getMessage()); }
     foreach ($dias as $i => $d) {
         $des = plan_resum($c, $tra, $d);
         plan_log($c, $tra, $d, $abans[$d] === '' ? 'nou' : ($des === '' ? 'esborrat' : ($i ? 'copiat' : 'modificat')), $caj, $abans[$d] ?: null, $des ?: null);
@@ -1806,8 +1813,10 @@ function plan_genera(int $dia, string $fecha, bool $nomesFes, bool $repetir, arr
             $r0 = $ls[0]; $hor = trim((string)$r0['tpv_hor']) !== '' ? (string)$r0['tpv_hor'] : null;
             $doc = (int)(q1('SELECT MAX(tpv_doc) m FROM t71enc')['m'] ?? 0) + 1;
             // tpv_cai / tpv_nom de l'encàrrec = qui el genera (no qui va fer la plantilla ni qui el cobrarà)
-            ex("INSERT INTO t71enc (tpv_doc, tpv_cli, tpv_tra, tpv_fec, tpv_cai, tpv_nom, tpv_nomc, tpv_tel, tpv_tot, tpv_dia, tpv_win, tpv_hor, tpv_fecc, tpv_horc) VALUES (?,?,?,?,?,?,?,?,?,'SI',?,?,?,?)",
-               [$doc, $cli, $tra, $fecha, (int)$caj['g_cod'], mb_substr((string)$caj['g_des'], 0, 15), mb_substr($nom, 0, 25), mb_substr((string)($f['tel'] ?? ''), 0, 12) ?: null, round($tot, 2), term_nom(), $hor, date('Y-m-d'), date('H:i')]);
+            // 5.09: els textos de la plantilla, a les 12 línies de text de l'encàrrec
+            $obsC = enc_obs_cols(explode("\n", (string)($r0['tpv_txt'] ?? '')));
+            ex("INSERT INTO t71enc (tpv_doc, tpv_cli, tpv_tra, tpv_fec, tpv_cai, tpv_nom, tpv_nomc, tpv_tel, tpv_tot, tpv_dia, tpv_win, tpv_hor, tpv_fecc, tpv_horc, " . ENC_DES . ") VALUES (?,?,?,?,?,?,?,?,?,'SI',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+               array_merge([$doc, $cli, $tra, $fecha, (int)$caj['g_cod'], mb_substr((string)$caj['g_des'], 0, 15), mb_substr($nom, 0, 25), mb_substr((string)($f['tel'] ?? ''), 0, 12) ?: null, round($tot, 2), term_nom(), $hor, date('Y-m-d'), date('H:i')], $obsC));
             foreach ($lin as $i => [$art, $des, $can, $pre, $imp, $tar, $gru])
                 ex('INSERT INTO t71encl (tpv_doc, tpv_num, tpv_fec, tpv_art, tpv_des, tpv_can, tpv_pre, tpv_imp, tpv_tar, tpv_cli, tpv_tra, tpv_hor, tpv_gru) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
                    [$doc, $i + 1, $fecha, $art, $des, $can, $pre, $imp, $tar, $cli, $tra, $hor, $gru]);
