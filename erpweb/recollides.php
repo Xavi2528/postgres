@@ -52,6 +52,40 @@ function rc_moviments(array $c): array {
     foreach (RC_NOM as $k => $nm) { $s = (int)round((float)($c['em_' . $k] ?? 0)); $q2 = (int)round((float)($c['em_' . $k . 'c'] ?? 0)); if ($s || $q2) $mon[] = [$nm, $s ?: '', $q2 ?: '']; }
     return ['cap' => $cap, 'ls' => $ls, 'peu' => $peu, 'txt' => $txt, 'mon' => $mon];
 }
+/** 2.771 (14/12/2026, l'usuari: «en tesorería tiene de salir el mismo ticket que sale en Z cuando cerramos, con las monedas y totales»):
+ *  la Z com la imprimeix la Caixa en tancar (tpvweb/cerrar.php ?hecho): SORTIDA i CANVI per moneda/bitllet, saldo, retirat, canvi i quadrament. */
+// l'usuari (2.771): «en tesorería: tienda, monedas sí o no, movimientos sí o no, total Z»
+function rc_zticket(array $c, string $botiga, string $caixera, bool $mon = true, bool $mov = false): string {
+    $e2 = fn($x) => number_format((float)$x, 2, ',', '.');
+    $z = (int)$c['num_z'];
+    $h = '<h2 class="c">CIERRE DE CAJA · Z ' . $z . '</h2><p class="c"><b>' . h($botiga) . '</b><br>' . h(trim(date('d/m/Y', strtotime((string)$c['num_fec'])) . ' ' . trim((string)$c['num_hor']) . ($caixera !== '' ? ' · ' . $caixera : ''), ' ·')) . '</p>';
+    $h .= '<table class="r"><tr class="t"><td>TOTAL Z (ventas)</td><td class="n">' . $e2($c['tic_tot'] ?? 0) . '</td></tr><tr><td>Tickets</td><td class="n">' . (int)($c['num_tic'] ?? 0) . '</td></tr></table>';
+    foreach (['' => 'SALIDA (lo que se retira)', 'c' => 'CAMBIO (lo que queda)'] as $suf => $tit) {
+        $tt = 0.0; $f = '';
+        foreach (RC_DEN as $k => $v) { $q = (int)round((float)($c['em_' . $k . $suf] ?? 0)); if ($q <= 0) continue; $tt += $q * $v; if (!$mon) continue;
+            $f .= '<tr><td>' . RC_NOM[$k] . '</td><td class="n">' . $q . '</td><td class="n">' . $e2($q * $v) . '</td></tr>'; }
+        $h .= '<h3>' . $tit . '</h3><table>' . ($f ?: ($mon ? '<tr><td colspan="3">(nada)</td></tr>' : '')) . '<tr class="t"><td>TOTAL</td><td></td><td class="n">' . $e2($tt) . '</td></tr></table>';
+    }
+    $cu = round((float)($c['tic_cua'] ?? 0), 2);
+    $cuT = (float)($c['tic_can'] ?? 0) == 0.0 ? 'SIN CAMBIO: EL SALDO PASA A LA PROXIMA Z' : ($cu == 0.0 ? 'CUADRA' : ($cu < 0 ? 'SOBRAN ' . $e2(-$cu) : 'FALTAN ' . $e2($cu)));
+    $h .= '<table class="r"><tr><td>Saldo de caja</td><td class="n">' . $e2($c['tot_cai']) . '</td></tr><tr><td>Retirado</td><td class="n">' . $e2($c['tic_sal']) . '</td></tr><tr><td>Queda de cambio</td><td class="n">' . $e2($c['tic_can']) . '</td></tr></table><h3 class="c">' . h($cuT) . '</h3>';
+    $mot = ''; try { $mot = trim((string)(q1('SELECT motiu FROM tpw_zmotiu WHERE tienda = ? AND num_z = ?', [(int)$c['tienda'], $z])['motiu'] ?? '')); } catch (Throwable $e) {}
+    if ($mot !== '') $h .= '<p><b>Motivo:</b> ' . h($mot) . '</p>';
+    if ($mov) {   // com la Z de la Caixa amb «Tots els moviments a la Z»: agrupats per tipus, amb el total de cada un
+        $hm = ''; $gr = null; $sm = 0.0;
+        $tanca = function () use (&$gr, &$sm, &$hm, $e2) { if ($gr !== null) $hm .= '<tr class="t"><td>Total ' . h($gr) . '</td><td class="n">' . $e2($sm) . '</td></tr>'; };
+        try {
+            foreach (q('SELECT g_des, g_nom, g_nomc, COALESCE(g_imp, 0) g_imp FROM t42mov WHERE tienda = ? AND `any` = ? AND g_numz = ? ORDER BY g_des, g_fec, g_hor', [(int)$c['tienda'], (int)$c['any'], $z]) as $m) {
+                $d = trim((string)$m['g_des']); if ($d !== $gr) { $tanca(); $gr = $d; $sm = 0.0; $hm .= '<tr><td colspan="2"><b>' . h($d) . '</b></td></tr>'; }
+                $sm += (float)$m['g_imp']; $nm = trim((string)($m['g_nomc'] ?? '')) !== '' ? $m['g_nomc'] : $m['g_nom'];
+                $hm .= '<tr><td>' . h(trim((string)$nm)) . '</td><td class="n">' . $e2($m['g_imp']) . '</td></tr>';
+            }
+        } catch (Throwable $e) { error_log('recollides zticket mov: ' . $e->getMessage()); }
+        $tanca();
+        $h .= '<h3>MOVIMIENTOS</h3><table>' . ($hm ?: '<tr><td>(ninguno)</td></tr>') . '</table>';
+    }
+    return $h;
+}
 function rc_conf(string $k): string { try { return (string)(q1('SELECT v FROM tres_conf WHERE k = ?', [$k])['v'] ?? ''); } catch (Throwable $e) { return ''; } }
 function rc_z(int $tie, int $any, int $z): ?array { return q1('SELECT * FROM t24cie WHERE tienda = ? AND `any` = ? AND num_z = ? AND num_fec IS NOT NULL LIMIT 1', [$tie, $any, $z]); }
 function rc_botiga(int $tie): array { try { return q1('SELECT em_nom, em_cta, em_cai FROM t49ten WHERE em_cod = ? LIMIT 1', [$tie]) ?: []; } catch (Throwable $e) { return []; } }
@@ -72,6 +106,10 @@ if ($api) {
         // Acceptar: el que es va treure a la botiga (fins ara no es veia: es compta a cegues)
         if ($a === 'comparar') json_out(['ok' => 1] + rc_sortida($c));
         if ($a === 'moviments') json_out(['ok' => 1] + rc_moviments($c));
+        if ($a === 'zticket') {   // 2.771
+            $bo = rc_botiga($tie); $cai = ''; try { $cai = trim((string)(q1('SELECT g_des FROM trabajo WHERE g_cod = ?', [(int)$c['num_cai']])['g_des'] ?? '')); } catch (Throwable $e) {}
+            json_out(['ok' => 1, 'html' => rc_zticket($c, $tie . ' · ' . (trim((string)($bo['em_nom'] ?? '')) ?: (t('Botiga') . ' ' . $tie)), $cai, ($_POST['mon'] ?? '1') !== '0', ($_POST['mov'] ?? '0') === '1')]);
+        }
         if ($a === 'desar') {
             if ($ja) throw new RuntimeException(t('Aquesta Z ja està recollida.'));
             $u = []; $tot = 0.0;
@@ -153,7 +191,7 @@ if (preg_match('/^(\d+)\|(\d+)\|(\d+)$/', (string)($_GET['k'] ?? ''), $m)) {
   <?php if ($ja): ?><span class="rcja">✔ <?= h(t('Recollida')) ?> <?= h(date('d/m/Y H:i', strtotime((string)$ja['data']))) ?> · <?= h(t('Assentament')) ?> <?= (int)$ja['diari_doc'] ?><?= (float)$ja['dif'] != 0.0 ? ' · ' . h(t('Diferència')) . ' ' . number_format((float)$ja['dif'], 2, ',', '.') : '' ?></span>
   <?php if (trim((string)($ja['nota'] ?? '')) !== ''): ?><span class="rcnota">📝 <?= h((string)$ja['nota']) ?></span><?php endif; ?>
   <button type="button" class="boto" id="rcdesf">↩ <?= h(t('Desfer la recollida')) ?></button><?php endif; ?>
-  <button type="button" class="boto rcmovb">🔎 <?= h(t('Veure moviments')) ?></button></div>
+  <button type="button" class="boto rcmovb">🔎 <?= h(t('Veure moviments')) ?></button> <button type="button" class="boto" id="rczb">🧾 <?= h(t('Veure la Z')) ?></button></div>
  <div class="rcgrid">
   <div class="rcp"><div class="rct"><?= h(t('BOSSETA')) ?></div><div class="rcs"><?= h(t('EL QUE HI HA A LA BOSSETA')) ?></div>
    <table id="rctau"><thead><tr><th><?= h(t('MONEDA')) ?></th><th><?= h(t('QUANT.')) ?></th><th class="n"><?= h(t('IMPORT')) ?></th><th class="bo"><?= h(t('BOTIGA')) ?></th></tr></thead><tbody>
@@ -227,6 +265,9 @@ dialog.rcmov{max-width:760px;width:94vw;padding:14px 16px;color:#000}.rcmov h3{m
 .rcmov .cap td:first-child,.rcmov .peu td:first-child{font-weight:700;width:45%}.rcmov .peu tr:first-child td{border-top:2px solid #000}.rcmov .des td{color:#b3261e;font-weight:700}
 .rcmov .txt{background:#fff8e1;border:1px solid #e0c060;padding:6px 8px;margin:6px 0}.rcmov .botons{text-align:right;margin-top:10px}.rcmov .buit{color:#555;font-style:italic}
 .rcres .err{margin:0}
+dialog.rcz{width:min(420px,94vw);padding:12px 14px;color:#000}
+.rcz .zimp{text-align:left;font:14px/1.35 "Courier New",monospace;color:#000;border:1px dashed #999;padding:10px}.rcz .zimp table{width:100%;border-collapse:collapse}.rcz .zimp td{padding:1px 0}
+.rcz .zimp .n{text-align:right}.rcz .zimp tr.t td{font-weight:bold;border-top:1px solid #000}.rcz .zimp h2,.rcz .zimp h3{margin:8px 0 4px;font-size:15px}.rcz .zimp .c{text-align:center}.rcz .botons{text-align:right;margin-top:10px}
 .rcbots{display:grid;grid-template-columns:1fr 1fr 1.6fr;gap:10px;margin-top:auto}
 .rcbots button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:76px;background:linear-gradient(#fafafa,#e8e8e8);border:2px outset #ddd;border-radius:4px;font:700 15px Arial,sans-serif;color:#000;cursor:pointer;padding:6px}
 .rcbots span{font-size:28px;line-height:1}.rcbots button:disabled{opacity:.5;cursor:default}
@@ -315,6 +356,34 @@ dialog.rcmov{max-width:760px;width:94vw;padding:14px 16px;color:#000}.rcmov h3{m
   document.getElementById('rcnota').addEventListener('input', function () { this.classList.remove('falta'); });
   // 2.475: Veure moviments de la Z (per trobar l'error)
   function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
+  // 2.771: la Z com surt impresa en tancar la caixa (monedes, totals i quadrament), amb IMPRIMIR
+  // Monedes Sí/No i Moviments Sí/No (es recorden en aquest ordinador)
+  var zop = function (k, d) { try { var v = localStorage.getItem('rcz_' + k); return v === null ? d : v; } catch (e) { return d; } };
+  document.getElementById('rczb').addEventListener('click', function () {
+    post({ a: 'zticket', mon: zop('mon', '1'), mov: zop('mov', '0') }).then(function (j) {
+      var dl = document.createElement('dialog'); dl.className = 'rcz';
+      var sn = function (k, txt, d) { var v = zop(k, d); return '<label style="margin-right:14px;font-weight:700">' + txt + ' <select data-op="' + k + '" style="font-size:16px;color:#000"><option value="1"' + (v === '1' ? ' selected' : '') + '><?= h(t('Sí')) ?></option><option value="0"' + (v === '0' ? ' selected' : '') + '>No</option></select></label>'; };
+      dl.innerHTML = '<div style="margin-bottom:8px">' + sn('mon', <?= json_encode(t('Monedes')) ?>, '1') + sn('mov', <?= json_encode(t('Moviments')) ?>, '0') + '</div><div class="zimp">' + j.html + '</div><div class="botons"><button type="button" class="boto" data-p="1">🖨️ <?= h(t('Imprimir')) ?></button> <button type="button" class="boto" data-x="1"><?= h(t('Tancar')) ?></button></div>';
+      document.body.appendChild(dl);
+      dl.querySelectorAll('select[data-op]').forEach(function (s) { s.addEventListener('change', function () {
+        try { localStorage.setItem('rcz_' + s.dataset.op, s.value); } catch (e) {}
+        post({ a: 'zticket', mon: zop('mon', '1'), mov: zop('mov', '0') }).then(function (j2) { dl.querySelector('.zimp').innerHTML = j2.html; })
+          .catch(function (e) { window.erpPregunta ? window.erpPregunta(e.message, true) : alert(e.message); });
+      }); });
+      var tanca = function () { dl.close(); dl.remove(); };
+      dl.addEventListener('cancel', function (ev) { ev.preventDefault(); tanca(); });
+      dl.addEventListener('keydown', function (ev) { ev.stopPropagation(); });
+      dl.addEventListener('click', function (ev) {
+        if (ev.target.closest('[data-x]')) { tanca(); return; }
+        if (!ev.target.closest('[data-p]')) return;
+        var w = window.open('', '_blank'); if (!w) return;
+        w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Z ' + rc.dataset.z + '</title><style>@page{size:80mm auto;margin:3mm}body{margin:0;font:13px/1.35 "Courier New",monospace;color:#000;width:72mm}table{width:100%;border-collapse:collapse}td{padding:1px 0}.n{text-align:right}tr.t td{font-weight:bold;border-top:1px solid #000}h2,h3{margin:8px 0 4px;font-size:14px}.c{text-align:center}</style></head><body>'
+          + dl.querySelector('.zimp').innerHTML + '<script>window.onload=function(){window.print();}<\/script></body></html>');
+        w.document.close();
+      });
+      dl.showModal();
+    }).catch(function (e) { window.erpPregunta ? window.erpPregunta(e.message, true) : alert(e.message); });
+  });
   document.querySelectorAll('.rcmovb').forEach(function (bt) { bt.addEventListener('click', function () {
     post({ a: 'moviments' }).then(function (j) {
       var fil = function (rs, cls) { return rs.map(function (r) { return '<tr' + (cls && cls(r) ? ' class="' + cls(r) + '"' : '') + '><td>' + esc(r[0]) + '</td><td class="n">' + esc(r[1]) + '</td></tr>'; }).join(''); };
