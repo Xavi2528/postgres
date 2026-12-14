@@ -2465,7 +2465,7 @@ async function cliBusca() {
   if (q && cliDeu && cliDeu.length) {
     const nt = s => String(s == null ? '' : s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     const pa = nt(q).split(/\s+/).filter(Boolean);
-    const tr = cliDeu.filter(c => { const t = nt([c.n, c.c, c.t, c.tel, c.dni, c.ext ? c.ext.c : '', cliRef(c)].join(' ')); return pa.every(p => t.includes(p)); });
+    const tr = cliDeu.filter(c => { const t = nt([c.n, c.c, c.t, c.tel, String(c.tel || '').replace(/\D/g, ''), c.dni, c.ext ? c.ext.c : '', cliRef(c)].join(' ')); return pa.every(p => t.includes(p)); });
     if (tr.length) { cliL = tr; $('cliRes').innerHTML = deuFitxes(tr); return; }
   }
   if (!q) { cliL = []; $('cliRes').innerHTML = '<p class="mut">Escriu el telèfon o el codi i prem ENTER, o toca 🔍 per buscar pel nom.</p>'; return; }
