@@ -13,6 +13,22 @@ $TZ = ['imp' => 1, 'mon' => 1, 'cop' => 1, 'ceg' => 1, 'mov' => 0];   // 5.15: m
 try { $tzE = tiquet_fila(); foreach (explode(';', (string)($tzE['em_tz'] ?? '')) as $p) if (preg_match('/^(imp|mon|cop|ceg|mov)=(\d)$/', trim($p), $x)) $TZ[$x[1]] = (int)$x[2]; } catch (Throwable $e) {}
 $TZ['cop'] = max(1, min(9, $TZ['cop']));
 
+// 5.17 (l'usuari: «si hay error de más de cinco euros, pregunta: ¿hay algún motivo conocido? texto libre que sale en la Z»): taula tpw_zmotiu
+function z_motiu_taula(): void {
+    static $fet = false; if ($fet) return; $fet = true;
+    try { db()->query('SELECT 1 FROM tpw_zmotiu LIMIT 1'); return; } catch (Throwable $e) {}
+    $e = cfg('driver') === 'mysql' ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4' : '';
+    try { db()->exec("CREATE TABLE tpw_zmotiu (tienda SMALLINT NOT NULL DEFAULT 0, num_z INT NOT NULL, motiu VARCHAR(300) NOT NULL, PRIMARY KEY (tienda, num_z))$e"); }
+    catch (Throwable $x) { error_log('tpvweb tpw_zmotiu: ' . $x->getMessage()); }
+}
+function z_motiu(int $z): string { try { z_motiu_taula(); return trim((string)(q1('SELECT motiu FROM tpw_zmotiu WHERE tienda = COALESCE(@tienda, 0) AND num_z = ?', [$z])['motiu'] ?? '')); } catch (Throwable $e) { return ''; } }
+if (isset($_GET['hecho']) && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['motiu_z'])) {
+    csrf_check(); $mz = (int)$_GET['hecho']; $mt = trim(mb_substr((string)$_POST['motiu_z'], 0, 300));
+    if ($mt !== '') { try { z_motiu_taula(); ex('DELETE FROM tpw_zmotiu WHERE tienda = COALESCE(@tienda, 0) AND num_z = ?', [$mz]);
+        ex('INSERT INTO tpw_zmotiu (tienda, num_z, motiu) VALUES (COALESCE(@tienda, 0), ?, ?)', [$mz, $mt]); } catch (Throwable $e) { error_log('tpvweb z motiu: ' . $e->getMessage()); } }
+    $_SESSION['z_mot'][$mz] = 1; header('Location: cerrar.php?hecho=' . $mz); exit;
+}
+
 if (!isset($_GET['hecho']) && !term_pot_tancar()) {     // tpvwin: terminal "Sense Tancament de Caixa (1 Z)" no tanca, ho fa el terminal mare
     head('Tancar caixa', 'funciones.php'); echo '<p class="err" style="font-size:22px"><b>' . h(term_txt()) . '</b><br>Aquest terminal fa servir el Z del terminal mare: la caixa es tanca des del terminal mare.</p>'; foot(); exit;
 }
@@ -113,6 +129,11 @@ if (isset($_GET['hecho'])) {
         if (!$senseCanvi && abs($cu) >= 1 && abs($cu) <= 5) $felic = '<div class="felic mal">' . ($nom !== '' ? '<b>' . h($nom) . '</b>, h' : 'H') . 'as fallat.<br>Mira de fer-ho millor.</div>';
         // 5.16 (l'usuari: «si pasa de los 5 euros: molt malament, has de vigilar més»)
         if (!$senseCanvi && abs($cu) > 5) $felic = '<div class="felic pit">Molt malament' . ($nom !== '' ? ', <b>' . h($nom) . '</b>' : '') . '.<br>Has de vigilar més.</div>';
+        // 5.17: més de 5 € → «Hi ha algun motiu conegut?» (text lliure, surt a la Z). Fins que es contesta, la Z no s'imprimeix
+        $motZ = z_motiu($hz); $demMot = !$senseCanvi && abs($cu) > 5 && empty($_SESSION['z_mot'][$hz]);
+        if ($demMot) $felic .= '<form method="post" class="zmot"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><p><b>Hi ha algun motiu conegut?</b></p>'
+            . '<textarea name="motiu_z" rows="3" maxlength="300" placeholder="Escriu el motiu (surt a la Z)">' . h($motZ) . '</textarea>'
+            . '<p><button type="submit" class="btn">✔ DESAR</button> <button type="submit" class="btn sec" onclick="this.form.motiu_z.value=\'\'">No en sé cap</button></p></form>';
         if ($TZ['ceg']) echo '<div class="ic">💶</div><h1 style="color:#000">Dinero recogido</h1><p class="big"><b>' . money((float)$c['tic_sal']) . '</b>' . ((float)$c['tic_can'] != 0.0 ? '<br>Queda de cambio: ' . money((float)$c['tic_can']) : '') . '</p>' . $felic;   // 5.15: a cegues, sense quadrament
         elseif ($senseCanvi) echo '<div class="ic">➡️</div><h1 style="color:#000">Sin cambio contado</h1><p class="big">El saldo de ' . money(max(0, (float)$c['tot_sal'])) . ' pasa a la próxima Z y se cuadrará allí.</p>';
         elseif ($cu == 0.0) echo '<div class="ic">🎉</div><h1 style="color:var(--ok)">¡Cuadre a cero!</h1>' . $felic;
@@ -147,7 +168,9 @@ if (isset($_GET['hecho'])) {
         if (!$TZ['ceg']) $tx[] = "@@N Saldo de caja\t" . $eu($zf['tot_cai']);
         $tx[] = "@@N Retirado\t" . $eu($zf['tic_sal']); $tx[] = "@@N Queda de cambio\t" . $eu($zf['tic_can']);
         if (!$TZ['ceg']) $tx[] = $cen($cuT);
+        if ($motZ !== '') { $tx[] = '@@N Motiu: ' . $motZ; }   // 5.17
         $hz2 .= '<table class="r">' . ($TZ['ceg'] ? '' : '<tr><td>Saldo de caja</td><td class="n">' . $eu($zf['tot_cai']) . '</td></tr>') . '<tr><td>Retirado</td><td class="n">' . $eu($zf['tic_sal']) . '</td></tr><tr><td>Queda de cambio</td><td class="n">' . $eu($zf['tic_can']) . '</td></tr></table>' . ($TZ['ceg'] ? '' : '<h3 class="c">' . h($cuT) . '</h3>');
+        if ($motZ !== '') $hz2 .= '<p><b>Motiu:</b> ' . h($motZ) . '</p>';
         // 5.15 (l'usuari: «también hay la opción de poner todos los movimientos»): Configuració Tiquet › Moviments a la Z
         if ($TZ['mov']) {
             $mvZ = q('SELECT g_des, g_nom, g_nomc, g_imp FROM t42mov WHERE g_numz = ? ORDER BY g_des, g_fec, g_hor', [$hz]);
@@ -164,10 +187,10 @@ if (isset($_GET['hecho'])) {
         echo '<meta name="f360copies" content="' . $TZ['cop'] . '">';   // 5.13: còpies de la Z
         echo '<pre id="f360text" hidden>' . h(implode("\n", $tx)) . '</pre>';
         echo '<p><button type="button" class="btn sec" onclick="window.print()" style="font-size:20px;padding:12px 24px">🖨️ IMPRIMIR Z</button></p>';
-        if ($TZ['imp'] && empty($_SESSION['z_imp'][$hz])) { $_SESSION['z_imp'][$hz] = 1; echo '<script>addEventListener("load", function () { setTimeout(function () { window.print(); }, 400); });</script>'; }
+        if ($TZ['imp'] && empty($demMot) && empty($_SESSION['z_imp'][$hz])) { $_SESSION['z_imp'][$hz] = 1; echo '<script>addEventListener("load", function () { setTimeout(function () { window.print(); }, 400); });</script>'; }
     }
     echo '<p><a class="btn" href="funciones.php?fin=1">Volver a la caja</a></p></div>';
-    echo '<style>.cz-res{max-width:560px;margin:30px auto;text-align:center}.cz-res .ic{font-size:72px}.cz-res h1{font-size:38px;margin:6px 0}.cz-res .big{font-size:24px}.cz-res .btn{font-size:22px;padding:14px 28px}.cz-res .felic.pit{border-color:#c00;background:#ffe0e0}.cz-res .felic.mal{border-color:#e07000;background:#fff1dc}.cz-res .felic{margin:14px auto;padding:14px;border:3px solid #1b7a1b;border-radius:12px;background:#e6f6e6;color:#000;font-size:30px;font-weight:700}'
+    echo '<style>.cz-res{max-width:560px;margin:30px auto;text-align:center}.cz-res .ic{font-size:72px}.cz-res h1{font-size:38px;margin:6px 0}.cz-res .big{font-size:24px}.cz-res .btn{font-size:22px;padding:14px 28px}.cz-res .zmot{margin:10px auto;text-align:left;font-size:20px;color:#000}.cz-res .zmot textarea{width:100%;font-size:20px;box-sizing:border-box}.cz-res .felic.pit{border-color:#c00;background:#ffe0e0}.cz-res .felic.mal{border-color:#e07000;background:#fff1dc}.cz-res .felic{margin:14px auto;padding:14px;border:3px solid #1b7a1b;border-radius:12px;background:#e6f6e6;color:#000;font-size:30px;font-weight:700}'
        . '#zimp{text-align:left;font:14px/1.35 "Courier New",monospace;color:#000;border:1px dashed #999;padding:10px;margin:14px auto;max-width:380px}#zimp table{width:100%;border-collapse:collapse}#zimp td{padding:1px 0}#zimp .n{text-align:right}#zimp tr.t td{font-weight:bold;border-top:1px solid #000}#zimp h2,#zimp h3{margin:8px 0 4px;font-size:15px}#zimp .c{text-align:center}'
        . '@media print{body *{visibility:hidden}#zimp,#zimp *{visibility:visible}#zimp{position:absolute;left:0;top:0;border:0;margin:0;width:72mm}}</style>';
     foot(); exit;
