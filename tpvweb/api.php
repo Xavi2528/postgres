@@ -393,11 +393,13 @@ if ($a === 'ext_empreses') {
     try {
         $l = q("SELECT w.g_prov p, MAX(p.g_des) n, COUNT(*) k FROM `$B`.trabajo w LEFT JOIN `$B`.proveed p ON p.g_cod = w.g_prov
                 WHERE w.g_tra = 4 AND w.g_baja IS NULL AND COALESCE(w.g_prov, 0) > 0 GROUP BY w.g_prov ORDER BY 2");
-        $dins = []; foreach (q('SELECT g_cod FROM t13tra WHERE g_act = 1 AND g_tra = 4') as $r) $dins[(int)$r['g_cod']] = 1;
+        $dins = []; foreach (q('SELECT g_cod, g_hore FROM t13tra WHERE g_act = 1 AND g_tra = 4') as $r) $dins[(int)$r['g_cod']] = substr((string)$r['g_hore'], 0, 5);
         $act = []; if ($dins) foreach (q("SELECT g_prov p, g_cod c FROM `$B`.trabajo WHERE g_tra = 4 AND g_cod IN (" . implode(',', array_keys($dins)) . ')') as $r) $act[(int)$r['p']] = ($act[(int)$r['p']] ?? 0) + 1;
         // 5.25 (l'usuari: «sale los nombres en icono»): els treballadors de cada empresa, per tocar el nom i posar el codi
+        // 5.26 (l'usuari: «en los externos pone de entrada y salida»): l'hora d'entrada (dins) o l'última entrada i sortida d'avui (fora)
+        $avui = []; try { foreach (q('SELECT g_cod, g_hore, g_hors FROM t60pres WHERE g_fec = ? ORDER BY g_hors', [date('Y-m-d')]) as $r) $avui[(int)$r['g_cod']] = ['e' => substr((string)$r['g_hore'], 0, 5), 's' => substr((string)$r['g_hors'], 0, 5)]; } catch (Throwable $e) {}
         $ws = []; foreach (q("SELECT g_prov p, g_cod c, g_des n FROM `$B`.trabajo WHERE g_tra = 4 AND g_baja IS NULL AND COALESCE(g_prov, 0) > 0 ORDER BY g_des") as $r)
-            $ws[(int)$r['p']][] = ['c' => (int)$r['c'], 'n' => trim((string)$r['n']), 'a' => isset($dins[(int)$r['c']]) ? 1 : 0];
+            $ws[(int)$r['p']][] = ['c' => (int)$r['c'], 'n' => trim((string)$r['n']), 'a' => isset($dins[(int)$r['c']]) ? 1 : 0, 'e' => $dins[(int)$r['c']] ?? ($avui[(int)$r['c']]['e'] ?? ''), 's' => isset($dins[(int)$r['c']]) ? '' : ($avui[(int)$r['c']]['s'] ?? '')];
         json_out(array_map(fn($r) => ['p' => (int)$r['p'], 'n' => trim((string)($r['n'] ?? '')) ?: 'Proveïdor ' . (int)$r['p'], 'k' => (int)$r['k'], 'd' => $act[(int)$r['p']] ?? 0, 'w' => $ws[(int)$r['p']] ?? []], $l));
     } catch (Throwable $e) { error_log('tpvweb ext_empreses: ' . $e->getMessage()); json_out(['error' => 'No se pudo leer la Oficina: ' . err_msg($e)], 500); }
 }
