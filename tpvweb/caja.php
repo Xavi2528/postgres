@@ -307,6 +307,14 @@ tr.wnou td{background:#c8f7d0!important;font-weight:800}
 .kbm .tq button{flex-basis:0;min-width:0;padding:0;font:700 clamp(18px,3.6vh,34px) system-ui,sans-serif;color:#111;background:linear-gradient(#fff,#e8e8e8);border:1px solid #aaa;border-radius:5px;cursor:pointer}
 .kbm .tq button.vac{visibility:hidden}.kbm .tq button.on,.kbm .tq button:active{background:#ffe08a}
 @media (max-width:640px){#mCli .climid{flex-direction:column-reverse}#mCli .clinum{align-self:center}}
+/* 5.18 (l'usuari: «en cobros el teclado estará en la parte baja y no se mueve al buscar por nombre; espacio entre el teclado y la búsqueda para ver rápido los nombres»):
+   a Cobros (cobk) el teclat sencer sempre fix a baix i, a sobre, la casella i la llista de noms ocupant tot l'espai que queda */
+#mCli.cobk #cliTec{display:block!important;position:fixed;left:0;right:0;bottom:0;height:40vh;background:#e4e4e4;padding:6px;box-sizing:border-box;z-index:60}
+#mCli.cobk #cliTec .tq{height:100%;margin:0}
+#mCli.cobk .clibox{position:fixed;top:0;left:0;right:0;bottom:40vh;width:auto;max-width:none;max-height:none;margin:0;border-radius:0;padding:8px 12px;box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden}
+#mCli.cobk .climid{flex:1;min-height:0;display:flex}#mCli.cobk .clires{flex:1;max-height:none;min-height:0;height:100%;overflow:auto}
+#mCli.cobk .clinum,#mCli.cobk #cliTecB,#mCli.cobk #cliLupa,#mCli.cobk #cliVis{display:none!important}
+#mCli.cobk h2{margin:0 0 6px}#mCli.cobk .clires .mrow{font-size:21px;padding:12px}
 #mCaj .cajicons{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:8px}
 #mCaj .cajicons button{display:flex;flex-direction:column;align-items:center;gap:6px;min-height:130px;padding:10px 6px;font:700 18px system-ui,sans-serif;color:#1d2fd0;background:linear-gradient(#fff,#e6e6e6);border:2px outset #ccc;border-radius:6px;cursor:pointer}
 #mCaj .cajicons button .ic{font-size:54px;line-height:1}
@@ -2445,7 +2453,16 @@ function cliPintaDeu() {
     : '<p class="mut">Ningú no té res pendent. Escriu el telèfon o el codi i prem ENTER.</p>';
 }
 async function cliBusca() {
-  const q = $('cliQ').value.trim(); if (!q) { if (cliDeu) { cliPintaDeu(); return; } cliL = []; $('cliRes').innerHTML = '<p class="mut">Escriu el telèfon o el codi i prem ENTER, o toca 🔍 per buscar pel nom.</p>'; return; }
+  const q = $('cliQ').value.trim(); if (!q) { if (cliDeu) { cliPintaDeu(); return; }
+  }
+  // 5.18 (l'usuari: «ahora se pierde y no encuentra nada»): a Cobros es busca primer entre els que deuen (nom, telèfon, codi, DNI), a l'instant
+  if (q && cliDeu && cliDeu.length) {
+    const nt = s => String(s == null ? '' : s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const pa = nt(q).split(/\s+/).filter(Boolean);
+    const tr = cliDeu.filter(c => { const t = nt([c.n, c.c, c.t, c.tel, c.dni, c.ext ? c.ext.c : '', cliRef(c)].join(' ')); return pa.every(p => t.includes(p)); });
+    if (tr.length) { cliL = tr; $('cliRes').innerHTML = tr.map(c => `<button type="button" class="mrow" data-c="${esc(JSON.stringify(c))}" style="color:#000"><b style="color:#000">${esc(c.n)}</b> <small style="color:#000">(${esc(cliRef(c))}) · ${c.k} doc.</small><b style="float:right;color:#000">${es(c.s)} €</b></button>`).join(''); return; }
+  }
+  if (!q) { cliL = []; $('cliRes').innerHTML = '<p class="mut">Escriu el telèfon o el codi i prem ENTER, o toca 🔍 per buscar pel nom.</p>'; return; }
   const o = cliOrig, r = await api('clientes', '&o=' + o + '&q=' + encodeURIComponent(q)); if (!r || $('cliQ').value.trim() !== q || o !== cliOrig) return; cliL = r;
   // 3.01 (l'usuari): amb el teclat numèric (codi o telèfon), es diu de seguida si el client existeix; ENTER hi passa
   let diu = '';
@@ -2484,10 +2501,12 @@ $('cliLupa').onclick = () => cliModo(!$('mCli').classList.contains('tec'));
 // tocar la casella de buscar obre el teclat sencer (com la lupa); també a articles (busQ)
 $('cliQ').addEventListener('pointerdown', () => { if (!$('mCli').classList.contains('tec')) setTimeout(() => cliModo(true), 0); });
 $('cliTecB').onclick = () => cliModo(true);   // 3.01: «Teclado Activar»
+// 5.18: a Cobros, cada tecla del teclat de baix escriu SEMPRE a la casella del client (abans podia anar a una altra casella i «es perdia»)
+$('cliTec').addEventListener('pointerdown', () => { if ($('mCli').classList.contains('cobk') && document.activeElement !== $('cliQ')) $('cliQ').focus({preventScroll: true}); }, true);
 let cliObert = 0;
 let cliNumPrimer = false;   // 3.01: Cobros: primer el teclat numèric; diu si existeix; si no, teclat sencer
 function cliAbre(tit, forca, num) {   // forca (2.93): 'F' clients de facturació o 'P' proveïdors, sense les pestanyes (des de Moviments) · num (3.01): primer el numèric
-  cliNumPrimer = !!num; if (!num) cliDeu = null; cliObert = Date.now();
+  cliNumPrimer = !!num; if (!num) cliDeu = null; cliObert = Date.now(); $('mCli').classList.toggle('cobk', !!num);   // 5.18: Cobros, teclat fix a baix
   document.querySelector('#mCli h2').textContent = tit; $('cliQ').value = ''; cliL = []; if (!forca) cliPerMov = null;
   cliOrig = forca || 'B'; $('cliOrig').querySelectorAll('[data-o]').forEach(x => x.classList.toggle('on', x.dataset.o === cliOrig));   // cada vegada comença per aquesta botiga
   $('cliOrig').style.display = cliCobro || forca ? 'none' : 'flex';   // per fiar només serveixen els d'aquesta botiga
