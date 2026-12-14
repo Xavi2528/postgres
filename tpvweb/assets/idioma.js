@@ -34,9 +34,10 @@
   }
   window.trCx = T;
 
-  var SALTA = {SCRIPT: 1, STYLE: 1, TEXTAREA: 1, NOSCRIPT: 1, CODE: 1, PRE: 0};
+  var SALTA = {SCRIPT: 1, STYLE: 1, TEXTAREA: 2, NOSCRIPT: 1, CODE: 1, PRE: 0};   // 5.39: 2 = no es toca el text (el que s'escriu) però sí el placeholder
   var ATR = ['title', 'placeholder', 'aria-label'];
-  function salta(el) { return !el || SALTA[el.nodeName] === 1 || el.isContentEditable; }
+  function salta(el) { return !el || SALTA[el.nodeName] > 0 || el.isContentEditable; }
+  function saltaA(el) { return !el || SALTA[el.nodeName] === 1 || el.isContentEditable; }   // per als atributs (title, placeholder)
   function nomes(el) { return !!(el && el.closest && el.closest('[data-notr]')); }
 
   function fesText(t) {
@@ -50,13 +51,13 @@
   }
   function fesEl(el) {
     if (el.nodeType === 3) { fesText(el); return; }
-    if (el.nodeType !== 1 || salta(el)) return;
+    if (el.nodeType !== 1 || saltaA(el)) return;
     for (var i = 0; i < ATR.length; i++) if (el.hasAttribute(ATR[i])) fesAtr(el, ATR[i]);
     if ((el.nodeName === 'INPUT') && /^(button|submit|reset)$/i.test(el.type) && el.value) { var r = T(el.value); if (r !== el.value) el.value = r; }
     var w = document.createTreeWalker(el, 5, null), n;   // 5 = elements + texts
     while ((n = w.nextNode())) {
       if (n.nodeType === 3) fesText(n);
-      else if (salta(n)) { /* el TreeWalker hi entraria igualment: els textos de dins els salta fesText */ }
+      else if (saltaA(n)) { /* el TreeWalker hi entraria igualment: els textos de dins els salta fesText */ }
       else {
         for (var j = 0; j < ATR.length; j++) if (n.hasAttribute(ATR[j])) fesAtr(n, ATR[j]);
         if (n.nodeName === 'INPUT' && /^(button|submit|reset)$/i.test(n.type) && n.value) { var r2 = T(n.value); if (r2 !== n.value) n.value = r2; }
@@ -69,7 +70,7 @@
       var m = ms[i];
       if (m.type === 'childList') { for (var j = 0; j < m.addedNodes.length; j++) fesEl(m.addedNodes[j]); }
       else if (m.type === 'characterData') fesText(m.target);
-      else if (m.type === 'attributes' && !salta(m.target)) fesAtr(m.target, m.attributeName);
+      else if (m.type === 'attributes' && !saltaA(m.target)) fesAtr(m.target, m.attributeName);
     }
   });
   obs.observe(document.documentElement, {childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATR});
