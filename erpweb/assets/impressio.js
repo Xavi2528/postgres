@@ -74,6 +74,12 @@
   function html(w) {
     var d = w.document, c = d.documentElement.cloneNode(true);
     c.querySelectorAll('script,.eines,.np,#f360imp,#f360text,dialog').forEach(function (n) { n.remove(); });
+    // Caixa 5.31 (l'usuari: «al imprimir (la Z) se ha quedado atascada imprimiendo en blanco»): una pàgina que només ha d'imprimir un tros
+    // (la Z: #zimp, o qualsevol [data-f360nomes]) envia NOMÉS aquest tros, sense la resta amagada que feia paper en blanc
+    var nomes = c.querySelector('[data-f360nomes]') || c.querySelector('#zimp'), cos = c.querySelector('body');
+    if (nomes && cos) { while (cos.firstChild) cos.removeChild(cos.firstChild); nomes.removeAttribute('style'); cos.appendChild(nomes);
+      var stz = d.createElement('style'); stz.textContent = 'html,body{margin:0;padding:0;height:auto!important;min-height:0!important}body *{visibility:visible!important}#zimp,[data-f360nomes]{position:static!important;border:0!important;margin:0!important;width:72mm;max-width:none!important}';
+      (c.querySelector('head') || c).appendChild(stz); }
     // 2.167: fora els onload/onclick… (p. ex. <body onload="window.print()"> de l'albarà senzill): al programa d'impressió, l'Edge que fa
     // el PDF obria la finestra d'imprimir i no feia el PDF («L'Edge no ha fet el PDF del document»)
     [c].concat([].slice.call(c.querySelectorAll('*'))).forEach(function (n) {
