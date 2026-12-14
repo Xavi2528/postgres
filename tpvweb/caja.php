@@ -2361,7 +2361,11 @@ async function creMostra() {
   // com Moviments: files grans, sense marcar; en marcar-les, l'import és el que en falta (es pot canviar: es cobren primer els més antics)
   $('creItems').innerHTML = files.map(x => `<label class="mrow" style="display:flex;gap:10px;align-items:center;font-size:17px;padding:8px;margin:3px 0"><input type="checkbox" class="chk" data-k="${esc(x.k)}" data-s="${x.s}" style="width:26px;height:26px"> <b>${x.r}</b> <span class="mut">${esc((x.f || '').split('-').reverse().join('/'))}${x.t ? ' · ' + esc(x.t) : ''}</span><span style="margin-left:auto">${es(x.s)} €${x.tot !== undefined && x.s != x.tot ? ' <small>de ' + es(x.tot) + '</small>' : ''}</span></label>`).join('');
   const fs = creK === 'T' ? (creFor.T || []) : (creFor.D || []);
-  $('creTipos').innerHTML = fs.map(t => `<button type="button" data-t="${t.c}" style="margin:3px;font-size:20px;padding:12px 20px">${esc(t.d)}</button>`).join('');
+  // 5.28 (l'usuari: «en cobro de tiquets, albaranes y facturas, al cobrar ha de pedir como si fuera el tiquet normal, efectivo, y si es cero movimientos»):
+  //   un sol botó COBRAR → la pantalla de cobrament del tiquet (EFECTIU, canvi; 0 + CAIXA = les formes de cobrament). Amb el CashDro, els botons d'abans.
+  $('creTipos').innerHTML = (window.CashDro && CashDro.actiu && !senseXarxa)
+    ? fs.map(t => `<button type="button" data-t="${t.c}" style="margin:3px;font-size:20px;padding:12px 20px">${esc(t.d)}</button>`).join('')
+    : '<button type="button" id="creCobrar" style="margin:3px;font-size:24px;font-weight:800;padding:14px 34px;color:#000;background:#c8e9cb;border:2px solid #2e7d32;border-radius:10px">💶 COBRAR</button>';
   creRecalc();
 }
 function creRecalc() {
@@ -2371,7 +2375,35 @@ function creRecalc() {
 $('creItems').onchange = creRecalc;
 $('creKeys').onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; const i = $('creImp'), k = b.dataset.k;   // teclat numèric de l'import
   if (k === 'bs') i.value = i.value.slice(0, -1); else if (k === ',') { if (!i.value.includes(',')) i.value = (i.value || '0') + ','; } else if (!/,\d\d$/.test(i.value)) i.value += k; };
+async function creCobrar() {   // 5.28: com el tiquet normal
+  const marc = [...document.querySelectorAll('#creItems .chk:checked')].map(c => c.dataset.k);
+  const imp = r2(parseFloat($('creImp').value.replace(',', '.')));
+  if (!marc.length) { $('creErr').textContent = 'Marca lo que paga.'; return; }
+  if (!(imp > 0)) { $('creErr').textContent = 'Importe no válido.'; return; }
+  $('creErr').textContent = '';
+  const T = creK === 'T', fl = T ? (creFor.T || []) : (creFor.D || []);
+  const efT = T ? fl.find(x => +x.t === 0) : {c: 0};                                   // la forma EFECTIU
+  const formes = fl.filter(x => T ? +x.t !== 0 && +x.c !== 1 : +x.c !== 0).map(x => ({c: +x.c, n: x.d}));   // les altres (sense crèdit)
+  const crida = (tipo, importe, keys) => T ? apiPost('cred_cobrar', {cajero: cajero.c, tipo: tipo, importe: importe, items: keys.map(k => JSON.parse(k))})
+                                           : apiPost('cob_docs_cobrar', {cajero: cajero.c, cli: creCli.ext ? creCli.ext.c : 0, forma: tipo, importe: importe, docs: keys});
+  const pendents = async () => {   // després de la part en efectiu, els marcats que encara deuen
+    if (T) { const c = creCli, l = await api('cob_tiq', '&c=' + c.c + (c.nc !== undefined ? '&n=' + encodeURIComponent(c.nc) : '')) || [];
+      const ks = new Set(l.map(x => JSON.stringify({z: x.z, d: x.d, y: x.y}))); return marc.filter(k => ks.has(k)); }
+    const r = await api('cob_docs', '&cli=' + (creCli.ext ? creCli.ext.c : 0) + '&t=' + creK); const ks = new Set(((r && r.docs) || []).map(x => String(x.id))); return marc.filter(k => ks.has(String(k)));
+  };
+  abreCobro({lbl: 'COBRO ' + (T ? 'TIQUETS' : creK === 'A' ? 'ALBARANS' : 'FACTURES'), t: imp, sub: creCli.n, formes: formes, paga: async (forma, efe) => {
+    const cash = forma === null ? imp : Math.min(r2(efe || 0), imp), rest = forma === null ? 0 : r2(imp - cash);
+    if (cash > 0) { if (!efT) return 'Aquesta botiga no té cap forma de cobrament EFECTIU (Gestió › TIPUS MOVIMENTS).';
+      const j = await crida(+efT.c, cash, marc); if (!j || j.error) return (j && j.error) || 'Error'; }
+    if (rest > 0) { const ks = cash > 0 ? await pendents() : marc;
+      const j = await crida(forma, rest, ks); if (!j || j.error) return (cash > 0 ? 'Efectiu cobrat (' + es(cash) + ' €); la resta no: ' : '') + ((j && j.error) || 'Error'); }
+    shut('mPay'); shut('mForma'); shut('mCre');
+    toast('Cobrado ' + es(imp) + ' €' + (forma === null && efe > imp ? ' · canvi ' + es(r2(efe - imp)) + ' €' : ''), 5000);
+    return '';
+  }});
+}
 $('creTipos').onclick = async e => {
+  if (e.target.closest('#creCobrar')) { if (creCli) creCobrar(); return; }
   const b = e.target.closest('[data-t]'); if (!b || !creCli) return;
   const marc = [...document.querySelectorAll('#creItems .chk:checked')].map(c => c.dataset.k);
   const imp = parseFloat($('creImp').value.replace(',', '.'));
@@ -2762,7 +2794,7 @@ async function caixa(imp) {
     if (e >= cob.t && !cobMarcat) { cobMarcat = true; pintaCobro(); $('payErr').textContent = ''; $('efe').focus(); return; }   // 1r CAIXA: surt el canvi
     if (e >= cob.t) { cobrant = true; const err = await cob.paga(null, e, imp); cobrant = false; if (err) $('payErr').textContent = err; return; }   // 2n CAIXA: s'acaba
   }
-  const fs = D.cobros.filter(c => !cob.acompte || +c.val !== 1);   // un a compte no pot anar a «tiquet a 0» (invitació...)
+  const fs = cob.formes || D.cobros.filter(c => !cob.acompte || +c.val !== 1);   // 5.28: Cobros porta les seves formes   // un a compte no pot anar a «tiquet a 0» (invitació...)
   // 3.44: diu on es posen (Gestió › TIPUS MOVIMENTS, casella «Forma de cobro en caja»: Targeta, Crèdit...)
   if (!fs.length) { $('payErr').textContent = "L'efectiu no arriba i aquesta botiga no té cap forma de cobrament: Gestió › TIPUS MOVIMENTS, marca «Forma de cobro en caja» (Targeta, Crèdit...)."; return; }
   formSel = null; $('formFalta').textContent = es(r2(cob.t - e)); $('formErr').textContent = ''; $('formConf').style.display = 'none';
@@ -2777,8 +2809,8 @@ $('payOtros').onclick = e => {
 $('formOk').onclick = () => { if (formSel === null) { $('formErr').textContent = 'Toca un mode de cobrament.'; return; } pregunta(); };
 $('formNo').onclick = () => { shut('mForma'); open('mPay'); setTimeout(() => $('efe').focus(), 30); };
 function pregunta() {
-  const o = D.cobros.find(c => +c.c === formSel); if (!o) return; $('formErr').textContent = '';
-  if (!cli && (+o.c === 1 || +o.cli === 1)) {          // CRÈDIT (o un mode «necessita client») sense client
+  const o = (cob.formes || D.cobros).find(c => +c.c === formSel); if (!o) return; $('formErr').textContent = '';
+  if (!cob.formes && !cli && (+o.c === 1 || +o.cli === 1)) {          // CRÈDIT (o un mode «necessita client») sense client
     if (cob.acompte) { $('formErr').textContent = o.n + ": cal la fitxa del client (botó FITXA de l'encàrrec)."; return; }
     cliCobro = +o.c; shut('mForma');                   // es demana el client aquí mateix, per saber qui ho deu
     cliAbre('Client · ' + o.n + ': qui ho deu?'); return;
