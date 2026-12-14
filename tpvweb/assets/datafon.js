@@ -35,7 +35,7 @@
   }
   function apunta(r, imp) {   // les últimes 200 operacions, a l'aparell (per si cal buscar-ne una)
     try {
-      const l = JSON.parse(localStorage.getItem(LS) || '[]'); l.unshift({ts: Date.now(), imp, ok: !!r.ok, den: !!r.denegada, err: r.error || '', pedido: r.pedido || '', rts: r.rts || '', fac: r.factura || ''});
+      const l = JSON.parse(localStorage.getItem(LS) || '[]'); l.unshift({ts: Date.now(), imp, ok: !!r.ok, den: !!r.denegada, err: r.error || '', pedido: r.pedido || '', rts: r.rts || '', fac: r.factura || '', ped0: r.ped0 || ''});
       localStorage.setItem(LS, JSON.stringify(l.slice(0, 200)));
     } catch (e) {}
   }
@@ -67,7 +67,17 @@
       document.getElementById('dfQ').textContent = 'Devolució a la targeta';
       let r; try { r = await crida('torna', {import: (Math.round(imp * 100) / 100).toFixed(2), pedido: pedido || '', rts: rts || '', factura: factura || ''}); }
       catch (e) { r = {error: 'Datàfon: ' + e.message}; }
-      el.classList.remove('on'); apunta(r || {}, -imp); return r || {error: 'Sense resposta del datàfon.'};
+      el.classList.remove('on'); r = r || {error: 'Sense resposta del datàfon.'}; apunta(Object.assign({}, r, {ped0: pedido}), -imp); return r;
+    },
+    /** Caixa 5.35: cobraments autoritzats dels últims «dies» (per triar quin es torna). Cal fleca360.exe 1.38. */
+    async ops(dies) {
+      try { return await crida('ops', {dies: dies || 31}, 90000) || {error: 'Sense resposta del datàfon.'}; }
+      catch (e) { return {error: 'Datàfon: ' + e.message}; }
+    },
+    /** Pedidos que ja s'han tornat des d'aquest aparell (per avisar). */
+    tornats() {
+      const m = {}; try { JSON.parse(localStorage.getItem(LS) || '[]').forEach(x => { if (x.ok && x.imp < 0 && x.ped0) m[x.ped0] = (m[x.ped0] || 0) - x.imp; }); } catch (e) {}
+      return m;
     },
     configura() { const a = apiExe(); if (a && a.datafon_conf) { a.datafon_conf(); return true; } return false; }
   };

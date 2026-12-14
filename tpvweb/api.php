@@ -1121,11 +1121,19 @@ if ($a === 'cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     // DEVOLUCIÓ (tiquet en negatiu, decidit 19/11/2026): el tiquet NO toca l'efectiu (tpv_efe 0, tpv_cob = el tipus de sortida)
     // i els diners que es tornen surten amb un MOVIMENT de sortida (t42mov g_tip 1, g_doc = nº tiquet). Només si a la caixa hi ha prou efectiu.
-    $dev = null;
+    // 5.35 (14/12/2026, l'usuari: «ya puedes hacer las devoluciones desde la caixa»): DEVOLUCIÓ A LA TARGETA. El datàfon ja ha tornat els diners
+    // (devol.targeta = el pedido de Redsys); el tiquet negatiu va a la forma Targeta (tpv_cob) amb un moviment negatiu g_pag 'T': no toca l'efectiu.
+    $dev = null; $devT = null;
     if ($tot < 0) {
         if (!empty($in['enc'])) json_out(['error' => 'Un encargo no puede quedar en negativo.'], 400);
-        if (!empty($in['cobro'])) json_out(['error' => 'Un ticket en negativo se devuelve con un movimiento de salida.'], 400);
         $dv = is_array($in['devol'] ?? null) ? $in['devol'] : [];
+        if (!empty($dv['targeta'])) {
+            if (!$cob || (int)$cob['g_cod'] === 1 || (int)$cob['g_val'] === 1) json_out(['error' => 'Devolución a la tarjeta: forma de cobro no válida.'], 400);
+            $devT = ['ref' => mb_substr(preg_replace('/[^A-Za-z0-9]/', '', (string)$dv['targeta']), 0, 12), 'txt' => mb_substr(trim((string)($dv['texto'] ?? '')), 0, 20)];
+        }
+        if (!$devT && !empty($in['cobro'])) json_out(['error' => 'Un ticket en negativo se devuelve con un movimiento de salida.'], 400);
+    }
+    if ($tot < 0 && !$devT) {
         $dev = q1('SELECT g_cod, g_des FROM t41tip WHERE g_cod = ? AND g_sal = 1 AND g_tip = 1', [(int)($dv['tipo'] ?? 0)]);
         if (!$dev) json_out(['error' => 'Ticket en negativo: elige el movimiento de SALIDA con que se devuelve el dinero.'], 400);
         $dev['txt'] = mb_substr(trim((string)($dv['texto'] ?? '')), 0, 20);
@@ -1192,7 +1200,7 @@ if ($a === 'cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         try {
             $doc = (int)(q1('SELECT MAX(tpv_doc) m FROM t21cab WHERE tpv_z = ?', [$z])['m'] ?? 0) + 1;
             if ($uuid !== '') ex('INSERT INTO tpw_tic_uuid (uuid, tienda, tpv_z, tpv_doc, total, pagar, cambio, tornat, creat, ref, fec_off) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
-                [$uuid, !empty($_SESSION['en_empresa']) ? (int)($_SESSION['tienda_cod'] ?? 0) : 0, $z, $doc, $tot, $deb, $camb, $dev ? round(-$tot, 2) : 0, date('Y-m-d H:i:s'),
+                [$uuid, !empty($_SESSION['en_empresa']) ? (int)($_SESSION['tienda_cod'] ?? 0) : 0, $z, $doc, $tot, $deb, $camb, $dev || $devT ? round(-$tot, 2) : 0, date('Y-m-d H:i:s'),
                  $off ? $off['ref'] : null, $off ? date('Y-m-d H:i:s', $off['ts']) : null]);
             ex('INSERT INTO t21cab (tpv_z, tpv_doc, tpv_fec, tpv_ser, tpv_cai, tpv_nom, tpv_cli, tpv_hor, tpv_tot, tpv_efe, tpv_can, tpv_tmon, tpv_cob, tpv_ten, tpv_win, tpv_tur) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
                [$z, $doc, $fec, '1', (int)$caj['g_cod'], $nom, $cli ? (int)$cli['cli_cod'] : null, $horTic, $sinImp ? 0 : $tot, $sinImp ? 0 : $efe, $sinImp ? 0 : $camb, 0, $cob ? (int)$cob['g_cod'] : ($dev ? (int)$dev['g_cod'] : null), 'A', term_nom(), $tur]);
@@ -1214,6 +1222,10 @@ if ($a === 'cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($esFiado) {          // el fiado crea la deuda pendiente en T44CRE
                 ex('INSERT INTO ' . tcre() . ' (g_numz, g_doc, g_fec, g_hor, g_cod, g_des, g_nom, g_imp, g_cli, g_nomc, g_caj, g_nomj, g_tip, g_tot, g_sal, g_any) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
                    [$z, $doc, $fec, $ahora, 1, mb_substr((string)$cob['g_des'], 0, 20), $descT, $resto, (int)$cli['cli_cod'], mb_substr((string)$cli['cli_nom'], 0, 30), (int)$caj['g_cod'], $nom, 2, $tot, $resto, (string)year()]);
+            } elseif ($devT) {       // 5.35: devolució a la targeta (import negatiu, g_pag 'T': no és efectiu del calaix)
+                ex('INSERT INTO t42mov (g_numz, g_doc, g_fec, g_hor, g_cod, g_des, g_nom, g_imp, g_cli, g_nomc, g_caj, g_nomj, g_tip, g_pag) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                   [$z, $doc, $fec, $ahora, (int)$cob['g_cod'], mb_substr((string)$cob['g_des'], 0, 20), mb_substr('DEV. TIQ. ' . $doc . ' P' . $devT['ref'] . ($devT['txt'] !== '' ? ' ' . $devT['txt'] : ''), 0, 30), $tot,
+                    $cli ? (int)$cli['cli_cod'] : null, $nomCliT !== '' ? mb_substr($nomCliT, 0, 30) : null, (int)$caj['g_cod'], $nom, (int)$cob['g_tip'], 'T']);
             } elseif ($cob && $resto > 0) {   // tarjeta u otra forma: movimiento del resto (g_pag 'T' = cobro de ticket, no es efectivo de caja)
                 ex('INSERT INTO t42mov (g_numz, g_doc, g_fec, g_hor, g_cod, g_des, g_nom, g_imp, g_cli, g_nomc, g_caj, g_nomj, g_tip, g_pag) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
                    [$z, $doc, $fec, $ahora, (int)$cob['g_cod'], mb_substr((string)$cob['g_des'], 0, 20), $descT, $resto, $cli ? (int)$cli['cli_cod'] : null, $nomCliT !== '' ? mb_substr($nomCliT, 0, 30) : null, (int)$caj['g_cod'], $nom, (int)$cob['g_tip'], 'T']);
@@ -1227,14 +1239,14 @@ if ($a === 'cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             $feErr = 0;
             $vivC = !$enc && !$off && is_array($in['viva'] ?? null) ? $in['viva'] : null;   // 4.37: ja ha anat sortint a la tauleta mentre es feia el tiquet; ara se li posa el número
             if ($vivC) { try { if (($B = feina_base()) !== '' && feina_viva($B, $vivC, $z, $doc)['no']) $feErr = 1; } catch (Throwable $e) { $feErr = 1; error_log('tpvweb feina cobrar: ' . $e->getMessage()); } }
-            if (!$vivC && !$enc && !$dev && !$off) { try { if (($B = feina_base()) !== '') {
+            if (!$vivC && !$enc && !$dev && !$devT && !$off) { try { if (($B = feina_base()) !== '') {
                 $tieF = (int)($_SESSION['tienda_cod'] ?? 0); $lsF = []; $noF = [];
                 foreach ($lineas as $k => $x) { $ka = (int)$x[0]['art_cod']; $pk = is_array($in['prep'][$k] ?? null) ? $in['prep'][$k] : []; $lsF[] = ['art' => $ka, 'can' => $x[1], 'nota' => is_string($pk['n'] ?? null) ? $pk['n'] : '']; $noF[$ka] = trim((string)$x[0]['art_des']); $jaC[$ka] = ($jaC[$ka] ?? 0) + max(0.0, (float)($pk['ja'] ?? 0)); }
                 if ($envF = tb_com_auto($B, $tieF, $lsF, $jaC)) tb_com_cobrat($B, $tieF, $z, $doc, $envF, $noF, $park ? tb_com_tiquet($B, $tieF, $park['z'], $park['doc'])['taula'] : '', $nom);
             } } catch (Throwable $e) { $feErr = 1; error_log('tpvweb feina cobrar: ' . $e->getMessage()); } }
             if ($park && ($B = feina_base()) !== '') tb_com_tanca($B, (int)($_SESSION['tienda_cod'] ?? 0), $park['z'], $park['doc'], false, $z, $doc);   // 4.33: el que falta per preparar es queda a la llista
             prepfab_venda(array_map(fn($l) => (int)$l[0]['art_cod'], $lineas), $z, $fec);   // 4.35: la fabricació del dia de la botiga (cafès, entrepans...)
-            json_out(['ok' => true, 'z' => $z, 'doc' => $doc, 'total' => $tot, 'pagar' => $deb, 'cambio' => $camb, 'tornat' => $dev ? round(-$tot, 2) : 0, 'feErr' => $feErr]);
+            json_out(['ok' => true, 'z' => $z, 'doc' => $doc, 'total' => $tot, 'pagar' => $deb, 'cambio' => $camb, 'tornat' => $dev || $devT ? round(-$tot, 2) : 0, 'targeta' => $devT ? 1 : 0, 'feErr' => $feErr]);
         } catch (PDOException $e) {
             $pdo->rollBack();
             if (!in_array((string)($e->errorInfo[0] ?? $e->getCode()), ['23000', '40001'], true) || $try === 4) json_out(['error' => 'No se pudo grabar: ' . err_msg($e)], 500);
