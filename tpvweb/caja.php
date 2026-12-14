@@ -2212,14 +2212,19 @@ let creK = '', creCli = null, creTiq = [], creFor = [];
 async function abreCredit() {
   if (!cajero) { abreCajeros(true); return; }
   creK = ''; creCli = null; $('creNom').textContent = ''; $('creErr').textContent = ''; $('creV2').style.display = 'none'; $('creTip').style.display = '';
+  // 5.07 (l'usuari: «se queda el cliente de la última vez, has de refrescar los datos cuando vuelves a entrar»): cada vegada, de nou
+  creNet();
   $('creTip').querySelectorAll('[data-k]').forEach(x => x.classList.remove('on'));
   open('mCre');
 }
 $('btnCre').onclick = abreCredit;
+function creNet() { creTiq = []; creFor = []; cliDeu = null; $('creItems').innerHTML = ''; $('creTipos').innerHTML = ''; $('creImp').value = ''; $('creSel').textContent = '0,00'; }
 function creDemanaCli() {   // el client (tiquets: d'aquesta botiga · albarans i factures: de facturació de l'Oficina)
+  creCli = null; $('creNom').textContent = ''; $('creErr').textContent = ''; $('creV2').style.display = 'none'; $('creTip').style.display = ''; creNet();   // 5.07: el client d'abans fora
   cliPerMov = c => { creCli = c; creMostra(); };
   cliDeu = creK === 'T' ? [] : null;   // 3.01 (l'usuari): la llista dels que deuen, només als tiquets (albarans i factures: com abans)
   cliAbre(creK === 'T' ? 'Cobros · tiquets · client' : 'Cobros · ' + (creK === 'A' ? 'albarans' : 'factures') + ' · client de facturació', creK === 'T' ? 'B' : 'F', true);
+  setTimeout(() => cliModo(true), 80);   // 5.07 (l'usuari: «le das al buscar y no se abre el teclado»): el teclat sencer (també té els números)
   if (creK !== 'T') return;
   $('cliRes').innerHTML = '<p class="mut">Buscant els clients amb saldo…</p>';
   api('cob_deutors', '').then(l => { if (cliDeu === null) return; cliDeu = Array.isArray(l) ? l : []; if (!$('cliQ').value.trim()) cliPintaDeu(); }).catch(() => {});
@@ -2452,9 +2457,10 @@ $('cliLupa').onclick = () => cliModo(!$('mCli').classList.contains('tec'));
 // tocar la casella de buscar obre el teclat sencer (com la lupa); també a articles (busQ)
 $('cliQ').addEventListener('pointerdown', () => { if (!$('mCli').classList.contains('tec')) setTimeout(() => cliModo(true), 0); });
 $('cliTecB').onclick = () => cliModo(true);   // 3.01: «Teclado Activar»
+let cliObert = 0;
 let cliNumPrimer = false;   // 3.01: Cobros: primer el teclat numèric; diu si existeix; si no, teclat sencer
 function cliAbre(tit, forca, num) {   // forca (2.93): 'F' clients de facturació o 'P' proveïdors, sense les pestanyes (des de Moviments) · num (3.01): primer el numèric
-  cliNumPrimer = !!num; if (!num) cliDeu = null;
+  cliNumPrimer = !!num; if (!num) cliDeu = null; cliObert = Date.now();
   document.querySelector('#mCli h2').textContent = tit; $('cliQ').value = ''; cliL = []; if (!forca) cliPerMov = null;
   cliOrig = forca || 'B'; $('cliOrig').querySelectorAll('[data-o]').forEach(x => x.classList.toggle('on', x.dataset.o === cliOrig));   // cada vegada comença per aquesta botiga
   $('cliOrig').style.display = cliCobro || forca ? 'none' : 'flex';   // per fiar només serveixen els d'aquesta botiga
@@ -2475,6 +2481,7 @@ $('cliVar').onclick = async () => {
   cliTria(j.cli);
 };
 $('cliRes').onclick = e => {
+  if (Date.now() - cliObert < 600) return;   // 5.07 (l'usuari: «entra el primero o el último que he visto»): el mateix toc que obre la cerca no tria cap client
   const b = e.target.closest('[data-c]'); if (b) cliTria(JSON.parse(b.dataset.c));
 };
 // 3.46 (l'usuari: «una pantalla de búsqueda, con tres iconos: por lista, por iconos o por teclado»): tots els clients d'aquesta botiga,
