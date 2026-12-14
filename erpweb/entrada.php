@@ -35,6 +35,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET' && !isset($_GET['canvi']) && !i
     $tipF = ent_marcar($tFix);
     header('Location: ' . ent_desti($teUs ? $volF : $tipF)); exit;
 }
+// 2.769 (14/12/2026, l'usuari: «la pantalla de cocina en Android, entrar directamente al visor»): la tauleta que ja és monitor de cuina va
+// directa al monitor, sense número ni contrasenya (?canvi=1 = l'entrada de sempre)
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET' && !isset($_GET['canvi']) && !isset($_GET['mira']) && !isset($_GET['fitxa']) && ($tMon = ent_monitor_aparell())) {
+    ent_marcar($tMon); registre('entrada_terminal', 'terminal ' . (int)$tMon['em_ter'] . ' · monitor de cuina (entra sol)');
+    header('Location: treballs_fer.php'); exit;
+}
 if (isset($_GET['mira'])) {
     $s = $solMeva();
     if (!$s) json_out(['estat' => '']);
