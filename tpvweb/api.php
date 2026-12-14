@@ -63,9 +63,19 @@ if ($a === 'visor_estat' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 // 3.93 (03/12/2026, l'usuari): MISSATGES de l'Oficina al treballador que atén (inc/missatges.php)
-if ($a === 'missatges' || $a === 'missatge_llegit' || $a === 'missatge_adj') {
+if ($a === 'missatges' || $a === 'missatge_llegit' || $a === 'missatge_adj' || $a === 'missatge_tancat') {
     require_once __DIR__ . '/inc/missatges.php';
     if ($a === 'missatge_adj') { session_write_close(); tmsg_adjunt((int)($_GET['id'] ?? 0), (int)($_GET['p'] ?? 0)); }
+    if ($a === 'missatge_tancat') {   // 5.37: TANCAR (T) o OK del PDF (P), guardat a la base per treballador
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') json_out(['error' => 'Método no válido.'], 405);
+        csrf_check();
+        $in = json_decode(file_get_contents('php://input'), true) ?: [];
+        $treb = (int)($in['t'] ?? 0);
+        if (!$treb || !array_filter(lista_cajeros(), fn($x) => (int)$x['c'] === $treb)) json_out(['error' => 'Dependienta no válida.'], 400);
+        try { tmsg_marca(array_slice(array_map('intval', (array)($in['ids'] ?? [])), 0, 50), $treb, (string)($in['tip'] ?? 'T')); }
+        catch (Throwable $e) { error_log('tpvweb missatge_tancat: ' . $e->getMessage()); json_out(['error' => 'No se ha podido guardar.'], 500); }
+        json_out(['ok' => true]);
+    }
     $treb = (int)($_GET['t'] ?? 0);
     $m = null; $vots = null;
     if ($a === 'missatge_llegit') {
