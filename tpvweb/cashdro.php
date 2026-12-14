@@ -28,7 +28,23 @@ head('CashDro', 'funciones.php');
 .cd table{width:100%;border-collapse:collapse;font-size:18px}.cd td,.cd th{padding:10px 8px;border-bottom:1px solid #ddd;text-align:left}
 .cd h3{margin:4px 0 10px;font-size:22px}.cd input,.cd select{color:#000;background:#fff;border:2px solid #999;border-radius:10px;font-size:22px!important;min-height:50px;padding:6px 10px!important}.cd button:disabled{opacity:.5}
 .cd td.n{text-align:right}.cd .msg{min-height:1.4em;margin-top:8px;font-size:20px;font-weight:700}.cd .mut{color:#333;font-size:17px}
-#opPanel:not(:empty){margin-top:14px;padding-top:10px;border-top:2px dashed #ccc}
+/* 5.38 (14/12/2026, l'usuari: «cuando abres el icono de CashDro se ha de ver todo» · «que quepa todo sin bajar»): la pantalla fa l'alçada
+   de la finestra i no baixa mai; botons a l'esquerra, l'operació a la dreta. Si no hi cap, es fa petita sola (encaixa) */
+html,body{overflow:hidden}
+.cd{max-width:none;display:flex;flex-direction:column;height:var(--cdh,80vh);overflow:hidden}
+.cd h2{margin:2px 0 6px;font-size:20px}
+#vMain{flex:1;min-height:0;display:flex;flex-direction:column}#vCon{flex:1;min-height:0;overflow:hidden}
+#vMain[hidden],#vCon[hidden]{display:none}
+#vMain>.cx{flex:1;min-height:0;display:grid;grid-template-columns:minmax(170px,215px) 1fr;grid-template-rows:auto 1fr;gap:6px 16px;padding:10px 12px}
+#vMain #est{grid-column:1/-1;font-size:22px;margin:0}
+#vMain .esq{display:flex;flex-direction:column;gap:8px;min-height:0;overflow:hidden}
+#vMain .esq .tiles{grid-template-columns:1fr;gap:8px;margin:0}
+#vMain .esq .tiles button,#vMain .esq .tiles a{min-height:62px;flex-direction:row;justify-content:flex-start;gap:10px;padding:6px 10px;font-size:17px;text-align:left}
+#vMain .esq .tiles .ic{font-size:32px}#vMain .esq .tiles p{font-size:15px}
+#vMain .esq .tiles button.sel{background:linear-gradient(#fff3c4,#ffe08a);border-color:#e0a000}
+#opPanel{min-height:0;overflow:hidden;border-left:2px dashed #ccc;padding-left:14px}
+#opPanel:empty::before{content:'👈 Tria una operació';display:block;font-size:24px;font-weight:700;color:#555;margin-top:20px}
+#opPanel h3{margin:0 0 6px}#opPanel p{margin:6px 0}
 </style>
 <div class="cd">
   <?php // 4.79 (l'usuari: «entrar: icono de cargar, retirar, pagar, contar y conexión; en conexión los datos IP, probar conexión y activar») ?>
@@ -36,8 +52,10 @@ head('CashDro', 'funciones.php');
   <h2>💶 CashDro · <?= h(term_txt()) ?></h2>
   <div class="cx">
     <div id="est" class="est gr">Mirant...</div>
+    <div class="esq">
     <div id="opsBox" style="display:none"><div id="opsBtns" class="tiles"><button type="button" id="oCar"><span class="ic">➕</span>CARREGAR CANVI</button><button type="button" id="oRet"><span class="ic">🏧</span>RETIRAR</button><button type="button" id="oPag"><span class="ic">➖</span>PAGAR</button><button type="button" id="oCom"><span class="ic">🧮</span>COMPTAR<br>QUÈ HI HA</button></div></div>
     <div class="tiles"><button type="button" id="bCon"><span class="ic">🔌</span>CONNEXIÓ</button><a href="funciones.php" class="bsurt"><span class="ic">🚪</span>SORTIR</a></div>
+    </div>
     <div id="opPanel"></div>
   </div>
   </div>
@@ -70,7 +88,7 @@ head('CashDro', 'funciones.php');
 <script>window.CSRF = <?= json_encode(csrf()) ?>;</script>
 <script>window.CDM = <?= json_encode(['pot' => $cdmPot, 'caj' => $cdmCaj, 'nom' => $cdmNom], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?>;</script>
 <script src="assets/cashdro.js?v=4.50"></script>
-<script src="assets/cashdro_menu.js?v=4.80"></script>
+<script src="assets/cashdro_menu.js?v=5.38"></script>
 <script>
 (function () {
   const $ = id => document.getElementById(id), CD = window.CashDro; CD.csrf = window.CSRF;
@@ -132,6 +150,25 @@ head('CashDro', 'funciones.php');
   $('bCon').onclick = () => { $('vMain').hidden = true; $('vCon').hidden = false; scrollTo(0, 0); };
   $('bTorna').onclick = () => { $('vCon').hidden = true; $('vMain').hidden = false; scrollTo(0, 0); };
   mira(); llista(); setInterval(llista, 3000);
+  // 5.38: tot a la vista sense baixar. La pantalla fa l'alçada de la finestra; si el que hi ha a la dreta (o la pantalla de connexió) no hi cap,
+  // es fa més petit (zoom) fins que hi cap
+  const encaixa = () => {
+    [$('opPanel'), $('vCon')].forEach(el => {
+      if (!el || el.offsetParent === null) return;
+      el.style.zoom = 1;
+      for (let i = 0; i < 3 && el.scrollHeight > el.clientHeight + 2; i++) {
+        const z = parseFloat(el.style.zoom) || 1;
+        el.style.zoom = Math.max(0.4, z * el.clientHeight / el.scrollHeight * 0.98).toFixed(3);
+      }
+    });
+  };
+  const alcada = () => { const cd = document.querySelector('.cd'); cd.style.setProperty('--cdh', Math.max(300, innerHeight - cd.getBoundingClientRect().top - 10) + 'px'); encaixa(); };
+  let encT = 0; const encaixaAviat = () => { clearTimeout(encT); encT = setTimeout(encaixa, 60); };
+  new MutationObserver(encaixaAviat).observe($('opPanel'), {childList: true, subtree: true, characterData: true});
+  new MutationObserver(encaixaAviat).observe($('vCon'), {childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['hidden']});
+  addEventListener('resize', alcada); alcada(); setTimeout(alcada, 300);
+  // l'operació triada queda marcada a l'esquerra
+  document.querySelector('#vMain .esq').addEventListener('click', e => { const b = e.target.closest('#opsBtns button'); if (!b || b.disabled) return; document.querySelectorAll('#opsBtns button').forEach(x => x.classList.toggle('sel', x === b)); });
 })();
 </script>
 <?php foot();
