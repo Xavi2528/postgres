@@ -194,7 +194,7 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
       <p id="payErr" class="err"></p>
     </div>
     <div class="cobbtn">
-      <button type="button" id="payEfe"><span class="ic">👛</span>CAIXA</button><span></span>
+      <button type="button" id="payEfe"><span class="ic">👛</span>CAIXA</button><button type="button" id="payDf" style="visibility:hidden"><span class="ic">💳</span>DATÀFON</button>
       <button type="button" id="payImp"><span class="ic">🖨️</span>CAIXA/IMPRIMIR</button><button type="button" id="payNo"><span class="ic" style="color:#e00">✖</span>CANCEL.LAR</button>
     </div>
   </div></div></div>
@@ -2736,6 +2736,7 @@ function abreCobro(o) {
   $('paySub').textContent = (o.sub || '') + (cdUsa() ? (o.sub ? ' · ' : '') + "💶 L'efectiu es cobra amb el CashDro" + (o.t > 0 && baix5(o.t) < o.t - 0.004 ? ': ' + es(baix5(o.t)) + ' € (arrodonit a 5 cèntims)' : '') : '');
   // com el tpvwin: l'EFECTIU surt ple amb el total (CAIXA = acabar); la primera tecla el substitueix (p. ex. 0 + CAIXA = modes de cobrament)
   $('efe').value = String(o.t.toFixed(2)).replace('.', ','); efeNou = true; cobMarcat = false; $('payErr').textContent = ''; pintaCobro(); open('mPay');
+  $('payDf').style.visibility = o.t > 0 && dfForma() ? '' : 'hidden';   // 5.30: botó DATÀFON al costat de CAIXA
   visorTotal(o.t, o.t, 0);
   setTimeout(() => { $('efe').focus(); $('efe').select(); }, 30);
 }
@@ -2839,6 +2840,23 @@ $('formSi').onclick = async () => {
 // el cobrament de la targeta queda guardat (dfJa) i no es torna a passar.
 let dfJa = null;
 function dfUsa(f) { return !!(window.Datafon && Datafon.actiu && Datafon.esTargeta(f)); }
+function dfForma() { return cob ? (cob.formes || D.cobros).find(c => dfUsa(c) && !(cob.acompte && +c.val === 1)) || null : null; }
+// 5.30 (l'usuari: «cuando tecleamos total ha de salir el icono caixa o al lado datàfon»): DATÀFON a la pantalla de cobrament, sense passar per 0 + CAIXA.
+// Si no s'ha tocat l'efectiu (surt ple amb el total), tot a la targeta; si s'ha teclejat menys del total, aquest efectiu a caixa i la resta a la targeta.
+$('payDf').onclick = async () => {
+  if (cobrant || !cob) return;
+  const fo = dfForma(); if (!fo) return;
+  const v = efeVal();
+  let efe = cdJa ? cdJa.net : (efeNou || v === null || isNaN(v) || v >= cob.t - 0.004 || cdUsa() ? 0 : v);
+  $('payErr').textContent = '';
+  cobrant = true; const df = await dfCobra(r2(cob.t - efe), $('payErr')); cobrant = false;
+  if (!df) return;
+  if (efe > 0 && !cdJa && !calaixFet) { calaixFet = true; obreCalaix(false); }
+  cobrant = true; const err = await cob.paga(+fo.c, efe, false); cobrant = false;
+  if (err) $('payErr').textContent = err + ' · La targeta JA ESTÀ COBRADA: torna a tocar DATÀFON (no es tornarà a passar).';
+  else dfJa = null;
+  if (cdJa) cdFi(err, $('payErr'));
+};
 async function dfCobra(imp, errEl) {
   if (!(imp > 0)) return {imp: 0};
   if (dfJa && Math.abs(dfJa.imp - imp) < 0.005) {
