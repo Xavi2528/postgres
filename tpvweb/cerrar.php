@@ -185,6 +185,8 @@ if (isset($_GET['hecho'])) {
         }
         echo '<div id="zimp"><h2 class="c">CIERRE DE CAJA · Z ' . $hz . '</h2><p class="c">' . h(trim($tieZ . ' · ' . fecha_es($zf['num_fec']) . ' ' . $zf['num_hor'] . ($nom !== '' ? ' · ' . $nom : ''), ' ·')) . '</p>' . $hz2 . '</div>';
         echo '<meta name="f360copies" content="' . $TZ['cop'] . '">';   // 5.13: còpies de la Z
+        // 5.33 (l'usuari: «la hará como el ticket»): la Z surt per la impressora i el mode (Text/Gràfic) del TIQUET, sense obrir el calaix
+        echo '<meta name="f360nocal" content="1"><script>window.__f360doc = "tpv_tiquet";</script>';
         echo '<pre id="f360text" hidden>' . h(implode("\n", $tx)) . '</pre>';
         echo '<p><button type="button" class="btn sec" onclick="window.print()" style="font-size:20px;padding:12px 24px">🖨️ IMPRIMIR Z</button></p>';
         if ($TZ['imp'] && empty($demMot) && empty($_SESSION['z_imp'][$hz])) { $_SESSION['z_imp'][$hz] = 1; echo '<script>addEventListener("load", function () { setTimeout(function () { window.print(); }, 400); });</script>'; }
