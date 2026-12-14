@@ -43,10 +43,15 @@ function tmsg_llista(int $treb, bool $tots = false): array {
     try {
         $o = [];
         $pg = tmsg_te_pags() ? ", (SELECT COUNT(*) FROM `$B`.missatges_pag pg WHERE pg.id = m.id) pags" : '';
+        $mt = tmsg_marques($treb);
         foreach (q("SELECT m.*, l.llegit, l.resposta, l.vots$pg FROM `$B`.missatges m
                     LEFT JOIN `$B`.missatges_llegit l ON l.id = (SELECT MAX(x.id) FROM `$B`.missatges_llegit x WHERE x.msg = m.id AND x.treb = ? AND (? <> 0 OR x.tie = ?))
                     WHERE m.data_ini <= CURDATE() AND m.data_fi >= CURDATE()" . $w . ($tots ? '' : ' AND l.id IS NULL') . "
-                    ORDER BY m.data_ini, m.id LIMIT 30", array_merge([$treb, $treb, tmsg_botiga()], $p)) as $r) $o[] = tmsg_fila($r);
+                    ORDER BY m.data_ini, m.id LIMIT 30", array_merge([$treb, $treb, tmsg_botiga()], $p)) as $r) {
+            $f = tmsg_fila($r); $f['tanc'] = !empty($mt[$f['id']]['T']); $f['pdfok'] = !empty($mt[$f['id']]['P']);
+            if (!$tots && $f['tanc']) continue;   // 5.37: tancat per aquest treballador = ja no és pendent (no fa pampallugues)
+            $o[] = $f;
+        }
         // 3.95: avui aquesta botiga ha mirat els missatges (fa servir la caixa de fleca360): l'avís de la nit només compta aquestes botigues
         static $vist = false;
         if (!$vist) { $vist = true; try { ex("INSERT IGNORE INTO `$B`.missatges_vist (tie, dia) VALUES (?, CURDATE())", [tmsg_botiga()]); } catch (Throwable $e) {} }
@@ -62,6 +67,27 @@ function tmsg_meu(int $id, ?int $treb = null, bool $vigent = false): ?array {
     if ($vigent) $w .= ' AND m.data_fi >= CURDATE()';
     try { return q1("SELECT m.* FROM `$B`.missatges m WHERE m.id = ? AND m.data_ini <= CURDATE()" . $w, $p); }
     catch (Throwable $e) { return null; }
+}
+// 5.37 (14/12/2026, l'usuari: «els que estan llegits no s'han de tornar a mostrar per cada treballador» · «quan entrem al programa»):
+// TANCAR (T) i l'OK del PDF (P) es guardaven només al navegador (localStorage) i en tornar a entrar al programa es perdien (quiosc privat,
+// un altre aparell…): ara queden a la base, per treballador, a missatges_tancat.
+function tmsg_taula_tancat(): bool {
+    static $s = null; if ($s !== null) return $s;
+    $B = tmsg_base(); $s = false; if ($B === '') return $s;
+    try { ex("CREATE TABLE IF NOT EXISTS `$B`.missatges_tancat (msg INT NOT NULL, treb INT NOT NULL, tip CHAR(1) NOT NULL, quan DATETIME NULL, PRIMARY KEY (msg, treb, tip)) ENGINE=InnoDB"); $s = true; }
+    catch (Throwable $e) { error_log('tpvweb missatges_tancat: ' . $e->getMessage()); }
+    return $s;
+}
+/** [msg => ['T' => 1, 'P' => 1]] del treballador. */
+function tmsg_marques(int $treb): array {
+    static $c = []; if (isset($c[$treb])) return $c[$treb];
+    $o = []; $B = tmsg_base();
+    if ($B !== '' && tmsg_taula_tancat()) { try { foreach (q("SELECT msg, tip FROM `$B`.missatges_tancat WHERE treb = ?", [$treb]) as $r) $o[(int)$r['msg']][(string)$r['tip']] = 1; } catch (Throwable $e) {} }
+    return $c[$treb] = $o;
+}
+function tmsg_marca(array $ids, int $treb, string $tip): void {
+    $B = tmsg_base(); if ($B === '' || !tmsg_taula_tancat() || !in_array($tip, ['T', 'P'], true)) return;
+    foreach ($ids as $id) if (tmsg_meu((int)$id, $treb)) ex("INSERT IGNORE INTO `$B`.missatges_tancat (msg, treb, tip, quan) VALUES (?,?,?,NOW())", [(int)$id, $treb, $tip]);
 }
 function tmsg_llegit(int $id, int $treb, string $nom, string $resposta, ?string $vots): void {
     $B = tmsg_base();
