@@ -1444,7 +1444,8 @@ if ($a === 'enc_preparat' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $d = (int)($in['doc'] ?? 0);
     if (!$d || !q1('SELECT tpv_doc FROM t71enc WHERE tpv_doc = ?', [$d])) json_out(['error' => "No existeix l'encàrrec nº $d."], 404);
     enc_nota_tabla();
-    ex('DELETE FROM tpw_encnotes WHERE ' . ENC_NOTA_W . ' AND tpv_num = -1', [$d]);
+    // 5.11 (l'usuari: «en l'avís, al posar està preparat surt un error»): ENC_NOTA_W es defineix més avall (encara no existia aquí) → la condició escrita
+    ex('DELETE FROM tpw_encnotes WHERE tienda = COALESCE(@tienda, 0) AND `any` = COALESCE(@any, 0) AND tpv_doc = ? AND tpv_num = -1', [$d]);
     if (!empty($in['on'])) ex("INSERT INTO tpw_encnotes (tienda, `any`, tpv_doc, tpv_num, nota) VALUES (COALESCE(@tienda, 0), COALESCE(@any, 0), ?, -1, 'PREPARAT')", [$d]);
     json_out(['ok' => true]);
 }
