@@ -31,6 +31,14 @@ botiga_real_col();
 // 5.08 / 2.758 (14/12/2026, l'usuari: «al lado de las líneas del ticket, qué letra tiene y qué letra queremos poner i grabar» → «el número que quiero i negrita sí o no»):
 // mida 1–4 i negreta de cada línia de Capçalera i Peu, a t49emp.em_lletra «cab1=2,0;cab2=2,0;...;lin1=1,0» (la Caixa la fa servir a ticket.php)
 try { ex('ALTER TABLE t49emp ADD COLUMN IF NOT EXISTS em_lletra VARCHAR(80) NULL'); } catch (Throwable $e) { error_log('erpweb em_lletra: ' . $e->getMessage()); }
+/** La connexió FTP de Utilitats (la mateixa que la Caixa: tpvweb/data/ftp.php), per al SÍ/NO d'enviar dades a FACWIN de cada botiga. */
+function bot_fw_ruta(): string { return dirname(__DIR__) . '/tpvweb/data/ftp.php'; }
+function bot_fw_cfg(): array { return is_file(bot_fw_ruta()) ? (array)(include bot_fw_ruta()) : []; }
+function bot_fw_desar(array $c): void {
+    $d = dirname(bot_fw_ruta()); if (!is_dir($d)) @mkdir($d, 0770, true);
+    if (@file_put_contents(bot_fw_ruta(), "<?php\n// Datos del FTP de la central (se cambian en Funcions > Gestió > Comunicacions > Configuració FTP o en la Oficina > Actualitzar dades de FACWIN).\nreturn " . var_export($c, true) . ";\n", LOCK_EX) === false) throw new RuntimeException('no es pot desar ' . bot_fw_ruta());
+    if (function_exists('opcache_invalidate')) @opcache_invalidate(bot_fw_ruta(), true);
+}
 const TIQ_LL = ['cab1' => 2, 'cab2' => 2, 'cab3' => 2, 'cab4' => 2, 'lin1' => 1, 'lin2' => 1, 'lin3' => 1];   // mida per defecte (com sortia fins ara)
 function tiq_ll(?string $v): array {
     $r = []; foreach (TIQ_LL as $k => $m) $r[$k] = [$m, 0];
@@ -217,6 +225,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $pdo->commit();
             // 2.732 (l'usuari: «máximo 3 terminales» · «después se puede modificar en Oficina/Botigues»): fora de la transacció (pot crear terminal_cfg)
             if (isset($_POST['max_caixes'])) { require_once __DIR__ . '/inc/entrada.php'; $mxN = (int)$_POST['max_caixes']; if ($mxN > 0 && $mxN !== ent_max_caixes($cod)) { ent_max_caixes_desar($cod, $mxN, (string)($_SESSION['usuari'] ?? '')); registre('botiga_max_caixes', 'Botiga ' . $cod . ': màxim ' . $mxN . ' Caixes'); } }
+            // 2.759 (14/12/2026, l'usuari: «una marca en la tienda, en la primera pantalla, enviar datos al FACWIN, verde o rojo: si está verde, siempre que
+            //   cerremos caja enviará lo que envía el tpvwin a la central, con la conexión de FTP de Utilidades»): és el mateix SÍ/NO que
+            //   Caixa › Gestió › Connexió amb FACWIN (tpvweb/data/ftp.php › fw_botigues); en tancar la Z, cerrar.php fa el paquet i el puja
+            if (isset($_POST['fw_env'])) { try { $fc = bot_fw_cfg(); $l = (array)($fc['fw_botigues'] ?? []); $nou = $_POST['fw_env'] === '1';
+                if (!array_key_exists($cod, $l) || (bool)$l[$cod] !== $nou) { $l[$cod] = $nou; $fc['fw_botigues'] = $l; bot_fw_desar($fc); registre('botiga_facwin', 'Botiga ' . $cod . ': enviar dades a FACWIN ' . ($nou ? 'SÍ' : 'NO')); } }
+                catch (Throwable $e) { error_log('erpweb botiga fw: ' . $e->getMessage()); } }
             // 2.172 (l'usuari: «cuando sales de la tienda se queda con el número de la tienda, error»): desar → la fitxa en blanc (norma de les fitxes)
             header('Location: botiga.php?desat=' . $cod . ($existeix ? '' : '&nova=1')); exit;
         }
@@ -329,6 +343,15 @@ $dis = $buida ? ' disabled' : '';
       // fleca360 amb la botiga, el terminal i on entra al nom (recoger/xavi/install/baixa.php). Sense name: no es desa amb la fitxa.
       require_once __DIR__ . '/inc/entrada.php';
       echo '<div class="fila" style="align-items:center;gap:8px"><b>🖥️ ' . h(t('Màxim de Caixes')) . ':</b> <input name="max_caixes" inputmode="numeric" class="n" style="width:5ch" value="' . (int)ent_max_caixes((int)$cod) . '"> <span class="mut">' . h(t('ordinadors o tauletes d\'aquesta botiga; la primera (la mare) ha de ser un ordinador. Una de més, només amb la llave maestra.')) . '</span></div>';
+      // 2.759: Enviar dades a FACWIN (verd SÍ / vermell NO), es desa amb Desar
+      $fwC = bot_fw_cfg(); $fwOn = !empty(((array)($fwC['fw_botigues'] ?? []))[(int)$cod]); $fwHost = trim((string)($fwC['host'] ?? '')) !== '';
+      echo '<div class="fila" style="align-items:center;gap:8px"><b>📤 ' . h(t('Enviar dades a FACWIN')) . ':</b> <input type="hidden" name="fw_env" id="fw_env" value="' . ($fwOn ? 1 : 0) . '">'
+         . '<button type="button" id="fwBtn" style="color:#000;font-weight:800;font-size:16px;padding:4px 16px;border-radius:8px;cursor:pointer"></button> '
+         . '<span class="mut">' . h(t('Verd: cada vegada que es tanca la caixa, s\'envia el que enviava el tpvwin a la central (FTP de Utilitats › Actualitzar dades de FACWIN › Connexió FTP).')) . '</span>'
+         . ($fwHost ? '' : ' <span style="color:#b00000;font-weight:700">⚠ ' . h(t('Encara no hi ha la connexió FTP posada.')) . '</span>') . '</div>'
+         . '<script>(function () { var b = document.getElementById("fwBtn"), i = document.getElementById("fw_env");'
+         . ' function pinta() { var s = i.value === "1"; b.textContent = s ? "● SÍ" : "● NO"; b.style.background = s ? "#c8efc9" : "#ffd0d0"; b.style.border = "2px solid " + (s ? "#2e9d3a" : "#c62828"); }'
+         . ' b.onclick = function () { i.value = i.value === "1" ? "0" : "1"; i.dispatchEvent(new Event("input", { bubbles: true })); i.dispatchEvent(new Event("change", { bubbles: true })); pinta(); }; pinta(); })();</script>';
       echo '<div class="fila" id="insB" style="align-items:center;gap:8px;flex-wrap:wrap"><b>💾 ' . h(t('Instal·lador d\'aquesta botiga')) . ':</b> '
          . '<select id="insP" style="font-size:16px"><option value="tpv">🛒 Caixa</option><option value="obr">🥖 Obrador</option><option value="ofi">🗂️ Oficina</option></select> '
          . '<input id="insT" type="hidden" value="">'
