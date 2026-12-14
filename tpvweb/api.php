@@ -658,8 +658,9 @@ if ($a === 'cred_cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 // EFECTIU → moviment FACTURACIÓ i subcompta de caixa de la botiga; les altres → el seu moviment i la seva subcompta de la fitxa de la botiga.
 // 3.01 (l'usuari): en obrir la cerca de client de Cobros › TIQUETS surten ja els clients de la botiga que DEUEN (amb el saldo), per tocar-los.
 if ($a === 'cob_deutors') {
-    json_out(array_map(fn($r) => ['c' => (int)$r['c'], 'n' => (string)$r['n'], 's' => round((float)$r['s'], 2), 'k' => (int)$r['k']],
-        q('SELECT r.g_cli c, COALESCE(MAX(NULLIF(k.cli_nom, \'\')), MAX(r.g_nomc)) n, SUM(r.g_sal) s, COUNT(*) k FROM ' . tcre() . " r LEFT JOIN t12cli k ON k.cli_cod = r.g_cli
+    // 5.20 (l'usuari: «si ponemos un número, ¿lo buscará por teléfono?»): també els telèfons, per trobar-los a l'instant a Cobros
+    json_out(array_map(fn($r) => ['c' => (int)$r['c'], 'n' => (string)$r['n'], 's' => round((float)$r['s'], 2), 'k' => (int)$r['k'], 'tel' => preg_replace('/\D+/', ' ', trim((string)$r['tel']))],
+        q('SELECT r.g_cli c, COALESCE(MAX(NULLIF(k.cli_nom, \'\')), MAX(r.g_nomc)) n, SUM(r.g_sal) s, COUNT(*) k, MAX(CONCAT(COALESCE(k.cli_te1, \'\'), \'|\', COALESCE(k.cli_te2, \'\'), \'|\', COALESCE(k.cli_te3, \'\'))) tel FROM ' . tcre() . " r LEFT JOIN t12cli k ON k.cli_cod = r.g_cli
            WHERE (r.g_pag IS NULL OR r.g_pag <> 'C') AND COALESCE(r.g_sal, 0) > 0 AND COALESCE(r.g_cli, 0) > 0 GROUP BY r.g_cli ORDER BY n LIMIT 300")));
 }
 if ($a === 'cob_tiq') {                                        // TIQUETS fiats pendents d'un client de la botiga (?c=), tots els seus noms
