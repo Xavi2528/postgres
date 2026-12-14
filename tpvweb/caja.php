@@ -314,6 +314,10 @@ tr.wnou td{background:#c8f7d0!important;font-weight:800}
 #mCli.cobk .clibox{position:fixed;top:0;left:0;right:0;bottom:40vh;width:auto;max-width:none;max-height:none;margin:0;border-radius:0;padding:8px 12px;box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden}
 #mCli.cobk .climid{flex:1;min-height:0;display:flex}#mCli.cobk .clires{flex:1;max-height:none;min-height:0;height:100%;overflow:auto}
 #mCli.cobk .clinum,#mCli.cobk #cliTecB,#mCli.cobk #cliLupa,#mCli.cobk #cliVis{display:none!important}
+.deuG{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.deuG .deuF{display:flex;flex-direction:column;justify-content:space-between;gap:4px;min-height:96px;margin:0;padding:10px;text-align:left;color:#000;background:#fff8e6;border:2px solid #e09a00;border-radius:10px;cursor:pointer}
+.deuG .deuF .dn{font-size:19px;line-height:1.15;color:#000;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}.deuG .deuF small{font-size:14px;color:#000}.deuG .deuF .ds{font-size:22px;color:#000;text-align:right}
+@media (max-width:640px){.deuG{grid-template-columns:repeat(2,minmax(0,1fr))}}
 #mCli.cobk h2{margin:0 0 6px}#mCli.cobk .clires .mrow{font-size:21px;padding:12px}
 #mCaj .cajicons{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:8px}
 #mCaj .cajicons button{display:flex;flex-direction:column;align-items:center;gap:6px;min-height:130px;padding:10px 6px;font:700 18px system-ui,sans-serif;color:#1d2fd0;background:linear-gradient(#fff,#e6e6e6);border:2px outset #ccc;border-radius:6px;cursor:pointer}
@@ -2446,10 +2450,12 @@ const cliRef = c => c.ext ? (c.ext.o === 'F' ? 'fact. #' : (c.ext.o === 'P' ? 'p
 let cliPerMov = null;   // 2.93: la cerca de clients, oberta des de Moviments (client de facturació o proveïdor): en triar-ne un, es crida això
 // 3.01 (l'usuari): des de Cobros, sense res escrit, surten tots els clients que DEUEN (amb el saldo): es toca i passa a cobrar
 let cliDeu = null;
+// 5.19 (l'usuari: «podrían salir los créditos en iconos, como las esperas de cafetería, cuatro por línea?»): fitxes, 4 per fila
+const deuFitxes = l => '<div class="deuG">' + l.map(c => `<button type="button" class="mrow deuF" data-c="${esc(JSON.stringify(c))}"><b class="dn">${esc(c.n)}</b><small>(${esc(cliRef(c))}) · ${c.k} doc.</small><b class="ds">${es(c.s)} €</b></button>`).join('') + '</div>';
 function cliPintaDeu() {
   cliL = cliDeu || [];
   $('cliRes').innerHTML = cliL.length ? '<p class="mut" style="margin:2px 0 6px">Clients amb saldo pendent (toca\'n un) o escriu el telèfon o el codi:</p>'
-      + cliL.map(c => `<button type="button" class="mrow" data-c="${esc(JSON.stringify(c))}" style="color:#000"><b style="color:#000">${esc(c.n)}</b> <small style="color:#000">(${esc(cliRef(c))}) · ${c.k} doc.</small><b style="float:right;color:#000">${es(c.s)} €</b></button>`).join('')   // 5.06 (l'usuari): els noms en negre i negreta, que no es veien
+      + deuFitxes(cliL)   // 5.06 (l'usuari): els noms en negre i negreta, que no es veien
     : '<p class="mut">Ningú no té res pendent. Escriu el telèfon o el codi i prem ENTER.</p>';
 }
 async function cliBusca() {
@@ -2460,7 +2466,7 @@ async function cliBusca() {
     const nt = s => String(s == null ? '' : s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     const pa = nt(q).split(/\s+/).filter(Boolean);
     const tr = cliDeu.filter(c => { const t = nt([c.n, c.c, c.t, c.tel, c.dni, c.ext ? c.ext.c : '', cliRef(c)].join(' ')); return pa.every(p => t.includes(p)); });
-    if (tr.length) { cliL = tr; $('cliRes').innerHTML = tr.map(c => `<button type="button" class="mrow" data-c="${esc(JSON.stringify(c))}" style="color:#000"><b style="color:#000">${esc(c.n)}</b> <small style="color:#000">(${esc(cliRef(c))}) · ${c.k} doc.</small><b style="float:right;color:#000">${es(c.s)} €</b></button>`).join(''); return; }
+    if (tr.length) { cliL = tr; $('cliRes').innerHTML = deuFitxes(tr); return; }
   }
   if (!q) { cliL = []; $('cliRes').innerHTML = '<p class="mut">Escriu el telèfon o el codi i prem ENTER, o toca 🔍 per buscar pel nom.</p>'; return; }
   const o = cliOrig, r = await api('clientes', '&o=' + o + '&q=' + encodeURIComponent(q)); if (!r || $('cliQ').value.trim() !== q || o !== cliOrig) return; cliL = r;
