@@ -86,6 +86,43 @@ function rc_zticket(array $c, string $botiga, string $caixera, bool $mon = true,
     }
     return $h;
 }
+/** 2.772 (l'usuari: «en la oficina los listados son por impresora A4, en este caso Brother»): la mateixa Z com a llistat A4
+ *  (llistat_sortida: vista prèvia, impressora de l'Oficina, e-mail, Guardar com). Files de 3 columnes. */
+function rc_zfiles(array $c, bool $mon, bool $mov): array {
+    $e2 = fn($x) => number_format((float)$x, 2, ',', '.'); $z = (int)$c['num_z']; $f = [];
+    $f[] = '<tr class="ltot"><td>TOTAL Z (ventas)</td><td></td><td class="n">' . $e2($c['tic_tot'] ?? 0) . '</td></tr>';
+    $f[] = '<tr><td>Tickets</td><td></td><td class="n">' . (int)($c['num_tic'] ?? 0) . '</td></tr>';
+    foreach (['' => 'SALIDA (lo que se retira)', 'c' => 'CAMBIO (lo que queda)'] as $suf => $tit) {
+        $f[] = '<tr class="lgrup"><td colspan="3">' . $tit . '</td></tr>'; $tt = 0.0; $hi = false;
+        foreach (RC_DEN as $k => $v) { $q = (int)round((float)($c['em_' . $k . $suf] ?? 0)); if ($q <= 0) continue; $tt += $q * $v; $hi = true; if (!$mon) continue;
+            $f[] = '<tr><td>' . RC_NOM[$k] . '</td><td class="n">' . $q . '</td><td class="n">' . $e2($q * $v) . '</td></tr>'; }
+        if (!$hi && $mon) $f[] = '<tr><td colspan="3">(nada)</td></tr>';
+        $f[] = '<tr class="lsub"><td>TOTAL</td><td></td><td class="n">' . $e2($tt) . '</td></tr>';
+    }
+    $cu = round((float)($c['tic_cua'] ?? 0), 2);
+    $cuT = (float)($c['tic_can'] ?? 0) == 0.0 ? 'SIN CAMBIO: EL SALDO PASA A LA PROXIMA Z' : ($cu == 0.0 ? 'CUADRA' : ($cu < 0 ? 'SOBRAN ' . $e2(-$cu) : 'FALTAN ' . $e2($cu)));
+    $f[] = '<tr class="lgrup"><td colspan="3">CAJA</td></tr>';
+    $f[] = '<tr><td>Saldo de caja</td><td></td><td class="n">' . $e2($c['tot_cai']) . '</td></tr>';
+    $f[] = '<tr><td>Retirado</td><td></td><td class="n">' . $e2($c['tic_sal']) . '</td></tr>';
+    $f[] = '<tr><td>Queda de cambio</td><td></td><td class="n">' . $e2($c['tic_can']) . '</td></tr>';
+    $f[] = '<tr class="ltot"><td colspan="3">' . h($cuT) . '</td></tr>';
+    $mot = ''; try { $mot = trim((string)(q1('SELECT motiu FROM tpw_zmotiu WHERE tienda = ? AND num_z = ?', [(int)$c['tienda'], $z])['motiu'] ?? '')); } catch (Throwable $e) {}
+    if ($mot !== '') $f[] = '<tr><td colspan="3"><b>Motivo:</b> ' . h($mot) . '</td></tr>';
+    if ($mov) {
+        $f[] = '<tr class="lgrup"><td colspan="3">MOVIMIENTOS</td></tr>'; $gr = null; $sm = 0.0; $n = 0;
+        $tanca = function () use (&$gr, &$sm, &$f, $e2) { if ($gr !== null) $f[] = '<tr class="lsub"><td colspan="2">Total ' . h($gr) . '</td><td class="n">' . $e2($sm) . '</td></tr>'; };
+        try {
+            foreach (q('SELECT g_des, g_nom, g_nomc, COALESCE(g_imp, 0) g_imp FROM t42mov WHERE tienda = ? AND `any` = ? AND g_numz = ? ORDER BY g_des, g_fec, g_hor', [(int)$c['tienda'], (int)$c['any'], $z]) as $m) {
+                $d = trim((string)$m['g_des']); if ($d !== $gr) { $tanca(); $gr = $d; $sm = 0.0; $f[] = '<tr class="lgrup"><td colspan="3" style="padding-left:6mm">' . h($d) . '</td></tr>'; }
+                $sm += (float)$m['g_imp']; $n++; $nm = trim((string)($m['g_nomc'] ?? '')) !== '' ? $m['g_nomc'] : $m['g_nom'];
+                $f[] = '<tr><td colspan="2">' . h(trim((string)$nm)) . '</td><td class="n">' . $e2($m['g_imp']) . '</td></tr>';
+            }
+        } catch (Throwable $e) { error_log('recollides zfiles mov: ' . $e->getMessage()); }
+        $tanca();
+        if (!$n) $f[] = '<tr><td colspan="3">(ninguno)</td></tr>';
+    }
+    return $f;
+}
 function rc_conf(string $k): string { try { return (string)(q1('SELECT v FROM tres_conf WHERE k = ?', [$k])['v'] ?? ''); } catch (Throwable $e) { return ''; } }
 function rc_z(int $tie, int $any, int $z): ?array { return q1('SELECT * FROM t24cie WHERE tienda = ? AND `any` = ? AND num_z = ? AND num_fec IS NOT NULL LIMIT 1', [$tie, $any, $z]); }
 function rc_botiga(int $tie): array { try { return q1('SELECT em_nom, em_cta, em_cai FROM t49ten WHERE em_cod = ? LIMIT 1', [$tie]) ?: []; } catch (Throwable $e) { return []; } }
@@ -167,6 +204,23 @@ if ($api) {
     } catch (Throwable $e) { error_log('erpweb recollides: ' . $e->getMessage()); json_out(['error' => $e instanceof PDOException ? motivo_bd($e) : $e->getMessage()], 400); }
 }
 
+// 2.772: ?zimp=botiga|any|z (&mon=0/1 &mov=0/1) → la Z com a llistat A4 de l'Oficina
+if (preg_match('/^(\d+)\|(\d+)\|(\d+)$/', (string)($_GET['zimp'] ?? ''), $m)) {
+    require __DIR__ . '/inc/llistat.php';
+    [$tie, $any, $z] = [(int)$m[1], (int)$m[2], (int)$m[3]];
+    $c = null; try { $c = rc_z($tie, $any, $z); } catch (Throwable $e) { error_log('recollides zimp: ' . $e->getMessage()); }
+    $titol = t('Tancament de caixa') . ' · Z ' . $z;
+    if (!$c) { llistat_sortida(['<div class="lfull"><p>' . h(t('Aquesta Z no està tancada.')) . '</p></div>'], $titol); exit; }
+    $bo = rc_botiga($tie); $nomB = $tie . ' · ' . (trim((string)($bo['em_nom'] ?? '')) ?: (t('Botiga') . ' ' . $tie));
+    $cai = ''; try { $cai = trim((string)(q1('SELECT g_des FROM trabajo WHERE g_cod = ?', [(int)$c['num_cai']])['g_des'] ?? '')); } catch (Throwable $e) {}
+    $sub = date('d/m/Y', strtotime((string)$c['num_fec'])) . ' ' . substr(trim((string)$c['num_hor']), 0, 5) . ($cai !== '' ? ' · ' . $cai : '');
+    $cap = fn(int $n) => '<div class="lcap"><h1>' . h($titol) . '</h1><span class="rang">' . h($sub) . '</span></div>'
+        . '<div class="lemp"><b>' . h((string)(ficha_empresa()['em_nom'] ?? '')) . '</b><span>' . h(t('Botiga')) . ': <b>' . h($nomB) . '</b></span></div><div class="lpag">' . h(t('Pag.')) . ' ' . $n . '</div>'
+        . '<table class="ll zl"><colgroup><col style="width:80mm"><col style="width:20mm"><col style="width:30mm"></colgroup><tbody>';
+    $pagines = llistat_pagines($cap, rc_zfiles($c, ($_GET['mon'] ?? '1') !== '0', ($_GET['mov'] ?? '0') === '1'), 58);
+    llistat_sortida($pagines, $titol, '.ll.zl{width:130mm}.ll.zl td{height:4.2mm}');
+    exit;
+}
 $err = '';
 try { rc_taules(); } catch (Throwable $e) { $err = motivo_bd($e); }
 $bots = [];
@@ -376,10 +430,8 @@ dialog.rcz{width:min(420px,94vw);padding:12px 14px;color:#000}
       dl.addEventListener('click', function (ev) {
         if (ev.target.closest('[data-x]')) { tanca(); return; }
         if (!ev.target.closest('[data-p]')) return;
-        var w = window.open('', '_blank'); if (!w) return;
-        w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Z ' + rc.dataset.z + '</title><style>@page{size:80mm auto;margin:3mm}body{margin:0;font:13px/1.35 "Courier New",monospace;color:#000;width:72mm}table{width:100%;border-collapse:collapse}td{padding:1px 0}.n{text-align:right}tr.t td{font-weight:bold;border-top:1px solid #000}h2,h3{margin:8px 0 4px;font-size:14px}.c{text-align:center}</style></head><body>'
-          + dl.querySelector('.zimp').innerHTML + '<script>window.onload=function(){window.print();}<\/script></body></html>');
-        w.document.close();
+        // 2.772: com els altres llistats de l'Oficina (A4, vista prèvia amb impressora, e-mail i Guardar com)
+        window.open('recollides.php?zimp=' + encodeURIComponent(rc.dataset.tie + '|' + rc.dataset.any + '|' + rc.dataset.z) + '&mon=' + zop('mon', '1') + '&mov=' + zop('mov', '0'), '_blank');
       });
       dl.showModal();
     }).catch(function (e) { window.erpPregunta ? window.erpPregunta(e.message, true) : alert(e.message); });
