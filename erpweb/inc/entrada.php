@@ -188,7 +188,17 @@ function ent_aparell_de(string $tipo): string { foreach (['Ordinador' => 'O', 'T
 function ent_es_monitor(array $t): bool {
     return (int)($t['em_pda'] ?? 0) === 1 && trim((string)($t['em_fque'] ?? '')) === 'C' && ($t['em_fmode'] ?? '') !== 'M' && (int)($t['em_flloc'] ?? 0) >= 0;
 }
-/** On va el terminal: 'adm' (menú general), 'tpv' (caixa), 'obr' (Obrador), 'ofi' (Oficina), '' (no té res marcat). */
+/** 2.769 (14/12/2026, l'usuari: «la pantalla de cocina en Android, entrar directamente al visor»): l'aparell que ja és un MONITOR DE CUINA
+ *  (s'hi ha entrat una vegada amb el terminal i la contrasenya, o la llau mestra) hi torna a entrar sol, sense contrasenya, cada dia.
+ *  Només ensenya comandes (no ven ni dona dades). Per treure-ho: Sortir del monitor amb la llau mestra (esborra f360_term d'aquest aparell). */
+function ent_monitor_aparell(): ?array {
+    $n = (int)($_COOKIE['f360_term'] ?? 0); if ($n < 1) return null;
+    try { ent_fei_cols(); $t = q1('SELECT * FROM terminal WHERE em_ter = ? AND em_disp = ?', [$n, disp_token()]); } catch (Throwable $e) { return null; }
+    if (!$t || ent_tipus($t) !== 'fei' || !ent_es_monitor($t)) return null;
+    if (function_exists('tc_bloqueja') && tc_bloqueja($t)) return null;
+    return $t;
+}
+/** On va el terminal: 'adm' (menú general),'tpv' (caixa), 'obr' (Obrador), 'ofi' (Oficina), '' (no té res marcat). */
 function ent_tipus(array $t): string {
     if ((int)($t['em_adm'] ?? 0) === 1) return 'adm';
     // 2.486 (l'usuari: «si el terminal és Oficina i té marcat Caixa i Obrador, en sortir anem al menú general per poder anar a Caixa o Obrador»):

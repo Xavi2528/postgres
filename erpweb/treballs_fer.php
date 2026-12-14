@@ -18,6 +18,8 @@ if ($pas && $pas['tip'] === 'fei') {   // l'aparell és un terminal de treballs
     ent_fei_cols(); $ter = q1('SELECT * FROM terminal WHERE em_ter = ? AND em_disp = ?', [$pas['ter'], disp_token()]);
     if ($ter && ent_tipus($ter) !== 'fei') $ter = null;
 }
+// 2.769: el monitor de cuina obert d'un dia per l'altre (el pas acaba a mitjanit) continua sol, sense tornar a l'entrada
+if (!$ter && empty($_SESSION['ok']) && ($tMon = ent_monitor_aparell())) { ent_marcar($tMon); $ter = $tMon; }
 if (!$ter) {
     if (empty($_SESSION['ok'])) { if ($jsonP) json_out(['error' => t('Torna a entrar: el terminal s\'ha tancat.'), 'fora' => 1], 401); header('Location: entrada.php'); exit; }
     require_login($jsonP); $dins = true;
@@ -108,6 +110,16 @@ if ($jsonP) {
     csrf_check();
     try {
         $a = (string)($_POST['a'] ?? '');
+        // 2.769: SORTIR del monitor de cuina = llau mestra; l'aparell deixa d'entrar sol (la propera vegada, terminal i contrasenya)
+        if ($a === 'sortir_mon' && $MON) {
+            $cl = trim((string)($_POST['clau'] ?? ''));
+            if (freno_bloqueado('tf')) throw new RuntimeException(t('Massa intents. Espera 15 minuts.'));
+            if ($cl === '' || !es_maestra($cl)) { freno_fallo('tf'); usleep(600000); throw new RuntimeException(t('Llau mestra incorrecta.')); }
+            freno_ok('tf');
+            foreach (['f360_term', 'f360_ent'] as $ck) setcookie($ck, '', ['expires' => time() - 3600, 'path' => '/', 'samesite' => 'Lax', 'httponly' => true, 'secure' => !empty($_SERVER['HTTPS'])]);
+            registre('sortir_monitor', 'terminal ' . (int)$ter['em_ter'] . ' · llau mestra');
+            json_out(['ok' => 1, 'desti' => '../adeu.php']);
+        }
         if ($a === 'com') {   // comanda de la Caixa: línies cap a un altre estat (P per fer, E en marxa, F fet)
             if (strpos($QUE, 'C') === false || $LLOC < 0) throw new RuntimeException('Aquest aparell no rep les comandes de la Caixa.');
             $ids = array_slice(array_filter(array_map('intval', explode(',', (string)($_POST['ids'] ?? '')))), 0, 100); $e = (string)($_POST['e'] ?? '');
@@ -166,7 +178,7 @@ label{display:block;margin:8px 0 3px;font-weight:700}input,select{width:100%;pad
 @media (max-width:400px),(max-height:480px){body{font-size:16px}.l .d{font-size:18px}.l .nt{font-size:17px}.t .nom{font-size:18px}.tec button{padding:6px 0;font-size:18px}.fin .fc{padding:6px 8px}label{margin:4px 0 2px}input,select{padding:6px}.bs button{padding:9px 5px}}
 </style></head><body>
 <div class="cap"><b><?= h(strtok($TIT, ' ')) ?> <span class="tit"><?= h($MON ? t('Monitor') : t('Treballs a fer')) ?></span></b><span class="on"><?= h($ON) ?><?= $JO ? ' · 👤 ' . h($JO['nom']) : '' ?></span><button type="button" id="pc" hidden>⛶ <?= h(t('Pantalla completa')) ?></button><?php if (!$entra): ?><span class="hora" id="hora"><?= date('H:i') ?></span><?php if (strpos($QUE, 'C') !== false): ?><button type="button" id="ant">🧾 <?= h(t('Tiquets anteriors')) ?></button><?php endif; ?><button type="button" id="so" title="<?= h(t('So quan arriba una comanda')) ?>">🔔</button><?php endif; ?>
-<?php if ($dins): ?><a href="<?= !empty($_SESSION['obrador']) ? 'inici.php' : 'treballs.php' ?>" id="enrere">⬅ <?= h(t('Tornar')) ?></a><?php elseif ($JO): ?><a href="treballs_fer.php?sortir=1">🚪 <?= h(t('Sortir')) ?></a><?php else: ?><a href="../adeu.php" onclick="return confirm(this.getAttribute('data-p'))" data-p="<?= h(t('Vols sortir? Per tornar a entrar caldrà el número i la contrasenya del terminal.')) ?>">🚪 <?= h(t('Sortir')) ?></a><?php endif; ?></div>
+<?php if ($dins): ?><a href="<?= !empty($_SESSION['obrador']) ? 'inici.php' : 'treballs.php' ?>" id="enrere">⬅ <?= h(t('Tornar')) ?></a><?php elseif ($JO): ?><a href="treballs_fer.php?sortir=1">🚪 <?= h(t('Sortir')) ?></a><?php elseif ($MON): ?><button type="button" id="sMon" class="bsurt">🚪 <?= h(t('Sortir')) ?></button><?php else: ?><a href="../adeu.php" onclick="return confirm(this.getAttribute('data-p'))" data-p="<?= h(t('Vols sortir? Per tornar a entrar caldrà el número i la contrasenya del terminal.')) ?>">🚪 <?= h(t('Sortir')) ?></a><?php endif; ?></div>
 <?php
 $selTreb = function (string $id) use ($trebs, $jo): void { echo '<select name="treb" id="' . $id . '" required><option value="">—</option>'; foreach ($trebs as $x) echo '<option value="' . (int)$x['g_cod'] . '"' . ((int)$x['g_cod'] === $jo ? ' selected' : '') . '>' . h(trim((string)$x['g_des'])) . '</option>'; echo '</select>'; };
 $teclat = '<div class="tec" id="tec">'; foreach (['7', '8', '9', '4', '5', '6', '1', '2', '3', '⌫', '0', 'C'] as $k) $teclat .= '<button type="button" data-k="' . $k . '">' . $k . '</button>'; $teclat .= '</div>';
@@ -188,6 +200,14 @@ if ($entra): ?>
  <div class="err" id="fErr" role="alert" hidden></div>
  <div class="bs"><button type="button" class="en" data-e="E">▶ <?= h(t('Començar')) ?></button><button type="button" class="si" data-e="F">✔ <?= h(t('Fet')) ?></button><button type="button" class="ko" data-e="N">✖ <?= h(t('No s\'ha pogut fer')) ?></button><button type="button" id="fNo"><?= h(t('Tancar')) ?></button></div>
 </div></div></div>
+<?php if ($MON): // 2.769: Sortir del monitor amb la llau mestra ?>
+<div class="fons" id="fSor" hidden><div class="fin"><div class="ft">🚪 <?= h(t('Sortir del monitor')) ?></div><div class="fc">
+ <p style="margin:4px 0"><?= h(t('Aquest aparell entra sol al monitor. Per sortir-ne cal la llau mestra; després, per tornar-hi, caldrà el número i la contrasenya del terminal.')) ?></p>
+ <label for="sClau"><?= h(t('Llau mestra')) ?></label><input id="sClau" class="pwd" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore>
+ <div class="err" id="sErr" role="alert" hidden></div>
+ <div class="bs"><button type="button" class="ko" id="sSi">🚪 <?= h(t('Sortir')) ?></button><button type="button" id="sNo"><?= h(t('Tancar')) ?></button></div>
+</div></div></div>
+<?php endif; ?>
 <?php endif; ?>
 <script>
 (function () {
@@ -241,7 +261,7 @@ if ($entra): ?>
     if (ocupat) return; var n = ++quan;
     fetch(URL0 + 'f=ll&v=' + VER + (n % 12 === 1 || !D ? '&g=1' : ''), {credentials: 'same-origin'}).then(function (r) { return r.json(); }).then(function (j) {
       if (fora(j) || n !== quan) return;
-      if (j.v && j.v !== VER && $('fAnt').hidden && $('fons').hidden && Date.now() - ini > 60000) { location.reload(); return; }   // programa nou, sense cap finestra oberta
+      if (j.v && j.v !== VER && $('fAnt').hidden && $('fons').hidden && (!$('fSor') || $('fSor').hidden) && Date.now() - ini > 60000) { location.reload(); return; }   // programa nou, sense cap finestra oberta
       if (j.error) { $('xarxa').textContent = j.error; $('xarxa').hidden = false; return; }
       $('xarxa').hidden = true; D = j; CSRF = j.csrf; $('hora').textContent = j.h;
       var ara = {}, nou = false; j.com.forEach(function (c) { c.ls.forEach(function (l) { var k = 'c' + l.id; ara[k] = 1; if (vistos && !vistos[k] && l.e === 'P') nou = true; }); }); j.tre.forEach(function (x) { var k = 't' + x.id + x.dia; ara[k] = 1; if (vistos && !vistos[k] && !x.e) nou = true; });
@@ -287,7 +307,21 @@ if ($entra): ?>
     if (clau) { d.treb = $('treb').value; d.clau = clau.value; }
     envia(d, function (er) { if (er) { $('fErr').textContent = er; $('fErr').hidden = false; if (clau) clau.value = ''; } else tanca(); });
   };
-  document.addEventListener('keydown', function (ev) { if (ev.key !== 'Escape') return; if (!$('fAnt').hidden) $('fAnt').hidden = true; else if (!$('fons').hidden) tanca(); else if ($('enrere')) $('enrere').click(); });   // Esc = una pantalla enrere
+  // 2.769: Sortir del monitor de cuina amb la llau mestra
+  if ($('sMon')) {
+    var sTanca = function () { $('fSor').hidden = true; $('sClau').value = ''; $('sErr').hidden = true; };
+    $('sMon').onclick = function () { sTanca(); $('fSor').hidden = false; $('sClau').focus(); };
+    $('sNo').onclick = sTanca;
+    $('sClau').onkeydown = function (ev) { if (ev.key === 'Enter') $('sSi').click(); };
+    $('sSi').onclick = function () {
+      var fd = new FormData(); fd.append('csrf', CSRF); fd.append('a', 'sortir_mon'); fd.append('clau', $('sClau').value);
+      fetch(URL0, {method: 'POST', body: fd, credentials: 'same-origin'}).then(function (r) { return r.json(); }).then(function (j) {
+        if (j && j.ok) { location.href = j.desti; return; }
+        $('sErr').textContent = (j && j.error) || TX.err; $('sErr').hidden = false; $('sClau').value = '';
+      }).catch(function () { $('sErr').textContent = TX.err; $('sErr').hidden = false; });
+    };
+  }
+  document.addEventListener('keydown', function (ev) { if (ev.key !== 'Escape') return; if ($('fSor') && !$('fSor').hidden) { $('fSor').hidden = true; return; } if (!$('fAnt').hidden) $('fAnt').hidden = true; else if (!$('fons').hidden) tanca(); else if ($('enrere')) $('enrere').click(); });   // Esc = una pantalla enrere
   mira(); setInterval(mira, 3000);
   // la tauleta de la paret no s'ha d'apagar (si el navegador ho sap fer)
   function desperta() { try { if (navigator.wakeLock && document.visibilityState === 'visible') navigator.wakeLock.request('screen').catch(function () {}); } catch (e) {} }
