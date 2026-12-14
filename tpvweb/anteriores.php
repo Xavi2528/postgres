@@ -76,8 +76,57 @@ if ($ajax) {
         } catch (Throwable $e) { $pdo->rollBack(); error_log('tpvweb anteriores cre: ' . $e->getMessage()); json_out(['error' => $e instanceof RuntimeException ? $e->getMessage() : 'No s\'ha pogut desar.'], 400); }
         json_out(['ok' => 1, 'cli' => (int)$cli['cli_cod'], 'n' => (string)$cli['cli_nom'], 'cob' => (string)($tip['g_des'] ?? 'CREDIT'), 'resta' => $resta]);
     }
+    // 5.41 (14/12/2026, l'usuari: «también se tendría de poder modificar el pago de un ticket anterior por equivocación, solo la encargada
+    // y con contraseña»): CANVIAR PAGAMENT d'un tiquet de la Z oberta cobrat sencer amb UNA forma (efectiu, targeta o una altra del cobrament).
+    // Cal la contrasenya d'una encarregada (permís «FUNCIONES - CERRAR CAJA», nº 6) o la llave maestra. Efectiu → forma: tpv_efe 0 i moviment
+    // g_pag 'T' del total; forma → efectiu: s'esborra el moviment; forma → forma: el moviment canvia de forma. Crèdit, «tiquet a 0», mixtos,
+    // encàrrecs amb entrega a compte i devolucions, no. Queda al registre d'activitat (qui, de què a què).
+    if ($_GET['f'] === 'pag' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+        csrf_check();
+        $in = json_decode(file_get_contents('php://input'), true) ?: [];
+        $cla = trim((string)($in['clave'] ?? ''));
+        if ($cla === '') json_out(['error' => "Cal la contrasenya de l'encarregada."], 403);
+        if (freno_bloqueado('cod') && !desbloquear_maestra($cla)) json_out(['error' => 'Demasiados intentos. Espera 15 minutos o escribe la llave maestra.'], 429);
+        $qui = null; $quiN = 'llave maestra';
+        if (!es_maestra($cla)) {
+            caixers_oficina();   // botiga directa: contrasenyes i permisos de l'Oficina
+            foreach (q('SELECT g_cod, g_des, g_cla, g_acc FROM t13tra WHERE g_baja IS NULL AND g_cla IS NOT NULL AND g_cla <> ?', ['']) as $t)
+                if (seg_clau_igual((string)$t['g_cla'], $cla) && substr(perm_acc($t['g_acc']), 5, 1) === 'S') { $qui = (int)$t['g_cod']; $quiN = trim((string)$t['g_des']); break; }
+            if ($qui === null) { freno_fallo('cod'); usleep(700000); json_out(['error' => "Contrasenya incorrecta o sense permís (només l'encarregada: permís «Tancar caixa»)."], 403); }
+        }
+        $tot = round((float)($c['tpv_tot'] ?? 0), 2);
+        $vell = (int)($c['tpv_cob'] ?? 0); $efe = round((float)$c['tpv_efe'], 2);
+        if ($tot <= 0) json_out(['error' => 'Només els tiquets amb import positiu (les devolucions, no).'], 400);
+        $formes = []; foreach (q('SELECT g_cod, g_des, g_tip, g_cli, g_val FROM t41tip WHERE g_cobt = 1') as $f) $formes[(int)$f['g_cod']] = $f;
+        if ($vell === 0) { if ($efe < $tot - 0.004) json_out(['error' => 'Aquest tiquet no es va cobrar sencer en efectiu (encàrrec amb entrega a compte).'], 400); }
+        else {
+            if ($vell === 1 || !isset($formes[$vell]) || (int)$formes[$vell]['g_val'] === 1) json_out(['error' => 'Aquest tiquet és a crèdit o a 0: no es pot canviar aquí.'], 400);
+            if ($efe > 0.004) json_out(['error' => 'Aquest tiquet es va pagar una part en efectiu i una part amb ' . trim((string)$formes[$vell]['g_des']) . ': no es pot canviar.'], 400);
+        }
+        $nou = (int)($in['cob'] ?? 0);
+        if ($nou === $vell) json_out(['error' => 'Ja està cobrat així.'], 400);
+        if ($nou !== 0 && ($nou === 1 || !isset($formes[$nou]) || (int)$formes[$nou]['g_val'] === 1 || ((int)$formes[$nou]['g_cli'] === 1 && !$c['tpv_cli'])))
+            json_out(['error' => 'Aquesta forma de cobrament no es pot triar aquí (crèdit: botó A CRÈDIT).'], 400);
+        $nomV = $vell ? trim((string)$formes[$vell]['g_des']) : 'Efectiu'; $nomN = $nou ? trim((string)$formes[$nou]['g_des']) : 'Efectiu';
+        $pdo = db(); $pdo->beginTransaction();
+        try {
+            if ($vell) ex("DELETE FROM t42mov WHERE g_numz = ? AND g_doc = ? AND g_cod = ? AND g_pag = 'T'", [$z, $doc, $vell]);
+            if ($nou) {
+                $cl = $c['tpv_cli'] ? q1('SELECT cli_nom FROM t12cli WHERE cli_cod = ?', [(int)$c['tpv_cli']]) : null; $nomCli = trim((string)($cl['cli_nom'] ?? ''));
+                ex('INSERT INTO t42mov (g_numz, g_doc, g_fec, g_hor, g_cod, g_des, g_nom, g_imp, g_cli, g_nomc, g_caj, g_nomj, g_tip, g_pag) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                   [$z, $doc, $c['tpv_fec'], substr((string)$c['tpv_hor'], 0, 5), $nou, mb_substr($nomN, 0, 20), mb_substr('TIQ. ' . $doc . ($nomCli !== '' ? ' · ' . $nomCli : ''), 0, 30), $tot,
+                    $c['tpv_cli'] ? (int)$c['tpv_cli'] : null, $nomCli !== '' ? mb_substr($nomCli, 0, 30) : null, (int)$c['tpv_cai'], mb_substr((string)$c['tpv_nom'], 0, 20), (int)$formes[$nou]['g_tip'], 'T']);
+            }
+            ex('UPDATE t21cab SET tpv_efe = ?, tpv_can = 0, tpv_cob = ? WHERE tpv_z = ? AND tpv_doc = ?', [$nou ? 0 : $tot, $nou ?: null, $z, $doc]);
+            $pdo->commit();
+        } catch (Throwable $e) { $pdo->rollBack(); error_log('tpvweb anteriores pag: ' . $e->getMessage()); json_out(['error' => "No s'ha pogut desar."], 400); }
+        registre_tpv('canvi_pagament', mb_substr('Z ' . $z . ' tiquet ' . $doc . ' (' . number_format($tot, 2, ',', '.') . ' €): ' . $nomV . ' → ' . $nomN . ' · ' . $quiN, 0, 255), $qui);
+        json_out(['ok' => 1, 'cob' => $nou ? $nomN : '', 'de' => $nomV]);
+    }
     json_out(['error' => 'Petició no vàlida.'], 400);
 }
+$formesPag = [];   // 5.41: les formes que es poden triar a CANVIAR PAGAMENT
+try { foreach (q('SELECT g_cod, g_des, g_cli FROM t41tip WHERE g_cobt = 1 AND g_cod <> 1 AND COALESCE(g_val, 0) <> 1 ORDER BY g_cod') as $f) $formesPag[] = ['c' => (int)$f['g_cod'], 'n' => trim((string)$f['g_des']), 'cli' => (int)$f['g_cli']]; } catch (Throwable $e) { error_log('tpvweb anteriores formes: ' . $e->getMessage()); }
 
 // 4.86 (l'usuari, captura de la botiga 5: «no me sale la información correcta, tendría de salir igual que en el día a día, solo que el cerrar
 // caja no ha de ver el total»): el total del tiquet com al Dia a dia de l'Oficina (tpv_tot + tpv_tot1: els tiquets del tpvwin/FACWIN en porten
@@ -125,7 +174,7 @@ head('Tiquets anteriors', 'funciones.php', true, true);
  <div class="det"><div class="cap" id="cap"></div><div class="ll"><table><thead><tr><th>Article</th><th class="n">Quant.</th><th class="n">Preu</th><th class="n">Import</th></tr></thead><tbody id="lins"></tbody><tfoot><tr><td colspan="3">TOTAL</td><td class="n" id="tot"></td></tr></tfoot></table></div></div>
  <div class="bts">
   <button type="button" id="bAmunt">▲</button><button type="button" id="bAvall">▼</button>
-  <button type="button" id="bImp">🖨 IMPRIMIR</button><button type="button" id="bCli"<?= $propia ? '' : ' hidden' ?>>👥 CLIENT</button><button type="button" id="bCre"<?= $propia ? '' : ' hidden' ?>>💳 A CRÈDIT</button>
+  <button type="button" id="bImp">🖨 IMPRIMIR</button><button type="button" id="bCli"<?= $propia ? '' : ' hidden' ?>>👥 CLIENT</button><button type="button" id="bCre"<?= $propia ? '' : ' hidden' ?>>💳 A CRÈDIT</button><button type="button" id="bPag"<?= $propia ? '' : ' hidden' ?>>💶 CANVIAR PAGAMENT</button>
   <span class="sp"></span><a class="btn bad" href="<?= h($tornar) ?>">🚪 SORTIR</a>
  </div>
 </div>
@@ -135,6 +184,14 @@ head('Tiquets anteriors', 'funciones.php', true, true);
   <span id="creCli"></span></div>
  <input id="cliQ" placeholder="Nom, codi o telèfon" autocomplete="off" data-tecflot><div id="cliRes"></div><?php // 3.74: teclat flotant en tocar-la (tàctils) ?>
  <p><button type="button" id="creOk" style="display:none">✔ PASSAR A CRÈDIT</button> <button type="button" class="sec" id="cliNo">Sense client</button> <button type="button" class="sec" id="cliX">Cancel·lar</button></p></div></div>
+<?php // 5.41: CANVIAR PAGAMENT (només l'encarregada, amb contrasenya) ?>
+<div class="ant-cli" id="mPag"><div class="box" style="color:#000"><h2 style="margin:0 0 6px" id="pagTit"></h2>
+ <p style="margin:4px 0 8px;font-size:17px" id="pagAra"></p><p style="margin:0 0 4px">Com s'ha pagat de veritat?</p><div id="pagFormes"></div>
+ <p id="pagAvis" style="display:none;background:#fff3cd;border:1px solid #e0b000;padding:8px;font-size:16px"></p>
+ <label style="display:block;margin-top:8px;font-size:17px">Contrasenya de l'encarregada<input id="pagCla" class="pwd" inputmode="numeric" autocomplete="off" style="font-size:22px"></label>
+ <p id="pagErr" class="err" style="color:#b00020;font-weight:700"></p>
+ <p><button type="button" id="pagOk">✔ CANVIAR</button> <button type="button" class="sec" id="pagX">Cancel·lar</button></p></div></div>
+<style>#pagFormes button{display:block;width:100%;text-align:left;margin:4px 0;font-size:19px;padding:10px 12px;color:#000;background:#f3efe4;border:2px solid #bbb;border-radius:8px}#pagFormes button.on{background:#c8e9cb;border-color:#2e7d32;font-weight:700}#pagFormes button:disabled{opacity:.4}</style>
 <script>
 (function () {
   var T = <?= json_encode($tics, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>, sel = -1, req = 0, CSRF = document.querySelector('.ant').dataset.csrf;
@@ -216,6 +273,48 @@ head('Tiquets anteriors', 'funciones.php', true, true);
     posa(+b.dataset.c);
   };
   $('cliNo').onclick = function () { posa(0); };
+  // 5.41: CANVIAR PAGAMENT · efectiu ↔ targeta ↔ altres formes, amb la contrasenya de l'encarregada (o la llave maestra)
+  var F = <?= json_encode($formesPag, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>, pagSel = null;
+  var esTarg = function (n) { return /targ|tarj|card|visa|dat[àa]f|tpv/i.test(n || ''); };
+  $('bPag').onclick = function () {
+    if (sel < 0) return; var t = T[sel];
+    if (!(+t.tot > 0)) { alert('Només els tiquets amb import positiu (les devolucions, no).'); return; }
+    var ara = String(t.cob || 'Efectiu').trim();
+    $('pagTit').textContent = 'CANVIAR PAGAMENT · tiquet ' + t.d + ' · ' + eu(t.tot) + ' €';
+    $('pagAra').innerHTML = 'Ara està cobrat amb: <b>' + esc(ara) + '</b>';
+    var l = [{c: 0, n: 'Efectiu'}].concat(F);
+    $('pagFormes').innerHTML = l.map(function (f) {
+      var no = f.n === ara || (f.cli && !(t.cli && +t.cli !== 1));
+      return '<button type="button" data-c="' + f.c + '"' + (no ? ' disabled' : '') + '>' + (f.c ? '💳 ' : '💶 ') + esc(f.n) + (f.n === ara ? ' (ara)' : f.cli && no ? ' (cal client)' : '') + '</button>';
+    }).join('');
+    pagSel = null; $('pagAvis').style.display = 'none'; $('pagErr').textContent = ''; $('pagCla').value = '';
+    $('mPag').style.display = 'flex';
+  };
+  $('pagFormes').onclick = function (e) {
+    var b = e.target.closest('[data-c]'); if (!b || b.disabled) return; pagSel = +b.dataset.c;
+    $('pagFormes').querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b); });
+    var t = T[sel], ara = String(t.cob || 'Efectiu').trim(), nou = b.textContent.replace(/^\S+\s/, ''), av = '';
+    if (esTarg(ara)) av = '⚠ Si es va cobrar amb el DATÀFON, la targeta continua cobrada: això només canvia com està apuntat el tiquet.';
+    if (pagSel === 0) av += (av ? '<br>' : '') + '💶 El tiquet passa a efectiu: a la caixa hi haurà d\'haver ' + eu(t.tot) + ' € més.';
+    else if (ara === 'Efectiu') av += (av ? '<br>' : '') + '💶 A la caixa hi haurà ' + eu(t.tot) + ' € menys d\'efectiu.';
+    $('pagAvis').innerHTML = av; $('pagAvis').style.display = av ? '' : 'none';
+    $('pagErr').textContent = ''; setTimeout(function () { $('pagCla').focus(); }, 30);
+  };
+  $('pagX').onclick = function () { $('mPag').style.display = 'none'; };
+  $('pagCla').onkeydown = function (e) { if (e.key === 'Enter') $('pagOk').click(); };
+  $('pagOk').onclick = function () {
+    var t = T[sel]; if (pagSel === null) { $('pagErr').textContent = 'Toca com s\'ha pagat.'; return; }
+    var cla = $('pagCla').value.trim(); if (!cla) { $('pagErr').textContent = 'Escriu la contrasenya de l\'encarregada.'; $('pagCla').focus(); return; }
+    $('pagOk').disabled = true;
+    fetch('anteriores.php?f=pag&z=<?= $z ?>&doc=' + t.d, {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF': CSRF}, body: JSON.stringify({cob: pagSel, clave: cla})})
+      .then(function (r) { return r.json(); }).then(function (j) {
+        $('pagOk').disabled = false;
+        if (j.error) { $('pagErr').textContent = j.error; $('pagCla').value = ''; $('pagCla').focus(); return; }
+        t.cob = j.cob; $('mPag').style.display = 'none'; $('cap').innerHTML = cap(t);
+        var td = document.querySelector('#tics tr[data-i="' + sel + '"] td:nth-child(4)'); if (td) td.textContent = j.cob || 'Efectiu';
+        alert('Tiquet ' + t.d + ': ' + j.de + ' → ' + (j.cob || 'Efectiu') + '. Fet.');
+      }).catch(function () { $('pagOk').disabled = false; $('pagErr').textContent = 'Sense connexió amb el servidor.'; });
+  };
   if (T.length) tria(T.length - 1);               // com el tpvwin: es comença per l'últim tiquet
   $('llista').focus();
 })();
