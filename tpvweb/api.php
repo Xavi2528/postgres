@@ -395,7 +395,10 @@ if ($a === 'ext_empreses') {
                 WHERE w.g_tra = 4 AND w.g_baja IS NULL AND COALESCE(w.g_prov, 0) > 0 GROUP BY w.g_prov ORDER BY 2");
         $dins = []; foreach (q('SELECT g_cod FROM t13tra WHERE g_act = 1 AND g_tra = 4') as $r) $dins[(int)$r['g_cod']] = 1;
         $act = []; if ($dins) foreach (q("SELECT g_prov p, g_cod c FROM `$B`.trabajo WHERE g_tra = 4 AND g_cod IN (" . implode(',', array_keys($dins)) . ')') as $r) $act[(int)$r['p']] = ($act[(int)$r['p']] ?? 0) + 1;
-        json_out(array_map(fn($r) => ['p' => (int)$r['p'], 'n' => trim((string)($r['n'] ?? '')) ?: 'Proveïdor ' . (int)$r['p'], 'k' => (int)$r['k'], 'd' => $act[(int)$r['p']] ?? 0], $l));
+        // 5.25 (l'usuari: «sale los nombres en icono»): els treballadors de cada empresa, per tocar el nom i posar el codi
+        $ws = []; foreach (q("SELECT g_prov p, g_cod c, g_des n FROM `$B`.trabajo WHERE g_tra = 4 AND g_baja IS NULL AND COALESCE(g_prov, 0) > 0 ORDER BY g_des") as $r)
+            $ws[(int)$r['p']][] = ['c' => (int)$r['c'], 'n' => trim((string)$r['n']), 'a' => isset($dins[(int)$r['c']]) ? 1 : 0];
+        json_out(array_map(fn($r) => ['p' => (int)$r['p'], 'n' => trim((string)($r['n'] ?? '')) ?: 'Proveïdor ' . (int)$r['p'], 'k' => (int)$r['k'], 'd' => $act[(int)$r['p']] ?? 0, 'w' => $ws[(int)$r['p']] ?? []], $l));
     } catch (Throwable $e) { error_log('tpvweb ext_empreses: ' . $e->getMessage()); json_out(['error' => 'No se pudo leer la Oficina: ' . err_msg($e)], 500); }
 }
 if ($a === 'ext_fichar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -406,6 +409,10 @@ if ($a === 'ext_fichar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     if (freno_bloqueado('cod')) json_out(['error' => 'Demasiados intentos. Espera 15 minutos.'], 429);
     $w = q1("SELECT * FROM `$B`.trabajo WHERE g_cod = ? AND g_tra = 4 AND g_prov = ? AND g_baja IS NULL", [$cod, $prov]);
     if (!$w) { freno_fallo('cod'); usleep(500000); json_out(['error' => 'Este código no es de un trabajador de esta empresa.'], 403); }
+    // 5.25: s'ha tocat el nom (cod) i s'escriu el codi: val el seu número de treballador o la seva contrasenya (o la llave maestra)
+    if (isset($in['clau'])) { $cl = trim((string)$in['clau']);
+        if ($cl !== (string)$cod && !es_maestra($cl) && !(trim((string)($w['g_cla'] ?? '')) !== '' && preg_match('/^\d{4,9}$/', $cl) && seg_clau_treb($cod, trim((string)$w['g_cla']), $cl))) {
+            freno_fallo('cod'); usleep(500000); json_out(['error' => 'Código incorrecto.'], 403); } }
     $tda = (int)($_SESSION['tienda_cod'] ?? 0); $nom = mb_substr(trim((string)$w['g_des']), 0, 25);
     $pdo = db();
     try {
