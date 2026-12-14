@@ -548,7 +548,7 @@ tr.wnou td{background:#c8f7d0!important;font-weight:800}
 </style>
 <script src="assets/teclado.js"></script>
 <script src="assets/cashdro.js?v=4.51"></script>
-<script src="assets/datafon.js?v=5.35"></script>
+<script src="assets/datafon.js?v=5.39"></script>
 <script src="assets/balanza.js?v=2"></script>
 <script src="assets/incid.js?v=<?= rawurlencode(VERSION) ?>"></script>
 <div class="modal" id="mSor"><div class="box"><h2>Sortir</h2><div id="sorBody"></div><p id="sorFin" style="display:none"></p><p><button class="sec" type="button" data-close>Volver a la caja</button></p></div></div>
@@ -849,7 +849,8 @@ async function init() {
   if (!cajero) abreCajeros(true);
   else setTimeout(() => miraMissatges(true), 1500);   // 3.93: missatges de l'Oficina
   // 3.54: CASHDRO, si el programa fleca360 Impressió (1.8) d'aquest ordinador en té un de configurat; un cobrament a mitges es recupera
-  if (window.Datafon) Datafon.detecta();   // 5.29: datàfon de fleca360.exe (Ctrl+B)
+  if (window.Datafon) Datafon.detecta().then(() => { cdqPinta(); dfqTreballa(); });   // 5.29: datàfon de fleca360.exe (Ctrl+B) · 5.39: i la seva llista d'espera
+  else if (typeof DFQ !== 'undefined' && DFQ.length) cdqPinta();
   if (window.CashDro) CashDro.detecta().then(a => { if (a) CashDro.recupera(t => dlg(t, {ok: 'EL TIQUET JA HI ÉS', no: 'EL TORNARÉ A FER'})); cdqPinta(); if (a) cdqTreballa(); else if (CDQ.some(y => y.estat !== 'fet' && y.estat !== 'problema')) cdqAvis("Hi ha cobraments a la llista d'espera però ara no hi ha connexió amb el CashDro."); });   // 4.51: la cua d'espera
   refrescaParking();
   if (D.grupos.length) scr = {tip: 'C', cai: String(D.grupos[0].c), n: 1};
@@ -2833,6 +2834,7 @@ $('formSi').onclick = async () => {
   const v = efeVal(); const efe = cdJa ? cdJa.net : (v === null || isNaN(v) ? 0 : v);   // 3.54: amb el CashDro, el que ha entrat a la màquina
   const fo = (cob.formes || D.cobros).find(c => +c.c === formSel);
   let df = null;
+  if (dfUsa(fo) && dfqPot() && cob.t - efe > 0.004) { dfqPosa(fo, efe, cobImp); return; }   // 5.39: a la llista d'espera, sense finestra
   if (dfUsa(fo)) {   // 5.29: TARGETA amb el datàfon: primer el client paga al datàfon; si no l'autoritza, no es grava res
     cobrant = true; df = await dfCobra(r2(cob.t - efe), $('formErr')); cobrant = false;
     if (!df) return;
@@ -2856,6 +2858,7 @@ $('payDf').onclick = async () => {
   const v = efeVal();
   let efe = cdJa ? cdJa.net : (efeNou || v === null || isNaN(v) || v >= cob.t - 0.004 || cdUsa() ? 0 : v);
   $('payErr').textContent = '';
+  if (dfqPot() && cob.t - efe > 0.004) { dfqPosa(fo, efe, false); return; }   // 5.39: a la llista d'espera, sense finestra
   cobrant = true; const df = await dfCobra(r2(cob.t - efe), $('payErr')); cobrant = false;
   if (!df) return;
   if (efe > 0 && !cdJa && !calaixFet) { calaixFet = true; obreCalaix(false); }
@@ -2932,7 +2935,7 @@ function cdqPinta() {
     const bt = p ? '<button type="button" data-r="' + x.k + '">↩ RECUPERAR</button><button type="button" data-t="' + x.k + '">✖ TREURE</button>'
       : (x.estat === 'cobrant' || x.estat === 'cua') ? '<button type="button" data-c="' + x.k + '">✖ CANCEL·LAR</button>' : '';
     return '<div class="q' + (p ? ' p' : f ? ' f' : '') + '"><b>💶 ' + es(x.imp) + ' €</b><span class="t">' + esc(txt) + (x.qui ? ' <small>(' + esc(x.qui) + ')</small>' : '') + '</span>' + bt + '</div>';
-  }).join('');
+  }).join('') + (typeof DFQ !== 'undefined' ? DFQ.map(dfqFila).join('') : '');   // 5.39: i els del datàfon
 }
 async function cdqPosa(imp) {
   const w = imp ? window.open('', '_blank') : null;   // s'obre ara, amb el clic (després el navegador la bloquejaria)
@@ -2990,6 +2993,7 @@ async function cdqGrava(x) {   // el client ha pagat: es grava el tiquet (si el 
 }
 async function cdqClic(e) {
   const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.dq) return dfqClic(b);   // 5.39: una fila del datàfon
   const x = CDQ.find(y => y.k === (b.dataset.r || b.dataset.t || b.dataset.c)); if (!x) return;
   if (b.dataset.c) {
     if (!x.id) {   // encara no ha començat: si és el que s'està engegant, s'espera el número d'operació
@@ -3011,6 +3015,99 @@ async function cdqClic(e) {
     if (!await siNo((din ? 'ATENCIÓ: hi ha ' + es(x.res.net) + ' € d\'aquest tiquet dins del CashDro sense tiquet.\n\n' : '') + 'Treure de la llista el tiquet de ' + es(x.imp) + ' €?')) return;
     if (din) CashDro.importa(x.res.id);
     CDQ = CDQ.filter(y => y !== x); cdqDesa();
+  }
+}
+// ---- 5.39 DATÀFON EN ESPERA (14/12/2026, l'usuari: «cuando mandamos el dato a caja no sacar letrero del pin pad; hacer como en el CashDro:
+// tener el ticket en espera hasta recibir el OK; si el pin pad cancela, devolver el ticket a recuperar») ----
+// TARGETA / DATÀFON en un tiquet: sense finestra. El tiquet va a la llista de baix a l'esquerra (la mateixa del CashDro) i la pantalla queda neta.
+// Quan el datàfon diu AUTORITZADA es grava sol (api cobrar amb el seu uuid: mai dos cops). Denegada, cancel·lada a la tecla vermella o error:
+// avís vermell i el tiquet queda a la llista amb RECUPERAR (torna a la pantalla) o TREURE. Sense resposta del datàfon: també ✔ COBRADA
+// (si el rebut diu AUTORITZADA). Es desa a l'aparell (tpv_dfq). Encàrrecs, albarans i Cobros fan com abans (amb la finestra).
+const DFQ_LS = 'tpv_dfq';
+let DFQ = (() => { try { return (JSON.parse(localStorage.getItem(DFQ_LS) || '[]') || []).filter(y => y.estat !== 'fet'); } catch (e) { return []; } })(), dfqFent = false;
+DFQ.forEach(x => { if (x.estat === 'cobrant') { x.estat = 'problema'; x.dubte = 1; x.motiu = "La caixa s'ha tornat a obrir mentre el datàfon cobrava. Mira el datàfon: si diu AUTORITZADA toca ✔ COBRADA; si no, RECUPERAR."; } });
+function dfqDesa() { try { localStorage.setItem(DFQ_LS, JSON.stringify(DFQ)); } catch (e) {} cdqPinta(); }
+function dfqPot() { return !!(cob && cob.paga === cobraTicket && !senseXarxa && window.cajero && cajero && !encRef && !cdJa && !dfJa && D.cajeros); }
+function dfqFila(x) {
+  const p = x.estat === 'problema', f = x.estat === 'fet';
+  const txt = f ? '✔ Tiquet nº ' + x.doc + ' gravat'
+    : p ? '⚠ ' + (x.motiu || 'Problema')
+    : x.estat === 'gravant' ? 'Cobrat · gravant el tiquet...' + (x.err ? ' ⚠ ' + x.err : '')
+    : x.estat === 'cua' ? (DFQ.some(y => y.estat === 'cobrant') ? 'En espera (el datàfon està cobrant un altre)' : 'Enviant al datàfon...')
+    : 'El client paga amb la targeta · per cancel·lar, tecla vermella del datàfon';
+  const bt = p ? (x.dubte ? '<button type="button" data-dq="ok|' + x.k + '">✔ COBRADA</button>' : '') + '<button type="button" data-dq="r|' + x.k + '">↩ RECUPERAR</button><button type="button" data-dq="t|' + x.k + '">✖ TREURE</button>'
+    : x.estat === 'cua' ? '<button type="button" data-dq="c|' + x.k + '">✖ CANCEL·LAR</button>' : '';
+  return '<div class="q' + (p ? ' p' : f ? ' f' : '') + '" style="' + (p || f ? '' : 'border-color:#1565c0') + '"><b>💳 ' + es(x.imp) + ' €</b><span class="t">' + esc(txt) + (x.efe > 0 ? ' <small>(+ ' + es(x.efe) + ' € en efectiu)</small>' : '') + (x.qui ? ' <small>(' + esc(x.qui) + ')</small>' : '') + '</span>' + bt + '</div>';
+}
+async function dfqPosa(fo, efe, imp) {
+  const w = imp ? window.open('', '_blank') : null;   // s'obre ara, amb el clic (després el navegador la bloquejaria)
+  efe = r2(+efe || 0); const tot = cob.t;
+  const body = cosTicket(+fo.c, efe); body.uuid = nouUuid(); body.prep = lines.map(l => ({n: l.nota || '', ja: l.ja || 0}));
+  const viva = await feTanca(); if (viva) body.viva = viva;
+  const x = {k: body.uuid, imp: r2(tot - efe), efe, body, estat: 'cua', qui: cajero ? cajero.n : '', ts: Date.now(), fn: fo.n,
+             snap: {lines: JSON.parse(JSON.stringify(lines)), cli, tarifa, parkRef, encRef, ofertaClau}};
+  if (w) { cdqW[x.k] = w; try { w.document.write('<p style="font:20px system-ui">Esperant el pagament amb la targeta...</p>'); } catch (e) {} }
+  if (efe > 0 && !calaixFet) obreCalaix(false); calaixFet = false;   // la part en efectiu va al calaix ara
+  DFQ.push(x); dfqDesa();
+  ticUuid = null; shut('mPay'); shut('mForma'); visorFi(tot, 0, null); feDeixa(); netejaTicket();
+  toast('💳 ' + es(x.imp) + ' € al datàfon: el client paga amb la targeta. Ja pots seguir cobrant.', 4000);
+  seguentDependenta(); dfqTreballa();
+}
+async function dfqTreballa() {
+  if (dfqFent || !window.Datafon) return;
+  const x = DFQ.find(y => y.estat === 'cua') || DFQ.find(y => y.estat === 'gravant'); if (!x) return;
+  if (x.estat === 'cua' && !Datafon.actiu) return;   // encara no s'ha trobat el datàfon (en obrir la caixa); es torna a provar en trobar-lo
+  dfqFent = true;
+  try {
+    if (x.estat === 'cua') {
+      x.estat = 'cobrant'; dfqDesa();
+      const r = await Datafon.cobra(x.imp, 'T' + (D.term || 0) + '-' + Date.now().toString(36).toUpperCase(), true);
+      if (r.denegada) return dfqProblema(x, 'TARGETA DENEGADA' + (r.motiu ? ': ' + r.motiu : '') + '. El tiquet NO està cobrat: toca RECUPERAR.');
+      if (!r.ok) return dfqProblema(x, (r.error || 'El datàfon no ha cobrat') + (r.dubte ? '. Mira el datàfon: si diu AUTORITZADA toca ✔ COBRADA; si no, RECUPERAR.' : '. El tiquet NO està cobrat: toca RECUPERAR.'), !!r.dubte);
+      if (r.recuperada) toast('💳 El datàfon no havia contestat, però el cobrament SÍ que s\'ha fet.', 5000);
+      x.res = r; x.estat = 'gravant'; dfqDesa();
+    }
+    await dfqGrava(x);
+  } finally { dfqFent = false; if (DFQ.some(y => y.estat === 'cua') && Datafon.actiu) setTimeout(dfqTreballa, 300); else if (DFQ.some(y => y.estat === 'gravant')) setTimeout(dfqTreballa, 15000); }
+}
+function dfqProblema(x, motiu, dubte) {
+  x.estat = 'problema'; x.motiu = motiu; x.dubte = dubte ? 1 : 0; dfqDesa();
+  const w = cdqW[x.k]; if (w) { try { w.close(); } catch (e) {} delete cdqW[x.k]; }
+  const d = document.createElement('div'); d.className = 'a'; d.innerHTML = '<span></span><button type="button">ENTESOS</button>';
+  d.firstChild.textContent = '💳 DATÀFON: tiquet de ' + es(x.imp) + ' €' + (x.qui ? ' (' + x.qui + ')' : '') + ': ' + motiu; $('cdqAv').appendChild(d);
+}
+async function dfqGrava(x) {   // la targeta està cobrada: es grava el tiquet (si el servidor falla, es torna a provar sol cada 15 s: el uuid evita dos tiquets)
+  let r = null;
+  try { const resp = await fetchT('api.php?a=cobrar', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF': CSRF}, body: JSON.stringify(x.body)}, 20000); r = await resp.json().catch(() => ({error: 'Error del servidor (' + resp.status + ')'})); }
+  catch (e) { x.err = 'sense connexió, es torna a provar'; dfqDesa(); return; }
+  if (!r.ok) {
+    const m = r.oferta ? "és una diada / oferta plena i cal el codi d'administrador" : (r.error || 'Error');
+    x.cobrat = 1; return dfqProblema(x, 'La targeta JA ESTÀ COBRADA (' + es(x.imp) + " €) però el tiquet NO s'ha gravat: " + m + '. Toca RECUPERAR i torna a cobrar-lo amb la targeta (no es tornarà a passar).');
+  }
+  const w = cdqW[x.k]; if (w) { try { w.location = 'ticket.php?z=' + r.z + '&doc=' + r.doc + '&print=1&nocal=1'; } catch (e) {} delete cdqW[x.k]; }
+  last = r; x.estat = 'fet'; x.doc = r.doc; delete x.body; delete x.snap; dfqDesa();
+  toast('💳 Z' + r.z + ' · tiquet nº ' + r.doc + ' · cobrat amb la targeta ' + es(x.imp) + ' €', 4000);
+  if (r.feErr) cdqAvis('El tiquet nº ' + r.doc + " està cobrat, però NO s'ha pogut enviar a preparar. Avisa de paraula.");
+  setTimeout(() => { DFQ = DFQ.filter(y => y !== x); dfqDesa(); }, 6000);
+}
+async function dfqClic(b) {
+  const [acc, k] = String(b.dataset.dq).split('|'), x = DFQ.find(y => y.k === k); if (!x) return;
+  if (acc === 'c') { if (x.estat === 'cua') dfqProblema(x, 'Cancel·lat a la caixa abans d\'enviar-lo al datàfon. El tiquet NO està cobrat.'); return; }
+  if (acc === 'ok') {   // sense resposta del datàfon, però el rebut diu AUTORITZADA
+    if (!await siNo('💳 El rebut del datàfon diu AUTORITZADA (' + es(x.imp) + ' €)?\n\nEl tiquet es gravarà com a cobrat amb la targeta.')) return;
+    x.res = {manual: 1}; x.estat = 'gravant'; x.motiu = ''; dfqDesa(); dfqTreballa(); return;
+  }
+  if (acc === 'r') {
+    if (lines.length) { toast('Acaba (o aparca) primer el tiquet de la pantalla i torna a tocar RECUPERAR.', 5000); return; }
+    const s = x.snap || {}; lines = s.lines || []; sel = -1; buf = ''; setCli(s.cli || null); tarifa = s.tarifa || tarifa; parkRef = s.parkRef || null; encRef = s.encRef || null; ofertaClau = s.ofertaClau || '';
+    pintaTicket(); pintaTarifa();
+    if (x.cobrat) { dfJa = {cob: null, imp: x.imp, r: x.res || {manual: 1}}; toast('La targeta ja està cobrada (' + es(x.imp) + ' €): en tornar a cobrar amb la targeta no es tornarà a passar.', 6000); }
+    if (x.efe > 0) toast('ATENCIÓ: ' + es(x.efe) + ' € d\'aquest tiquet ja eren en efectiu al calaix.', 6000);
+    DFQ = DFQ.filter(y => y !== x); dfqDesa(); return;
+  }
+  if (acc === 't') {
+    if (!await siNo((x.cobrat ? 'ATENCIÓ: la targeta JA ESTÀ COBRADA (' + es(x.imp) + ' €) i el tiquet no s\'ha gravat.\n\n' : '') + 'Treure de la llista el tiquet de ' + es(x.imp) + ' €?')) return;
+    DFQ = DFQ.filter(y => y !== x); dfqDesa();
   }
 }
 // DEVOLUCIÓ (tiquet en negatiu): es tria el tipus de moviment de sortida (els del botó Moviment) i el motiu

@@ -51,13 +51,16 @@
     /** La forma de cobrament és la targeta? (pel nom: Targeta, Tarjeta, Visa, Datàfon...) */
     esTargeta(f) { return !!f && /targ|tarj|card|visa|dat[àa]f|tpv/i.test(f.n || ''); },
     /** Cobra «imp» euros amb el datàfon. */
-    async cobra(imp, factura) {
-      finestra(); el.classList.add('on'); document.getElementById('dfImp').textContent = es(imp) + ' €';
-      document.getElementById('dfQ').textContent = 'El client ha de passar la targeta pel datàfon' + (DF.prova ? ' (PROVA)' : '');
+    /** 5.39: fons = sense la finestra «passi la targeta» (el tiquet espera a la llista de baix; la caixa segueix). */
+    async cobra(imp, factura, fons) {
+      if (!fons) {
+        finestra(); el.classList.add('on'); document.getElementById('dfImp').textContent = es(imp) + ' €';
+        document.getElementById('dfQ').textContent = 'El client ha de passar la targeta pel datàfon' + (DF.prova ? ' (PROVA)' : '');
+      }
       let r;
       try { r = await crida('cobra', {import: (Math.round(imp * 100) / 100).toFixed(2), factura: factura || ''}); }
       catch (e) { r = {error: 'Datàfon: ' + e.message, dubte: 1}; }
-      el.classList.remove('on'); r = r || {error: 'Sense resposta del datàfon.', dubte: 1};
+      if (el) el.classList.remove('on'); r = r || {error: 'Sense resposta del datàfon.', dubte: 1};
       apunta(r, imp);
       return r;
     },
