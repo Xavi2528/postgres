@@ -899,7 +899,8 @@
   // 2.717 (13/12/2026, l'usuari: «ponerme encima de una contraseña, botón derecho, clave maestra, y que se vea»): botó dret sobre una
   // contrasenya → demana la llave maestra → es veu 20 segons. Si la casella és buida i té data-veure (p. ex. «ftp»), surt la desada.
   (function () {
-    var csrf = document.querySelector('input[name=csrf]'); if (!csrf) return;   // sense sessió (entrada): res
+    // 2.761: el csrf del formulari o, si la pantalla no en té (p. ex. Connexió FTP), el de la capçalera
+    var csrf = document.querySelector('input[name=csrf]') || (function () { var m = document.querySelector('meta[name=csrf]'); return m ? { value: m.content } : null; })(); if (!csrf) return;   // sense sessió (entrada): res
     var box = null, cur = null, tm = null;
     function tanca() { if (box) { box.remove(); box = null; } }
     function mostra(i) {
