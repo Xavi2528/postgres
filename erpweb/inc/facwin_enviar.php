@@ -36,7 +36,7 @@ function fw_env_paquet(int $tie, array $on, int $per, string $des, string $fin, 
     };
 
     if (!empty($on[1])) {   // Articles: els de la caixa (ART_TIE); botiga de BLATS (EM_BL) només els que tenen codi BLATS
-        $sql = 'SELECT * FROM articles WHERE art_tie <> 0' . (trim((string)($emp['em_bl'] ?? '')) !== '' ? ' AND art_bl <> 0' : '') . ' ORDER BY art_cod';
+        $sql = 'SELECT * FROM articles WHERE art_tie <> 0 ORDER BY art_cod';   // 2.757: sense el filtre BLATS (el camp ja no hi és)
         $art = [];
         foreach (q($sql) as $a) $art[] = [
             'art_cod' => $a['art_cod'], 'art_codp' => $a['art_enva'], 'art_des' => $a['art_des'], 'art_gru' => $a['art_codf'], 'art_ven' => $a['art_gru'],
