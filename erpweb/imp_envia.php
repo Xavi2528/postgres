@@ -115,6 +115,7 @@ try {
         $dep = mb_substr(trim(preg_replace('/\s+/', ' ', (string)($_POST['qui'] ?? ''))), 0, 30);
         if ($dep !== '' && $dep !== '—') $usu = $dep . ($usu !== '' && $usu !== $dep ? ' · ' . $usu : '');
         $usu = mb_substr($usu, 0, 40);
+        if (!empty($_POST['nocal'])) $as['calaix'] = 0;   // Caixa 4.96: tiquet cobrat sense efectiu o calaix ja obert
         $id = imp_a_la_cua($as, $doc, $ter, $html, $text, (string)($_POST['titol'] ?? ''), $usu);
         json_out(['ok' => 1, 'id' => $id, 'imp' => $as['imp'], 'pc' => $as['agent_nom']]);
     }
