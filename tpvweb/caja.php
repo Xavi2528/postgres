@@ -2045,7 +2045,7 @@ async function abreExt() {
 function extNoms(p) {   // 5.25 (l'usuari: «sale los nombres en icono»): els treballadors de l'empresa, en verd els que són dins
   const e = extL.find(x => x.p === p); if (!e) return;
   extProv = p; extTreb = null; $('extCod').hidden = true; $('extEmp').hidden = false; $('extTorna').hidden = false; $('extTit').textContent = '🦺 ' + e.n;
-  $('extEmp').innerHTML = (e.w || []).length ? '<p style="font-size:18px;margin:0 0 8px">Toca el teu nom:</p><div class="extG">' + e.w.map(w => `<button type="button" class="extE extW${w.a ? ' on' : ''}" data-w="${w.c}"><span class="ic">👤</span>${esc(w.n)}<small>${w.a ? '🟢 dins' : 'fora'}</small></button>`).join('') + '</div>'
+  $('extEmp').innerHTML = (e.w || []).length ? '<p style="font-size:18px;margin:0 0 8px">Toca el teu nom:</p><div class="extG">' + e.w.map(w => `<button type="button" class="extE extW${w.a ? ' on' : ''}" data-w="${w.c}"><span class="ic">👤</span>${esc(w.n)}<small>${w.a ? '🟢 Entrada ' + esc(w.e) : (w.s ? 'Entrada ' + esc(w.e) + ' · Sortida ' + esc(w.s) : 'fora')}</small></button>`).join('') + '</div>'
     : '<p style="font-size:18px">Aquesta empresa no té cap treballador extern.</p>';
 }
 $('extEmp').onclick = e => {
