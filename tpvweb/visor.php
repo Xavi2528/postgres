@@ -44,7 +44,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:
 #apagat a.tria{font-size:5vmin;font-weight:700;color:#000;background:#f0b24a;border-radius:10px;padding:2vh 4vw;text-decoration:none}
 #espera{position:fixed;inset:0;z-index:5;background:#000;display:none}
 #espera.on{display:block}
-#espera>img,#espera>video{object-fit:contain}   /* 5.05 (14/12/2026, l'usuari: «que las imágenes del visor se adapten a la pantalla» → «se cortan»): la d'ESPERA es veu sencera (abans cover, retallava) */
+#espera>img,#espera>video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity .8s}#espera>.on{opacity:1}   /* 5.21 (l'usuari: «no se adaptan a la pantalla pequeña»): faltava la mida, sortien a mida real. */ /* 5.05 (14/12/2026, l'usuari: «que las imágenes del visor se adapten a la pantalla» → «se cortan»): la d'ESPERA es veu sencera (abans cover, retallava) */
 #pub .buit{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2vh;color:var(--ac);font-size:clamp(22px,6vmin,60px);font-weight:700;text-align:center;padding:2vw}
 #pub .buit img{position:static;opacity:1;width:28%;height:auto}
 @media (orientation:portrait){#pant{grid-template-columns:1fr;grid-template-rows:1.3fr 1fr}#pub{border-left:0;border-top:3px solid #222}}
