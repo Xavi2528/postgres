@@ -439,12 +439,16 @@ foreach ([['🛠️', 'Utilitat 1'], ['🧰', 'Utilitat 2']] as [$ic, $tx]) echo
   <?= f_txt('tq_em_cta', 'Empresa (comptabilitat)', $tqf, 9, 11) ?>
   <?= f_txt('tq_em_logo', 'Logo', $tqf, 60, 40) ?>
   <?php $tqZ = tiq_tz($tq['em_tz'] ?? null); ?>
+  <?php // 2.767 (l'usuari: «como se recoge la Z, son optativos, ha de haber un sí o no para seleccionar lo que quiero»): cada opció amb Sí / No
+  $tzSN = function ($nom, $txt, $v) use ($dis) {
+      return '<label class="c tzsn"><span>' . h(t($txt)) . '</span><select name="' . $nom . '"' . $dis . '><option value="1"' . ($v ? ' selected' : '') . '>' . h(t('Sí')) . '</option><option value="0"' . ($v ? '' : ' selected') . '>' . h(t('No')) . '</option></select></label><br>';
+  }; ?>
   <fieldset class="caixeta"><legend><b><?= h(t('Tancar caixa (Z)')) ?></b></legend>
-   <label class="k"><input type="checkbox" name="tz_imp" value="1"<?= $tqZ['imp'] ? ' checked' : '' ?><?= $dis ?>> <?= h(t('Imprimir la Z')) ?></label><br>
-   <label class="k"><input type="checkbox" name="tz_mon" value="1"<?= $tqZ['mon'] ? ' checked' : '' ?><?= $dis ?>> <?= h(t('Monedes i bitllets a la Z')) ?></label><br>
-   <label class="k"><input type="checkbox" name="tz_mov" value="1"<?= $tqZ['mov'] ? ' checked' : '' ?><?= $dis ?>> <?= h(t('Tots els moviments a la Z')) ?></label><br>
+   <?= $tzSN('tz_imp', 'Imprimir la Z', $tqZ['imp']) ?>
+   <?= $tzSN('tz_mon', 'Monedes i bitllets a la Z', $tqZ['mon']) ?>
+   <?= $tzSN('tz_mov', 'Tots els moviments a la Z', $tqZ['mov']) ?>
    <label class="c"><span><?= h(t('Còpies de la Z')) ?></span><input name="tz_cop" value="<?= $tqZ['cop'] ?>" inputmode="numeric" maxlength="1" class="n" style="width:3ch"<?= $dis ?>></label><br>
-   <label class="k"><input type="checkbox" name="tz_ceg" value="1"<?= $tqZ['ceg'] ? ' checked' : '' ?><?= $dis ?>> <?= h(t('Quadrament a cegues')) ?></label>
+   <?= substr($tzSN('tz_ceg', 'Quadrament a cegues', $tqZ['ceg']), 0, -4) ?>
    <p class="mut" style="margin:2px 0"><?= h(t('A cegues: la dependenta compta sense veure el que hi hauria d\'haver ni si quadra; només surt el que s\'ha recollit. El quadrament es veu a l\'Oficina.')) ?></p></fieldset>
  </div></div></div></dialog>
 
