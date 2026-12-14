@@ -14,8 +14,14 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
       $tieCx = es_multi() ? trim((string)($_SESSION['tienda_nom'] ?? '')) : trim((string)cfg('nombre')); $tieCod = (int)($_SESSION['tienda_cod'] ?? 0);
       // 4.46 (l'usuari: «en la tienda 5 no me pone el nombre de la tienda, me pone el de la empresa»): el nom de la fitxa Botigues de l'Oficina
       if ($tieCod > 0 && ($bCx = base_empresa()) !== '') { try { $rCx = q1("SELECT em_nom FROM `$bCx`.t49ten WHERE em_cod = ?", [$tieCod]); if ($rCx && trim((string)$rCx['em_nom']) !== '') $tieCx = trim((string)$rCx['em_nom']); } catch (Throwable $e) { error_log('tpvweb caja nom botiga: ' . $e->getMessage()); } }
-      $tieCx = trim(($tieCod > 0 ? $tieCod . ' · ' : '') . $tieCx, ' ·'); ?>
-    <div class="info"><?php if ($tieCx !== ''): ?><b style="color:#000">🏪 <?= h($tieCx) ?></b> · <?php endif; ?><span id="info">Sin cliente · Tarifa GENERAL</span></div>
+      $tieCx = trim(($tieCod > 0 ? $tieCod . ' · ' : '') . $tieCx, ' ·');
+      // 5.10 (14/12/2026, l'usuari: «en la caixa no pone dónde trabaja y qué terminal es»): sense botiga, la de la configuració; i el terminal
+      if ($tieCod <= 0) { try { require_once __DIR__ . '/inc/envio.php'; $tieCx = trim('Botiga ' . (int)envio_tienda() . ' · ' . $tieCx, ' ·'); } catch (Throwable $e) {} }
+      $terCx = ''; try { $tA = term_actual(); $te = (int)($tA['em_ter'] ?? 0);
+        if ($te > 0 && ($bT = base_empresa()) !== '') { $rT = q1("SELECT em_des FROM ``.terminal WHERE em_ter = ?", [$te]); $terCx = 'Terminal ' . $te . (trim((string)($rT['em_des'] ?? '')) !== '' ? ' · ' . trim((string)$rT['em_des']) : ''); }
+        else $terCx = 'Terminal ' . (int)($tA['ter_cod'] ?? 0) . (trim((string)($tA['ter_nom'] ?? '')) !== '' ? ' · ' . trim((string)$tA['ter_nom']) : '');
+      } catch (Throwable $e) { error_log('tpvweb caja terminal: ' . $e->getMessage()); } ?>
+    <div class="info"><?php if ($tieCx !== ''): ?><b style="color:#000">🏪 <?= h($tieCx) ?></b> · <?php endif; ?><?php if ($terCx !== ''): ?><b style="color:#000">🖥️ <?= h($terCx) ?></b> · <?php endif; ?><span id="info">Sin cliente · Tarifa GENERAL</span></div>
     <div class="tkt"><table><thead><tr><th>DESCRIPCIÓ</th><th class="n">QUANT</th><th class="n">P.V.P</th><th class="n">TOTAL</th></tr></thead><tbody id="lines"></tbody></table></div>
     <div class="band"><small id="bandLbl"></small><?php if ($modeBotiga): ?><b class="modeb <?= $modeBotiga ?>" title="<?= $modeBotiga === 'proves' ? 'La botiga ven amb FACWIN: aquests tiquets són de proves' : 'La botiga ven amb la web' ?>"><?= $modeBotiga === 'proves' ? 'PROVES' : 'REAL' ?></b><?php endif; ?><span id="buf"></span></div>
     <div class="rowtot">
