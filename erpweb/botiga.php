@@ -28,6 +28,22 @@ const CAMPS_TIQ = [
 
 // Columna nova: Funcionament de la botiga (Proves / Real). Per defecte Proves.
 botiga_real_col();
+// 5.08 / 2.758 (14/12/2026, l'usuari: «al lado de las líneas del ticket, qué letra tiene y qué letra queremos poner i grabar» → «el número que quiero i negrita sí o no»):
+// mida 1–4 i negreta de cada línia de Capçalera i Peu, a t49emp.em_lletra «cab1=2,0;cab2=2,0;...;lin1=1,0» (la Caixa la fa servir a ticket.php)
+try { ex('ALTER TABLE t49emp ADD COLUMN IF NOT EXISTS em_lletra VARCHAR(80) NULL'); } catch (Throwable $e) { error_log('erpweb em_lletra: ' . $e->getMessage()); }
+const TIQ_LL = ['cab1' => 2, 'cab2' => 2, 'cab3' => 2, 'cab4' => 2, 'lin1' => 1, 'lin2' => 1, 'lin3' => 1];   // mida per defecte (com sortia fins ara)
+function tiq_ll(?string $v): array {
+    $r = []; foreach (TIQ_LL as $k => $m) $r[$k] = [$m, 0];
+    foreach (explode(';', (string)$v) as $p) if (preg_match('/^(cab[1-4]|lin[1-3])=([1-4]),([01])$/', trim($p), $x)) $r[$x[1]] = [(int)$x[2], (int)$x[3]];
+    return $r;
+}
+/** La línia de text + al costat la mida (1–4) i Negreta. */
+function tiq_fila(string $k, string $etq, array $tqf, array $ll): string {
+    [$mi, $ne] = $ll[$k];
+    return '<div class="fila" style="align-items:flex-end;gap:6px">' . f_txt('tq_em_' . $k, $etq, $tqf, 40, 42)
+         . '<label class="c" title="' . h(t('1 normal · 2 alta · 3 grande · 4 muy grande')) . '"><span>' . h(t('Mida')) . '</span><input name="tqm_' . $k . '" value="' . $mi . '" inputmode="numeric" maxlength="1" class="n" style="width:3ch"></label>'
+         . '<label class="k"><input type="checkbox" name="tqn_' . $k . '" value="1"' . ($ne ? ' checked' : '') . '> <b>' . h(t('Negreta')) . '</b></label></div>';
+}
 
 // 2.382 (04/12/2026, l'usuari: «en tiendas despeses tenim uns gastos a piñón fijo, vamos a abrir el archivo, insertar, aceptar y borrar, tendrá
 // importe diario, al lado de cada gasto la cuenta contable, y un gasto de % será la primera sin modificar: dto descuentos o precio coste, uno o lo otro»):
@@ -109,6 +125,8 @@ function bot_desar_pestanyes(int $cod): void {
     $set = []; $vals = [];
     foreach (CAMPS_TIQ as $c => $def) { $set[] = "`$c` = ?"; $vals[] = f_valor($c, $def, $_POST['tq_' . $c] ?? null); }
     ex('UPDATE t49emp SET ' . implode(', ', $set) . ' WHERE em_cod = ?', array_merge($vals, [$k]));
+    $ll = []; foreach (TIQ_LL as $c => $m) { $v = (int)($_POST['tqm_' . $c] ?? $m); $ll[] = $c . '=' . max(1, min(4, $v ?: $m)) . ',' . (empty($_POST['tqn_' . $c]) ? 0 : 1); }   // 2.758
+    try { ex('UPDATE t49emp SET em_lletra = ? WHERE em_cod = ?', [implode(';', $ll), $k]); } catch (Throwable $e) { error_log('erpweb em_lletra desar: ' . $e->getMessage()); }
 }
 
 /** 2.299 (l'usuari: «cuando borrem una botiga ha de pedir contraseña maestra i borrar todo lo que cuelga: tickets, zetas, albaranes…»):
@@ -376,9 +394,11 @@ foreach ([['🛠️', 'Utilitat 1'], ['🧰', 'Utilitat 2']] as [$ic, $tx]) echo
 
 <dialog id="tq" class="botpop"><div class="bptit"><b><?= h(t('Configuració Tiquet')) ?></b><button type="button" class="bptanca"><?= h(t('Tancar')) ?></button></div><div class="bpcos"><div class="dues"><div>
   <div class="fila"><?= f_txt('tq_em_nom', 'Empresa', $tqf, 35, 36) ?><?= f_txt('tq_em_dni', 'DNI/CIF', $tqf, 12, 13) ?></div>
-  <?= f_txt('tq_em_cab1', 'Capçalera', $tqf, 40, 42) ?><?= f_txt('tq_em_cab2', '', $tqf, 40, 42) ?><?= f_txt('tq_em_cab3', '', $tqf, 40, 42) ?><?= f_txt('tq_em_cab4', '', $tqf, 40, 42) ?>
+  <?php $tqLL = tiq_ll($tq['em_lletra'] ?? null); ?>
+  <?= tiq_fila('cab1', 'Capçalera', $tqf, $tqLL) ?><?= tiq_fila('cab2', '', $tqf, $tqLL) ?><?= tiq_fila('cab3', '', $tqf, $tqLL) ?><?= tiq_fila('cab4', '', $tqf, $tqLL) ?>
   <?= f_chk('tq_em_exc', 'Capçalera expandida', $tqf) ?>
-  <?= f_txt('tq_em_lin1', 'Peu del tiquet', $tqf, 40, 42) ?><?= f_txt('tq_em_lin2', '', $tqf, 40, 42) ?><?= f_txt('tq_em_lin3', '', $tqf, 40, 42) ?>
+  <?= tiq_fila('lin1', 'Peu del tiquet', $tqf, $tqLL) ?><?= tiq_fila('lin2', '', $tqf, $tqLL) ?><?= tiq_fila('lin3', '', $tqf, $tqLL) ?>
+  <p class="mut" style="margin:2px 0"><?= h(t('Mida: 1 normal · 2 alta · 3 grande · 4 muy grande')) ?></p>
   <?= f_chk('tq_em_exl', 'Línies expandides', $tqf) ?>
  </div><div>
   <?= f_chk('tq_em_imp', 'Imprimir el Tiquet', $tqf) ?>
