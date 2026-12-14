@@ -953,4 +953,20 @@ return [
     "Albarans d'aquesta factura" => 'Albaranes de esta factura',
     // 2.649: dades de la línia a dalt de la cerca F2 (Articles pendents)
     'Línia del document' => 'Línea del documento', 'Codi del proveïdor' => 'Código del proveedor', 'Caixes' => 'Cajas', 'Envàs' => 'Envase', 'P. Verd' => 'P. Verde',
+    // 2.770: Articles › Canviar condicions en sèrie (art_seq.php)
+    'Canviar condicions en sèrie' => 'Cambiar condiciones en serie', 'Camp que vols canviar' => 'Campo que quieres cambiar', 'tria' => 'elige',
+    'Demanar a (cafeteria, cuina...)' => 'Pedir en (cafetería, cocina...)', 'Es prepara a la botiga' => 'Se prepara en la tienda', 'Article de Caixa' => 'Artículo de Caja',
+    'Preu P.V.P. (tarifa)' => 'Precio P.V.P. (tarifa)', 'PVP Lliure' => 'PVP Libre', 'Pes (balança)' => 'Peso (balanza)', 'Tarifa' => 'Tarifa', 'tarifa' => 'tarifa',
+    'Codi o descripció' => 'Código o descripción', 'També els de baixa' => 'También los de baja', 'baixa' => 'baja', 'Cap article.' => 'Ningún artículo.',
+    'Posar a tots els de la llista' => 'Poner a todos los de la lista', 'Posar a tots' => 'Poner a todos',
+    'Enter o fletxa avall = article següent · fletxa amunt = anterior · cada canvi es desa sol' => 'Intro o flecha abajo = artículo siguiente · flecha arriba = anterior · cada cambio se guarda solo',
+    'Només surten els primers' => 'Solo salen los primeros', 'tria un grup o busca l\'article.' => 'elige un grupo o busca el artículo.',
+    'Tria el camp que vols canviar: surt la llista d\'articles i el vas canviant un rere l\'altre, baixant amb Enter. Cada canvi es desa sol.' => 'Elige el campo que quieres cambiar: sale la lista de artículos y lo vas cambiando uno tras otro, bajando con Intro. Cada cambio se guarda solo.',
+    'Tria el camp que vols canviar.' => 'Elige el campo que quieres cambiar.', 'Tria la tarifa.' => 'Elige la tarifa.', 'Posa el preu.' => 'Pon el precio.', 'El preu ha de ser un número.' => 'El precio tiene que ser un número.',
+    'Aquest valor no és a la llista.' => 'Este valor no está en la lista.', 'No s\'ha desat' => 'No se ha guardado', 'Posar aquest valor a tots els articles de la llista?' => '¿Poner este valor a todos los artículos de la lista?', 'articles canviats' => 'artículos cambiados',
+    'Tria el camp que vols canviar (per exemple «Demanar a» per posar articles a la pantalla de cafeteria, o el Grup Caixa, o el preu d\'una tarifa).' => 'Elige el campo que quieres cambiar (por ejemplo «Pedir en» para poner artículos en la pantalla de cafetería, o el Grupo Caja, o el precio de una tarifa).',
+    'Si cal, tria el Grup Article, el Grup Caixa o busca per descripció: la llista es fa més curta.' => 'Si hace falta, elige el Grupo Artículo, el Grupo Caja o busca por descripción: la lista se hace más corta.',
+    'Canvia el valor de la primera fila i prem Enter: passa a l\'article següent. Es desa sol (✓ verd). Fletxa amunt torna a l\'anterior.' => 'Cambia el valor de la primera fila y pulsa Intro: pasa al artículo siguiente. Se guarda solo (✓ verde). Flecha arriba vuelve al anterior.',
+    '«Posar a tots» posa el mateix valor a tots els articles de la llista (pregunta abans).' => '«Poner a todos» pone el mismo valor a todos los artículos de la lista (pregunta antes).',
+    'Pantalla de cafeteria: l\'article hi surt si té «Demanar a» (Cafeteria, Cuina...) o «Es prepara a la botiga» (aquest, a més, en cobrar-lo resta la seva fórmula del magatzem de la botiga).' => 'Pantalla de cafetería: el artículo sale si tiene «Pedir en» (Cafetería, Cocina...) o «Se prepara en la tienda» (este, además, al cobrarlo resta su fórmula del almacén de la tienda).',
 ];

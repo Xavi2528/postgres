@@ -1146,3 +1146,18 @@ body.marc.docobert nav.menus *,body.marc.docobert nav.dmenus *,body.marc.docober
 /* 2.464: document de venda amb el cursor a les línies → capçalera bloquejada (no es pot tocar fins que se surt amb Esc) */
 form.albara.enlinies .albcap{opacity:.55;cursor:not-allowed}
 form.albara.enlinies .albcap *{cursor:not-allowed!important}
+/* 2.770: Articles › Canviar condicions en sèrie (art_seq.php) */
+.aseqf{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:flex-end;margin:6px 0 10px}
+.aseqf label{display:flex;flex-direction:column;gap:2px;color:#000}
+.aseqf label.k{flex-direction:row;align-items:center;gap:6px}
+.aseqf .aseqc select{font-size:1.15em;font-weight:700;background:#fff8d6}
+.aseqbuit{font-size:1.15em;color:#000;max-width:640px}
+.aseqtots{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 8px;color:#000}
+.aseq td{vertical-align:middle}
+.aseq th.aseqcap{background:#fff8d6;color:#000}
+.aseq tr.aseqf1 td{background:#dbeafe}
+.aseq tr.aseqbx td{color:#777}
+.aseq td a{color:#000;text-decoration:none}
+.aseq .aseqe{min-width:2ch;font-weight:700}
+.aseq .aseqok{color:#2e7d32}
+.aseq .aseqko{color:#c62828;white-space:normal;max-width:30ch}

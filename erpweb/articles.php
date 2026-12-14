@@ -119,6 +119,7 @@ finestra('Articles', 'article', [
     ['obrir', 'Obrir'], ['refrescar', 'Desfer els canvis', $nou ? 'href:articles.php' : 'href:articles.php?c=' . $cod], ['llistat', 'Llistat Articles', 'href:llistart.php'], ['excel', 'Modificació Excel', 'href:art_importar.php'],
     ['proveidors', 'Proveïdors'], ['compra', 'Compra'], ['nou', 'Alta Article', 'href:articles.php?nou=1'],
     ['copiar', 'Copiar Article', 'href:artcopi.php' . ($cod > 0 && !$buida ? '?de=' . $cod : '')],   // 2.126: com FACWIN (ArtCopi)
+    ['canvi_seq', 'Canviar condicions en sèrie', 'href:art_seq.php'],   // 2.770 (l'usuari: «cambiar condiciones secuencial… para poner muchos artículos en pantalla de cafetería»)
     ['qr', 'Crear etiqueta (QR o codi 128)', ($f && !$nou && !$buida && !$altaNova) ? 'id:bqr' : null],   // 2.551: QR de prova per al lector de la Caixa
     ['esborrar', 'Esborrar', ($nou || $buida || $altaNova) ? null : 'id:besb'], ['desar', 'Desar (Ctrl+S)', $nou ? 'submit:alta' : ($buida ? null : 'submit:desar')], ['cercar', 'Cercar (F2)', 'id:bcerca'], ['sortir', 'Sortir', 'href:inici.php'],
 ], $avis);
