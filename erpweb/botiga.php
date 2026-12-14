@@ -23,7 +23,7 @@ const CAMPS_BOT = [
 const CAMPS_TIQ = [
     'em_nom' => ['t', 35], 'em_dni' => ['t', 12], 'em_imp' => ['b'], 'em_cab1' => ['t', 40], 'em_cab2' => ['t', 40], 'em_cab3' => ['t', 40], 'em_cab4' => ['t', 40],
     'em_exc' => ['b'], 'em_lin1' => ['t', 40], 'em_lin2' => ['t', 40], 'em_lin3' => ['t', 40], 'em_exl' => ['b'], 'em_term' => ['n'], 'em_cta' => ['t', 9],
-    'em_logo' => ['t', 60], 'em_bl' => ['t', 6],
+    'em_logo' => ['t', 60],   // 2.757 (l'usuari): fora el camp C.Blats (BLATS no existeix)
 ];
 
 // Columna nova: Funcionament de la botiga (Proves / Real). Per defecte Proves.
@@ -385,7 +385,6 @@ foreach ([['🛠️', 'Utilitat 1'], ['🧰', 'Utilitat 2']] as [$ic, $tx]) echo
   <?= f_num('tq_em_term', 'Terminal', $tqf, 6) ?>
   <?= f_txt('tq_em_cta', 'Empresa (comptabilitat)', $tqf, 9, 11) ?>
   <?= f_txt('tq_em_logo', 'Logo', $tqf, 60, 40) ?>
-  <?= f_txt('tq_em_bl', 'C.Blats', $tqf, 6, 8) ?>
  </div></div></div></dialog>
 
 <?php // 2.171 (l'usuari: «en la opción dependientas de la tienda falta el desplegable para ver todas las dependientas, al menos 8, y en cada una
