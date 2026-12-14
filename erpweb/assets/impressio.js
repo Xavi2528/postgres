@@ -78,7 +78,14 @@
     // (la Z: #zimp, o qualsevol [data-f360nomes]) envia NOMÉS aquest tros, sense la resta amagada que feia paper en blanc
     var nomes = c.querySelector('[data-f360nomes]') || c.querySelector('#zimp'), cos = c.querySelector('body');
     if (nomes && cos) { while (cos.firstChild) cos.removeChild(cos.firstChild); nomes.removeAttribute('style'); cos.appendChild(nomes);
-      var stz = d.createElement('style'); stz.textContent = 'html,body{margin:0;padding:0;height:auto!important;min-height:0!important}body *{visibility:visible!important}#zimp,[data-f360nomes]{position:static!important;border:0!important;margin:0!important;width:72mm;max-width:none!important}';
+      // sense @page, el programa d'impressió el feia A4 (29,7 cm de paper de tiquet, quasi tot en blanc): la mida justa del tiquet (80 mm d'ample
+      // i l'alçada del tros a 72 mm, mesurada a la pàgina) + 10 mm
+      var orig = d.querySelector('[data-f360nomes]') || d.getElementById('zimp'), alt = 200;
+      try {   // a la pantalla fa ~380 px d'ample; a 72 mm (272 px) les línies llargues es parteixen: l'alçada creix en proporció
+        var amp = 72 / 25.4 * 96, f = Math.max(1, (orig.clientWidth || amp) / amp);
+        alt = Math.max(60, Math.ceil(orig.scrollHeight * f * 25.4 / 96) + 10);
+      } catch (e) {}
+      var stz = d.createElement('style'); stz.textContent = '@page{size:80mm ' + alt + 'mm;margin:0}html,body{margin:0;padding:0;height:auto!important;min-height:0!important}body *{visibility:visible!important}#zimp,[data-f360nomes]{position:static!important;border:0!important;margin:0 0 0 3mm!important;padding:0!important;width:72mm;max-width:none!important}';
       (c.querySelector('head') || c).appendChild(stz); }
     // 2.167: fora els onload/onclick… (p. ex. <body onload="window.print()"> de l'albarà senzill): al programa d'impressió, l'Edge que fa
     // el PDF obria la finestra d'imprimir i no feia el PDF («L'Edge no ha fet el PDF del document»)
