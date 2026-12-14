@@ -11,7 +11,9 @@ $dev = ($_GET['m'] ?? '') === 'dev';
 require_once __DIR__ . '/inc/ajustes.php';
 $sinStock = empty(ajustes()['stock']);
 head($dev ? 'Devolucions' : 'Regularitzar magatzem', 'funciones.php', true, true);
-if ($dev && $sinStock) {   // como el tpvwin: sin Control stock no deja entrar
+// 5.44 (14/12/2026, l'usuari: «las devoluciones no tienen nada que ver con control de stock, siempre funcionan»): DEVOLUCIONS sempre;
+// sense Control stock es graven i passen a l'Oficina igual, però no toquen el magatzem (inc/magatzem.php dev_guardar)
+if (false && $dev && $sinStock) {   // abans, com el tpvwin: sense Control stock no deixava entrar
     echo '<main class="wide"><div class="card" style="max-width:560px;margin:60px auto;text-align:center;font:700 20px system-ui"><p>⚠️ Control Stock no està actiu a l\'EMPRESA</p>'
        . '<p style="font-weight:400;font-size:16px">Oficina: Empresa &gt; Modificar &gt; Configuració &gt; Control Stock.</p><p><a class="btn" href="funciones.php" style="font-size:18px;padding:8px 20px">Tornar</a></p></div></main>';
     foot(); exit;
