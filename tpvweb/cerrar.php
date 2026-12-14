@@ -99,7 +99,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $fc = ftp_cfg();
                 if (fw_treballa($fc) && $fc['host'] !== '') {   // y lo sube por FTP con lo que hubiera pendiente; si no puede, se queda para el próximo
                     [$nOk, $fErr] = ftp_enviar_pendientes($fc, 8);
-                    $_SESSION['envio_msg'] = $fErr === null ? '📤 Datos enviados a la central (' . $envZ . ').' : '⚠️ No se han podido enviar los datos a la central: ' . $fErr . ' Se volverán a enviar en el próximo cierre o desde Funciones > Enviament central.';
+                    // 5.47 (l'usuari: «no hace falta el aviso, ya lo envía la Oficina; la dependienta no ha de hacer nada, no es su problema: crear una incidencia»)
+                    if ($fErr !== null) {
+                        error_log('tpvweb Z ' . $z . ' no enviada a FACWIN: ' . $fErr);
+                        try {
+                            $bI = directa_oficina() ? base_empresa() : '';
+                            if ($bI !== '') {
+                                require_once dirname(__DIR__) . '/erpweb/inc/enc_hores.php';
+                                $tI = (int)envio_tienda(); $qI = q1('SELECT g_des FROM t13tra WHERE g_cod = ?', [(int)$cols['num_cai']]);
+                                enc_incidencia($tI, enc_botiga($tI, '`' . $bI . '`.')['nom'] ?: 'Botiga ' . $tI, date('Y-m-d'),
+                                    'La Z ' . $z . ' (' . $envZ . ') no s\'ha pogut enviar a FACWIN en tancar la caixa: ' . $fErr . "\nEnvia-la des de l'Oficina: Actualitzar dades de FACWIN › Enviar › Z → FACWIN.",
+                                    trim((string)($qI['g_des'] ?? '')) ?: 'Caixa', '`' . $bI . '`.', 'imp');   // 🟠 Important a Treballadors › Incidències
+                            }
+                        } catch (Throwable $e) { error_log('tpvweb incidència FACWIN: ' . $e->getMessage()); }
+                    }
                 }
             }
             header('Location: cerrar.php?hecho=' . $z); exit;
@@ -119,7 +132,7 @@ if (isset($_GET['hecho'])) {
     // 5.46 (14/12/2026, l'usuari: «la Z no cierra bien: no se ha de ver nada en la pantalla; ponemos las cantidades de recogida y lo que hemos
     // dejado, se repasa, y lo siguiente es enviar a imprimir y enviar al FACWIN, sin nada más»): ja no surt cap pantalla de resultat
     // (ni quadrament, ni felicitats, ni la Z a la pantalla; el «motiu conegut» sí): s'imprimeix la Z i es torna a la caixa. Només si l'enviament a FACWIN falla, ho diu.
-    $envErr = (string)($_SESSION['envio_msg'] ?? ''); unset($_SESSION['envio_msg']); if (!str_starts_with($envErr, '⚠')) $envErr = '';
+    $envErr = ''; unset($_SESSION['envio_msg']);   // 5.47: cap avís a la Caixa; si FACWIN falla, incidència a l'Oficina
     echo '<div class="card cz-res">';
     if (!$c) echo '<p class="err">No se encontró el cierre del Z ' . $hz . '.</p>';
     else {

@@ -118,13 +118,13 @@ function enc_obrador_tel(string $f, string $B = ''): array {
     return $o;
 }
 /** Incidència (Treballadors › Incidències i Pantalla): es veu fins al dia d'entrega. */
-function enc_incidencia(int $tie, string $nom, string $f, string $descr, string $usuari, string $B = ''): void {
+function enc_incidencia(int $tie, string $nom, string $f, string $descr, string $usuari, string $B = '', string $conc = 'imp'): void {   // Caixa 5.47: $conc = urg/imp/avis/inf (avisos_inc.php INC_CONC)
     try {
         ex("CREATE TABLE IF NOT EXISTS {$B}incid_treb (id INT NOT NULL AUTO_INCREMENT, conc VARCHAR(4) NULL, tip VARCHAR(4) NOT NULL, cod INT NULL, nom VARCHAR(80) NULL,
             data_ini DATE NULL, data_fi DATE NULL, descr TEXT NULL, creat DATETIME NULL, usuari VARCHAR(40) NULL, cjor INT NULL, estat CHAR(1) NULL, tancat DATETIME NULL,
             PRIMARY KEY (id), KEY (data_fi)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-        ex("INSERT INTO {$B}incid_treb (conc, tip, cod, nom, data_ini, data_fi, descr, creat, usuari) VALUES ('imp', 'tie', ?, ?, ?, ?, ?, ?, ?)",
-           [$tie, mb_substr($nom, 0, 80), min(date('Y-m-d'), $f), max(date('Y-m-d'), $f), $descr, date('Y-m-d H:i:s'), mb_substr($usuari, 0, 40)]);
+        ex("INSERT INTO {$B}incid_treb (conc, tip, cod, nom, data_ini, data_fi, descr, creat, usuari) VALUES (?, 'tie', ?, ?, ?, ?, ?, ?, ?)",
+           [mb_substr($conc, 0, 4), $tie, mb_substr($nom, 0, 80), min(date('Y-m-d'), $f), max(date('Y-m-d'), $f), $descr, date('Y-m-d H:i:s'), mb_substr($usuari, 0, 40)]);
     } catch (Throwable $e) { error_log('enc_incidencia: ' . $e->getMessage()); }
 }
 
