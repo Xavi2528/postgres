@@ -32,7 +32,7 @@ const CAMPS_TRAB = [
     'g_correu' => ['t', 80],   // 2.550: e-mail personal, per activar la contrasenya
     'g_te1' => ['t', 12], 'g_te2' => ['t', 12], 'g_avis' => ['b'], 'g_iban' => ['t', 24], 'g_cenc' => ['k'], 'g_cen' => ['k'], 'g_com1' => ['t', 75], 'g_com2' => ['t', 75],
     // TPV
-    'g_caj' => ['b'], 'g_tra' => ['l', [1, 2, 3, 4]], 'g_preu' => ['m'],
+    'g_caj' => ['b'], 'g_tra' => ['l', [1, 2, 3, 4, 5]], 'g_preu' => ['m'],
     'g_hor1' => ['m'], 'g_hor2' => ['m'], 'g_hor3' => ['m'], 'g_hor4' => ['m'], 'g_hor5' => ['m'], 'g_hor6' => ['m'], 'g_hor7' => ['m'],
     'g_jore1' => ['t', 8], 'g_jors1' => ['t', 8], 'g_jore2' => ['t', 8], 'g_jors2' => ['t', 8], 'g_jore3' => ['t', 8], 'g_jors3' => ['t', 8], 'g_jore4' => ['t', 8], 'g_jors4' => ['t', 8],
     'g_jore5' => ['t', 8], 'g_jors5' => ['t', 8], 'g_jore6' => ['t', 8], 'g_jors6' => ['t', 8], 'g_jore7' => ['t', 8], 'g_jors7' => ['t', 8],
@@ -433,16 +433,21 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
      // 2.753 (l'usuari: «es clica una de les quatre, i el botó ACTIVAR vol dir que la fitxa s'omple com a caixera»): no es posa sol,
      // es posa amb ACTIVAR segons el Tipus triat. Altres i Extern: Caixa tota en vermell.
      var verm = function () { if (window.semCaixaPosa) semCaixaPosa(<?= json_encode(str_repeat('N', 40)) ?>); h.value = ''; diu(<?= json_encode(t('Caixa tota en vermell.')) ?>); };
-     var ac = document.getElementById('tactivar'); if (ac) ac.addEventListener('click', function () { var r = document.querySelector('input[name="g_tra"]:checked');
-       if (!r) { if (window.erpPregunta) window.erpPregunta(<?= json_encode(t('Tria primer el Tipus.')) ?>, true); return; }
-       if (r.value === '1') { var c = document.getElementById('g_caj'); if (c && !c.checked) { c.checked = true; c.dispatchEvent(new Event('change', {bubbles: true})); } posa(); }
+     // 2.766 (l'usuari: «l'activar ja el pots treure» · «son com plantilles»): en triar el Tipus es posa la seva plantilla de semàfors.
+     //   Caixer/a magatzem: la plantilla la dirà l'usuari (de moment no toca res).
+     document.querySelectorAll('input[name="g_tra"]').forEach(function (r) { r.addEventListener('change', function () { if (!r.checked) return;
+       if (r.value === '1') posa();
        else if (r.value === '2') sup();
        else if (r.value === '4') {   // 2.754 (l'usuari: «l'extern només és presència»): Caixa només PRESENCIA (24); Oficina i Obrador en vermell en desar
          if (window.semCaixaPosa) semCaixaPosa(<?= json_encode(substr_replace(str_repeat('N', 40), 'S', 23, 1)) ?>); h.value = '1'; h.dispatchEvent(new Event('input', {bubbles: true}));
          diu(<?= json_encode(t('Extern: només PRESENCIA; Oficina i Obrador en vermell en prémer Desar.')) ?>); }
-       else verm(); }); });</script>
-   <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><?= f_radios('g_tra', 'Tipus', $f, ['1' => 'Caixer/a', '2' => 'Encarregat/da', '3' => 'Altres', '4' => 'Extern']) ?><?php // 2.755 (l'usuari): «en lloc de supervisor és encarregada» ?>
-    <button type="button" id="tactivar" style="font-size:18px;font-weight:800;padding:10px 26px;color:#000;background:#e9f7ea;border:2px solid #2e7d32;border-radius:10px">✔ <?= h(t('ACTIVAR')) ?></button></div>
+       else if (r.value === '5') { h.value = ''; diu(<?= json_encode(t('Caixer/a magatzem: la plantilla encara no està definida; els semàfors no canvien.')) ?>); }
+       else verm(); }); });
+     // 2.766 (l'usuari: «si està activat ens demanarà tipus»): el Tipus només es veu amb Caixer/a marcat
+     var cj = document.getElementById('g_caj'), tp = document.getElementById('ttipus');
+     if (cj && tp) { var m = function () { tp.hidden = !cj.checked; }; cj.addEventListener('change', m); m(); } });</script>
+   <?php $tipT = ['1' => 'Caixer/a', '5' => 'Caixer/a magatzem', '2' => 'Encarregat/da', '4' => 'Extern']; if ((int)($f['g_tra'] ?? 0) === 3) $tipT['3'] = 'Altres';   // 2.766: Altres només si ja el tenia ?>
+   <div id="ttipus" class="ttipus"><?= f_radios('g_tra', 'Tipus', $f, $tipT) ?></div><?php // 2.755 (l'usuari): «en lloc de supervisor és encarregada» ?>
    <?= f_num('g_preu', 'Preu hora extra', $f, 7) ?>
   </div><div>
    <div class="semafor-eines" id="semcEines"><button type="button" class="sec ssi">✔ <?= h(t('Sí')) ?></button><button type="button" class="sec sno">⛔ <?= h(t('No')) ?></button><button type="button" class="sec semtot" data-tot="<?= str_repeat('S', 40) ?>">🟢 <?= h(t('Tot verd')) ?></button><button type="button" class="sec semtot" data-tot="<?= str_repeat('N', 40) ?>">🔴 <?= h(t('Tot vermell')) ?></button><span class="mut"><?= h(t('Tria una opció i prem Sí o No (o doble clic)')) ?></span></div>
@@ -912,7 +917,41 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
     new MutationObserver(fes).observe(ul, { subtree: true, attributes: true, attributeFilter: ['class'] }); fes();
   });
 })();
+// 2.766 (l'usuari, amb una captura: «quan obrim carpeta, la pantalla de semàfors s'obre fins a dalt; si caben dues columnes, millor al costat» ·
+//   «la pantalla era perquè veiessis com la vull de gran, que es vegi tot»): Accés Caixa / Oficina / Obrador → el semàfor ocupa tota la dreta, des de dalt de la fitxa
+(function () {
+  var f = document.getElementById('fitxa'); if (!f) return;
+  ['semcaixa', 'semafor', 'semobrador'].forEach(function (id) { var u = document.getElementById(id), d = u && u.closest('.dues > div'); if (d) d.classList.add('semdret'); });
+  function mira() {
+    var s = document.querySelector('.pestanyes [role="tab"][aria-selected="true"]'), k = s && s.dataset.p;
+    var on = ['tt', 'to', 'tob'].indexOf(k) >= 0 && innerWidth >= 1000;
+    f.classList.toggle('semobert', on);
+    if (on) f.style.setProperty('--semH', Math.max(420, innerHeight - f.getBoundingClientRect().top - 24) + 'px');
+  }
+  document.addEventListener('click', function (e) { if (e.target.closest('.pestanyes [role="tab"]')) setTimeout(mira, 0); });
+  document.addEventListener('keyup', function () { setTimeout(mira, 0); });
+  addEventListener('resize', mira); setTimeout(mira, 0); setTimeout(mira, 400);
+})();
 </script>
+<style>
+@media (min-width:1000px){
+#fitxa.semobert{position:relative;min-height:var(--semH,80vh)}
+#fitxa.semobert > .ccap,#fitxa.semobert > .pestanyes,#fitxa.semobert > section{max-width:470px;box-sizing:border-box}
+#fitxa.semobert section{overflow-x:auto}
+#fitxa.semobert section .dues{display:block}
+#fitxa.semobert .semdret{position:absolute;top:0;right:0;bottom:0;left:490px;z-index:2;display:flex;flex-direction:column;gap:10px;background:#fff;padding:4px 6px 6px;overflow:auto}
+#fitxa.semobert .semdret .semcompte{font-size:28px;padding:8px 16px;border-width:3px;border-radius:12px}
+#fitxa.semobert .semdret .semafor-eines{flex-wrap:wrap;gap:12px}
+#fitxa.semobert .semdret .semafor-eines button{font-size:24px;font-weight:700;padding:10px 20px;color:#000;border-radius:10px}
+#fitxa.semobert .semdret .semafor-eines .mut{font-size:18px}
+#fitxa.semobert .semdret ul.semafor{flex:none;max-height:none;overflow:visible;column-width:440px;column-gap:30px;column-fill:balance;padding:8px}
+#fitxa.semobert .semdret ul.semafor li{break-inside:avoid;font-size:22px;padding:4px 6px;color:#000}
+#fitxa.semobert .semdret ul.semafor li.no{color:#8a1c1c}
+#fitxa.semobert .semdret ul.semafor .llum{width:20px;height:20px;min-width:20px}
+#fitxa.semobert .semdret ul.semafor .snum{font-size:15px;min-width:24px;line-height:22px;border-radius:12px}
+}
+#ttipus[hidden]{display:none}
+</style>
 <style>.semafor-eines .semtot{color:#000;font-weight:700}.semcompte{margin:0 0 6px;font-weight:700;font-size:17px;color:#000;background:#e9f7ea;border:2px solid #2e7d32;border-radius:8px;padding:4px 10px}</style>
 <?php endif; ?>
 <?php finestra_fi(); foot();
