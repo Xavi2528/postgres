@@ -250,8 +250,8 @@ if ($a === 'caja') {
         'visor'   => (function () { require_once __DIR__ . '/inc/ajustes.php'; $j = ajustes();
                          return ['on' => !empty($j['visor']), 'tipo' => (string)($j['visor_tipo'] ?? 'POS'), 'm1' => (string)($j['visor_1'] ?? ''), 'm2' => (string)($j['visor_2'] ?? ''), 'clau' => visor_clau(), 'media' => visor_media_escriu(),
                                  // 3.91 (l'usuari: «según lo tenga la empresa en el idioma»): idioma de la fitxa de l'empresa de l'Oficina (em_idi 2 = català); si no, el de Gestió
-                                 'idi' => (function () use ($j) { try { if (function_exists('directa_oficina') && directa_oficina() && ($B = base_empresa()) !== '') { $r = q1("SELECT em_idi FROM `$B`.empresa ORDER BY em_any DESC, id LIMIT 1"); if ($r) return (int)$r['em_idi'] === 2 ? 'ca' : 'es'; } } catch (Throwable $e) {}
-                                     return (string)($j['idioma'] ?? 'Català') === 'Castellano' ? 'es' : 'ca'; })()]; })(),
+                                 // 5.34: el mateix idioma que tota la Caixa (inc/idioma.php: la fitxa Empresa de la botiga; si no, el de Gestió)
+                                 'idi' => idioma_caixa()]; })(),
         // BALANÇA (3.99): la de Gestió › COMUNICACIONS (T52ACC: EM_BAL, EM_MDES, EM_PORTB); la caixa la llegeix pel port sèrie (assets/balanza.js)
         'balanza' => (function () { require_once __DIR__ . '/inc/ajustes.php'; require_once __DIR__ . '/inc/balanzas.php'; $j = ajustes();
                          $m = (int)($j['balanza_mod'] ?? 0); $l = balanzas();

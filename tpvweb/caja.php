@@ -1,6 +1,7 @@
 <?php
 require __DIR__ . '/inc/app.php'; require_login();
 head('Caja', 'caja.php', true);
+echo idioma_js();   // 5.34 (l'usuari): amb l'empresa en Castellano, la pantalla de venta en castellà (inc/idioma.php, assets/idioma.js)
 ?>
 <?php // Funcionament de la botiga (fitxa Botigues de l'Oficina): PROVES en vermell o REAL en verd, a la barra de sobre del TOTAL (21/11/2026)
 $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 'real') : ''; ?>
@@ -22,7 +23,7 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
         else $terCx = 'Terminal ' . (int)($tA['ter_cod'] ?? 0) . (trim((string)($tA['ter_nom'] ?? '')) !== '' ? ' · ' . trim((string)$tA['ter_nom']) : '');
       } catch (Throwable $e) { error_log('tpvweb caja terminal: ' . $e->getMessage()); } ?>
     <div class="info"><?php if ($tieCx !== ''): ?><b style="color:#000">🏪 <?= h($tieCx) ?></b> · <?php endif; ?><?php if ($terCx !== ''): ?><b style="color:#000">🖥️ <?= h($terCx) ?></b> · <?php endif; ?><span id="info">Sin cliente · Tarifa GENERAL</span></div>
-    <div class="tkt"><table><thead><tr><th>DESCRIPCIÓ</th><th class="n">QUANT</th><th class="n">P.V.P</th><th class="n">TOTAL</th></tr></thead><tbody id="lines"></tbody></table></div>
+    <div class="tkt"><table><thead><tr><th>DESCRIPCIÓ</th><th class="n">QUANT</th><th class="n">P.V.P</th><th class="n">TOTAL</th></tr></thead><tbody id="lines" data-notr></tbody></table></div>
     <div class="band"><small id="bandLbl"></small><?php if ($modeBotiga): ?><b class="modeb <?= $modeBotiga ?>" title="<?= $modeBotiga === 'proves' ? 'La botiga ven amb FACWIN: aquests tiquets són de proves' : 'La botiga ven amb la web' ?>"><?= $modeBotiga === 'proves' ? 'PROVES' : 'REAL' ?></b><?php endif; ?><span id="buf"></span></div>
     <div class="rowtot">
       <button class="fx off" type="button" title="Aún no disponible"><span class="ic">🧺</span>Valoració</button>
@@ -55,8 +56,8 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
       if (es_multi()) { $bE = !empty($_SESSION['en_empresa']) ? base_empresa() : ''; echo h('Botiga ' . (int)($_SESSION['tienda_cod'] ?? 0) . ' · base ' . ($bE !== '' ? $bE : ($_SESSION['tienda_db'] ?? '?')) . (cfg('real') ? '' : ' · PROVES')); }
       else echo h('base ' . (cfg('db_name') ?: cfg('db_prefix') . year()));
     ?></b></div>
-    <div class="groups" id="groups"></div>
-    <div class="grid5" id="grid"></div>
+    <div class="groups" id="groups" data-notr></div>
+    <div class="grid5" id="grid" data-notr></div>
     <div class="bottom">
       <button class="fx" type="button" id="btnCli"><span class="ic">👥</span>Clients</button>
       <button class="fx" type="button" id="btnPes" title="Pulsa y toca un artículo: escribes el peso"><span class="ic">⚖️</span>Pes balança</button>
