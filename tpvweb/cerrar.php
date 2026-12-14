@@ -30,7 +30,7 @@ if (isset($_GET['hecho']) && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_PO
 }
 
 if (!isset($_GET['hecho']) && !term_pot_tancar()) {     // tpvwin: terminal "Sense Tancament de Caixa (1 Z)" no tanca, ho fa el terminal mare
-    head('Tancar caixa', 'funciones.php'); echo '<p class="err" style="font-size:22px"><b>' . h(term_txt()) . '</b><br>Aquest terminal fa servir el Z del terminal mare: la caixa es tanca des del terminal mare.</p>'; foot(); exit;
+    head('Tancar caixa', 'funciones.php'); echo idioma_js(); echo '<p class="err" style="font-size:22px"><b>' . h(term_txt()) . '</b><br>Aquest terminal fa servir el Z del terminal mare: la caixa es tanca des del terminal mare.</p>'; foot(); exit;
 }
 $sal = z_abierto();
 if (!$sal) { head('Cerrar caja', 'cierres.php'); echo '<p class="err">No hay un Z abierto (tabla t23sal vacía).</p>'; foot(); exit; }
@@ -115,7 +115,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 if (isset($_GET['hecho'])) {
     $hz = (int)$_GET['hecho'];
     $c = q1('SELECT c.num_z, c.num_cai, c.tic_cua, c.tic_can, c.tot_sal, t.g_des FROM t24cie c LEFT JOIN t13tra t ON t.g_cod = c.num_cai WHERE c.num_z = ? AND c.num_fec IS NOT NULL', [$hz]);
-    head('Cierre de caja', 'cierres.php');
+    head('Cierre de caja', 'cierres.php'); echo idioma_js();   // 5.39 (l'usuari: «Sí, Tancar caixa»): en castellà amb l'empresa en Castellano
     echo '<div class="card cz-res">';
     if (!$c) echo '<p class="err">No se encontró el cierre del Z ' . $hz . '.</p>';
     else {
@@ -207,6 +207,7 @@ foreach ($DEN as $k => $v) { $ini['d' . $k] = (int)($prev['em_' . $k] ?? 0); $in
 // INFORME MOVIMENTS del Z (entradas, salidas y cobros de caja), agrupado por tipo como el tpvwin
 $movs = q('SELECT g_des, g_nom, g_nomc, g_imp FROM t42mov WHERE g_numz = ? ORDER BY g_des, g_fec, g_hor', [$z]);
 head('Tancar caixa', 'funciones.php', true, true);
+echo idioma_js();   // 5.39 (l'usuari: «Sí, Tancar caixa»): la pantalla de comptar en castellà amb l'empresa en Castellano
 echo '<form method="post" id="f" autocomplete="off"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="z" value="' . $z . '"><input type="hidden" name="rev" id="rev" value="0">';
 foreach ($ini as $n => $c) echo '<input type="hidden" name="' . $n . '" value="' . $c . '">';
 echo '</form><div class="tz">';
