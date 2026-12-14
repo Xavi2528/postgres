@@ -189,7 +189,7 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
   <div class="cobmid">
     <div class="cobkeys" id="payKeys"><button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="0">0</button><button type="button" data-k=".">.</button><button type="button" data-k="bs" title="Esborrar l'última xifra">⌫</button><button type="button" data-k="cl" class="cobdel" title="Esborrar l'efectiu">🗑️</button></div>
     <div class="cobcen">
-      <div class="cobefe"><span>EFECTIU</span><input id="efe" inputmode="decimal" autocomplete="off"></div>
+      <div class="cobefe"><span>EFECTIU</span><input id="efe" inputmode="decimal" autocomplete="off" data-no-tecflot></div>
       <div class="cobrow"><span>TOTAL ENTREGAT</span><b id="payEnt"></b></div>
       <div class="cobrow canvi"><span>CANVI A TORNAR</span><b id="cambio"></b></div>
       <p id="payErr" class="err"></p>
