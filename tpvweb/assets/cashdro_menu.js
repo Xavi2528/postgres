@@ -18,18 +18,19 @@
   const panel = html => { $('opPanel').innerHTML = html; };
   // 4.80 (13/12/2026, l'usuari: «al cargar y retirar saldrá la pantalla de monedas; y en contar la pantalla de monedas y sus movimientos»):
   //   una fitxa per cada valor (moneda 🪙 / bitllet 💵) amb quantes n'hi ha; a RETIRAR, amb − i + per tocar amb el dit
-  const MCSS = '<style>.mon{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:10px 0}'
-    + '.mon .pc{border:2px solid #c9c9c9;border-radius:16px;padding:10px 8px;text-align:center;background:linear-gradient(#fff,#f1f1f1);color:#000}'
+  // 5.38 (l'usuari: «que quepa todo sin bajar»): fitxes més petites (la pantalla ja no baixa; cashdro.php la redueix si cal)
+  const MCSS = '<style>.mon{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px;margin:8px 0}'
+    + '.mon .pc{border:2px solid #c9c9c9;border-radius:14px;padding:6px 6px;text-align:center;background:linear-gradient(#fff,#f1f1f1);color:#000}'
     + '.mon .pc.b{border-color:#7fae7f;background:linear-gradient(#f6fff4,#e3f3df)}.mon .pc.av{border-color:#c00}'
-    + '.mon .pc .ico{font-size:34px;line-height:1}.mon .pc .v{font:900 26px system-ui,sans-serif}.mon .pc .q{font:800 22px system-ui,sans-serif}'
+    + '.mon .pc .ico{font-size:24px;line-height:1}.mon .pc .v{font:900 22px system-ui,sans-serif}.mon .pc .q{font:800 20px system-ui,sans-serif}'
     + '.mon .pc .e{font-size:16px;color:#333}.mon .pc .cs{font-size:15px;color:#444}.mon .pc .avs{font-size:14px;color:#c00;font-weight:700}'
     + '.mon .pc .pm{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:6px}'
-    + '.mon .pc .pm button{min-width:52px;min-height:52px;margin:0;padding:0;font:900 28px system-ui;border-radius:12px}'
-    + '.mon .pc .pm b{min-width:44px;font:900 26px system-ui}.mon .pc.sel{outline:4px solid #e0a000}</style>';
+    + '.mon .pc .pm button{min-width:46px;width:46px;min-height:50px;margin:0;padding:0;font:900 28px system-ui;border-radius:12px}'
+    + '.mon .pc .pm b{min-width:34px;font:900 24px system-ui}.mon .pc.sel{outline:4px solid #e0a000}.mon.r{grid-template-columns:repeat(auto-fill,minmax(146px,1fr))}</style>';
   const ordena = ll => (ll || []).slice().sort((x, y) => y.valor - x.valor);
   function fitxes(p, opc) {   // opc: {casete: true} (COMPTAR), {retira: true} (RETIRAR, amb − i +)
     opc = opc || {};
-    return MCSS + '<div class="mon">' + p.map((x, i) => {
+    return MCSS + '<div class="mon' + (opc.retira ? ' r' : '') + '">' + p.map((x, i) => {
       const bit = x.tipus === 2, av = x.estat >= 0 ? (ALERTA[x.estat] || 'avís ' + x.estat) : '';
       return '<div class="pc' + (bit ? ' b' : '') + (av ? ' av' : '') + '" data-i="' + i + '"><div class="ico">' + (bit ? '💵' : '🪙') + '</div><div class="v">' + den(x.valor) + '</div>'
         + '<div class="q">× ' + x.recicl + '</div><div class="e">' + es(x.recicl * x.valor / 100) + ' €</div>'
@@ -107,8 +108,16 @@
         + '<p>Per tornar canvi: <b>' + es(tR) + ' €</b> (💵 bitllets ' + es(bR) + ' € · 🪙 monedes ' + es(mR) + ' €) · Al casete: <b>' + es(tC) + ' €</b></p>'
         + fitxes(p, {casete: true})
         + (al.length ? '<p class="no"><b>Avisos:</b> ' + al.map(x => h(den(x.valor) + ' (' + (ORIGEN[x.origen] || '') + '): ' + (ALERTA[x.tipus] || x.tipus))).join(' · ') + '</p>' : '<p class="ok">Cap avís de canvi.</p>')
-        + '<p class="mut">' + new Date().toLocaleTimeString() + '</p><div id="mMov"><p class="mut">Mirant els moviments...</p></div>');
-      $('mMov').innerHTML = await moviments();    } finally { botons(true); }
+        + '<p class="mut">' + new Date().toLocaleTimeString() + '</p>');
+      // 5.38: els moviments, amb un botó (en lloc de les fitxes), perquè tot càpiga sense baixar
+      const tFit = $('opPanel').innerHTML;
+      const ensenya = async mov => {
+        if (!mov) { panel(tFit + '<p><button type="button" id="mMovB">📋 MOVIMENTS DEL CASHDRO</button></p>'); $('mMovB').onclick = () => ensenya(true); return; }
+        panel('<p><button type="button" id="mMovB">🧮 TORNAR A QUÈ HI HA</button></p><div id="mMov"><p class="mut">Mirant els moviments...</p></div>'); $('mMovB').onclick = () => ensenya(false);
+        const m = await moviments(); if ($('mMov')) $('mMov').innerHTML = m;
+      };
+      await ensenya(false);
+    } finally { botons(true); }
   }
 
   // ---------------- PAGAR ----------------
