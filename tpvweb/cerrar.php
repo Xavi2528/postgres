@@ -52,7 +52,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $totSal = round($totCai - $tSal, 2); $cua = round($totSal - $tCan, 2); $next = $tCan;
         // Si el descuadre pasa de 3 €, pregunta "VOLS REVISAR LES MONEDES ?" (una sola vez). 2.92 (l'usuari): també SENSE canvi
         // (abans, com el tpvwin, només amb canvi, i sense canvi la caixa es tancava sense mirar el quadrament)
-        if (abs($cua) > 3 && empty($_POST['rev'])) $quadErr = true;
+        // 5.14 (14/12/2026, l'usuari: «cuando cerramos caja y no ponemos cambio, la máquina sigue con el saldo y ya cuadrará la próxima vez»):
+        // sense CANVI comptat no hi ha quadrament: el que queda (saldo - retirat) passa de fons a la Z següent, i es quadra allà
+        if ($tCan == 0.0) { $cua = 0.0; $next = max(0.0, $totSal); }
+        elseif (abs($cua) > 3 && empty($_POST['rev'])) $quadErr = true;
     }
     if (!$err && empty($quadErr)) {
         $hora = date('G:i'); $fecha = date('Y-m-d');
@@ -93,7 +96,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 // ---- Resultado del cierre: solo el cuadre (cierre ciego) ----
 if (isset($_GET['hecho'])) {
     $hz = (int)$_GET['hecho'];
-    $c = q1('SELECT c.num_z, c.num_cai, c.tic_cua, t.g_des FROM t24cie c LEFT JOIN t13tra t ON t.g_cod = c.num_cai WHERE c.num_z = ? AND c.num_fec IS NOT NULL', [$hz]);
+    $c = q1('SELECT c.num_z, c.num_cai, c.tic_cua, c.tic_can, c.tot_sal, t.g_des FROM t24cie c LEFT JOIN t13tra t ON t.g_cod = c.num_cai WHERE c.num_z = ? AND c.num_fec IS NOT NULL', [$hz]);
     head('Cierre de caja', 'cierres.php');
     echo '<div class="card cz-res">';
     if (!$c) echo '<p class="err">No se encontró el cierre del Z ' . $hz . '.</p>';
@@ -101,7 +104,9 @@ if (isset($_GET['hecho'])) {
         $cu = round((float)$c['tic_cua'], 2); $nom = trim((string)($c['g_des'] ?? ''));
         echo '<p class="mut">Z ' . $hz . ' cerrado y guardado.</p>';
         if (!empty($_SESSION['envio_msg'])) { echo '<p class="mut">' . h($_SESSION['envio_msg']) . '</p>'; unset($_SESSION['envio_msg']); }
-        if ($cu == 0.0) echo '<div class="ic">🎉</div><h1 style="color:var(--ok)">¡Cuadre a cero!</h1><p class="big">¡Felicidades' . ($nom !== '' ? ', ' . h($nom) : '') . '! La caja cuadra perfecta.</p>';
+        $senseCanvi = (float)($c['tic_can'] ?? 0) == 0.0;   // 5.14: sense canvi no hi ha quadrament, el saldo passa a la Z següent
+        if ($senseCanvi) echo '<div class="ic">➡️</div><h1 style="color:#000">Sin cambio contado</h1><p class="big">El saldo de ' . money(max(0, (float)$c['tot_sal'])) . ' pasa a la próxima Z y se cuadrará allí.</p>';
+        elseif ($cu == 0.0) echo '<div class="ic">🎉</div><h1 style="color:var(--ok)">¡Cuadre a cero!</h1><p class="big">¡Felicidades' . ($nom !== '' ? ', ' . h($nom) : '') . '! La caja cuadra perfecta.</p>';
         else echo '<div class="ic">⚠️</div><h1 style="color:var(--bad)">Descuadre</h1><p class="big">' . ($cu < 0 ? 'Sobran ' . money(-$cu) : 'Faltan ' . money($cu)) . '</p>';
     }
     // 5.12 (14/12/2026, l'usuari: «la plantilla de monedas de la Z no sale» → «Sí, imprímela»): en tancar, s'imprimeix la Z amb les monedes i
@@ -127,7 +132,7 @@ if (isset($_GET['hecho'])) {
             $tx[] = "TOTAL\t" . $eu($tt);
             $hz2 .= '<h3>' . h($tit) . '</h3><table>' . ($files ?: ($TZ['mon'] ? '<tr><td colspan="3">(nada)</td></tr>' : '')) . '<tr class="t"><td>TOTAL</td><td></td><td class="n">' . $eu($tt) . '</td></tr></table>';
         }
-        $cuT = $cu == 0.0 ? 'CUADRA' : ($cu < 0 ? 'SOBRAN ' . $eu(-$cu) : 'FALTAN ' . $eu($cu));
+        $cuT = $senseCanvi ? 'SIN CAMBIO: EL SALDO PASA A LA PROXIMA Z' : ($cu == 0.0 ? 'CUADRA' : ($cu < 0 ? 'SOBRAN ' . $eu(-$cu) : 'FALTAN ' . $eu($cu)));
         $tx[] = '@@N ' . str_repeat('-', $A);
         $tx[] = "@@N Saldo de caja\t" . $eu($zf['tot_cai']); $tx[] = "@@N Retirado\t" . $eu($zf['tic_sal']); $tx[] = "@@N Queda de cambio\t" . $eu($zf['tic_can']);
         $tx[] = $cen($cuT);
