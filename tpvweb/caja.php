@@ -2409,7 +2409,7 @@ let cliDeu = null;
 function cliPintaDeu() {
   cliL = cliDeu || [];
   $('cliRes').innerHTML = cliL.length ? '<p class="mut" style="margin:2px 0 6px">Clients amb saldo pendent (toca\'n un) o escriu el telèfon o el codi:</p>'
-      + cliL.map(c => `<button type="button" class="mrow" data-c="${esc(JSON.stringify(c))}">${esc(c.n)} <small>(${esc(cliRef(c))}) · ${c.k} doc.</small><b style="float:right">${es(c.s)} €</b></button>`).join('')
+      + cliL.map(c => `<button type="button" class="mrow" data-c="${esc(JSON.stringify(c))}" style="color:#000"><b style="color:#000">${esc(c.n)}</b> <small style="color:#000">(${esc(cliRef(c))}) · ${c.k} doc.</small><b style="float:right;color:#000">${es(c.s)} €</b></button>`).join('')   // 5.06 (l'usuari): els noms en negre i negreta, que no es veien
     : '<p class="mut">Ningú no té res pendent. Escriu el telèfon o el codi i prem ENTER.</p>';
 }
 async function cliBusca() {
