@@ -109,10 +109,14 @@ if (isset($_GET['hecho'])) {
         $senseCanvi = (float)($c['tic_can'] ?? 0) == 0.0;   // 5.14: sense canvi no hi ha quadrament, el saldo passa a la Z següent
         // 5.15 (l'usuari: «si cuadra a cero: Felicitats, nom de la dependenta, ho has fet bé»): també a cegues
         $felic = (!$senseCanvi && $cu == 0.0) ? '<div class="felic">🎉 Felicitats' . ($nom !== '' ? ', <b>' . h($nom) . '</b>' : '') . '!<br>Ho has fet bé.</div>' : '';
+        // 5.16 (l'usuari: «si falla de 1 a 5 euros: has fallat, mira de fer-ho millor»): també a cegues (sense dir quant)
+        if (!$senseCanvi && abs($cu) >= 1 && abs($cu) <= 5) $felic = '<div class="felic mal">' . ($nom !== '' ? '<b>' . h($nom) . '</b>, h' : 'H') . 'as fallat.<br>Mira de fer-ho millor.</div>';
+        // 5.16 (l'usuari: «si pasa de los 5 euros: molt malament, has de vigilar més»)
+        if (!$senseCanvi && abs($cu) > 5) $felic = '<div class="felic pit">Molt malament' . ($nom !== '' ? ', <b>' . h($nom) . '</b>' : '') . '.<br>Has de vigilar més.</div>';
         if ($TZ['ceg']) echo '<div class="ic">💶</div><h1 style="color:#000">Dinero recogido</h1><p class="big"><b>' . money((float)$c['tic_sal']) . '</b>' . ((float)$c['tic_can'] != 0.0 ? '<br>Queda de cambio: ' . money((float)$c['tic_can']) : '') . '</p>' . $felic;   // 5.15: a cegues, sense quadrament
         elseif ($senseCanvi) echo '<div class="ic">➡️</div><h1 style="color:#000">Sin cambio contado</h1><p class="big">El saldo de ' . money(max(0, (float)$c['tot_sal'])) . ' pasa a la próxima Z y se cuadrará allí.</p>';
         elseif ($cu == 0.0) echo '<div class="ic">🎉</div><h1 style="color:var(--ok)">¡Cuadre a cero!</h1>' . $felic;
-        else echo '<div class="ic">⚠️</div><h1 style="color:var(--bad)">Descuadre</h1><p class="big">' . ($cu < 0 ? 'Sobran ' . money(-$cu) : 'Faltan ' . money($cu)) . '</p>';
+        else echo '<div class="ic">⚠️</div><h1 style="color:var(--bad)">Descuadre</h1><p class="big">' . ($cu < 0 ? 'Sobran ' . money(-$cu) : 'Faltan ' . money($cu)) . '</p>' . $felic;
     }
     // 5.12 (14/12/2026, l'usuari: «la plantilla de monedas de la Z no sale» → «Sí, imprímela»): en tancar, s'imprimeix la Z amb les monedes i
     // els bitllets comptats (SORTIDA = el que es retira, CANVI = el que queda) i el quadrament. Document tpv_z (Configuració IMPRESORA); una
@@ -163,7 +167,7 @@ if (isset($_GET['hecho'])) {
         if ($TZ['imp'] && empty($_SESSION['z_imp'][$hz])) { $_SESSION['z_imp'][$hz] = 1; echo '<script>addEventListener("load", function () { setTimeout(function () { window.print(); }, 400); });</script>'; }
     }
     echo '<p><a class="btn" href="funciones.php?fin=1">Volver a la caja</a></p></div>';
-    echo '<style>.cz-res{max-width:560px;margin:30px auto;text-align:center}.cz-res .ic{font-size:72px}.cz-res h1{font-size:38px;margin:6px 0}.cz-res .big{font-size:24px}.cz-res .btn{font-size:22px;padding:14px 28px}.cz-res .felic{margin:14px auto;padding:14px;border:3px solid #1b7a1b;border-radius:12px;background:#e6f6e6;color:#000;font-size:30px;font-weight:700}'
+    echo '<style>.cz-res{max-width:560px;margin:30px auto;text-align:center}.cz-res .ic{font-size:72px}.cz-res h1{font-size:38px;margin:6px 0}.cz-res .big{font-size:24px}.cz-res .btn{font-size:22px;padding:14px 28px}.cz-res .felic.pit{border-color:#c00;background:#ffe0e0}.cz-res .felic.mal{border-color:#e07000;background:#fff1dc}.cz-res .felic{margin:14px auto;padding:14px;border:3px solid #1b7a1b;border-radius:12px;background:#e6f6e6;color:#000;font-size:30px;font-weight:700}'
        . '#zimp{text-align:left;font:14px/1.35 "Courier New",monospace;color:#000;border:1px dashed #999;padding:10px;margin:14px auto;max-width:380px}#zimp table{width:100%;border-collapse:collapse}#zimp td{padding:1px 0}#zimp .n{text-align:right}#zimp tr.t td{font-weight:bold;border-top:1px solid #000}#zimp h2,#zimp h3{margin:8px 0 4px;font-size:15px}#zimp .c{text-align:center}'
        . '@media print{body *{visibility:hidden}#zimp,#zimp *{visibility:visible}#zimp{position:absolute;left:0;top:0;border:0;margin:0;width:72mm}}</style>';
     foot(); exit;
