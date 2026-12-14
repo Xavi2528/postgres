@@ -216,7 +216,9 @@ if (isset($_GET['hecho'])) {
     if (!$c || $envErr !== '') echo '<p><a class="btn" href="funciones.php?fin=1">Volver a la caja</a></p>';
     echo '</div>';
     echo '<style>.cz-res{max-width:560px;margin:30px auto;text-align:center}.cz-res .ic{font-size:72px}.cz-res h1{font-size:38px;margin:6px 0}.cz-res .big{font-size:24px}.cz-res .btn{font-size:22px;padding:14px 28px}.cz-res .zmot{margin:10px auto;text-align:left;font-size:20px;color:#000}.cz-res .zmot textarea{width:100%;font-size:20px;box-sizing:border-box}.cz-res .felic.pit{border-color:#c00;background:#ffe0e0}.cz-res .felic.mal{border-color:#e07000;background:#fff1dc}.cz-res .felic{margin:14px auto;padding:14px;border:3px solid #1b7a1b;border-radius:12px;background:#e6f6e6;color:#000;font-size:30px;font-weight:700}'
-       . '@media screen{#zimp{display:none!important}}'   // 5.46: la Z no es veu a la pantalla, només s'imprimeix
+       // 5.46: la Z no es veu a la pantalla, només s'imprimeix. 5.48 (l'usuari: «en la Z no han salido las monedas»): amb display:none
+       // impressio.js mesurava l'alçada 0 i tallava el paper a 6 cm; ara queda fora de la pantalla (es mesura bé) i a l'imprimir torna al seu lloc
+       . '@media screen{#zimp{position:absolute!important;left:-10000px!important;top:0;width:380px}}'
        . '#zimp{text-align:left;font:14px/1.35 "Courier New",monospace;color:#000;border:1px dashed #999;padding:10px;margin:14px auto;max-width:380px}#zimp table{width:100%;border-collapse:collapse}#zimp td{padding:1px 0}#zimp .n{text-align:right}#zimp tr.t td{font-weight:bold;border-top:1px solid #000}#zimp h2,#zimp h3{margin:8px 0 4px;font-size:15px}#zimp .c{text-align:center}'
        . '@media print{body *{visibility:hidden}#zimp,#zimp *{visibility:visible}#zimp{position:absolute;left:0;top:0;border:0;margin:0;width:72mm}}</style>';
     foot(); exit;
