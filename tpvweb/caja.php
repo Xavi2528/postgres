@@ -2278,11 +2278,12 @@ $('creAtras').onclick = () => { $('creV2').style.display = 'none'; $('creTip').s
 async function creMostra() {
   const c = creCli; if (!c) return; $('creErr').textContent = '';
   const cod = creK === 'T' ? c.c : (c.ext ? c.ext.c : 0);
-  $('creNom').textContent = c.n + ' (' + (creK === 'T' ? 'cliente' : 'cliente facturación') + ' #' + cod + ')';
-  if (!cod) { $('creErr').textContent = 'Client no vàlid.'; return; }
+  const perNom = creK === 'T' && c.nc !== undefined;   // 5.23: fitxa d'un nom (VARIOS amb noms, o sense client)
+  $('creNom').textContent = c.n + (perNom && c.cn && c.cn !== c.n ? ' · ' + c.cn : '') + ' (' + (creK === 'T' ? 'cliente' : 'cliente facturación') + ' #' + cod + ')';
+  if (!cod && !perNom) { $('creErr').textContent = 'Client no vàlid.'; return; }
   let files = [];
   if (creK === 'T') {
-    const [l, d] = await Promise.all([api('cob_tiq', '&c=' + cod), creFor.T ? Promise.resolve(null) : (await fetch('api.php?a=cred_clientes')).json()]);
+    const [l, d] = await Promise.all([api('cob_tiq', '&c=' + cod + (perNom ? '&n=' + encodeURIComponent(c.nc) : '')), creFor.T ? Promise.resolve(null) : (await fetch('api.php?a=cred_clientes')).json()]);
     if (d) creFor.T = d.tipos.map(t => ({c: t.c, d: t.d, t: +t.t}));
     creTiq = l || [];
     files = creTiq.map(x => ({k: JSON.stringify({z: x.z, d: x.d, y: x.y}), s: x.s, r: 'TIQ. ' + esc(x.d), f: x.f, t: x.t || '', tot: x.tot}));

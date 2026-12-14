@@ -659,14 +659,31 @@ if ($a === 'cred_cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 // 3.01 (l'usuari): en obrir la cerca de client de Cobros › TIQUETS surten ja els clients de la botiga que DEUEN (amb el saldo), per tocar-los.
 if ($a === 'cob_deutors') {
     // 5.20 (l'usuari: «si ponemos un número, ¿lo buscará por teléfono?»): també els telèfons, per trobar-los a l'instant a Cobros
-    json_out(array_map(fn($r) => ['c' => (int)$r['c'], 'n' => (string)$r['n'], 's' => round((float)$r['s'], 2), 'k' => (int)$r['k'], 'tel' => preg_replace('/\D+/', ' ', trim((string)$r['tel']))],
-        q('SELECT r.g_cli c, COALESCE(MAX(NULLIF(k.cli_nom, \'\')), MAX(r.g_nomc)) n, SUM(r.g_sal) s, COUNT(*) k, MAX(CONCAT(COALESCE(k.cli_te1, \'\'), \'|\', COALESCE(k.cli_te2, \'\'), \'|\', COALESCE(k.cli_te3, \'\'))) tel FROM ' . tcre() . " r LEFT JOIN t12cli k ON k.cli_cod = r.g_cli
-           WHERE (r.g_pag IS NULL OR r.g_pag <> 'C') AND COALESCE(r.g_sal, 0) > 0 AND COALESCE(r.g_cli, 0) > 0 GROUP BY r.g_cli ORDER BY n LIMIT 300")));
+    // 5.23 (l'usuari: «en la búsqueda de clientes en tickets para cobrar no salen los nombres varios»): un client (p. ex. VARIOS) amb
+    //   crèdits a noms diferents (g_nomc) = una fitxa per nom (nc = el nom, per cobrar només els seus); també els crèdits sense client (g_cli 0)
+    $rs = q('SELECT COALESCE(r.g_cli, 0) c, COALESCE(r.g_nomc, \'\') nc, MAX(k.cli_nom) kn, SUM(r.g_sal) s, COUNT(*) k, MAX(CONCAT(COALESCE(k.cli_te1, \'\'), \'|\', COALESCE(k.cli_te2, \'\'), \'|\', COALESCE(k.cli_te3, \'\'))) tel FROM ' . tcre() . " r LEFT JOIN t12cli k ON k.cli_cod = r.g_cli
+           WHERE (r.g_pag IS NULL OR r.g_pag <> 'C') AND COALESCE(r.g_sal, 0) > 0 GROUP BY COALESCE(r.g_cli, 0), COALESCE(r.g_nomc, '') LIMIT 2000");
+    $per = []; foreach ($rs as $r) $per[(int)$r['c']][] = $r;
+    $out = [];
+    foreach ($per as $c => $l) {
+        $kn = trim((string)($l[0]['kn'] ?? '')); $tel = preg_replace('/\D+/', ' ', trim((string)$l[0]['tel']));
+        $noms = []; foreach ($l as $r) { $n = trim((string)$r['nc']); if ($n !== '' && mb_strtoupper($n) !== mb_strtoupper($kn)) $noms[$n] = 1; }
+        if ($c > 0 && !$noms) {                                  // un sol nom: una fitxa, com sempre
+            $s = 0; $k = 0; foreach ($l as $r) { $s += (float)$r['s']; $k += (int)$r['k']; }
+            $out[] = ['c' => $c, 'n' => $kn !== '' ? $kn : trim((string)$l[0]['nc']), 's' => round($s, 2), 'k' => $k, 'tel' => $tel];
+            continue;
+        }
+        foreach ($l as $r) { $n = trim((string)$r['nc']);
+            $out[] = ['c' => $c, 'nc' => (string)$r['nc'], 'n' => $n !== '' ? $n : ($kn !== '' ? $kn : 'Sense nom'), 'cn' => $kn, 's' => round((float)$r['s'], 2), 'k' => (int)$r['k'], 'tel' => $tel]; }
+    }
+    usort($out, fn($x, $y) => strcmp(mb_strtoupper($x['n']), mb_strtoupper($y['n'])));
+    json_out(array_slice($out, 0, 500));
 }
-if ($a === 'cob_tiq') {                                        // TIQUETS fiats pendents d'un client de la botiga (?c=), tots els seus noms
-    json_out(q('SELECT g_numz z, g_doc d, g_any y, g_fec f, g_nom t, g_tot tot, g_sal s FROM ' . tcre() . " WHERE (g_pag IS NULL OR g_pag <> 'C') AND g_cli = ? ORDER BY g_fec, g_doc", [(int)($_GET['c'] ?? 0)]));
-}
-if ($a === 'cob_docs') {                                       // pendents d'un client de facturació: ?cli=&t=A|F
+if ($a === 'cob_tiq') {                                        // TIQUETS fiats pendents d'un client de la botiga (?c=), tots els seus noms; amb ?n= només els d'aquest nom (5.23)
+    $w = "(g_pag IS NULL OR g_pag <> 'C') AND COALESCE(g_cli, 0) = ?"; $p = [(int)($_GET['c'] ?? 0)];
+    if (isset($_GET['n'])) { $w .= " AND COALESCE(g_nomc, '') = ?"; $p[] = (string)$_GET['n']; }
+    json_out(q('SELECT g_numz z, g_doc d, g_any y, g_fec f, g_nom t, g_tot tot, g_sal s FROM ' . tcre() . " WHERE $w ORDER BY g_fec, g_doc", $p));
+}if ($a === 'cob_docs') {                                       // pendents d'un client de facturació: ?cli=&t=A|F
     $B = base_empresa(); if ($B === '' || !nombre_base_ok($B)) json_out(['error' => 'Esta tienda no trabaja con la Oficina: no hay albaranes ni facturas.'], 400);
     $t = ($_GET['t'] ?? 'A') === 'F' ? 'F' : 'A';
     try { json_out(['docs' => array_values(array_filter(mov_pendents(pdo_mysql($B), (int)($_GET['cli'] ?? 0)), fn($d) => $d['tip'] === $t))]); }
