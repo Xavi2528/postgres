@@ -116,12 +116,16 @@ if (isset($_GET['hecho'])) {
     $hz = (int)$_GET['hecho'];
     $c = q1('SELECT c.num_z, c.num_cai, c.tic_cua, c.tic_can, c.tot_sal, t.g_des FROM t24cie c LEFT JOIN t13tra t ON t.g_cod = c.num_cai WHERE c.num_z = ? AND c.num_fec IS NOT NULL', [$hz]);
     head('Cierre de caja', 'cierres.php'); echo idioma_js();   // 5.39 (l'usuari: «Sí, Tancar caixa»): en castellà amb l'empresa en Castellano
+    // 5.46 (14/12/2026, l'usuari: «la Z no cierra bien: no se ha de ver nada en la pantalla; ponemos las cantidades de recogida y lo que hemos
+    // dejado, se repasa, y lo siguiente es enviar a imprimir y enviar al FACWIN, sin nada más»): ja no surt cap pantalla de resultat
+    // (ni quadrament, ni felicitats, ni la Z a la pantalla; el «motiu conegut» sí): s'imprimeix la Z i es torna a la caixa. Només si l'enviament a FACWIN falla, ho diu.
+    $envErr = (string)($_SESSION['envio_msg'] ?? ''); unset($_SESSION['envio_msg']); if (!str_starts_with($envErr, '⚠')) $envErr = '';
     echo '<div class="card cz-res">';
     if (!$c) echo '<p class="err">No se encontró el cierre del Z ' . $hz . '.</p>';
     else {
         $cu = round((float)$c['tic_cua'], 2); $nom = trim((string)($c['g_des'] ?? ''));
-        echo '<p class="mut">Z ' . $hz . ' cerrado y guardado.</p>';
-        if (!empty($_SESSION['envio_msg'])) { echo '<p class="mut">' . h($_SESSION['envio_msg']) . '</p>'; unset($_SESSION['envio_msg']); }
+        if ($envErr !== '') echo '<p class="err" style="font-size:20px">' . h($envErr) . '</p>';
+        ob_start();   // 5.46: el resultat (quadrament, felicitats) ja no es mostra
         $senseCanvi = (float)($c['tic_can'] ?? 0) == 0.0;   // 5.14: sense canvi no hi ha quadrament, el saldo passa a la Z següent
         // 5.15 (l'usuari: «si cuadra a cero: Felicitats, nom de la dependenta, ho has fet bé»): també a cegues
         $felic = (!$senseCanvi && $cu == 0.0) ? '<div class="felic">🎉 Felicitats' . ($nom !== '' ? ', <b>' . h($nom) . '</b>' : '') . '!<br>Ho has fet bé.</div>' : '';
@@ -130,14 +134,18 @@ if (isset($_GET['hecho'])) {
         // 5.16 (l'usuari: «si pasa de los 5 euros: molt malament, has de vigilar més»)
         if (!$senseCanvi && abs($cu) > 5) $felic = '<div class="felic pit">Molt malament' . ($nom !== '' ? ', <b>' . h($nom) . '</b>' : '') . '.<br>Has de vigilar més.</div>';
         // 5.17: més de 5 € → «Hi ha algun motiu conegut?» (text lliure, surt a la Z). Fins que es contesta, la Z no s'imprimeix
+        // 5.46 (l'usuari: «el letrero de qué puede haber pasado es correcto, pero no se ha de ver nada más»): el motiu sí que es pregunta
         $motZ = z_motiu($hz); $demMot = !$senseCanvi && abs($cu) > 5 && empty($_SESSION['z_mot'][$hz]);
-        if ($demMot) $felic .= '<form method="post" class="zmot"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><p><b>Hi ha algun motiu conegut?</b></p>'
+        $fMot = '';
+        if ($demMot) $fMot = '<form method="post" class="zmot"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><p><b>Hi ha algun motiu conegut?</b></p>'
             . '<textarea name="motiu_z" rows="3" maxlength="300" placeholder="Escriu el motiu (surt a la Z)">' . h($motZ) . '</textarea>'
             . '<p><button type="submit" class="btn">✔ DESAR</button> <button type="submit" class="btn sec" onclick="this.form.motiu_z.value=\'\'">No en sé cap</button></p></form>';
         if ($TZ['ceg']) echo '<div class="ic">💶</div><h1 style="color:#000">Dinero recogido</h1><p class="big"><b>' . money((float)$c['tic_sal']) . '</b>' . ((float)$c['tic_can'] != 0.0 ? '<br>Queda de cambio: ' . money((float)$c['tic_can']) : '') . '</p>' . $felic;   // 5.15: a cegues, sense quadrament
         elseif ($senseCanvi) echo '<div class="ic">➡️</div><h1 style="color:#000">Sin cambio contado</h1><p class="big">El saldo de ' . money(max(0, (float)$c['tot_sal'])) . ' pasa a la próxima Z y se cuadrará allí.</p>';
         elseif ($cu == 0.0) echo '<div class="ic">🎉</div><h1 style="color:var(--ok)">¡Cuadre a cero!</h1>' . $felic;
         else echo '<div class="ic">⚠️</div><h1 style="color:var(--bad)">Descuadre</h1><p class="big">' . ($cu < 0 ? 'Sobran ' . money(-$cu) : 'Faltan ' . money($cu)) . '</p>' . $felic;
+        ob_end_clean();
+        echo $fMot;   // 5.46: només el «Hi ha algun motiu conegut?» (si cal)
     }
     // 5.12 (14/12/2026, l'usuari: «la plantilla de monedas de la Z no sale» → «Sí, imprímela»): en tancar, s'imprimeix la Z amb les monedes i
     // els bitllets comptats (SORTIDA = el que es retira, CANVI = el que queda) i el quadrament. Document tpv_z (Configuració IMPRESORA); una
@@ -188,11 +196,14 @@ if (isset($_GET['hecho'])) {
         // 5.33 (l'usuari: «la hará como el ticket»): la Z surt per la impressora i el mode (Text/Gràfic) del TIQUET, sense obrir el calaix
         echo '<meta name="f360nocal" content="1"><script>window.__f360doc = "tpv_tiquet";</script>';
         echo '<pre id="f360text" hidden>' . h(implode("\n", $tx)) . '</pre>';
-        echo '<p><button type="button" class="btn sec" onclick="window.print()" style="font-size:20px;padding:12px 24px">🖨️ IMPRIMIR Z</button></p>';
-        if ($TZ['imp'] && empty($demMot) && empty($_SESSION['z_imp'][$hz])) { $_SESSION['z_imp'][$hz] = 1; echo '<script>addEventListener("load", function () { setTimeout(function () { window.print(); }, 400); });</script>'; }
+        // 5.46: s'imprimeix sola (una vegada) i es torna a la caixa; la Z es pot tornar a treure a Tiquets anteriors / Tresoreria
+        $impZ = $TZ['imp'] && empty($demMot) && empty($_SESSION['z_imp'][$hz]); if ($impZ) $_SESSION['z_imp'][$hz] = 1;
+        if (empty($demMot)) echo '<script>addEventListener("load", function () { setTimeout(function () { ' . ($impZ ? 'try { window.print(); } catch (e) {} ' : '') . ($envErr === '' ? 'setTimeout(function () { location.replace("funciones.php?fin=1"); }, ' . ($impZ ? 3500 : 300) . ');' : '') . ' }, 400); });</script>';
     }
-    echo '<p><a class="btn" href="funciones.php?fin=1">Volver a la caja</a></p></div>';
+    if (!$c || $envErr !== '') echo '<p><a class="btn" href="funciones.php?fin=1">Volver a la caja</a></p>';
+    echo '</div>';
     echo '<style>.cz-res{max-width:560px;margin:30px auto;text-align:center}.cz-res .ic{font-size:72px}.cz-res h1{font-size:38px;margin:6px 0}.cz-res .big{font-size:24px}.cz-res .btn{font-size:22px;padding:14px 28px}.cz-res .zmot{margin:10px auto;text-align:left;font-size:20px;color:#000}.cz-res .zmot textarea{width:100%;font-size:20px;box-sizing:border-box}.cz-res .felic.pit{border-color:#c00;background:#ffe0e0}.cz-res .felic.mal{border-color:#e07000;background:#fff1dc}.cz-res .felic{margin:14px auto;padding:14px;border:3px solid #1b7a1b;border-radius:12px;background:#e6f6e6;color:#000;font-size:30px;font-weight:700}'
+       . '@media screen{#zimp{display:none!important}}'   // 5.46: la Z no es veu a la pantalla, només s'imprimeix
        . '#zimp{text-align:left;font:14px/1.35 "Courier New",monospace;color:#000;border:1px dashed #999;padding:10px;margin:14px auto;max-width:380px}#zimp table{width:100%;border-collapse:collapse}#zimp td{padding:1px 0}#zimp .n{text-align:right}#zimp tr.t td{font-weight:bold;border-top:1px solid #000}#zimp h2,#zimp h3{margin:8px 0 4px;font-size:15px}#zimp .c{text-align:center}'
        . '@media print{body *{visibility:hidden}#zimp,#zimp *{visibility:visible}#zimp{position:absolute;left:0;top:0;border:0;margin:0;width:72mm}}</style>';
     foot(); exit;
