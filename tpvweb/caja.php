@@ -2574,7 +2574,7 @@ $('btnTotal').onclick = () => {
 let cob = null, cobImp = false, formSel = null, cobrant = false, cliCobro = null;
 const efeVal = () => { const s = $('efe').value.trim(); if (s === '') return null; const v = parseFloat(s.replace(',', '.')); return isNaN(v) ? NaN : r2(v); };
 function abreCobro(o) {
-  cob = o; cdJa = null; $('payLbl').textContent = o.lbl; $('payTot').textContent = es(o.t);
+  cob = o; cdJa = null; calaixFet = false; $('payLbl').textContent = o.lbl; $('payTot').textContent = es(o.t);
   $('paySub').textContent = (o.sub || '') + (cdUsa() ? (o.sub ? ' · ' : '') + "💶 L'efectiu es cobra amb el CashDro" + (o.t > 0 && baix5(o.t) < o.t - 0.004 ? ': ' + es(baix5(o.t)) + ' € (arrodonit a 5 cèntims)' : '') : '');
   // com el tpvwin: l'EFECTIU surt ple amb el total (CAIXA = acabar); la primera tecla el substitueix (p. ex. 0 + CAIXA = modes de cobrament)
   $('efe').value = String(o.t.toFixed(2)).replace('.', ','); efeNou = true; cobMarcat = false; $('payErr').textContent = ''; pintaCobro(); open('mPay');
@@ -2592,6 +2592,9 @@ setInterval(() => {
 }, 1000);
 // com el tpvwin: el 1r CAIXA marca el CANVI A TORNAR; el 2n CAIXA acaba el tiquet (si es toca l'efectiu, torna a començar)
 let efeNou = false, cobMarcat = false;
+// 4.96 (14/12/2026, l'usuari: «el cajón cuando clicamos para el cambio es cuando se ha de abrir; si clicamos 0 no necesitamos abrir el cajón»):
+// el calaix s'obre al 1r CAIXA (quan surt el canvi) o quan una part es paga en efectiu; amb 0 (targeta, crèdit...) no s'obre, i el tiquet imprès tampoc l'obre (nocal=1)
+let calaixFet = false;
 function pintaCobro() {
   const v = efeVal(), ent = v === null || isNaN(v) ? cob.t : v;
   $('payEnt').textContent = es(ent); $('cambio').textContent = cobMarcat ? es(Math.max(0, r2(ent - cob.t))) : '';
@@ -2631,6 +2634,7 @@ async function caixa(imp) {
     e = r.net; $('efe').value = String(e.toFixed(2)).replace('.', ','); efeNou = false; cobMarcat = false; pintaCobro();   // ha entrat menys: la resta, amb una altra forma
     if (e > 0) toast('CASHDRO: han entrat ' + es(e) + ' €. Falten ' + es(r2(cob.t - e)) + ' €: tria com es paga la resta.', 5000);
   } else {
+    if (e > 0 && !calaixFet) { calaixFet = true; obreCalaix(false); }   // 4.96: hi ha efectiu → s'obre el calaix ara
     if (e >= cob.t && !cobMarcat) { cobMarcat = true; pintaCobro(); $('payErr').textContent = ''; $('efe').focus(); return; }   // 1r CAIXA: surt el canvi
     if (e >= cob.t) { cobrant = true; const err = await cob.paga(null, e, imp); cobrant = false; if (err) $('payErr').textContent = err; return; }   // 2n CAIXA: s'acaba
   }
@@ -2861,8 +2865,10 @@ async function cobraTicket(cobro, efectivo, imp, extra, w0) {
   ticUuid = null;
   if (senseXarxa) avisXarxa(false);
   shut('mPay'); shut('mForma'); last = r;
-  if (w) w.location = 'ticket.php?z=' + r.z + '&doc=' + r.doc + '&print=1';
-  else obreCalaix(false);   // 4.64: CAIXA (sense imprimir) obre el calaix; CAIXA/IMPRIMIR l'obre amb el tiquet
+  // 4.96: el calaix ja s'ha obert al donar el canvi, o no cal (cobrat sense efectiu); si no (devolució, CashDro...), com abans
+  const calaix = !calaixFet && (+efectivo > 0 || !!(extra && extra.devol)); calaixFet = false;
+  if (w) w.location = 'ticket.php?z=' + r.z + '&doc=' + r.doc + '&print=1' + (calaix ? '' : '&nocal=1');
+  else if (calaix) obreCalaix(false);   // 4.64: CAIXA (sense imprimir) obre el calaix; CAIXA/IMPRIMIR l'obre amb el tiquet
   if (!r.tornat) visorFi(+r.pagar, cobro === null ? +r.cambio : 0, cobro === null ? r2(+efectivo || 0) : null);
   feDeixa(); netejaTicket();
   toast('Z' + r.z + ' · tiquet nº ' + r.doc + (r.tornat ? ' · DEVOLUCIÓ: TORNAR ' + es(r.tornat) + ' €' : ' · ' + es(r.pagar) + ' €' + (cobro === null && r.cambio > 0 ? ' · CANVI ' + es(r.cambio) + ' €' : '')), 5000);
