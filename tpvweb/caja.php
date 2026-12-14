@@ -414,6 +414,10 @@ tr.wnou td{background:#c8f7d0!important;font-weight:800}
     <div id="pfExt" style="display:none">   <!-- les línies només per posar extres (una altra quantitat entre dues dates); amagades de primer -->
     <div class="enctab"><table class="encl"><thead><tr><th>ARTICLE</th><th class="n">QUANT.</th><th class="acom">EXTRA quant.</th><th class="acom">des del</th><th class="acom">fins al</th></tr></thead><tbody id="pfLin"></tbody></table></div>
     <p style="margin:6px 0"><small>EXTRA: entre les dues dates es posa aquesta quantitat en lloc de la normal (quan ha passat, s'esborra sola).</small></p></div>
+    <?php // 5.09 (14/12/2026, l'usuari: «els textes a la plantilla d'encàrrecs no surten, no es poden posar?» + «un texto libre si no hay el letrero»): les
+          // 12 línies de text, com a l'encàrrec (📝 = Textes Encàrrecs o text lliure; tocar la línia = teclat); en generar, passen a l'encàrrec ?>
+    <p style="margin:6px 0"><b style="color:#1d2fd0">TEXTOS</b> <small>(📝 tria un text o escriu-lo; surten a l'encàrrec quan es genera)</small></p>
+    <div class="enctx" id="pfTx"></div><div id="pfTxL" class="enctxl" style="display:none"></div>
     <div class="encc" style="flex-direction:row;justify-content:center;margin-top:auto"><button type="button" id="pfOk" style="font-size:18px">✔ DESAR PLANTILLA</button><button type="button" class="bad" id="pfNo">✖ SORTIR SENSE DESAR</button></div>
   </div>
   <div id="encV6" style="display:none;padding:10px 20px">
@@ -1442,12 +1446,13 @@ $('encTx').onclick = async e => {
   const inp = e.target.closest('input[data-l]'); if (inp) { encKbAbre('tx', inp); return; }   // la línia de text: teclat gran
   const b = e.target.closest('[data-tx]'); if (!b) return; encTxDe = +b.dataset.tx;
   const l = await api('enc_textos'); if (!l) return;
-  $('encTxL').innerHTML = (l.length ? l.map(t => `<button type="button" class="sec" data-t="${esc(t.d)}">${esc(t.d)}</button>`).join('') : '<p>No hi ha textos (Rebre dades → TEXTES).</p>') + '<button type="button" data-t="">✖ Tancar</button>';
+  $('encTxL').innerHTML = '<button type="button" data-lliure="1" style="font-weight:800">✏️ TEXT LLIURE (escriure-lo)</button>' + (l.length ? l.map(t => `<button type="button" class="sec" data-t="${esc(t.d)}">${esc(t.d)}</button>`).join('') : '<p>No hi ha textos (Gestió › TEXTES ENCARRECS).</p>') + '<button type="button" data-t="">✖ Tancar</button>';   // 5.09: text lliure
   $('encTxL').style.display = '';
 };
 $('encTxL').onclick = e => {
   const f = e.target.closest('[data-cf]');
   if (f) { if (f.dataset.cf) { const c = JSON.parse(f.dataset.cf); setCli(c); $('encNom').value = String(c.n || '').slice(0, 25); if (c.tel && !$('encTel').value) $('encTel').value = c.tel; encCliPinta(); } $('encTxL').style.display = 'none'; return; }
+  if (e.target.closest('[data-lliure]')) { $('encTxL').style.display = 'none'; encKbAbre('tx', document.querySelector(`#encTx [data-l="${encTxDe}"]`)); return; }   // 5.09
   const b = e.target.closest('[data-t]'); if (!b) return; if (b.dataset.t) document.querySelector(`#encTx [data-l="${encTxDe}"]`).value = b.dataset.t; $('encTxL').style.display = 'none'; };
 $('encAtras').onclick = () => shut('mEnc');
 // ACCEPTAR: desa l'encàrrec; el a compte (encàrrec nou) entra a caixa en efectiu, sense pantalla de cobrament
@@ -1670,7 +1675,7 @@ $('plSem').onclick = async e => {
   lines = x.lin.map(l => { const man = l.tar === ''; const tar = man ? tarifa : +l.tar; const p = man ? +l.pre : (precioArt(l.art, tar) ?? +l.pre);
     return {art: +l.art, d: l.d, can: +l.can, pre: p, tar, man: man ? 1 : 0, x: l.ex ? {c: l.can1, f1: l.f1, f2: l.f2} : null}; });
   sel = lines.length - 1; buf = '';
-  planRef = {c: plC.c, tra: plC.tra, n: plC.n, dia: d, hor: x.hor, fes: !!x.fes};
+  planRef = {c: plC.c, tra: plC.tra, n: plC.n, dia: d, hor: x.hor, fes: !!x.fes, txt: x.txt || []};
   shut('mEnc'); pintaTicket(); pintaTarifa();
   toast('PLANTILLA ' + plC.n + ' · ' + PDIES[d] + ': posa o treu articles i prem el TOTAL per desar');
 };
@@ -1701,8 +1706,24 @@ function abrePlanForm() {
   const nx = lines.filter(l => l.x).length;
   $('pfExt').style.display = 'none'; $('pfExtB').textContent = 'EXTRES ▸'; $('pfExtB').style.display = lines.length ? '' : 'none';
   $('pfExtN').innerHTML = !lines.length ? '<b style="color:#d00">El tiquet és buit: en desar s\'esborrarà la plantilla d\'aquest dia.</b>' : nx ? nx + ' línia' + (nx === 1 ? '' : 'es') + ' amb extra' : '';
+  pfTxPinta(r.txt || []); $('pfTxL').style.display = 'none';
   encV(5); open('mEnc');
 }
+// 5.09: textos de la plantilla (12 línies de 36, com l'encàrrec)
+function pfTxPinta(lin) { $('pfTx').innerHTML = Array.from({length: 12}, (_, i) => `<div><b>${i + 1}</b><input maxlength="36" data-l="${i}" value="${esc(lin[i] || '')}" readonly inputmode="none" style="cursor:pointer;background:#fff"><button type="button" class="sec" data-tx="${i}" title="Textos">📝</button></div>`).join(''); }
+let pfTxDe = 0;
+$('pfTx').onclick = async e => {
+  const inp = e.target.closest('input[data-l]'); if (inp) { encKbAbre('tx', inp); return; }
+  const b = e.target.closest('[data-tx]'); if (!b) return; pfTxDe = +b.dataset.tx;
+  const l = await api('enc_textos'); if (!l) return;
+  $('pfTxL').innerHTML = '<button type="button" data-lliure="1" style="font-weight:800">✏️ TEXT LLIURE (escriure-lo)</button>' + l.map(t => `<button type="button" class="sec" data-t="${esc(t.d)}">${esc(t.d)}</button>`).join('') + '<button type="button" data-t="">✖ Tancar</button>';
+  $('pfTxL').style.display = '';
+};
+$('pfTxL').onclick = e => {
+  const inp = document.querySelector(`#pfTx [data-l="${pfTxDe}"]`);
+  if (e.target.closest('[data-lliure]')) { $('pfTxL').style.display = 'none'; encKbAbre('tx', inp); return; }
+  const b = e.target.closest('[data-t]'); if (!b) return; if (b.dataset.t) inp.value = b.dataset.t; $('pfTxL').style.display = 'none';
+};
 // Repetir als altres dies: cada dia s'encén o s'apaga en tocar-lo; TOTS (dilluns a diumenge), DILLUNS A DIVENDRES, CAP
 $('pfCop').onclick = e => { const b = e.target.closest('[data-cp]'); if (b) b.classList.toggle('on'); };
 document.querySelector('#mEnc .pfrap').onclick = e => {
@@ -1718,7 +1739,7 @@ $('pfOk').onclick = async () => {
   const cop = [...document.querySelectorAll('#pfCop [data-cp].on')].map(c => +c.dataset.cp);
   if (!lines.length && !await siNo('Esborrar la plantilla del ' + PDIES[r.dia] + (cop.length ? ' i dels dies marcats' : '') + '?')) return;
   if (cop.length && !await siNo('Es substituirà la plantilla de: ' + cop.map(d => PDIES[d]).join(', ') + '. És correcte?')) return;
-  const j = await apiPost('plan_guardar', {cli: r.c, tra: r.tra, dia: r.dia, copiar: cop, hor: $('pfHor').value, fes: $('pfFes').checked, cajero: cajero.c,
+  const j = await apiPost('plan_guardar', {cli: r.c, tra: r.tra, dia: r.dia, copiar: cop, hor: $('pfHor').value, fes: $('pfFes').checked, cajero: cajero.c, txt: [...document.querySelectorAll('#pfTx input[data-l]')].map(i => i.value.trim()),
     lineas: lines.map(l => ({art: l.art, can: l.can, pre: l.pre, tar: l.tar, man: l.man, can1: l.x ? l.x.c : null, f1: l.x ? l.x.f1 : null, f2: l.x ? l.x.f2 : null}))});
   if (j.error) { $('encErr').textContent = j.error; return; }
   toast('Plantilla desada: ' + j.dias.map(d => PDIES[d]).join(', '));
