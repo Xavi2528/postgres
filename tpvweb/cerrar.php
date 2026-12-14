@@ -98,8 +98,43 @@ if (isset($_GET['hecho'])) {
         if ($cu == 0.0) echo '<div class="ic">🎉</div><h1 style="color:var(--ok)">¡Cuadre a cero!</h1><p class="big">¡Felicidades' . ($nom !== '' ? ', ' . h($nom) : '') . '! La caja cuadra perfecta.</p>';
         else echo '<div class="ic">⚠️</div><h1 style="color:var(--bad)">Descuadre</h1><p class="big">' . ($cu < 0 ? 'Sobran ' . money(-$cu) : 'Faltan ' . money($cu)) . '</p>';
     }
+    // 5.12 (14/12/2026, l'usuari: «la plantilla de monedas de la Z no sale» → «Sí, imprímela»): en tancar, s'imprimeix la Z amb les monedes i
+    // els bitllets comptats (SORTIDA = el que es retira, CANVI = el que queda) i el quadrament. Document tpv_z (Configuració IMPRESORA); una
+    // vegada sola en tancar, i el botó IMPRIMIR Z per tornar-la a treure. Text per a la impressora de tiquets (48 lletres) a #f360text.
+    $zf = $c ? q1('SELECT * FROM t24cie WHERE num_z = ? AND num_fec IS NOT NULL', [$hz]) : null;
+    if ($zf) {
+        $zf = array_change_key_case($zf, CASE_LOWER);
+        $A = 48; $eu = fn($v) => number_format((float)$v, 2, ',', '.');
+        $cen = fn($s) => str_repeat(' ', max(0, intdiv($A - mb_strlen($s), 2))) . $s;
+        $tieZ = trim((string)(es_multi() ? ($_SESSION['tienda_nom'] ?? '') : cfg('nombre')));
+        $tx = [$cen('CIERRE DE CAJA · Z ' . $hz)];
+        if ($tieZ !== '') $tx[] = '@@N ' . $cen($tieZ);
+        $tx[] = '@@N ' . $cen(fecha_es($zf['num_fec']) . ' ' . $zf['num_hor'] . ($nom !== '' ? ' · ' . $nom : ''));
+        $tx[] = '@@N ' . $cen(term_txt());
+        $hz2 = '';
+        foreach (['' => 'SORTIDA (lo que se retira)', 'c' => 'CANVI (lo que queda)'] as $suf => $tit) {
+            $tx[] = '@@N ' . str_repeat('-', $A); $tx[] = $tit; $tt = 0.0; $files = '';
+            foreach ($DEN as $k => $v) { $q = (int)($zf['em_' . $k . $suf] ?? 0); if ($q <= 0) continue; $tt += $q * $v;
+                $tx[] = '@@N ' . str_pad($NOM[$k], 10) . str_pad('x ' . $q, 10) . "\t" . $eu($q * $v);
+                $files .= '<tr><td>' . h($NOM[$k]) . '</td><td class="n">' . $q . '</td><td class="n">' . $eu($q * $v) . '</td></tr>'; }
+            if ($tt == 0.0) $tx[] = '@@N (nada)';
+            $tx[] = "TOTAL\t" . $eu($tt);
+            $hz2 .= '<h3>' . h($tit) . '</h3><table>' . ($files ?: '<tr><td colspan="3">(nada)</td></tr>') . '<tr class="t"><td>TOTAL</td><td></td><td class="n">' . $eu($tt) . '</td></tr></table>';
+        }
+        $cuT = $cu == 0.0 ? 'CUADRA' : ($cu < 0 ? 'SOBRAN ' . $eu(-$cu) : 'FALTAN ' . $eu($cu));
+        $tx[] = '@@N ' . str_repeat('-', $A);
+        $tx[] = "@@N Saldo de caja\t" . $eu($zf['tot_cai']); $tx[] = "@@N Retirado\t" . $eu($zf['tic_sal']); $tx[] = "@@N Queda de cambio\t" . $eu($zf['tic_can']);
+        $tx[] = $cen($cuT);
+        $hz2 .= '<table class="r"><tr><td>Saldo de caja</td><td class="n">' . $eu($zf['tot_cai']) . '</td></tr><tr><td>Retirado</td><td class="n">' . $eu($zf['tic_sal']) . '</td></tr><tr><td>Queda de cambio</td><td class="n">' . $eu($zf['tic_can']) . '</td></tr></table><h3 class="c">' . h($cuT) . '</h3>';
+        echo '<div id="zimp"><h2 class="c">CIERRE DE CAJA · Z ' . $hz . '</h2><p class="c">' . h(trim($tieZ . ' · ' . fecha_es($zf['num_fec']) . ' ' . $zf['num_hor'] . ($nom !== '' ? ' · ' . $nom : ''), ' ·')) . '</p>' . $hz2 . '</div>';
+        echo '<pre id="f360text" hidden>' . h(implode("\n", $tx)) . '</pre>';
+        echo '<p><button type="button" class="btn sec" onclick="window.print()" style="font-size:20px;padding:12px 24px">🖨️ IMPRIMIR Z</button></p>';
+        if (empty($_SESSION['z_imp'][$hz])) { $_SESSION['z_imp'][$hz] = 1; echo '<script>addEventListener("load", function () { setTimeout(function () { window.print(); }, 400); });</script>'; }
+    }
     echo '<p><a class="btn" href="funciones.php?fin=1">Volver a la caja</a></p></div>';
-    echo '<style>.cz-res{max-width:560px;margin:30px auto;text-align:center}.cz-res .ic{font-size:72px}.cz-res h1{font-size:38px;margin:6px 0}.cz-res .big{font-size:24px}.cz-res .btn{font-size:22px;padding:14px 28px}</style>';
+    echo '<style>.cz-res{max-width:560px;margin:30px auto;text-align:center}.cz-res .ic{font-size:72px}.cz-res h1{font-size:38px;margin:6px 0}.cz-res .big{font-size:24px}.cz-res .btn{font-size:22px;padding:14px 28px}'
+       . '#zimp{text-align:left;font:14px/1.35 "Courier New",monospace;color:#000;border:1px dashed #999;padding:10px;margin:14px auto;max-width:380px}#zimp table{width:100%;border-collapse:collapse}#zimp td{padding:1px 0}#zimp .n{text-align:right}#zimp tr.t td{font-weight:bold;border-top:1px solid #000}#zimp h2,#zimp h3{margin:8px 0 4px;font-size:15px}#zimp .c{text-align:center}'
+       . '@media print{body *{visibility:hidden}#zimp,#zimp *{visibility:visible}#zimp{position:absolute;left:0;top:0;border:0;margin:0;width:72mm}}</style>';
     foot(); exit;
 }
 
