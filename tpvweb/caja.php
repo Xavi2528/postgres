@@ -18,7 +18,7 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
       // 5.10 (14/12/2026, l'usuari: «en la caixa no pone dónde trabaja y qué terminal es»): sense botiga, la de la configuració; i el terminal
       if ($tieCod <= 0) { try { require_once __DIR__ . '/inc/envio.php'; $tieCx = trim('Botiga ' . (int)envio_tienda() . ' · ' . $tieCx, ' ·'); } catch (Throwable $e) {} }
       $terCx = ''; try { $tA = term_actual(); $te = (int)($tA['em_ter'] ?? 0);
-        if ($te > 0 && ($bT = base_empresa()) !== '') { $rT = q1("SELECT em_des FROM ``.terminal WHERE em_ter = ?", [$te]); $terCx = 'Terminal ' . $te . (trim((string)($rT['em_des'] ?? '')) !== '' ? ' · ' . trim((string)$rT['em_des']) : ''); }
+        if ($te > 0 && ($bT = base_empresa()) !== '') { $rT = q1("SELECT em_des FROM `$bT`.terminal WHERE em_ter = ?", [$te]); $terCx = 'Terminal ' . $te . (trim((string)($rT['em_des'] ?? '')) !== '' ? ' · ' . trim((string)$rT['em_des']) : ''); }
         else $terCx = 'Terminal ' . (int)($tA['ter_cod'] ?? 0) . (trim((string)($tA['ter_nom'] ?? '')) !== '' ? ' · ' . trim((string)$tA['ter_nom']) : '');
       } catch (Throwable $e) { error_log('tpvweb caja terminal: ' . $e->getMessage()); } ?>
     <div class="info"><?php if ($tieCx !== ''): ?><b style="color:#000">🏪 <?= h($tieCx) ?></b> · <?php endif; ?><?php if ($terCx !== ''): ?><b style="color:#000">🖥️ <?= h($terCx) ?></b> · <?php endif; ?><span id="info">Sin cliente · Tarifa GENERAL</span></div>
