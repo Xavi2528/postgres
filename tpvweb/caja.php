@@ -113,7 +113,7 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
   <p>Tria el moviment de sortida de caixa:</p><div id="devTipos"></div>
   <label>Motiu<input id="devTxt" maxlength="20" style="width:100%;font-size:20px" placeholder="p. ex. pa en mal estat"></label>
   <p id="devErr" class="err"></p>
-  <p><button type="button" id="devOk" style="font-size:20px;padding:12px 24px">💶 TORNAR</button> <button type="button" id="devImpB" style="font-size:20px;padding:12px 24px">🖨 TORNAR I IMPRIMIR</button> <button class="sec" type="button" data-close style="font-size:20px;padding:12px 24px">CANCEL·LAR</button></p></div></div>
+  <p><button type="button" id="devOk" style="font-size:20px;padding:12px 24px">💶 TORNAR</button> <button type="button" id="devImpB" style="font-size:20px;padding:12px 24px">🖨 TORNAR I IMPRIMIR</button> <button type="button" id="devDf" style="font-size:20px;padding:12px 24px;display:none">💳 TORNAR A LA TARGETA</button> <button class="sec" type="button" data-close style="font-size:20px;padding:12px 24px">CANCEL·LAR</button></p></div></div>
 <div class="modal" id="mPark"><div class="box"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div><h2>Tickets aparcados</h2><div id="parkList"></div><p id="parkMsg"></p></div></div>
 <?php // 4.33: condicions del que es prepara a la tauleta, PDA o mòbil de Treballs a fer · 4.37: s'obre tocant la línia del tiquet ?>
 <style>#mFe .box{width:min(940px,98vw);max-width:none;max-height:97vh;overflow:auto;color:#000}#mFe button{color:#000}.fecos{display:flex;gap:14px;flex-wrap:wrap}.fee{flex:3 1 380px;min-width:0}.fet{flex:1 1 200px}
@@ -548,7 +548,7 @@ tr.wnou td{background:#c8f7d0!important;font-weight:800}
 </style>
 <script src="assets/teclado.js"></script>
 <script src="assets/cashdro.js?v=4.51"></script>
-<script src="assets/datafon.js?v=5.29"></script>
+<script src="assets/datafon.js?v=5.35"></script>
 <script src="assets/balanza.js?v=2"></script>
 <script src="assets/incid.js?v=<?= rawurlencode(VERSION) ?>"></script>
 <div class="modal" id="mSor"><div class="box"><h2>Sortir</h2><div id="sorBody"></div><p id="sorFin" style="display:none"></p><p><button class="sec" type="button" data-close>Volver a la caja</button></p></div></div>
@@ -3016,7 +3016,8 @@ async function abreDev() {
   // només es pot tornar si a la caixa hi ha prou efectiu; si no, el tiquet queda bloquejat
   const falta = +j.caja + total() < -0.004;
   $('devOk').disabled = $('devImpB').disabled = falta;
-  if (falta) $('devErr').innerHTML = '<b style="font-size:24px">NO HAY SUFICIENTE EFECTIVO EN CAJA</b><br>En caja ' + es(+j.caja) + ' € · a devolver ' + es(-total()) + ' €';
+  $('devDf').style.display = devDfForma() ? '' : 'none';   // 5.35: amb datàfon, també a la targeta (no cal efectiu a la caixa)
+  if (falta) $('devErr').innerHTML = '<b style="font-size:24px">NO HAY SUFICIENTE EFECTIVO EN CAJA</b><br>En caja ' + es(+j.caja) + ' € · a devolver ' + es(-total()) + ' €' + (devDfForma() ? '<br>Es pot tornar a la targeta: 💳 TORNAR A LA TARGETA' : '');
   $('devTipos').innerHTML = ts.length ? ts.map(t => `<button type="button" class="mrow${devTipo === +t.c ? ' on' : ''}" data-dt="${t.c}">➖ ${esc(t.d)}</button>`).join('')
     : '<p class="err">No hi ha cap tipus de moviment de SORTIDA per al botó Moviment (Gestió &gt; TIPUS MOVIMENTS).</p>';
   open('mDev');
@@ -3028,6 +3029,56 @@ const devFes = async imp => {
   if (err) $('devErr').textContent = err; else shut('mDev');
 };
 $('devOk').onclick = () => devFes(false); $('devImpB').onclick = () => devFes(true);
+// ---- 5.35 (14/12/2026, l'usuari: «ya puedes hacer las devoluciones desde la caixa»): DEVOLUCIÓ A LA TARGETA amb el datàfon ----
+// Es tria el cobrament original (fleca360.exe 1.38 llegeix els cobraments dels últims 31 dies de Redsys); el datàfon torna l'import a
+// aquella targeta (fnDllOperComContable DEVOLUCION) i després es grava el tiquet negatiu a la forma Targeta (sense moviment d'efectiu).
+// Si el tiquet no es pot gravar, la devolució feta es guarda (dfDevJa) i no es torna a fer.
+let dfDevJa = null;
+function devDfForma() { return (window.Datafon && Datafon.actiu) ? (D.cobros || []).find(c => dfUsa(c) && +c.val !== 1 && +c.c !== 1) || null : null; }
+function triaCobDf(imp, ops) {
+  return new Promise(res => {
+    const fet = Datafon.tornats();
+    const m = document.createElement('div'); m.className = 'modal on'; m.style.zIndex = '60';
+    const fila = (o, i) => {
+      const v = parseFloat(o.import) || 0, curt = v < imp - 0.004, ja = fet[o.pedido];
+      return `<button type="button" class="mrow" data-i="${i}" style="font-size:19px;padding:10px 12px;margin:4px 0;width:100%;text-align:left;color:#000${curt ? ';opacity:.45' : ''}"${curt ? ' disabled' : ''}>💳 <b>${esc(es(v))} €</b> · ${esc(String(o.data || '').replace(/^(\d{4})-(\d\d)-(\d\d)/, '$3/$2/$1'))} · ${esc(String(o.targeta || '').replace(/^\*+/, '****'))}`
+        + ` <small>(pedido ${esc(o.pedido)})</small>${ja ? ` <b style="color:#b00020">· ja tornat ${esc(es(ja))} €</b>` : ''}${curt ? ' <small>· menys que la devolució</small>' : ''}</button>`;
+    };
+    m.innerHTML = '<div class="box" style="max-width:640px;color:#000"><h2 style="margin-top:0">💳 TORNAR ' + esc(es(imp)) + ' € A LA TARGETA</h2><p>Toca el cobrament que es torna (el de la targeta del client):</p>'
+      + '<input id="dfCerca" placeholder="Busca: import o últimes xifres de la targeta" style="width:100%;font-size:19px;padding:8px;box-sizing:border-box">'
+      + '<div id="dfOps" style="max-height:55vh;overflow:auto;margin-top:6px">' + (ops.length ? ops.map(fila).join('') : '<p>No hi ha cap cobrament amb targeta els últims 31 dies.</p>') + '</div>'
+      + '<p><button type="button" class="sec" data-x="1" style="font-size:18px;padding:10px 18px">CANCEL·LAR</button></p></div>';
+    document.body.appendChild(m);
+    const q = m.querySelector('#dfCerca');
+    q.oninput = () => { const t = q.value.trim().replace(',', '.'); m.querySelectorAll('[data-i]').forEach(b => { const o = ops[+b.dataset.i]; b.style.display = !t || String(o.import).includes(t) || String(o.targeta).endsWith(t) || String(o.pedido).includes(t) ? '' : 'none'; }); };
+    m.onclick = e => { if (e.target.closest('[data-x]')) { m.remove(); res(null); return; } const b = e.target.closest('[data-i]'); if (!b || b.disabled) return; m.remove(); res(ops[+b.dataset.i]); };
+    setTimeout(() => q.focus(), 30);
+  });
+}
+$('devDf').onclick = async () => {
+  if (cobrant) return; const fo = devDfForma(); if (!fo) return;
+  const imp = r2(-total()); if (!(imp > 0)) return;
+  $('devErr').textContent = '';
+  let ja = dfDevJa && Math.abs(dfDevJa.imp - imp) < 0.005 ? dfDevJa : null;
+  if (ja && !await siNo('Ja s\'han tornat ' + es(ja.imp) + ' € a la targeta (pedido ' + ja.ped + ') sense gravar el tiquet.\n\nÉs aquesta devolució?')) ja = null;
+  if (!ja) {
+    $('devErr').textContent = '💳 Buscant els cobraments del datàfon…';
+    cobrant = true; const l = await Datafon.ops(31); cobrant = false;
+    $('devErr').textContent = '';
+    if (!l || !l.ok) { $('devErr').textContent = '💳 ' + ((l && l.error) || 'No es poden llegir els cobraments del datàfon.'); return; }
+    const o = await triaCobDf(imp, l.ops || []); if (!o) return;
+    if (!await siNo('Tornar ' + es(imp) + ' € a la targeta ' + String(o.targeta || '').replace(/^\*+/, '****') + '\n(cobrament de ' + es(parseFloat(o.import) || 0) + ' € del ' + String(o.data || '').replace(/^(\d{4})-(\d\d)-(\d\d)/, '$3/$2/$1') + ')?')) return;
+    cobrant = true; const r = await Datafon.torna(imp, o.pedido, o.rts, 'D' + (D.term || 0) + '-' + Date.now().toString(36).toUpperCase()); cobrant = false;
+    if (r.ok) ja = {imp, ped: r.pedido || o.pedido};
+    else if (r.denegada) { await avisGran('DEVOLUCIÓ DENEGADA\n' + (r.motiu || '')); $('devErr').textContent = '💳 Devolució denegada: ' + (r.motiu || ''); return; }
+    else if (r.dubte && await siNo('💳 ' + (r.error || 'El datàfon no ha contestat.') + '\n\nMira el datàfon i el rebut: la devolució diu AUTORITZADA?')) ja = {imp, ped: o.pedido};
+    else { $('devErr').textContent = '💳 ' + (r.error || 'El datàfon no ha fet la devolució.'); return; }
+    dfDevJa = ja;
+  }
+  cobrant = true; const err = await cobraTicket(+fo.c, 0, false, {devol: {targeta: ja.ped, texto: $('devTxt').value}}); cobrant = false;
+  if (err) { $('devErr').textContent = err + ' · LA TARGETA JA ESTÀ TORNADA: torna a tocar 💳 TORNAR A LA TARGETA (no es tornarà a fer).'; return; }
+  dfDevJa = null; shut('mDev');
+};
 // Codi únic (UUID) de cada tiquet: si el servidor el grava però la resposta es perd, en tornar a cobrar el MATEIX tiquet
 // s'envia el mateix codi i el servidor no el grava dos cops. Si el tiquet canvia (línies, client, forma...), codi nou.
 let ticUuid = null;
@@ -3067,12 +3118,12 @@ async function cobraTicket(cobro, efectivo, imp, extra, w0) {
   if (senseXarxa) avisXarxa(false);
   shut('mPay'); shut('mForma'); last = r;
   // 4.96: el calaix ja s'ha obert al donar el canvi, o no cal (cobrat sense efectiu); si no (devolució, CashDro...), com abans
-  const calaix = !calaixFet && (+efectivo > 0 || !!(extra && extra.devol)); calaixFet = false;
+  const calaix = !calaixFet && (+efectivo > 0 || !!(extra && extra.devol && !extra.devol.targeta)); calaixFet = false;   // 5.35: la devolució a la targeta no obre el calaix
   if (w) w.location = 'ticket.php?z=' + r.z + '&doc=' + r.doc + '&print=1' + (calaix ? '' : '&nocal=1');
   else if (calaix) obreCalaix(false);   // 4.64: CAIXA (sense imprimir) obre el calaix; CAIXA/IMPRIMIR l'obre amb el tiquet
   if (!r.tornat) visorFi(+r.pagar, cobro === null ? +r.cambio : 0, cobro === null ? r2(+efectivo || 0) : null);
   feDeixa(); netejaTicket();
-  toast('Z' + r.z + ' · tiquet nº ' + r.doc + (r.tornat ? ' · DEVOLUCIÓ: TORNAR ' + es(r.tornat) + ' €' : ' · ' + es(r.pagar) + ' €' + (cobro === null && r.cambio > 0 ? ' · CANVI ' + es(r.cambio) + ' €' : '')), 5000);
+  toast('Z' + r.z + ' · tiquet nº ' + r.doc + (r.tornat ? (r.targeta ? ' · TORNAT A LA TARGETA ' : ' · DEVOLUCIÓ: TORNAR ') + es(r.tornat) + ' €' : ' · ' + es(r.pagar) + ' €' + (cobro === null && r.cambio > 0 ? ' · CANVI ' + es(r.cambio) + ' €' : '')), 5000);
   if (r.feErr) avis('El ticket está cobrado (nº ' + r.doc + '), pero NO se ha podido enviar a preparar. Avisa de palabra.');
   seguentDependenta();
   if (cuaLlegeix().length) enviaCua();   // si n'hi ha de guardats sense connexió, ara que hi ha connexió

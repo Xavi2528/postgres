@@ -15,7 +15,7 @@ import ctypes
 import os
 import sys
 
-VERSIO = '1.37'   # 1.37: datàfon, l'inici des de la carpeta del banc, registre del que s'envia (clau tapada) i reintent amb el terminal a 3 xifres   # 1.36: 1.36: Ctrl+B, ull per veure la clau de firma mentre s'escriu   # 1.35: 1.35: Ctrl+B accepta el terminal 001 i espais; caselles del número de sèrie del datàfon i del número d'ingrés del banc; diu quina casella està malament   # 1.34: 1.34: finestra Ctrl+B: si el programa no contesta ho diu, versió a baix, registre a datafon.log   # 1.33: 1.33: datàfon Redsys (TPV-PC Implantado Slim Pack): la Caixa cobra la targeta amb el datàfon d'aquest ordinador, Ctrl+B per configurar-lo   # 1.32: Comprovar dades també des del marc de tpv.html · 1.31: Comprovar dades: el programa llegeix la taula Paradox i passa només les columnes · 1.30: Funcions › Gestió › Comprovar dades: dona les taules de C:\tpvwin a la pàgina comprova.php   # 1.29: l'instal·lador de botiga es diu instalarcaixa_<web>_b5_t5.exe (l'usuari: «se puede llamar instalarcaixa»)   # 1.28: instal·lador de botiga: va directe a la pantalla del terminal (número, clau del terminal, llave maestra), sense preguntar   # 1.27: l'instal·lador es diu instalador_acces_fleca360_<web>.exe (l'usuari: «el programa se puede decir instalador_acces_fleca360»)   # 1.26: l'instal·lador de botiga diu a la web l'últim terminal que recorda l'ordinador (el reaprofita)   # 1.25: instal·lador d'una botiga i un terminal (fleca360_<web>_b2_t3_tpv.exe): només demana la llave maestra   # 1.24: guarda el terminal a C:\ProgramData\fleca360 i el recupera sol en tornar a instal·lar   # 1.23: fa també de «fleca360 Impressió» (cua del servidor): un sol programa per ordinador   # 1.22: «@@CALAIX» només obre el calaix, sense imprimir   # 1.21: CashDro, el menú de Funcions › CASHDRO: comptar (nivells), avisos, pagar, carregar canvi i retirar   # 1.20: pont del CashDro dins del programa (com el de fleca360 Impressió) i Ctrl+D per configurar-lo   # 1.19: un accés directe per cada empresa (entrades separades, cada una amb la seva web, terminal, llave i galetes)   # 1.18: imprimir a doble cara (el document ho diu: doble=1; ERP 2.466)   # 1.17: si no sap quin terminal és, ho pregunta a la web (i demana la llave a l'Oficina); la pàgina d'instal·lar espera el programa   # 1.16: SEGURETAT: llave pròpia de l'ordinador (xifrada amb el Windows), huella de l'ordinador i pase del dia per entrar sol (erpweb/term_pase.php)   # 1.15: les descàrregues de la web (imatge del QR...) van a la carpeta Descàrregues (abans el pywebview les cancel·lava)   # 1.14: en instal·lar, fora les còpies descarregades (i el descarregat en tancar-se)   # 1.13: «Volver al inicio» i «Salir» a totes les pantalles d'instal·lar   # 1.12: en instal·lar, fora els accessos directes d'abans (només queda el nou)   # 1.11: en eliminar, també els fleca360_<web>.exe descarregats   # 1.10: «Eliminar el programa» esborra també el terminal (web, llau mestra) i sense finestra negra   # 1.9: en instal·lar-se, demana el codi de l'Oficina (o la llau mestra) i la botiga: crea el terminal i l'ordinador hi entra sol   # 1.8: s'instal·la sol (web + TPV/Obrador/Oficina, accés directe a l'escriptori) i dona d'alta les impressores de l'ordinador   # 1.7: 1.7: imprimeix ell mateix a les impressores d'aquest ordinador (més de pressa) i sap on treballa (Ctrl+I)   # 1.6: visor de client a la pantalla HDMI (api.visor), a pantalla completa al 2n monitor   # 1.5: la pantalla de sortida es veu 3 s abans de tancar   # 1.4: arreglat l'error «no s'ha pogut engegar el WebView2» de la 1.3   # 1.3: en sortir (adeu.php) el programa es tanca sol; F11 també dins del marc del TPV   # 1.2: la finestra ja no és dins de l'Api (es penjava a l'entrada)   # 1.1: les peticions de la pàgina ja no passen pel Python (anava lent i es penjava)
+VERSIO = '1.38'   # 1.38: datàfon, llista de cobraments (fnDllOperConsulta) per a les devolucions a la targeta des de la Caixa   # 1.37: datàfon, l'inici des de la carpeta del banc, registre del que s'envia (clau tapada) i reintent amb el terminal a 3 xifres   # 1.36: 1.36: Ctrl+B, ull per veure la clau de firma mentre s'escriu   # 1.35: 1.35: Ctrl+B accepta el terminal 001 i espais; caselles del número de sèrie del datàfon i del número d'ingrés del banc; diu quina casella està malament   # 1.34: 1.34: finestra Ctrl+B: si el programa no contesta ho diu, versió a baix, registre a datafon.log   # 1.33: 1.33: datàfon Redsys (TPV-PC Implantado Slim Pack): la Caixa cobra la targeta amb el datàfon d'aquest ordinador, Ctrl+B per configurar-lo   # 1.32: Comprovar dades també des del marc de tpv.html · 1.31: Comprovar dades: el programa llegeix la taula Paradox i passa només les columnes · 1.30: Funcions › Gestió › Comprovar dades: dona les taules de C:\tpvwin a la pàgina comprova.php   # 1.29: l'instal·lador de botiga es diu instalarcaixa_<web>_b5_t5.exe (l'usuari: «se puede llamar instalarcaixa»)   # 1.28: instal·lador de botiga: va directe a la pantalla del terminal (número, clau del terminal, llave maestra), sense preguntar   # 1.27: l'instal·lador es diu instalador_acces_fleca360_<web>.exe (l'usuari: «el programa se puede decir instalador_acces_fleca360»)   # 1.26: l'instal·lador de botiga diu a la web l'últim terminal que recorda l'ordinador (el reaprofita)   # 1.25: instal·lador d'una botiga i un terminal (fleca360_<web>_b2_t3_tpv.exe): només demana la llave maestra   # 1.24: guarda el terminal a C:\ProgramData\fleca360 i el recupera sol en tornar a instal·lar   # 1.23: fa també de «fleca360 Impressió» (cua del servidor): un sol programa per ordinador   # 1.22: «@@CALAIX» només obre el calaix, sense imprimir   # 1.21: CashDro, el menú de Funcions › CASHDRO: comptar (nivells), avisos, pagar, carregar canvi i retirar   # 1.20: pont del CashDro dins del programa (com el de fleca360 Impressió) i Ctrl+D per configurar-lo   # 1.19: un accés directe per cada empresa (entrades separades, cada una amb la seva web, terminal, llave i galetes)   # 1.18: imprimir a doble cara (el document ho diu: doble=1; ERP 2.466)   # 1.17: si no sap quin terminal és, ho pregunta a la web (i demana la llave a l'Oficina); la pàgina d'instal·lar espera el programa   # 1.16: SEGURETAT: llave pròpia de l'ordinador (xifrada amb el Windows), huella de l'ordinador i pase del dia per entrar sol (erpweb/term_pase.php)   # 1.15: les descàrregues de la web (imatge del QR...) van a la carpeta Descàrregues (abans el pywebview les cancel·lava)   # 1.14: en instal·lar, fora les còpies descarregades (i el descarregat en tancar-se)   # 1.13: «Volver al inicio» i «Salir» a totes les pantalles d'instal·lar   # 1.12: en instal·lar, fora els accessos directes d'abans (només queda el nou)   # 1.11: en eliminar, també els fleca360_<web>.exe descarregats   # 1.10: «Eliminar el programa» esborra també el terminal (web, llau mestra) i sense finestra negra   # 1.9: en instal·lar-se, demana el codi de l'Oficina (o la llau mestra) i la botiga: crea el terminal i l'ordinador hi entra sol   # 1.8: s'instal·la sol (web + TPV/Obrador/Oficina, accés directe a l'escriptori) i dona d'alta les impressores de l'ordinador   # 1.7: 1.7: imprimeix ell mateix a les impressores d'aquest ordinador (més de pressa) i sap on treballa (Ctrl+I)   # 1.6: visor de client a la pantalla HDMI (api.visor), a pantalla completa al 2n monitor   # 1.5: la pantalla de sortida es veu 3 s abans de tancar   # 1.4: arreglat l'error «no s'ha pogut engegar el WebView2» de la 1.3   # 1.3: en sortir (adeu.php) el programa es tanca sol; F11 també dins del marc del TPV   # 1.2: la finestra ja no és dins de l'Api (es penjava a l'entrada)   # 1.1: les peticions de la pàgina ja no passen pel Python (anava lent i es penjava)
 WEB = 'https://fleca360.com/'
 BASE = os.path.join(os.environ.get('LOCALAPPDATA') or os.path.expanduser('~'), 'fleca360-finestra')
 # 1.19 (06/12/2026, l'usuari: «¿no puede haber un acceso directo por cada empresa?»): la primera entrada és a BASE, com sempre (id ''); les
@@ -1200,11 +1200,56 @@ def _df_busca(lib, factura, tipus):
     return ''
 
 
+def _df_ops(c, q):
+    """1.38 (l'usuari: «ya puedes hacer las devoluciones desde la caixa»): els cobraments AUTORITZATS dels últims dies (fnDllOperConsulta),
+    per triar a la Caixa quin es torna. La devolució (fnDllOperComContable DEVOLUCION) necessita el pedido (i el RTS) del cobrament original."""
+    lib = _df_inicia(c)
+    if not getattr(getattr(lib, 'fnDllOperConsulta', None), 'argtypes', None):
+        return {'error': "Aquest programa del banc no permet buscar els cobraments (no té fnDllOperConsulta)."}
+    try:
+        dies = max(1, min(90, int(q.get('dies') or 31)))
+    except Exception:
+        dies = 31
+    ini = time.strftime('%Y%m%d 000000', time.localtime(time.time() - (dies - 1) * 86400))
+    fi = time.strftime('%Y%m%d 235959')
+    ops, pag, reintent = [], 0, True
+    while pag < 20:
+        buf = ctypes.create_string_buffer(262144)
+        r = lib.fnDllOperConsulta(None, None, None, _df_s(ini), _df_s(fi), b'PAGO', b'AUTORIZADA', _df_s(str(pag)), buf, len(buf))
+        xml = buf.value.decode('cp1252', 'replace')
+        df_registre('cobraments %s → %s · pàgina %d → %d · %s' % (ini, fi, pag, r, xml[:300].replace('\n', ' ')))
+        if r == -1 and reintent:   # no estava iniciat
+            reintent = False
+            lib = _df_inicia(c, forca=True)
+            continue
+        if r != 0:
+            if pag == 0:
+                return {'error': 'Datàfon: no es poden llegir els cobraments (' + DF_OPERR.get(r, 'codi %d' % r) + ').'}
+            break
+        for op in re.findall(r'<operacion>(.*?)</operacion>', xml, re.S | re.I):
+            if _df_tag(op, 'estado').upper() not in ('', 'F') or not _df_tag(op, 'resultado').upper().startswith('AUTORIZ'):
+                continue
+            ops.append({'pedido': _df_tag(op, 'pedido'), 'rts': _df_tag(op, 'identificadorRTS'), 'import': _df_tag(op, 'importe'),
+                        'targeta': _df_tag(op, 'tarjeta'), 'data': _df_tag(op, 'fechaOperacion')[:16], 'factura': _df_tag(op, 'factura')})
+        try:
+            if int(_df_tag(xml, 'numpagina') or 1) >= int(_df_tag(xml, 'totalpaginas') or 1):
+                break
+        except Exception:
+            break
+        pag += 1
+    ops.sort(key=lambda o: o['data'], reverse=True)
+    return {'ok': 1, 'ops': ops[:400]}
+
+
 def _df_prova(ordre, q):
     """dll = PROVA: un datàfon de mentida per provar la Caixa."""
     imp = q.get('import', '0.00')
     if ordre in ('inicia', 'estat'):
         return {'ok': 1, 'prova': 1}
+    if ordre == 'ops':   # 1.38: dos cobraments de mentida
+        avui = time.strftime('%Y-%m-%d')
+        return {'ok': 1, 'prova': 1, 'ops': [{'pedido': '12345', 'rts': 'PROVA12345', 'import': '12.50', 'targeta': '************0018', 'data': avui + ' 10:15', 'factura': 'PROVA'},
+                                             {'pedido': '12290', 'rts': 'PROVA12290', 'import': '3.20', 'targeta': '************4421', 'data': avui + ' 09:02', 'factura': 'PROVA'}]}
     if ordre == 'totals':
         return {'ok': 1, 'prova': 1, 'xml': '<total_neto>0.00</total_neto>'}
     time.sleep(3)
@@ -1226,6 +1271,10 @@ def _df_fes(ordre, q):
     if ordre in ('inicia', 'estat'):
         _df_inicia(c, forca=(ordre == 'inicia'))
         return {'ok': 1}
+    if ordre == 'ops':
+        return _df_ops(c, q)
+    if ordre == 'torna' and not re.sub(r'\D', '', str(q.get('pedido') or '')):
+        return {'error': "Devolució: falta el número de pedido del cobrament original."}
     imp = q.get('import')
     if ordre in ('cobra', 'torna'):
         try:
