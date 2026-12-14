@@ -1209,6 +1209,7 @@ setTimeout(miraEncPrep, 20000); setInterval(miraEncPrep, 300000);
 async function abreEnc() {
   if (!cajero) { abreCajeros(true); return; }
   encFil = 0; encV(1);
+  encF = isoD(new Date()); encSel = null;   // 5.22 (l'usuari: «cuando entramos en encargos siempre ha de salir la del dia»)
   const nous = encWNous.slice();
   if (nous.length) {
     // es mostren, es marquen com a mirats (amb qui atén) i la llista va al dia del primer, amb ell triat i en verd

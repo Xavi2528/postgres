@@ -301,11 +301,20 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
 <?php if ($f): ?>
    <span class="blau"><?= h(t('Treballadors')) . ' ' . (int)$f['g_cod'] ?></span></div>
   <?php // 2.217 (l'usuari, dibuix): Codi, Nom, Data alta, Data baixa i a sota ☐ Tenda ☐ Obrador ☐ Oficina ☐ Extern; la foto gran a la dreta ?>
+  <div class="tcapf"><div class="tcapd">
   <div class="fila"><?= f_txt('g_des', 'Nom', $f, 25, 34) ?></div>
   <div class="fila"><?= f_dat('g_alta', 'Data Alta', $f) ?></div>
   <div class="fila"><?= f_dat('g_baja', 'Data Baixa', $f) ?></div>
   <div class="fila tcats"><?= f_chk('g_tpv', 'Tenda', $f) ?><?= f_chk('g_ob', 'Obrador', $f) ?><?= f_chk('g_ofi', 'Oficina', $f) ?>
    <label class="k"><input type="checkbox" id="tExtern"<?= (int)($f['g_tra'] ?? 0) === 4 ? ' checked' : '' ?>> <?= h(t('Extern')) ?></label></div>
+  </div>
+ <?php $teFoto = is_file(treb_foto($cod)); // 2.117: foto del treballador ?>
+  <div class="tfoto" data-cod="<?= (int)$cod ?>">
+  <div class="tfmarc" id="tfmarc"><?= $teFoto ? '<img id="tfimg" src="foto_treb.php?c=' . (int)$cod . '&amp;t=' . filemtime(treb_foto($cod)) . '" alt="' . h(t('Foto')) . '">' : '<span class="mut">' . h(t('Sense foto')) . '</span>' ?></div>
+  <div class="tfbot"><label class="boto sec" title="<?= h(t('Posar o canviar la foto')) ?>">📷 <?= h(t('Foto')) ?><input type="file" id="tffit" accept="image/*" hidden></label>
+   <button type="button" class="sec" id="tftreu" title="<?= h(t('Treure la foto')) ?>"<?= $teFoto ? '' : ' hidden' ?>>✖</button></div>
+ </div>
+  </div><?php // 5.22/2.765 (l'usuari: «la foto ha d'anar al costat del nom, i les carpetes s'obren fins sota el nom»): foto petita al costat del Nom ?>
   <script>// 2.750 (l'usuari: «si la caixera no té ni Oficina ni Obrador, ja no s'haurien de veure ni les carpetes»): sense Oficina / Obrador
   // marcat, la pestanya Accés Oficina / Accés Obrador no surt (si era l'oberta, s'obre la primera que queda)
   document.addEventListener('DOMContentLoaded', function () {
@@ -334,12 +343,6 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
     $provNom = ''; if (!empty($f['g_prov'])) { try { $provNom = trim((string)(q1('SELECT g_des FROM proveed WHERE g_cod = ?', [(int)$f['g_prov']])['g_des'] ?? '')); } catch (Throwable $e) {} } ?>
   <div class="fila tprov" id="tprov"<?= (int)($f['g_tra'] ?? 0) === 4 ? '' : ' hidden' ?>><label class="c"><span><?= h(t('Proveïdor')) ?></span><input name="g_prov" id="g_prov" class="n" style="width:5.5ch" value="<?= !empty($f['g_prov']) ? (int)$f['g_prov'] : '' ?>" data-cerca="proveidors" data-cerca-titol="<?= h(t('Cercar proveïdor')) ?>" autocomplete="off" title="<?= h(t('Clica-hi buit (o F2) per cercar el proveïdor')) ?>"></label>
    <span class="tprovnom" id="tprovnom"><?= h($provNom) ?></span></div><?php // 2.222 (l'usuari): codi de 4 xifres, el nom tan llarg com el del treballador i sense lupa: clicant el codi buit s'obre la cerca ?>
- </div>
- <?php $teFoto = is_file(treb_foto($cod)); // 2.117: foto del treballador ?>
- <div class="col tfoto" data-cod="<?= (int)$cod ?>">
-  <div class="tfmarc" id="tfmarc"><?= $teFoto ? '<img id="tfimg" src="foto_treb.php?c=' . (int)$cod . '&amp;t=' . filemtime(treb_foto($cod)) . '" alt="' . h(t('Foto')) . '">' : '<span class="mut">' . h(t('Sense foto')) . '</span>' ?></div>
-  <div class="tfbot"><label class="boto sec" title="<?= h(t('Posar o canviar la foto')) ?>">📷 <?= h(t('Foto')) ?><input type="file" id="tffit" accept="image/*" hidden></label>
-   <button type="button" class="sec" id="tftreu" title="<?= h(t('Treure la foto')) ?>"<?= $teFoto ? '' : ' hidden' ?>>✖</button></div>
  </div>
  <div class="navega">
   <?= $ant !== null ? '<a href="treballadors.php?c=' . (int)$ant . '">' . icona_f('ant', 34) . '</a>' : '<span class="off">' . icona_f('ant', 34) . '</span>' ?>
@@ -757,7 +760,7 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
 .tllista .tltreb[hidden]{display:none}
 .tfoto{display:flex;flex-direction:column;align-items:center;gap:6px}
 /* 2.218 (l'usuari): les dates quadrades sota el Nom i del mateix ample plenes o buides */
-.ccap > .col > .fila > label.c{display:grid;grid-template-columns:6.5em auto;align-items:center}
+.ccap > .col > .fila > label.c,.ccap .tcapd > .fila > label.c{display:grid;grid-template-columns:6.5em auto;align-items:center}
 .ccap input[type="date"]{width:11em;min-width:11em;max-width:11em;box-sizing:border-box;font-variant-numeric:tabular-nums}
 /* 2.229: pestanya Dades en quadres horitzontals */
 .tdades{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:stretch}
@@ -768,7 +771,8 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
 .ccap .tprovnom{font-weight:700;width:34ch;box-sizing:border-box;padding:3px 6px;border:1px solid #c9c3b2;border-radius:3px;background:#f6f3ec;min-height:1.9em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ccap .tcats{margin-top:6px;gap:4px 18px}.ccap .tcats label.k{font-weight:700}
 .dextern p{margin:0 0 12px;font-size:16px}.dextern .botons{display:flex;gap:10px;flex-wrap:wrap}
-.tfmarc{width:145px;height:185px;border:1px solid #c9b79c;border-radius:6px;background:#faf7f2;display:grid;place-items:center;overflow:hidden;text-align:center;font-size:13px}
+.tcapf{display:flex;gap:16px;align-items:flex-start}.tcapf .tcapd{min-width:0}
+.tfmarc{width:96px;height:122px;border:1px solid #c9b79c;border-radius:6px;background:#faf7f2;display:grid;place-items:center;overflow:hidden;text-align:center;font-size:13px}
 .tfmarc img{width:100%;height:100%;object-fit:cover}
 .tfbot{display:flex;gap:6px}.tfbot .boto{cursor:pointer;padding:3px 10px}
 </style>
