@@ -12,6 +12,7 @@ if (isset($_GET['no'])) $msg = 'No tienes permiso para: ' . h(PERMISOS[(int)$_GE
 if (isset($_GET['setyear2'])) { $y = (int)$_GET['setyear2']; if (in_array($y, cfg('years'), true)) { $_SESSION['year'] = $y; header('Location: funciones.php'); exit; } }
 $_SESSION['menu'] = 'funciones.php';   // SORTIR de las pantallas abiertas desde aquí vuelve aquí
 head('Funcions', 'funciones.php', true, true);   // sin la barra de menú: todo está en los botones
+echo idioma_js();   // 5.35 (l'usuari: «Sí, Funcions»): amb l'empresa en Castellano, Funcions surt en castellà (com la pantalla de venda, 5.34)
 $quien = q1('SELECT g_des FROM t13tra WHERE g_cod = ?', [(int)($_SESSION['func_caj'] ?? 0)]);
 
 // Botones como en Funcions del tpvwin, en el mismo orden (4 columnas). [texto, icono, página (null = aún no en la web), permiso]
