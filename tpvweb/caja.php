@@ -547,6 +547,7 @@ tr.wnou td{background:#c8f7d0!important;font-weight:800}
 </style>
 <script src="assets/teclado.js"></script>
 <script src="assets/cashdro.js?v=4.51"></script>
+<script src="assets/datafon.js?v=5.29"></script>
 <script src="assets/balanza.js?v=2"></script>
 <script src="assets/incid.js?v=<?= rawurlencode(VERSION) ?>"></script>
 <div class="modal" id="mSor"><div class="box"><h2>Sortir</h2><div id="sorBody"></div><p id="sorFin" style="display:none"></p><p><button class="sec" type="button" data-close>Volver a la caja</button></p></div></div>
@@ -841,6 +842,7 @@ async function init() {
   if (!cajero) abreCajeros(true);
   else setTimeout(() => miraMissatges(true), 1500);   // 3.93: missatges de l'Oficina
   // 3.54: CASHDRO, si el programa fleca360 Impressió (1.8) d'aquest ordinador en té un de configurat; un cobrament a mitges es recupera
+  if (window.Datafon) Datafon.detecta();   // 5.29: datàfon de fleca360.exe (Ctrl+B)
   if (window.CashDro) CashDro.detecta().then(a => { if (a) CashDro.recupera(t => dlg(t, {ok: 'EL TIQUET JA HI ÉS', no: 'EL TORNARÉ A FER'})); cdqPinta(); if (a) cdqTreballa(); else if (CDQ.some(y => y.estat !== 'fet' && y.estat !== 'problema')) cdqAvis("Hi ha cobraments a la llista d'espera però ara no hi ha connexió amb el CashDro."); });   // 4.51: la cua d'espera
   refrescaParking();
   if (D.grupos.length) scr = {tip: 'C', cai: String(D.grupos[0].c), n: 1};
@@ -2798,7 +2800,7 @@ async function caixa(imp) {
   // 3.44: diu on es posen (Gestió › TIPUS MOVIMENTS, casella «Forma de cobro en caja»: Targeta, Crèdit...)
   if (!fs.length) { $('payErr').textContent = "L'efectiu no arriba i aquesta botiga no té cap forma de cobrament: Gestió › TIPUS MOVIMENTS, marca «Forma de cobro en caja» (Targeta, Crèdit...)."; return; }
   formSel = null; $('formFalta').textContent = es(r2(cob.t - e)); $('formErr').textContent = ''; $('formConf').style.display = 'none';
-  $('payOtros').innerHTML = fs.map(c => `<button type="button" data-o="${c.c}"><span class="ic" aria-hidden="true">💳</span>${esc(c.n)}</button>`).join('');   // 2.89: icona com les dependentes
+  $('payOtros').innerHTML = fs.map(c => `<button type="button" data-o="${c.c}"><span class="ic" aria-hidden="true">💳</span>${esc(c.n)}${dfUsa(c) ? '<small style="display:block;font-size:13px">amb el datàfon</small>' : ''}</button>`).join('');   // 2.89: icona com les dependentes
   shut('mPay'); open('mForma');
 }
 // FALTA PER COBRAR: tocar un mode → «CORRECTE?» SÍ / NO
@@ -2821,10 +2823,34 @@ $('formNoC').onclick = () => { $('formConf').style.display = 'none'; };
 $('formSi').onclick = async () => {
   if (cobrant || formSel === null) return; $('formConf').style.display = 'none';
   const v = efeVal(); const efe = cdJa ? cdJa.net : (v === null || isNaN(v) ? 0 : v);   // 3.54: amb el CashDro, el que ha entrat a la màquina
+  const fo = (cob.formes || D.cobros).find(c => +c.c === formSel);
+  let df = null;
+  if (dfUsa(fo)) {   // 5.29: TARGETA amb el datàfon: primer el client paga al datàfon; si no l'autoritza, no es grava res
+    cobrant = true; df = await dfCobra(r2(cob.t - efe), $('formErr')); cobrant = false;
+    if (!df) return;
+  }
   cobrant = true; const err = await cob.paga(formSel, efe, cobImp); cobrant = false;   // l'efectiu teclejat va a caixa; la resta, a aquest mode
-  if (err) $('formErr').textContent = err;
+  if (err) $('formErr').textContent = err + (df ? ' · La targeta JA ESTÀ COBRADA: torna a tocar SÍ (no es tornarà a passar pel datàfon).' : '');
+  else if (df) dfJa = null;
   if (cdJa) cdFi(err, $('formErr'));
 };
+// ---- 5.29 DATÀFON (l'usuari: «datafons» + manual Redsys Slim Pack): assets/datafon.js + fleca360.exe 1.33 (Ctrl+B) ----
+// La forma de cobrament que es diu Targeta (Tarjeta, Visa...) cobra al datàfon el que falta. Si el tiquet no es pot gravar després,
+// el cobrament de la targeta queda guardat (dfJa) i no es torna a passar.
+let dfJa = null;
+function dfUsa(f) { return !!(window.Datafon && Datafon.actiu && Datafon.esTargeta(f)); }
+async function dfCobra(imp, errEl) {
+  if (!(imp > 0)) return {imp: 0};
+  if (dfJa && Math.abs(dfJa.imp - imp) < 0.005) {
+    if (dfJa.cob === cob || await siNo('Hi ha un cobrament amb TARGETA de ' + es(dfJa.imp) + ' € sense tiquet.\n\nEl fas servir per a aquest tiquet?')) { dfJa.cob = cob; return dfJa; }
+  }
+  const r = await Datafon.cobra(imp, 'T' + (D.term || 0) + '-' + Date.now().toString(36).toUpperCase());
+  if (r.ok) { dfJa = {cob, imp, r}; if (r.recuperada) toast('💳 El datàfon no havia contestat, però el cobrament SÍ que s\'ha fet.', 5000); return dfJa; }
+  if (r.denegada) { await avisGran('TARGETA DENEGADA\n' + (r.motiu || '')); errEl.textContent = '💳 Targeta denegada: ' + (r.motiu || '') + '. Tria una altra forma o torna-ho a provar.'; return null; }
+  if (r.dubte && await siNo('💳 ' + (r.error || 'El datàfon no ha contestat.') + '\n\nMira el datàfon i el rebut: diu AUTORITZADA?')) { dfJa = {cob, imp, r: {manual: 1}}; return dfJa; }
+  errEl.textContent = '💳 ' + (r.error || 'El datàfon no ha cobrat.');
+  return null;
+}
 // ---- 3.54 CASHDRO (l'usuari: «al pulsar efectivo la venta irá por la máquina»): assets/cashdro.js + programa fleca360 Impressió 1.8 ----
 // Només als tiquets (no als a compte dels encàrrecs ni als albarans) i amb connexió amb el servidor.
 let cdJa = null;   // cobrament del CashDro ja fet per al tiquet que s'està cobrant (fins que es grava)
