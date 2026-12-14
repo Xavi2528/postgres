@@ -51,7 +51,7 @@
     /** La forma de cobrament és la targeta? (pel nom: Targeta, Tarjeta, Visa, Datàfon...) */
     esTargeta(f) { return !!f && /targ|tarj|card|visa|dat[àa]f|tpv/i.test(f.n || ''); },
     /** Cobra «imp» euros amb el datàfon. */
-    /** 5.39: fons = sense la finestra «passi la targeta» (el tiquet espera a la llista de baix; la caixa segueix). */
+    /** 5.40: fons = sense la finestra «passi la targeta» (el tiquet espera a la llista de baix; la caixa segueix). */
     async cobra(imp, factura, fons) {
       if (!fons) {
         finestra(); el.classList.add('on'); document.getElementById('dfImp').textContent = es(imp) + ' €';
