@@ -156,7 +156,7 @@ function fw_ftp_que_hi_ha($con): string {
     return ' ' . (@ftp_pwd($con) ?: '/') . ': ' . ($l ? implode(', ', array_slice($l, 0, 20)) : '(buida o no es veu: prova de canviar el mode passiu)');
 }
 /** Puja el paquet a l'FTP (carpeta Rebre de la connexió, \TPVWIN). Si no acaba, l'esborra de l'FTP (com FACWIN). */
-function fw_env_ftp(array $c, string $nom, string $dades): void {
+function fw_env_ftp(array $c, string $nom, string $dades, ?string $dirFix = null): void {   // 2.773: $dirFix = una altra carpeta (la Z va a la d'Enviar, \CENTRAL, com la Caixa)
     if ($c['host'] === '') throw new RuntimeException('Falta la connexió FACWIN (carpeta Connexió FTP).');
     if (!function_exists('ftp_connect')) throw new RuntimeException('El PHP del servidor no té l\'extensió FTP.');
     $con = $c['ftps'] ? @ftp_ssl_connect($c['host'], (int)$c['puerto'], 20) : @ftp_connect($c['host'], (int)$c['puerto'], 20);
@@ -165,7 +165,7 @@ function fw_env_ftp(array $c, string $nom, string $dades): void {
         if (!@ftp_login($con, $c['usuario'], $c['clave'])) throw new RuntimeException('El servidor FTP no accepta l\'usuari o la clau.');
         if (defined('FTP_USEPASVADDRESS')) @ftp_set_option($con, FTP_USEPASVADDRESS, false);
         @ftp_pasv($con, (bool)$c['pasivo']);
-        $dir = (string)($c['carpeta_rebre'] ?: '/TPVWIN');
+        $dir = $dirFix ?? (string)($c['carpeta_rebre'] ?: '/TPVWIN');
         if (!fw_ftp_entrar($con, $dir)) throw new RuntimeException('No es troba la carpeta ' . $dir . ' a l\'FTP. Hi ha a' . fw_ftp_que_hi_ha($con));
         $tmp = tmpfile(); fwrite($tmp, $dades); rewind($tmp);
         if (!@ftp_fput($con, $nom, $tmp, FTP_BINARY)) { @ftp_delete($con, $nom); throw new RuntimeException('No s\'ha pogut pujar ' . $nom . '.'); }
