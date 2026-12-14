@@ -212,6 +212,8 @@ function dev_cargar(string $fec): array {
 function dev_guardar(string $fec, array $lineas): int {
     if (count($lineas) > 500) throw new RuntimeException('Demasiadas líneas.');
     $dia = art_dia_hay(); $T = tcom('t80alm');
+    // 5.44: sense Control stock les devolucions es graven igual (i van a l'Oficina), però no toquen el magatzem
+    require_once __DIR__ . '/ajustes.php'; $st = !empty(ajustes()['stock']);
     $pdo = db(); $pdo->beginTransaction(); $num = 0;
     try {
         $c = q1("SELECT tpv_doc, tpv_nom FROM t73alb WHERE tpv_fec = ? AND tpv_reg = 'D' ORDER BY tpv_doc LIMIT 1", [$fec]);
@@ -221,7 +223,7 @@ function dev_guardar(string $fec, array $lineas): int {
             foreach (q('SELECT l.tpv_art, l.tpv_des, l.tpv_can, l.tpv_pre1' . ($dia ? ', a.art_dia' : '') . ' FROM t73albl l LEFT JOIN t11art a ON a.art_cod = l.tpv_art WHERE l.tpv_doc = ? ORDER BY l.tpv_num DESC', [$doc]) as $r) {
                 // deshace la vez anterior: lo devuelto vuelve al stock; un artículo del día, que se puso a 0, recupera lo que tenía
                 $diario = $dia && es_si($r['art_dia'] ?? '');
-                stock_mov((int)$r['tpv_art'], (string)$r['tpv_des'], $diario ? (float)$r['tpv_pre1'] : (float)$r['tpv_can']);
+                if ($st) stock_mov((int)$r['tpv_art'], (string)$r['tpv_des'], $diario ? (float)$r['tpv_pre1'] : (float)$r['tpv_can']);
                 if ((float)$r['tpv_can'] > 0) $abans[(int)$r['tpv_art']] = ($abans[(int)$r['tpv_art']] ?? 0) + (float)$r['tpv_can'];
             }
             ex('DELETE FROM t73albl WHERE tpv_doc = ?', [$doc]);
@@ -235,12 +237,14 @@ function dev_guardar(string $fec, array $lineas): int {
             $a = q1('SELECT art_des' . ($dia ? ', art_dia' : '') . ' FROM t11art WHERE art_cod = ?', [$art]); if (!$a) continue;
             $des = mb_substr((string)$a['art_des'], 0, 27);
             $pre = stock_de($art);
-            if ($pre === null) {                       // no estaba en el magatzem: lo da de alta y le pone control de stock
-                stock_mov($art, $des, 0.0);
-                try { ex('UPDATE t11art SET art_st = 1 WHERE art_cod = ? AND (art_st IS NULL OR art_st = 0)', [$art]); } catch (Throwable $e) {}
+            if ($st) {
+                if ($pre === null) {                       // no estaba en el magatzem: lo da de alta y le pone control de stock
+                    stock_mov($art, $des, 0.0);
+                    try { ex('UPDATE t11art SET art_st = 1 WHERE art_cod = ? AND (art_st IS NULL OR art_st = 0)', [$art]); } catch (Throwable $e) {}
+                }
+                if ($dia && es_si($a['art_dia'] ?? '')) ex("UPDATE $T SET tpv_can = 0 WHERE tpv_art = ?", [$art]);
+                else stock_mov($art, $des, -$can);
             }
-            if ($dia && es_si($a['art_dia'] ?? '')) ex("UPDATE $T SET tpv_can = 0 WHERE tpv_art = ?", [$art]);
-            else stock_mov($art, $des, -$can);
             ex("INSERT INTO t73albl (tpv_doc, tpv_num, tpv_fec, tpv_cli, tpv_art, tpv_des, tpv_can, tpv_reg, tpv_can1, tpv_pre1) VALUES (?,?,?,-1,?,?,?,'D',?,?)",
                [$doc, ++$num, $fec, $art, $des, $can, $can, $pre ?? 0.0]);
             if ($can > 0) $ara[$art] = ($ara[$art] ?? 0) + $can;
