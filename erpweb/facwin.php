@@ -621,6 +621,13 @@ $dema = date('Y-m-d', strtotime('+1 day'));
    <label class="k"><input type="checkbox" id="fwetots"> <b><?= h(t('Tot')) ?></b></label>
    <div class="fwellista"><?php foreach (FW_ENV as $n => $nom) echo '<label class="k"><input type="checkbox" name="on[]" value="' . $n . '"> ' . h(t($nom)) . '</label>'; ?></div>
   </fieldset>
+  <?php // 2.774 (l'usuari, amb la captura d'Enviar: la Z ha de ser aquí): la Z de la botiga marcada a l'FTP de FACWIN (\CENTRAL), com la Caixa en tancar (fitxer_facwin.php) ?>
+  <fieldset class="caixeta fwenvz"><legend><b>Z → FACWIN</b></legend>
+   <p class="mut" id="fwzbot"><?= h(t('Marca una botiga')) ?></p>
+   <select id="fwzsel" style="font-size:18px;min-width:16ch;color:#000" disabled></select>
+   <p><button type="button" class="boto" id="fwzenv" disabled>⬆ <?= h(t('Enviar la Z a FACWIN')) ?></button></p>
+   <p class="mut"><?= h(t('El mateix paquet que envia la Caixa en tancar la Z (tiquets, moviments, crèdits). FACWIN el recull com sempre.')) ?></p>
+  </fieldset>
   <div id="fwenvres" class="fwenvdre"></div>
  </div>
  <?php // 2.264 (l'usuari: «Enviar és marcar les botigues i quins arxius envies: primer marques i després Enviar a xarxa i Acceptar») ?>
@@ -629,6 +636,25 @@ $dema = date('Y-m-d', strtotime('+1 day'));
   <div class="botons"><button type="button" id="fwenvDok">✔ <?= h(t('Acceptar')) ?></button><button type="button" class="sec" id="fwenvDno"><?= h(t('Cancel·lar')) ?></button></div></dialog>
  <p class="fwfila"><button type="button" class="boto" id="fwenvia">⬆ <?= h(t('Enviar a xarxa')) ?></button><button type="button" class="boto sec" id="fwebaixa">⬇ <?= h(t('Descarregar el paquet (una botiga)')) ?></button><span id="fwenvest" class="fwestat"></span></p>
 </form>
+<script>(function () {   // 2.774: Z → FACWIN
+  var f = document.getElementById('fwenv'), s = document.getElementById('fwzsel'), b = document.getElementById('fwzenv'), tx = document.getElementById('fwzbot'), tie = 0;
+  function carrega() {
+    var m = f.querySelectorAll('input[name="tie[]"]:checked'); s.innerHTML = ''; s.disabled = b.disabled = true;
+    if (m.length !== 1) { tie = 0; tx.textContent = m.length ? <?= json_encode(t('Marca només una botiga'), JSON_UNESCAPED_UNICODE) ?> : <?= json_encode(t('Marca una botiga'), JSON_UNESCAPED_UNICODE) ?>; return; }
+    tie = +m[0].value; tx.textContent = m[0].parentNode.textContent.trim();
+    fetch('fitxer_facwin.php?zs=' + tie, { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (j) {
+      (j.zs || []).forEach(function (z) { var o = document.createElement('option'); o.value = z.k; o.textContent = z.t; s.appendChild(o); });
+      if (!s.options.length) { var o = document.createElement('option'); o.textContent = <?= json_encode(t('Cap Z tancada'), JSON_UNESCAPED_UNICODE) ?>; s.appendChild(o); } else s.disabled = b.disabled = false;
+    }).catch(function () { tx.textContent = '?'; });
+  }
+  f.addEventListener('change', function (e) { if (e.target.name === 'tie[]' || e.target.id === 'fwetot') setTimeout(carrega, 0); });
+  b.addEventListener('click', function () {
+    if (!tie || !s.value) return;
+    var p = document.createElement('form'); p.method = 'post'; p.action = 'fitxer_facwin.php';
+    [['csrf', <?= json_encode(csrf()) ?>], ['tie', tie], ['zk', s.value], ['acc', 'env'], ['de', 'env'], ['mov', '1'], ['cre', '1']].forEach(function (x) { var i = document.createElement('input'); i.type = 'hidden'; i.name = x[0]; i.value = x[1]; p.appendChild(i); });
+    document.body.appendChild(p); b.disabled = true; b.textContent = '…'; p.submit();
+  });
+})();</script>
 <style>.fwenvg{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start}.fwenvg fieldset{min-width:240px}.fwellista{display:flex;flex-direction:column;gap:3px;max-height:330px;overflow:auto;margin-top:4px}
  /* 2.706 (13/12/2026, l'usuari: «podrías hacer los botones más grandes»): Enviar amb lletra, caselles i botons grans */
  .fwenv .fwellista{gap:6px;max-height:none}.fwenv label.k{font-size:18px;display:flex;align-items:center;gap:8px;padding:3px 0;cursor:pointer}

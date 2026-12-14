@@ -22,7 +22,12 @@ $err = ''; $ok = '';
 // 2.773 (14/12/2026, l'usuari: «me lo has de poner en Oficina, en Enviar y recibir, la opción de Z»; avui la Caixa no l'havia enviat):
 // es tria la Z de la botiga (el paquet porta el dia d'aquella Z, com en tancar la Caixa) i «⬆ Enviar a FACWIN» el puja a l'FTP,
 // carpeta Enviar (\CENTRAL), on FACWIN recull el que envien les caixes. «Baixar» continua igual.
-$de = (string)($_POST['de'] ?? $_GET['de'] ?? '') === 'er' ? 'er' : '';
+$de = in_array((string)($_POST['de'] ?? $_GET['de'] ?? ''), ['er', 'env'], true) ? (string)($_POST['de'] ?? $_GET['de']) : '';   // 2.774: env = des de la carpeta Enviar
+if (isset($_GET['zs'])) {   // 2.774: les Z tancades d'una botiga, per a la carpeta Enviar (facwin.php)
+    $o = []; try { foreach (q('SELECT `any`, num_z, num_fec, num_hor FROM t24cie WHERE tienda = ? AND num_fec IS NOT NULL ORDER BY num_fec DESC, num_z DESC LIMIT 60', [(int)$_GET['zs']]) as $r)
+        $o[] = ['k' => (int)$r['any'] . '|' . (int)$r['num_z'], 't' => 'Z ' . (int)$r['num_z'] . ' · ' . date('d/m/Y', strtotime((string)$r['num_fec'])) . ' ' . substr(trim((string)$r['num_hor']), 0, 5)]; } catch (Throwable $e) { error_log('erpweb fitxer_facwin zs: ' . $e->getMessage()); }
+    json_out(['zs' => $o]);
+}
 $zSel = (int)($_POST['z'] ?? 0); $zAny = 0;
 $zsB = []; if (isset($botigues[$tie])) { try { $zsB = q('SELECT `any`, num_z, num_fec, num_hor FROM t24cie WHERE tienda = ? AND num_fec IS NOT NULL ORDER BY num_fec DESC, num_z DESC LIMIT 60', [$tie]); } catch (Throwable $e) { error_log('erpweb fitxer_facwin zs: ' . $e->getMessage()); } }
 if (preg_match('/^(\d{4})\|(\d+)$/', (string)($_POST['zk'] ?? ''), $mz)) { $zAny = (int)$mz[1]; $zSel = (int)$mz[2];
@@ -76,7 +81,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['acc'] ?? '') !== '
 }
 
 head(t('Fitxer de tiquets per a FACWIN'));
-finestra(t('Fitxer de tiquets per a FACWIN'), 'ftp', [['sortir', 'Sortir', 'href:' . ($de === 'er' ? 'facwin.php?c=er' : 'inici.php')]], $err ? '<span class="err" role="alert">' . h($err) . '</span>' : ($ok ? '<span role="status" style="background:#e3f4e4;border:2px solid #2e7d32;color:#000;padding:4px 10px;border-radius:6px;font-weight:700">' . h($ok) . '</span>' : ''));
+finestra(t('Fitxer de tiquets per a FACWIN'), 'ftp', [['sortir', 'Sortir', 'href:' . ($de !== '' ? 'facwin.php?c=' . $de : 'inici.php')]], $err ? '<span class="err" role="alert">' . h($err) . '</span>' : ($ok ? '<span role="status" style="background:#e3f4e4;border:2px solid #2e7d32;color:#000;padding:4px 10px;border-radius:6px;font-weight:700">' . h($ok) . '</span>' : ''));
 echo '<form method="post" id="fitxa" class="fitxa" data-no-pregunta><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="de" value="' . h($de) . '"><input type="hidden" name="acc" id="ffacc" value="">';
 echo '<p style="font-size:18px">' . h(t('Fa el mateix fitxer .MMM que el TPVWIN a «Enviar dades»: les Z tancades de la botiga entre les dates, amb els seus tiquets i moviments, i els crèdits pendents. Després l\'entres a FACWIN (Rebre dades).')) . '</p>';
 echo '<label class="c"><span>' . h(t('Botiga')) . '</span><select name="tie" autofocus style="font-size:18px" onchange="document.getElementById(\'ffacc\').value=\'tie\';this.form.submit()">';
