@@ -9,8 +9,8 @@ $NOM = ['01' => '1 cént.', '02' => '2 cént.', '05' => '5 cént.', '10' => '10 
 
 // 5.13 (14/12/2026, l'usuari: «en configurar ticket pondremos las opciones de cerrar caja»): de la Configuració Tiquet de la botiga (t49emp.em_tz)
 // imp = imprimir la Z en tancar · mon = monedes i bitllets a la Z · cop = còpies · ceg = a cegues (no es veu el que hi hauria d'haver)
-$TZ = ['imp' => 1, 'mon' => 1, 'cop' => 1, 'ceg' => 1];
-try { $tzE = tiquet_fila(); foreach (explode(';', (string)($tzE['em_tz'] ?? '')) as $p) if (preg_match('/^(imp|mon|cop|ceg)=(\d)$/', trim($p), $x)) $TZ[$x[1]] = (int)$x[2]; } catch (Throwable $e) {}
+$TZ = ['imp' => 1, 'mon' => 1, 'cop' => 1, 'ceg' => 1, 'mov' => 0];   // 5.15: mov = tots els moviments a la Z
+try { $tzE = tiquet_fila(); foreach (explode(';', (string)($tzE['em_tz'] ?? '')) as $p) if (preg_match('/^(imp|mon|cop|ceg|mov)=(\d)$/', trim($p), $x)) $TZ[$x[1]] = (int)$x[2]; } catch (Throwable $e) {}
 $TZ['cop'] = max(1, min(9, $TZ['cop']));
 
 if (!isset($_GET['hecho']) && !term_pot_tancar()) {     // tpvwin: terminal "Sense Tancament de Caixa (1 Z)" no tanca, ho fa el terminal mare
@@ -55,7 +55,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // 5.14 (14/12/2026, l'usuari: «cuando cerramos caja y no ponemos cambio, la máquina sigue con el saldo y ya cuadrará la próxima vez»):
         // sense CANVI comptat no hi ha quadrament: el que queda (saldo - retirat) passa de fons a la Z següent, i es quadra allà
         if ($tCan == 0.0) { $cua = 0.0; $next = max(0.0, $totSal); }
-        elseif (abs($cua) > 3 && empty($_POST['rev'])) $quadErr = true;
+        // 5.15 (l'usuari: «un cuadrament a ciegas, dicen que hay errores, y solo pone el dinero que hemos recogido»): a cegues no es pregunta
+        // «ERROR QUADRAMENT» (diu si quadra o no): es tanca i només surt el que s'ha recollit; el quadrament el veu l'Oficina
+        elseif (!$TZ['ceg'] && abs($cua) > 3 && empty($_POST['rev'])) $quadErr = true;
     }
     if (!$err && empty($quadErr)) {
         $hora = date('G:i'); $fecha = date('Y-m-d');
@@ -105,8 +107,11 @@ if (isset($_GET['hecho'])) {
         echo '<p class="mut">Z ' . $hz . ' cerrado y guardado.</p>';
         if (!empty($_SESSION['envio_msg'])) { echo '<p class="mut">' . h($_SESSION['envio_msg']) . '</p>'; unset($_SESSION['envio_msg']); }
         $senseCanvi = (float)($c['tic_can'] ?? 0) == 0.0;   // 5.14: sense canvi no hi ha quadrament, el saldo passa a la Z següent
-        if ($senseCanvi) echo '<div class="ic">➡️</div><h1 style="color:#000">Sin cambio contado</h1><p class="big">El saldo de ' . money(max(0, (float)$c['tot_sal'])) . ' pasa a la próxima Z y se cuadrará allí.</p>';
-        elseif ($cu == 0.0) echo '<div class="ic">🎉</div><h1 style="color:var(--ok)">¡Cuadre a cero!</h1><p class="big">¡Felicidades' . ($nom !== '' ? ', ' . h($nom) : '') . '! La caja cuadra perfecta.</p>';
+        // 5.15 (l'usuari: «si cuadra a cero: Felicitats, nom de la dependenta, ho has fet bé»): també a cegues
+        $felic = (!$senseCanvi && $cu == 0.0) ? '<div class="felic">🎉 Felicitats' . ($nom !== '' ? ', <b>' . h($nom) . '</b>' : '') . '!<br>Ho has fet bé.</div>' : '';
+        if ($TZ['ceg']) echo '<div class="ic">💶</div><h1 style="color:#000">Dinero recogido</h1><p class="big"><b>' . money((float)$c['tic_sal']) . '</b>' . ((float)$c['tic_can'] != 0.0 ? '<br>Queda de cambio: ' . money((float)$c['tic_can']) : '') . '</p>' . $felic;   // 5.15: a cegues, sense quadrament
+        elseif ($senseCanvi) echo '<div class="ic">➡️</div><h1 style="color:#000">Sin cambio contado</h1><p class="big">El saldo de ' . money(max(0, (float)$c['tot_sal'])) . ' pasa a la próxima Z y se cuadrará allí.</p>';
+        elseif ($cu == 0.0) echo '<div class="ic">🎉</div><h1 style="color:var(--ok)">¡Cuadre a cero!</h1>' . $felic;
         else echo '<div class="ic">⚠️</div><h1 style="color:var(--bad)">Descuadre</h1><p class="big">' . ($cu < 0 ? 'Sobran ' . money(-$cu) : 'Faltan ' . money($cu)) . '</p>';
     }
     // 5.12 (14/12/2026, l'usuari: «la plantilla de monedas de la Z no sale» → «Sí, imprímela»): en tancar, s'imprimeix la Z amb les monedes i
@@ -134,9 +139,23 @@ if (isset($_GET['hecho'])) {
         }
         $cuT = $senseCanvi ? 'SIN CAMBIO: EL SALDO PASA A LA PROXIMA Z' : ($cu == 0.0 ? 'CUADRA' : ($cu < 0 ? 'SOBRAN ' . $eu(-$cu) : 'FALTAN ' . $eu($cu)));
         $tx[] = '@@N ' . str_repeat('-', $A);
-        $tx[] = "@@N Saldo de caja\t" . $eu($zf['tot_cai']); $tx[] = "@@N Retirado\t" . $eu($zf['tic_sal']); $tx[] = "@@N Queda de cambio\t" . $eu($zf['tic_can']);
-        $tx[] = $cen($cuT);
-        $hz2 .= '<table class="r"><tr><td>Saldo de caja</td><td class="n">' . $eu($zf['tot_cai']) . '</td></tr><tr><td>Retirado</td><td class="n">' . $eu($zf['tic_sal']) . '</td></tr><tr><td>Queda de cambio</td><td class="n">' . $eu($zf['tic_can']) . '</td></tr></table><h3 class="c">' . h($cuT) . '</h3>';
+        // 5.15: a cegues, la Z no diu el saldo ni el quadrament (només el recollit i el canvi)
+        if (!$TZ['ceg']) $tx[] = "@@N Saldo de caja\t" . $eu($zf['tot_cai']);
+        $tx[] = "@@N Retirado\t" . $eu($zf['tic_sal']); $tx[] = "@@N Queda de cambio\t" . $eu($zf['tic_can']);
+        if (!$TZ['ceg']) $tx[] = $cen($cuT);
+        $hz2 .= '<table class="r">' . ($TZ['ceg'] ? '' : '<tr><td>Saldo de caja</td><td class="n">' . $eu($zf['tot_cai']) . '</td></tr>') . '<tr><td>Retirado</td><td class="n">' . $eu($zf['tic_sal']) . '</td></tr><tr><td>Queda de cambio</td><td class="n">' . $eu($zf['tic_can']) . '</td></tr></table>' . ($TZ['ceg'] ? '' : '<h3 class="c">' . h($cuT) . '</h3>');
+        // 5.15 (l'usuari: «también hay la opción de poner todos los movimientos»): Configuració Tiquet › Moviments a la Z
+        if ($TZ['mov']) {
+            $mvZ = q('SELECT g_des, g_nom, g_nomc, g_imp FROM t42mov WHERE g_numz = ? ORDER BY g_des, g_fec, g_hor', [$hz]);
+            $tx[] = '@@N ' . str_repeat('-', $A); $tx[] = 'MOVIMIENTOS'; $hm = ''; $gr = null; $sm = 0.0;
+            $tanca = function () use (&$gr, &$sm, &$tx, &$hm, $eu) { if ($gr === null) return; $tx[] = '@@N   Total ' . mb_substr($gr, 0, 24) . "\t" . $eu($sm); $hm .= '<tr class="t"><td>Total ' . h($gr) . '</td><td class="n">' . $eu($sm) . '</td></tr>'; };
+            foreach ($mvZ as $m) { $d = trim((string)$m['g_des']); if ($d !== $gr) { $tanca(); $gr = $d; $sm = 0.0; $tx[] = '@@N ' . $d; $hm .= '<tr><td colspan="2"><b>' . h($d) . '</b></td></tr>'; }
+                $sm += (float)$m['g_imp']; $nm = trim((string)($m['g_nomc'] ?? '')) !== '' ? $m['g_nomc'] : $m['g_nom'];
+                $tx[] = '@@N   ' . mb_substr(trim((string)$nm), 0, 30) . "\t" . $eu($m['g_imp']); $hm .= '<tr><td>' . h((string)$nm) . '</td><td class="n">' . $eu($m['g_imp']) . '</td></tr>'; }
+            $tanca();
+            if (!$mvZ) { $tx[] = '@@N (ninguno)'; $hm = '<tr><td>(ninguno)</td></tr>'; }
+            $hz2 .= '<h3>MOVIMIENTOS</h3><table>' . $hm . '</table>';
+        }
         echo '<div id="zimp"><h2 class="c">CIERRE DE CAJA · Z ' . $hz . '</h2><p class="c">' . h(trim($tieZ . ' · ' . fecha_es($zf['num_fec']) . ' ' . $zf['num_hor'] . ($nom !== '' ? ' · ' . $nom : ''), ' ·')) . '</p>' . $hz2 . '</div>';
         echo '<meta name="f360copies" content="' . $TZ['cop'] . '">';   // 5.13: còpies de la Z
         echo '<pre id="f360text" hidden>' . h(implode("\n", $tx)) . '</pre>';
@@ -144,7 +163,7 @@ if (isset($_GET['hecho'])) {
         if ($TZ['imp'] && empty($_SESSION['z_imp'][$hz])) { $_SESSION['z_imp'][$hz] = 1; echo '<script>addEventListener("load", function () { setTimeout(function () { window.print(); }, 400); });</script>'; }
     }
     echo '<p><a class="btn" href="funciones.php?fin=1">Volver a la caja</a></p></div>';
-    echo '<style>.cz-res{max-width:560px;margin:30px auto;text-align:center}.cz-res .ic{font-size:72px}.cz-res h1{font-size:38px;margin:6px 0}.cz-res .big{font-size:24px}.cz-res .btn{font-size:22px;padding:14px 28px}'
+    echo '<style>.cz-res{max-width:560px;margin:30px auto;text-align:center}.cz-res .ic{font-size:72px}.cz-res h1{font-size:38px;margin:6px 0}.cz-res .big{font-size:24px}.cz-res .btn{font-size:22px;padding:14px 28px}.cz-res .felic{margin:14px auto;padding:14px;border:3px solid #1b7a1b;border-radius:12px;background:#e6f6e6;color:#000;font-size:30px;font-weight:700}'
        . '#zimp{text-align:left;font:14px/1.35 "Courier New",monospace;color:#000;border:1px dashed #999;padding:10px;margin:14px auto;max-width:380px}#zimp table{width:100%;border-collapse:collapse}#zimp td{padding:1px 0}#zimp .n{text-align:right}#zimp tr.t td{font-weight:bold;border-top:1px solid #000}#zimp h2,#zimp h3{margin:8px 0 4px;font-size:15px}#zimp .c{text-align:center}'
        . '@media print{body *{visibility:hidden}#zimp,#zimp *{visibility:visible}#zimp{position:absolute;left:0;top:0;border:0;margin:0;width:72mm}}</style>';
     foot(); exit;
