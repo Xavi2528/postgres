@@ -43,6 +43,16 @@ if (isset($_GET['nom'])) {
     }
     json_out(['n' => $n]);
 }
+// 2.768 (l'usuari: «en la entrada de trabajadores falta poner un buscar, por si no saben su código»): 🔍 BUSCAR pel nom → llista de noms
+// i codis (com a molt 30). Igual que ?nom, només a un aparell ja autoritzat (que des de fora no es puguin treure els noms) i a partir de 2 lletres.
+if (isset($_GET['cerca'])) {
+    $u = trim((string)$_GET['cerca']); $l = [];
+    if (mb_strlen($u) >= 2 && (!$controlAparell || $aparell)) {
+        try { foreach (q("SELECT g_cod, g_des, g_baja FROM trabajo WHERE UPPER(g_des) LIKE UPPER(?) AND TRIM(COALESCE(g_cla, '')) <> '' ORDER BY g_des LIMIT 60", ['%' . $u . '%']) as $r)
+                  if (treb_actiu($r) && count($l) < 30) $l[] = ['c' => (int)$r['g_cod'], 'n' => trim((string)$r['g_des'])]; } catch (Throwable $e) {}
+    }
+    json_out(['l' => $l, 'no' => $controlAparell && !$aparell ? 1 : 0]);
+}
 // 2.57 (l'usuari): l'obrador d'aquest terminal (Empresa > Terminal, «Prov.») ja surt triat
 if (!$obrTriat && $aparell && ($pv = (int)($aparell['em_prov'] ?? 0)) && array_filter($obs, fn($o) => $o['c'] === $pv)) $obrTriat = $pv;
 $terms = $controlAparell ? [] : terminals(true);
@@ -253,6 +263,33 @@ document.addEventListener('DOMContentLoaded', function () {
 <?php endif; ?>
 <label>Usuari<input name="usuari" id="usuari" value="<?= h($_POST['usuari'] ?? '') ?>" maxlength="25" autofocus placeholder="codi o nom del treballador" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore></label><?php // 1.54: sense la llista d'usuaris/contrasenyes desats del navegador ?>
 <p class="nomtreb" id="nomtreb" aria-live="polite"></p>
+<?php if (!$controlAparell || $aparell): ?>
+<button type="button" id="cercaBt" class="entcerca">🔍 Buscar el meu nom</button>
+<div id="cercaP" class="entcercap" hidden><input id="cercaQ" placeholder="Escriu una part del teu nom" autocomplete="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-tecflot><div id="cercaL"></div></div>
+<style>.entcerca{width:auto;align-self:flex-start;background:#fff;color:#000;border:2px solid #9db6dc;font-size:16px;padding:6px 12px;margin:0 0 6px}
+.entcercap{border:2px solid #e3d3b8;border-radius:8px;padding:8px;margin:0 0 8px;background:#fffaf0}.entcercap input{width:100%;box-sizing:border-box;font-size:20px;padding:6px 8px}
+#cercaL{display:flex;flex-direction:column;gap:4px;margin-top:6px;max-height:40vh;overflow:auto}#cercaL button{text-align:left;background:#fff;color:#000;border:1px solid #ccc;font-size:18px;padding:8px 10px}
+#cercaL button b{display:inline-block;min-width:4ch}#cercaL p{margin:4px 0;color:#555}</style>
+<script>
+(function () {
+  var bt = document.getElementById('cercaBt'), p = document.getElementById('cercaP'), q = document.getElementById('cercaQ'), l = document.getElementById('cercaL'), t = null;
+  bt.addEventListener('click', function () { p.hidden = !p.hidden; if (!p.hidden) { q.value = ''; l.innerHTML = ''; q.focus(); } });
+  function busca() { var v = q.value.trim(); if (v.length < 2) { l.innerHTML = v ? '<p>Escriu almenys 2 lletres.</p>' : ''; return; }
+    fetch('login.php?cerca=' + encodeURIComponent(v) + '&m=<?= h($m) ?>', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (d) {
+      if (q.value.trim() !== v) return;
+      l.innerHTML = '';
+      if (!d.l || !d.l.length) { l.innerHTML = '<p>No hi ha cap treballador amb aquest nom (o encara no té contrasenya).</p>'; return; }
+      d.l.forEach(function (x) { var b = document.createElement('button'); b.type = 'button'; b.innerHTML = '<b></b> '; b.firstChild.textContent = x.c; b.appendChild(document.createTextNode(x.n));
+        b.addEventListener('click', function () { var u = document.getElementById('usuari'), c = document.querySelector('input[name=clave]');
+          u.value = x.c; u.dispatchEvent(new Event('input', {bubbles: true})); p.hidden = true; if (c) { c.value = ''; c.focus(); } });
+        l.appendChild(b); });
+    }).catch(function () {}); }
+  q.addEventListener('input', function () { clearTimeout(t); t = setTimeout(busca, 250); });
+  q.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); var b = l.querySelector('button'); if (b && l.querySelectorAll('button').length === 1) b.click(); else busca(); } if (ev.key === 'Escape') { ev.stopPropagation(); p.hidden = true; } });
+  document.addEventListener('keydown', function (ev) { if (ev.key === 'F2') { ev.preventDefault(); bt.click(); } });   // regla 2.531: F2 busca
+})();
+</script>
+<?php endif; ?>
 <script>
 // En escriure l'usuari: surt el nom del treballador; Enter passa a la Clau (21/11/2026)
 (function () {

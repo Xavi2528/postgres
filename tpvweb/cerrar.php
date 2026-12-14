@@ -373,5 +373,22 @@ document.addEventListener('keydown', e => {                 // también con tecl
 });
 <?php if (!empty($quadErr)) echo "document.getElementById('rev').value = '1'; document.getElementById('quad').classList.add('on');\n"; ?>
 panel('sal'); pinta();
+// 5.31 (l'usuari: «cuando se hace la Z se ha de abrir el cajón para contar el dinero»): en entrar a comptar s'obre el calaix, una vegada per Z
+// (no en tornar amb l'error de quadrament). Botó 🗄️ CALAIX per tornar-lo a obrir.
+(function () {
+  const Z = <?= (int)$z ?>, k = 'tpv_zcal_' + CLAU_BOT + '_' + Z, primer = <?= empty($err) && empty($quadErr) ? 'true' : 'false' ?>;
+  const b = document.createElement('button'); b.type = 'button'; b.id = 'bCal'; b.innerHTML = '<span>🗄️</span>CALAIX';
+  document.getElementById('bMov').after(b);
+  function obre(avisa, n) {
+    if (!window.F360imp || !F360imp.calaix) { if ((n || 0) < 20) setTimeout(() => obre(avisa, (n || 0) + 1), 300); else if (avisa) alert('No es pot obrir el calaix: torna a carregar la pàgina.'); return; }
+    F360imp.calaix('').then(r => {
+      if (r && r.cap) { if (avisa) alert('Aquesta caixa no té calaix: a Funcions › Gestió › COMUNICACIONS, tria la impressora de tiquets i marca «Obrir calaix».'); return; }
+      if (r && r.error) alert('✗ Calaix: ' + r.error);
+    });
+  }
+  b.onclick = () => obre(true);
+  let ja = false; try { ja = !!sessionStorage.getItem(k); sessionStorage.setItem(k, '1'); } catch (e) {}
+  if (primer && !ja) addEventListener('load', () => obre(false));
+})();
 </script>
 <?php foot();
