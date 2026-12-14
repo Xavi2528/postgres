@@ -14,7 +14,11 @@
     ['Z', 'X', 'C', 'V', 'B', 'N', 'M', ',', '.', '-', ['À', 'À', 1]],
     [['É', 'É', 1], ['Í', 'Í', 1], ['Ó', 'Ó', 1], ['Ú', 'Ú', 1], [' ', 'esp', 4], ['ENTER ⏎', 'ent', 2.2], ['✖', 'tanca', 1.2]]
   ];
-  var camp = null, T = null;
+  // Caixa 5.49 (14/12/2026, l'usuari: «en la Caixa, en todos los campos de escribir ha de salir el teclado, son pantallas táctiles, revísalo todo»):
+  // a la Caixa (?s=1) surt a TOTES les caselles d'escriure (no només als buscadors); a les de xifres, un teclat de números.
+  // No surt: caselles amb teclat propi a la pantalla (inputmode="none", o un [data-teclado] a la vista), només lectura, dates/hores, data-no-tecflot.
+  var nums = [['7', '8', '9'], ['4', '5', '6'], ['1', '2', '3'], [['0', '0', 1], [',', ',', 1], ['.', '.', 1]], [['⌫', 'bs', 1], ['ENTER ⏎', 'ent', 1.4], ['✖', 'tanca', 1]]];
+  var camp = null, T = null, N = null;
   function css() {
     var s = document.createElement('style');
     s.textContent = '#tecFlot{position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#d9d4c7;border-top:3px solid #8a5a2b;padding:6px;box-shadow:0 -6px 18px rgba(0,0,0,.3);touch-action:manipulation;user-select:none}'
@@ -23,9 +27,20 @@
       + '#tecFlot button:active{background:#c8e9cb}#tecFlot button[data-c=ent]{background:linear-gradient(#e9f7ea,#c8e9cb);border-color:#2e7d32}#tecFlot button[data-c=tanca]{background:#ffd6d1;border-color:#b3261e}';
     document.head.appendChild(s);
   }
-  function fes() {
+  function fes(num) {
+    if (num) {   // 5.49: teclat de números, petit, a baix a la dreta
+      if (N) return N; if (!T) css();
+      N = document.createElement('div'); N.id = 'tecFlot'; N.className = 'tfnum'; N.hidden = true; N.setAttribute('role', 'group'); N.setAttribute('aria-label', 'Teclado numérico');
+      var s = document.createElement('style'); s.textContent = '#tecFlot.tfnum{left:auto;right:8px;bottom:8px;width:330px;border:3px solid #8a5a2b;border-radius:12px}#tecFlot.tfnum .tf{max-width:none}#tecFlot.tfnum button{min-height:62px;font-size:28px}';
+      document.head.appendChild(s);
+      omple(N, nums); document.body.appendChild(N); return N;
+    }
     if (T) return T; css();
     T = document.createElement('div'); T.id = 'tecFlot'; T.hidden = true; T.setAttribute('role', 'group'); T.setAttribute('aria-label', 'Teclado');
+    omple(T, files); document.body.appendChild(T);
+    return T;
+  }
+  function omple(T, files) {
     files.forEach(function (f) { var r = document.createElement('div'); r.className = 'tf';
       f.forEach(function (k) { var a = Array.isArray(k) ? k : [k, k, 1], b = document.createElement('button');
         b.type = 'button'; b.textContent = a[0]; b.dataset.c = a[1]; b.style.flex = a[2];
@@ -33,8 +48,6 @@
         b.addEventListener('click', function (ev) { ev.preventDefault(); });
         r.appendChild(b); });
       T.appendChild(r); });
-    document.body.appendChild(T);
-    return T;
   }
   function escriu(t) {
     if (!camp) return;
@@ -56,27 +69,46 @@
     } else escriu(c === 'esp' ? ' ' : txt);
     try { camp.focus({ preventScroll: true }); } catch (e) {}
   }
-  function amaga() { if (T) T.hidden = true; document.body.style.paddingBottom = ''; camp = null; }
+  var K = null;   // el teclat que es veu (T lletres o N números)
+  function amaga() { if (T) T.hidden = true; if (N) N.hidden = true; K = null; document.body.style.paddingBottom = ''; camp = null; }
   function mostra(el) {
-    camp = el; fes().hidden = false;
-    document.body.style.paddingBottom = T.offsetHeight + 'px';
+    var num = esNum(el), k = fes(num);
+    if (K && K !== k) K.hidden = true;
+    camp = el; K = k; k.hidden = false;
+    document.body.style.paddingBottom = num ? '' : k.offsetHeight + 'px';
     try { el.scrollIntoView({ block: 'nearest' }); } catch (e) {}
+  }
+  function imOrig(el) { return (el.hasAttribute('data-im') ? el.getAttribute('data-im') : el.getAttribute('inputmode')) || ''; }   // android.js guarda l'original a data-im
+  function esNum(el) { var im = imOrig(el).toLowerCase(); return el.type === 'number' || el.type === 'tel' || im === 'numeric' || im === 'decimal' || im === 'tel'; }
+  var NO_TIPUS = /^(hidden|checkbox|radio|date|time|datetime-local|month|week|color|range|file|submit|button|reset|image)$/i;
+  function teclatPropi(el) {   // 5.49: la pantalla ja té el seu teclat per a aquesta casella
+    if (imOrig(el).toLowerCase() === 'none') return true;
+    var tq = document.querySelectorAll('[data-teclado]');
+    for (var i = 0; i < tq.length; i++) if (tq[i].offsetParent !== null && tq[i].childElementCount) return true;
+    // la mateixa finestra ja té tecles de números (p. ex. COBRAR: EFECTIU amb el teclat 7 8 9…)
+    var box = el.closest('.box, .modal, form') || null, t7 = box && box.querySelector('button[data-k="7"], button[data-t="7"], button[data-n="7"]');
+    return !!(t7 && t7.offsetParent !== null);
   }
   function esBuscador(el) {
     if (!el || !/^(INPUT|TEXTAREA)$/.test(el.tagName) || el.readOnly || el.disabled) return false;   // 4.30: també els textos llargs que porten data-tecflot (incidències)
+    if (el.hasAttribute('data-no-tecflot')) return false;
     if (el.hasAttribute('data-tecflot')) return true;
-    return el.type === 'search';
+    if (el.type === 'search') return true;
+    if (!sempre || NO_TIPUS.test(el.type || '')) return false;   // 5.49: a la Caixa, totes les caselles d'escriure
+    return !teclatPropi(el);
   }
   document.addEventListener('focusin', function (e) {
     var el = e.target;
-    if (!esBuscador(el) && T && !T.hidden && !T.contains(el)) amaga();
+    if (K && !K.hidden && !K.contains(el) && el !== camp) { if (esBuscador(el) && sempre) mostra(el); else amaga(); }
   });
   // en TOCAR el buscador (encara que ja tingués el cursor): surt el teclat
   document.addEventListener('pointerdown', function (e) {
     var el = e.target.closest ? e.target.closest('input, textarea') : null;
     if (!esBuscador(el)) return;
     if (!sempre && e.pointerType !== 'touch' && e.pointerType !== 'pen') return;
-    if (T && !T.hidden && camp === el) return;
+    if (K && !K.hidden && camp === el) return;
+    // 5.49: a la Caixa, el teclat del sistema (Windows tàctil, Android) no surt: surt el nostre
+    if (sempre && !el.hasAttribute('data-tecflot-sistema')) { if (!el.hasAttribute('data-im')) el.setAttribute('data-im', el.getAttribute('inputmode') || ''); el.setAttribute('inputmode', 'none'); }
     // si el sistema obre el seu teclat (la pantalla visible s'encongeix), no cal el nostre
     var h0 = window.visualViewport ? window.visualViewport.height : window.innerHeight;
     setTimeout(function () {
@@ -84,10 +116,10 @@
       if (h1 < h0 * 0.8) return;
       try { el.focus({ preventScroll: true }); } catch (x) {}
       mostra(el);
-    }, 350);
+    }, sempre ? 80 : 350);   // 5.49: a la Caixa el del sistema ja no surt, no cal esperar tant
   }, true);
   // tocar fora del teclat i de la casella: es tanca
-  document.addEventListener('pointerdown', function (e) { if (!T || T.hidden) return; if (T.contains(e.target) || e.target === camp) return; amaga(); });
+  document.addEventListener('pointerdown', function (e) { if (!K || K.hidden) return; if (K.contains(e.target) || e.target === camp) return; var el = e.target.closest ? e.target.closest('input, textarea') : null; if (el && esBuscador(el)) return; amaga(); });
   // una finestra que es tanca o canvia: si la casella ja no es veu, fora el teclat
-  setInterval(function () { if (T && !T.hidden && (!camp || !camp.isConnected || camp.offsetParent === null)) amaga(); }, 700);
+  setInterval(function () { if (K && !K.hidden && (!camp || !camp.isConnected || camp.offsetParent === null)) amaga(); }, 700);
 })();
