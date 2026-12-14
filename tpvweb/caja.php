@@ -2045,21 +2045,40 @@ async function abreExt() {
 function extNoms(p) {   // 5.25 (l'usuari: «sale los nombres en icono»): els treballadors de l'empresa, en verd els que són dins
   const e = extL.find(x => x.p === p); if (!e) return;
   extProv = p; extTreb = null; $('extCod').hidden = true; $('extEmp').hidden = false; $('extTorna').hidden = false; $('extTit').textContent = '🦺 ' + e.n;
-  $('extEmp').innerHTML = (e.w || []).length ? '<p style="font-size:18px;margin:0 0 8px">Toca el teu nom:</p><div class="extG">' + e.w.map(w => `<button type="button" class="extE extW${w.a ? ' on' : ''}" data-w="${w.c}"><span class="ic">👤</span>${esc(w.n)}<small>${w.a ? '🟢 Entrada ' + esc(w.e) : (w.s ? 'Entrada ' + esc(w.e) + ' · Sortida ' + esc(w.s) : 'fora')}</small></button>`).join('') + '</div>'
+  $('extEmp').innerHTML = (e.w || []).length ? '<p style="font-size:18px;margin:0 0 8px">Toca el teu nom:</p><div class="extG">' + e.w.map(w => `<button type="button" class="extE extW${w.a ? ' on' : ''}" data-w="${w.c}"><span class="ic">👤</span>${esc(w.n)}<small>${w.f ? '⚠️ falta despedir-se' : w.a ? '🟢 Entrada ' + esc(w.e) : (w.s ? 'Entrada ' + esc(w.e) + ' · Sortida ' + esc(w.s) : 'fora')}</small></button>`).join('') + '</div>'
     : '<p style="font-size:18px">Aquesta empresa no té cap treballador extern.</p>';
 }
 $('extEmp').onclick = e => {
   const w = e.target.closest('[data-w]');
   if (w) { const em = extL.find(x => x.p === extProv), tr = em && em.w.find(x => x.c === +w.dataset.w); if (!tr) return; extTreb = tr;
     $('extEmp').hidden = true; $('extCod').hidden = false;
-    $('extQui').textContent = tr.n + (tr.a ? ' · SORTIDA' : ' · ENTRADA') + ' — escriu el teu codi i prem OK'; $('extIn').value = ''; $('extErr').textContent = ''; setTimeout(() => $('extIn').focus(), 50); return; }
+    $('extErr').textContent = ''; extPas('cod'); return; }
   const b = e.target.closest('[data-p]'); if (b) extNoms(+b.dataset.p); };
 $('extKeys').innerHTML = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'del', '0', 'ok'].map(k => `<button type="button" data-k="${k}"${k === 'ok' ? ' class="ok"' : ''}>${k === 'del' ? '⌫' : k === 'ok' ? 'OK' : k}</button>`).join('');
+// 5.27 (l'usuari): primer el codi, després la contrasenya; amb la data, l'hora i els minuts posats, «Correcte?» Sí / No
+let extCodi = '';
+function extPas(p, txt) {
+  const i = $('extIn'); i.value = ''; i.classList.toggle('pwd', p === 'clau'); i.placeholder = p === 'clau' ? 'La teva contrasenya' : 'El teu codi';
+  extCodi = p === 'clau' ? extCodi : '';
+  $('extQui').textContent = extTreb.n + (extTreb.a ? ' · SORTIDA' : ' · ENTRADA') + ' — ' + (txt || (p === 'clau' ? 'escriu la teva contrasenya i prem OK' : 'escriu el teu codi i prem OK'));
+  setTimeout(() => i.focus(), 50);
+}
 async function extFicha() {
-  const cod = $('extIn').value.trim(); if (!cod || !extProv || !extTreb) return;
+  const v = $('extIn').value.trim(); if (!v || !extProv || !extTreb) return;
   $('extErr').textContent = '';
-  const j = await apiPost('ext_fichar', {prov: extProv, cod: extTreb.c, clau: cod}).catch(() => ({error: 'Error de xarxa'}));
-  if (!j || j.error) { $('extErr').textContent = '⚠️ ' + ((j && j.error) || 'Error'); $('extIn').value = ''; $('extIn').focus(); return; }
+  if (!extCodi) { extCodi = v; extPas('clau'); return; }   // codi escrit → ara la contrasenya
+  const dades = {prov: extProv, cod: extTreb.c, codi: extCodi, clau: v};
+  const err = j => { $('extErr').textContent = '⚠️ ' + ((j && j.error) || 'Error'); if (j && j.pas === 'cod') extPas('cod'); else { $('extIn').value = ''; $('extIn').focus(); } };
+  const p = await apiPost('ext_fichar', Object.assign({prova: 1}, dades)).catch(() => ({error: 'Error de xarxa'}));
+  if (!p || p.error) { err(p); return; }
+  const ent = p.accion === 'entrada';
+  const ed = $('dlgTxt'), s = ed.style.cssText;
+  ed.style.cssText = 'white-space:pre-line;font-size:26px;line-height:1.4;color:#000;background:' + (ent ? '#c8f7d0' : '#f6d5d2') + ';border:4px solid ' + (ent ? '#1fbf3a' : '#b3261e') + ';border-radius:10px;padding:14px;text-align:center;margin:10px 0 20px';
+  const si = await dlg((ent ? '🟢 ENTRADA' : '🔴 SORTIDA') + '\n' + p.nombre + (p.falta ? '\n⚠️ L\'última vegada no va fitxar la sortida: queda amb hora final 0 (falta despedir-se)' : '') + '\n\nData: ' + p.fecha + '\nHora: ' + p.hora + '\n\nCorrecte?', {ok: '✔ SÍ', no: '✖ NO'});
+  ed.style.cssText = s;
+  if (!si) { extNoms(extProv); return; }
+  const j = await apiPost('ext_fichar', dades).catch(() => ({error: 'Error de xarxa'}));
+  if (!j || j.error) { err(j); return; }
   shut('mExt');
   toast((j.accion === 'entrada' ? '🟢 Entrada de ' : '🔴 Sortida de ') + j.nombre + ' a les ' + j.hora + (j.desde ? ' (des de les ' + j.desde + ')' : ''), 5000);
 }
