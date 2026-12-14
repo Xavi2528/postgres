@@ -143,6 +143,8 @@
   })(0);
   // Caixa 4.96: el tiquet amb nocal=1 a l'adreça no obre el calaix (cobrat sense efectiu, o ja obert en donar el canvi)
   function nocal(w) { try { return /[?&]nocal=1/.test(w.location.search); } catch (e) { return false; } }
+  // Caixa 5.13: una pàgina pot demanar les seves còpies (la Z: Configuració Tiquet › Còpies de la Z) amb <meta name="f360copies">
+  function copiesPag(w) { try { var c = w.document.querySelector('meta[name=f360copies]'); return c ? Math.max(1, Math.min(9, parseInt(c.content, 10) || 1)) : 0; } catch (e) { return 0; } }
   function local(w, doc, m) {
     return lloc().then(function (l) {
       if (!l || !m || !m.imp || !l.pc || String(m.pc || '').toLowerCase() !== String(l.pc).toLowerCase() || (l.impressores || []).indexOf(m.imp) < 0) return false;
@@ -154,7 +156,7 @@
       if (dalt.__f360darrer && dalt.__f360darrer.k === clau && Date.now() - dalt.__f360darrer.t < 8000) return true;   // 2.285: el mateix, dues vegades en 8 s
       dalt.__f360darrer = { k: clau, t: Date.now() };
       avis(w, '🖨️ ' + on + '...');
-      return exe().imprimir({ imp: m.imp, mode: m.mode === 'T' ? 'T' : 'G', html: hh, text: tt, copies: +m.copies || 1, calaix: +m.calaix && !nocal(w) ? 1 : 0, doble: +m.doble ? 1 : 0 }).then(function (r) {
+      return exe().imprimir({ imp: m.imp, mode: m.mode === 'T' ? 'T' : 'G', html: hh, text: tt, copies: copiesPag(w) || +m.copies || 1, calaix: +m.calaix && !nocal(w) ? 1 : 0, doble: +m.doble ? 1 : 0 }).then(function (r) {
         var err = r && r.ok ? '' : (r && r.error) || 'error';
         var fd = new FormData(); fd.append('a', 'fet'); fd.append('doc', doc); fd.append('titol', w.document.title || ''); fd.append('qui', dependenta(w)); fd.append('error', err); if (m.ag) { fd.append('xarxa', 1); fd.append('ag', m.ag); fd.append('impr', m.imp); }
         fetch(API, { method: 'POST', body: fd, credentials: 'same-origin' }).catch(function () {});
@@ -181,6 +183,7 @@
       var fd = new FormData(); fd.append('a', 'envia'); fd.append('doc', doc); fd.append('titol', w.document.title || '');
       if (tria) { fd.append('ag', tria.ag); fd.append('impr', tria.imp); }
       if (nocal(w)) fd.append('nocal', 1);
+      if (copiesPag(w)) fd.append('copies', copiesPag(w));
       var hh = html(w), tt = text(w);
       // 2.285 (01/12/2026, l'usuari: «yo envío una y salen dos»): el mateix document enviat dues vegades en 8 s només s'imprimeix una vegada
       var clau = doc + '|' + hh.length + '|' + hh.slice(-400), dalt = window; try { dalt = window.top; dalt.__f360x = dalt.__f360x; } catch (e) { dalt = window; }
