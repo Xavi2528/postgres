@@ -39,6 +39,14 @@ function bot_fw_desar(array $c): void {
     if (@file_put_contents(bot_fw_ruta(), "<?php\n// Datos del FTP de la central (se cambian en Funcions > Gestió > Comunicacions > Configuració FTP o en la Oficina > Actualitzar dades de FACWIN).\nreturn " . var_export($c, true) . ";\n", LOCK_EX) === false) throw new RuntimeException('no es pot desar ' . bot_fw_ruta());
     if (function_exists('opcache_invalidate')) @opcache_invalidate(bot_fw_ruta(), true);
 }
+// 2.763 / Caixa 5.13 (14/12/2026, l'usuari: «en configurar ticket pondremos las opciones de cerrar caja»): t49emp.em_tz «imp=1;mon=1;cop=1;ceg=1»
+// imp = imprimir la Z en tancar · mon = monedes i bitllets a la Z · cop = còpies (1–9) · ceg = quadrament a cegues (no es veu el que hi hauria d'haver)
+try { ex('ALTER TABLE t49emp ADD COLUMN IF NOT EXISTS em_tz VARCHAR(40) NULL'); } catch (Throwable $e) { error_log('erpweb em_tz: ' . $e->getMessage()); }
+function tiq_tz(?string $v): array {
+    $r = ['imp' => 1, 'mon' => 1, 'cop' => 1, 'ceg' => 1];
+    foreach (explode(';', (string)$v) as $p) if (preg_match('/^(imp|mon|cop|ceg)=(\d)$/', trim($p), $x)) $r[$x[1]] = (int)$x[2];
+    $r['cop'] = max(1, min(9, $r['cop'])); return $r;
+}
 const TIQ_LL = ['cab1' => 2, 'cab2' => 2, 'cab3' => 2, 'cab4' => 2, 'lin1' => 1, 'lin2' => 1, 'lin3' => 1];   // mida per defecte (com sortia fins ara)
 function tiq_ll(?string $v): array {
     $r = []; foreach (TIQ_LL as $k => $m) $r[$k] = [$m, 0];
@@ -135,6 +143,8 @@ function bot_desar_pestanyes(int $cod): void {
     ex('UPDATE t49emp SET ' . implode(', ', $set) . ' WHERE em_cod = ?', array_merge($vals, [$k]));
     $ll = []; foreach (TIQ_LL as $c => $m) { $v = (int)($_POST['tqm_' . $c] ?? $m); $ll[] = $c . '=' . max(1, min(4, $v ?: $m)) . ',' . (empty($_POST['tqn_' . $c]) ? 0 : 1); }   // 2.758
     try { ex('UPDATE t49emp SET em_lletra = ? WHERE em_cod = ?', [implode(';', $ll), $k]); } catch (Throwable $e) { error_log('erpweb em_lletra desar: ' . $e->getMessage()); }
+    $tz = 'imp=' . (empty($_POST['tz_imp']) ? 0 : 1) . ';mon=' . (empty($_POST['tz_mon']) ? 0 : 1) . ';cop=' . max(1, min(9, (int)($_POST['tz_cop'] ?? 1))) . ';ceg=' . (empty($_POST['tz_ceg']) ? 0 : 1);   // 2.763
+    try { ex('UPDATE t49emp SET em_tz = ? WHERE em_cod = ?', [$tz, $k]); } catch (Throwable $e) { error_log('erpweb em_tz desar: ' . $e->getMessage()); }
 }
 
 /** 2.299 (l'usuari: «cuando borrem una botiga ha de pedir contraseña maestra i borrar todo lo que cuelga: tickets, zetas, albaranes…»):
@@ -428,6 +438,13 @@ foreach ([['🛠️', 'Utilitat 1'], ['🧰', 'Utilitat 2']] as [$ic, $tx]) echo
   <?= f_num('tq_em_term', 'Terminal', $tqf, 6) ?>
   <?= f_txt('tq_em_cta', 'Empresa (comptabilitat)', $tqf, 9, 11) ?>
   <?= f_txt('tq_em_logo', 'Logo', $tqf, 60, 40) ?>
+  <?php $tqZ = tiq_tz($tq['em_tz'] ?? null); ?>
+  <fieldset class="caixeta"><legend><b><?= h(t('Tancar caixa (Z)')) ?></b></legend>
+   <label class="k"><input type="checkbox" name="tz_imp" value="1"<?= $tqZ['imp'] ? ' checked' : '' ?><?= $dis ?>> <?= h(t('Imprimir la Z')) ?></label><br>
+   <label class="k"><input type="checkbox" name="tz_mon" value="1"<?= $tqZ['mon'] ? ' checked' : '' ?><?= $dis ?>> <?= h(t('Monedes i bitllets a la Z')) ?></label><br>
+   <label class="c"><span><?= h(t('Còpies de la Z')) ?></span><input name="tz_cop" value="<?= $tqZ['cop'] ?>" inputmode="numeric" maxlength="1" class="n" style="width:3ch"<?= $dis ?>></label><br>
+   <label class="k"><input type="checkbox" name="tz_ceg" value="1"<?= $tqZ['ceg'] ? ' checked' : '' ?><?= $dis ?>> <?= h(t('Quadrament a cegues')) ?></label>
+   <p class="mut" style="margin:2px 0"><?= h(t('A cegues: la dependenta compta sense veure el que hi hauria d\'haver a la caixa.')) ?></p></fieldset>
  </div></div></div></dialog>
 
 <?php // 2.171 (l'usuari: «en la opción dependientas de la tienda falta el desplegable para ver todas las dependientas, al menos 8, y en cada una

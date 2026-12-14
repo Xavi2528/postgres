@@ -7,6 +7,12 @@ $DEN = ['01' => 0.01, '02' => 0.02, '05' => 0.05, '10' => 0.10, '20' => 0.20, '5
 $NOM = ['01' => '1 cént.', '02' => '2 cént.', '05' => '5 cént.', '10' => '10 cént.', '20' => '20 cént.', '50' => '50 cént.',
         'e1' => '1 €', 'e2' => '2 €', 'e5' => '5 €', 'e10' => '10 €', 'e20' => '20 €', 'e50' => '50 €', 'e100' => '100 €', 'e200' => '200 €'];
 
+// 5.13 (14/12/2026, l'usuari: «en configurar ticket pondremos las opciones de cerrar caja»): de la Configuració Tiquet de la botiga (t49emp.em_tz)
+// imp = imprimir la Z en tancar · mon = monedes i bitllets a la Z · cop = còpies · ceg = a cegues (no es veu el que hi hauria d'haver)
+$TZ = ['imp' => 1, 'mon' => 1, 'cop' => 1, 'ceg' => 1];
+try { $tzE = tiquet_fila(); foreach (explode(';', (string)($tzE['em_tz'] ?? '')) as $p) if (preg_match('/^(imp|mon|cop|ceg)=(\d)$/', trim($p), $x)) $TZ[$x[1]] = (int)$x[2]; } catch (Throwable $e) {}
+$TZ['cop'] = max(1, min(9, $TZ['cop']));
+
 if (!isset($_GET['hecho']) && !term_pot_tancar()) {     // tpvwin: terminal "Sense Tancament de Caixa (1 Z)" no tanca, ho fa el terminal mare
     head('Tancar caixa', 'funciones.php'); echo '<p class="err" style="font-size:22px"><b>' . h(term_txt()) . '</b><br>Aquest terminal fa servir el Z del terminal mare: la caixa es tanca des del terminal mare.</p>'; foot(); exit;
 }
@@ -114,12 +120,12 @@ if (isset($_GET['hecho'])) {
         $hz2 = '';
         foreach (['' => 'SORTIDA (lo que se retira)', 'c' => 'CANVI (lo que queda)'] as $suf => $tit) {
             $tx[] = '@@N ' . str_repeat('-', $A); $tx[] = $tit; $tt = 0.0; $files = '';
-            foreach ($DEN as $k => $v) { $q = (int)($zf['em_' . $k . $suf] ?? 0); if ($q <= 0) continue; $tt += $q * $v;
+            foreach ($DEN as $k => $v) { $q = (int)($zf['em_' . $k . $suf] ?? 0); if ($q <= 0) continue; $tt += $q * $v; if (!$TZ['mon']) continue;   // 5.13: sense monedes, només el total
                 $tx[] = '@@N ' . str_pad($NOM[$k], 10) . str_pad('x ' . $q, 10) . "\t" . $eu($q * $v);
                 $files .= '<tr><td>' . h($NOM[$k]) . '</td><td class="n">' . $q . '</td><td class="n">' . $eu($q * $v) . '</td></tr>'; }
-            if ($tt == 0.0) $tx[] = '@@N (nada)';
+            if ($tt == 0.0 && $TZ['mon']) $tx[] = '@@N (nada)';
             $tx[] = "TOTAL\t" . $eu($tt);
-            $hz2 .= '<h3>' . h($tit) . '</h3><table>' . ($files ?: '<tr><td colspan="3">(nada)</td></tr>') . '<tr class="t"><td>TOTAL</td><td></td><td class="n">' . $eu($tt) . '</td></tr></table>';
+            $hz2 .= '<h3>' . h($tit) . '</h3><table>' . ($files ?: ($TZ['mon'] ? '<tr><td colspan="3">(nada)</td></tr>' : '')) . '<tr class="t"><td>TOTAL</td><td></td><td class="n">' . $eu($tt) . '</td></tr></table>';
         }
         $cuT = $cu == 0.0 ? 'CUADRA' : ($cu < 0 ? 'SOBRAN ' . $eu(-$cu) : 'FALTAN ' . $eu($cu));
         $tx[] = '@@N ' . str_repeat('-', $A);
@@ -127,9 +133,10 @@ if (isset($_GET['hecho'])) {
         $tx[] = $cen($cuT);
         $hz2 .= '<table class="r"><tr><td>Saldo de caja</td><td class="n">' . $eu($zf['tot_cai']) . '</td></tr><tr><td>Retirado</td><td class="n">' . $eu($zf['tic_sal']) . '</td></tr><tr><td>Queda de cambio</td><td class="n">' . $eu($zf['tic_can']) . '</td></tr></table><h3 class="c">' . h($cuT) . '</h3>';
         echo '<div id="zimp"><h2 class="c">CIERRE DE CAJA · Z ' . $hz . '</h2><p class="c">' . h(trim($tieZ . ' · ' . fecha_es($zf['num_fec']) . ' ' . $zf['num_hor'] . ($nom !== '' ? ' · ' . $nom : ''), ' ·')) . '</p>' . $hz2 . '</div>';
+        echo '<meta name="f360copies" content="' . $TZ['cop'] . '">';   // 5.13: còpies de la Z
         echo '<pre id="f360text" hidden>' . h(implode("\n", $tx)) . '</pre>';
         echo '<p><button type="button" class="btn sec" onclick="window.print()" style="font-size:20px;padding:12px 24px">🖨️ IMPRIMIR Z</button></p>';
-        if (empty($_SESSION['z_imp'][$hz])) { $_SESSION['z_imp'][$hz] = 1; echo '<script>addEventListener("load", function () { setTimeout(function () { window.print(); }, 400); });</script>'; }
+        if ($TZ['imp'] && empty($_SESSION['z_imp'][$hz])) { $_SESSION['z_imp'][$hz] = 1; echo '<script>addEventListener("load", function () { setTimeout(function () { window.print(); }, 400); });</script>'; }
     }
     echo '<p><a class="btn" href="funciones.php?fin=1">Volver a la caja</a></p></div>';
     echo '<style>.cz-res{max-width:560px;margin:30px auto;text-align:center}.cz-res .ic{font-size:72px}.cz-res h1{font-size:38px;margin:6px 0}.cz-res .big{font-size:24px}.cz-res .btn{font-size:22px;padding:14px 28px}'
@@ -163,6 +170,8 @@ foreach (['01', '02', '05', '10', '20', '50', 'e1', 'e2'] as $k) {
 }
 echo '</div><div class="tz-bil">';
 foreach (['e5', 'e10', 'e20', 'e50', 'e100', 'e200'] as $k) echo '<button type="button" class="bi" data-k="' . $k . '"><span class="b' . (int)$DEN[$k] . '"><b>' . (int)$DEN[$k] . '</b><small>EURO</small></span></button>';
+// 5.13: sense «a cegues», el que hi hauria d'haver a la caixa (fons + efectiu + entrades - sortides)
+if (!$TZ['ceg']) { $rC = resumen_z($z); echo '<div class="tz-esp">' . h('A la caixa hi hauria d\'haver') . ' <b>' . money(round($zant + $rC['efe'] + $rC['ent'] - $rC['sal'], 2)) . '</b></div>'; }
 echo '</div><div class="tz-in" id="vis"></div><div class="tz-bot"><div class="tz-k">';
 foreach (['7', '8', '9', '4', '5', '6', '1', '2', '3', '0'] as $n) echo '<button type="button" data-t="' . $n . '">' . $n . '</button>';
 echo '<button type="button" data-t="del" class="del" title="Borrar">🗑️</button></div><div class="tz-b">';
@@ -216,6 +225,7 @@ body{background:#ffffe0}main.wide{max-width:none;padding:8px}
 .bi b{align-self:flex-end;font:900 clamp(22px,3.4vh,34px) Arial,sans-serif;opacity:.85}.bi small{font:700 10px Arial,sans-serif;text-align:left}
 .b5{background:linear-gradient(90deg,#c9c9c9,#eee 60%,#aaa)}.b10{background:linear-gradient(90deg,#f6b4a8,#fde6df 60%,#e45d4a)}.b20{background:linear-gradient(90deg,#9ec4ea,#e5f0fb 60%,#4d84c4)}
 .b50{background:linear-gradient(90deg,#f6c08a,#fde8cc 60%,#ec8a2e)}.b100{background:linear-gradient(90deg,#9fd29c,#e3f4e1 60%,#3e9b47)}.b200{background:linear-gradient(90deg,#f1dd7a,#fbf4cf 60%,#d5ae2c)}
+.tz-esp{margin:8px 0 0;padding:8px 10px;background:#fff;border:2px solid #1a1aff;color:#000;font:700 22px Arial,sans-serif;text-align:center}.tz-esp b{font-size:28px}
 .tz-in{height:48px;margin:8px 0;background:#fff;border:1px solid #888;font:700 30px Arial,sans-serif;padding:4px 10px;color:#00c}
 .tz-bot{display:grid;grid-template-columns:1.15fr 1fr;gap:14px;align-items:start}
 .tz-k{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;background:#ddd;padding:2px}
