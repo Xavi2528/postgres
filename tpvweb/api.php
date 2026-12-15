@@ -22,7 +22,10 @@ function lista_cajeros(): array {
 function tarifes_caixa(): array {
     $noms = []; foreach (q('SELECT g_cod c, g_des d FROM t11artn ORDER BY g_cod') as $t) $noms[(int)$t['c']] = (string)$t['d'];
     $of = tarifes_oficina();
-    if (!$of) { $o = []; foreach ($noms as $c => $d) $o[] = ['c' => $c, 'd' => $d]; return $o; }
+    if (!$of) {   // 5.50: sense tarifes a la fitxa Botiga, els «Demanar» de la T11ARTN de la mateixa botiga
+        $dem = []; try { foreach (q('SELECT g_cod c, g_cli cli, g_tra tra, g_vis vis FROM t11artn') as $t) $dem[(int)$t['c']] = $t; } catch (Throwable $e) { error_log('tpvweb tarifes_caixa: ' . $e->getMessage()); }
+        $o = []; foreach ($noms as $c => $d) $o[] = ['c' => $c, 'd' => $d, 'cli' => !empty($dem[$c]['cli']) ? 1 : 0, 'tra' => !empty($dem[$c]['tra']) ? 1 : 0, 'vis' => !empty($dem[$c]['vis']) ? 1 : 0]; return $o;
+    }
     $o = [];
     foreach ($of as $t) { $c = (int)$t['c']; if (!isset($noms[$c])) continue;
         $o[] = ['c' => $c, 'd' => $noms[$c], 'cli' => !empty($t['cli']) ? 1 : 0, 'tra' => !empty($t['tra']) ? 1 : 0, 'vis' => !empty($t['vis']) ? 1 : 0]; }
@@ -845,6 +848,8 @@ if ($a === 'cli_varis' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 }
+// 5.50: tots els treballadors d'alta (no només els caixers), per a les tarifes amb «Demanar Trab.»
+if ($a === 'treb_tots') json_out(array_map(fn($x) => ['c' => (int)$x['c'], 'n' => (string)$x['n']], q('SELECT g_cod c, g_des n FROM t13tra WHERE g_baja IS NULL ORDER BY g_des')));
 if ($a === 'clientes') {
     $s = trim((string)($_GET['q'] ?? ''));
     // 3.46 (l'usuari: «pantalla de búsqueda con tres iconos: por lista, por iconos o por teclado»): tots els clients de la botiga
@@ -994,6 +999,10 @@ function tic_cliext_tabla(): bool {
 }
 /** Valida el client extern que envia la caixa ({o: A|F, c, tie}) i en torna el nom (null si no és vàlid). */
 function cliext_valida($x): ?array {
+    if (is_array($x) && ($x['o'] ?? '') === 'T') {   // 5.50: un TREBALLADOR (tarifa amb «Demanar Trab.»)
+        $r = q1('SELECT g_des n FROM t13tra WHERE g_cod = ? AND g_baja IS NULL', [(int)($x['c'] ?? 0)]);
+        return $r ? ['o' => 'T', 'c' => (int)$x['c'], 'tie' => null, 'n' => mb_substr((string)$r['n'], 0, 60)] : null;
+    }
     if (!is_array($x) || !in_array($x['o'] ?? '', ['A', 'F'], true) || (int)($x['c'] ?? 0) < 1) return null;
     $B = base_empresa(); if ($B === '' || !nombre_base_ok($B)) return null;
     try {

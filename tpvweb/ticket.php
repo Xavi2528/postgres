@@ -5,7 +5,7 @@ $c = q1('SELECT h.*, c.cli_nom, t.g_des cobro FROM t21cab h LEFT JOIN t12cli c O
 if (!$c) { http_response_code(404); exit('Ticket no encontrado'); }
 // 2.79: client d'una altra botiga o de facturació (no és al fitxer de la botiga)
 if (empty($c['cli_nom'])) { try { $x = q1('SELECT origen, cli_cod, cli_tie, cli_nom FROM tpw_tic_cliext WHERE tienda = ? AND tpv_z = ? AND tpv_doc = ?', [!empty($_SESSION['en_empresa']) ? (int)($_SESSION['tienda_cod'] ?? 0) : 0, $z, $doc]);
-    if ($x) $c['cli_nom'] = $x['cli_nom'] . ' (' . ($x['origen'] === 'F' ? 'fact. ' : 'tda. ' . (int)$x['cli_tie'] . ' · ') . '#' . (int)$x['cli_cod'] . ')'; } catch (Throwable $e) {} }
+    if ($x) $c['cli_nom'] = $x['cli_nom'] . ' (' . ($x['origen'] === 'T' ? 'treb. ' : ($x['origen'] === 'F' ? 'fact. ' : 'tda. ' . (int)$x['cli_tie'] . ' · ')) . '#' . (int)$x['cli_cod'] . ')'; } catch (Throwable $e) {} }
 $lin = q('SELECT * FROM t21lin WHERE tpv_z = ? AND tpv_doc = ? ORDER BY tpv_num', [$z, $doc]);
 $emp = tiquet_fila();   // botiga directa: la Configuració Tiquet de la fitxa Botiga de l'Oficina (t49emp)
 require_once __DIR__ . '/inc/vf_caixa.php'; $vf = vfc_de($z, $doc);   // 4.19: VeriFactu (apagat): null

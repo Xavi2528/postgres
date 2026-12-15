@@ -175,7 +175,7 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
   <form class="clibus" id="treF" data-enter-envia><input type="search" id="treQ" placeholder="Buscar por nombre o código..." autocomplete="off" inputmode="search" enterkeyhint="search" spellcheck="false" style="flex:1;font-size:18px"><button type="button" id="treLupa" hidden>🔍</button></form>
   <div class="climid"><div id="treRes" class="clires" style="max-height:62vh"></div>
     <div class="clinum" id="treNum" style="display:none"><button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="bs">⌫</button><button type="button" data-k="0">0</button><button type="button" data-k="ok" class="okk">ENTER</button></div></div>
-  <div id="treTec" class="tecw" style="display:none"><div data-teclado></div></div></div></div>
+  <div id="treCli" hidden></div><div id="treTec" class="tecw" style="display:none"><div data-teclado></div></div></div></div>
 <!-- Preguntes pròpies en lloc de confirm()/prompt()/alert() del navegador: a Android aquests treuen la pantalla completa i, en tornar-hi, surt el rètol del navegador -->
 <div class="modal" id="mDlg" style="z-index:9999"><div class="box"><h2 id="dlgTxt" style="white-space:pre-line;font-size:22px"></h2><input id="dlgIn" autocomplete="off" style="width:100%;font-size:26px"><p><button type="button" id="dlgOk" style="font-size:22px;padding:14px 30px">SÍ</button> <button class="sec" type="button" id="dlgNo" style="font-size:22px;padding:14px 30px">NO</button></p></div></div>
 <!-- 3.16: PACK (Compost): tria dels articles del pack (entren a 0 €) -->
@@ -950,7 +950,7 @@ $('lines').onclick = async e => {
 function pintaTarifa() {
   const t = D.tarifas.find(x => x.c === tarifa);
   $('tarNom').textContent = t ? t.d : 'Tarifa ' + tarifa;
-  $('info').textContent = (cli ? 'Cliente: ' + cli.n : 'Sin cliente') + ' · Tarifa ' + (t ? t.d : tarifa) + (encRef ? ' · ENCARGO nº ' + encRef.doc + (encRef.efe > 0 ? ' · a cuenta ' + es(encRef.efe) + ' €' : '') : '')
+  $('info').textContent = (cli ? (cli.ext && cli.ext.o === 'T' ? 'Trabajador: ' : 'Cliente: ') + cli.n : 'Sin cliente') + ' · Tarifa ' + (t ? t.d : tarifa) + (encRef ? ' · ENCARGO nº ' + encRef.doc + (encRef.efe > 0 ? ' · a cuenta ' + es(encRef.efe) + ' €' : '') : '')
     + (planRef ? ' · PLANTILLA ' + planRef.n + ' ' + PDIES[planRef.dia] : '');
   pintaGrid();
 }
@@ -2101,12 +2101,12 @@ $('cajExt').onclick = abreExt;
 function selTotes(vistes, llista) {
   return `<div class="depsfoot" style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px"><button type="button" style="font-size:18px;padding:10px 20px" onclick="treAbre('${llista}')">🔍 Buscar trabajador</button></div>`;
 }
-let treDesti = '';
+let treDesti = '', treFont = [];   // treFont (5.50): a quina llista es busca
 const TRE_AJ = '<p class="mut">Escribe el código y pulsa ENTER, o toca 🔍 para buscar por el nombre.</p>';
 function treLlista() {
   const q = $('treQ').value.trim().toLowerCase();
   const nq = q.normalize('NFD').replace(/[̀-ͯ]/g, '');
-  const l = !q ? D.cajeros.slice() : D.cajeros.filter(c => String(c.c) === q || String(c.c).startsWith(q) || String(c.n).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').includes(nq));
+  const l = !q ? treFont.slice() : treFont.filter(c => String(c.c) === q || String(c.c).startsWith(q) || String(c.n).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').includes(nq));
   return l.sort((x, y) => String(x.n).localeCompare(String(y.n), 'es', {sensitivity: 'base'}));   // 3.71: per ordre alfabètic
 }
 function trePinta() {
@@ -2114,7 +2114,7 @@ function trePinta() {
   $('treRes').innerHTML = l.length ? '<div class="presGrid" style="max-height:none;border:0">' + l.map(c => `<button type="button" class="presT ${c.a ? 'on' : ''}" data-c="${c.c}">${esc(c.n)}<small>${c.a ? '🟢 desde ' + esc(c.h) : '#' + c.c}</small></button>`).join('') + '</div>'
     : '<p class="mut">Sin resultados</p>';
 }
-function treAbre(desti) { treDesti = desti; $('treQ').value = ''; trePinta(); open('mTre'); }
+function treAbre(desti, font) { treDesti = desti; treFont = font || D.cajeros; $('treQ').value = ''; trePinta(); open('mTre'); }
 function treModo(tec) {
   $('mTre').classList.toggle('tec', tec); $('treTec').style.display = tec ? '' : 'none'; $('treLupa').classList.toggle('on', tec);
   $('treQ').placeholder = tec ? 'Nombre del trabajador' : 'Código o nombre del trabajador'; $('treQ').focus();
@@ -2546,14 +2546,31 @@ $('btnFun').onclick = async () => {
 };
 $('btnTar').onclick = () => { $('tarList').innerHTML = D.tarifas.map(t => `<button type="button" class="mrow ${t.c === tarifa ? 'on' : ''}" data-t="${t.c}">${esc(t.d)}</button>`).join(''); open('mTar'); };
 let tarPend = 0;   // tarifa triada que demana client (fitxa Botiga de l'Oficina, «Demanar Client»): es manté en posar el client
-$('tarList').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; tarifa = +b.dataset.t; shut('mTar'); pintaTarifa();
-  const t = D.tarifas.find(x => x.c === tarifa); if (t && t.cli && !cli) { tarPend = tarifa; cliCobro = null; cliAbre('Client'); } };
+// 5.50 (15/12/2026, l'usuari: «si la tarifa pide, no pide cliente o trabajador cuando se cambia la tarifa»): «Demanar Client» / «Demanar Trab.»,
+// en triar la tarifa i, si es tanca sense triar ningú, una altra vegada en prémer TOTAL. El treballador va al tiquet com a client extern d'origen 'T' (tpw_tic_cliext).
+const cliEsTreb = () => !!(cli && cli.ext && cli.ext.o === 'T');
+function tarFalta(canvi) {   // la tarifa que encara demana algú (null = res a demanar). Sense connexió no es demana (no es pot buscar ni desar)
+  const t = D.tarifas.find(x => x.c === tarifa); if (!t || senseXarxa || !(t.cli || t.tra)) return null;
+  if (cli && (!canvi || (t.cli && t.tra) || (t.tra ? cliEsTreb() : !cliEsTreb()))) return null;
+  return t;
+}
+async function tarDemana(t) {
+  tarPend = t.c; cliCobro = null;
+  if (t.tra && (!t.cli || await siNo('¿Es para un trabajador? (No = cliente)'))) {
+    let l = null; try { l = await api('treb_tots', ''); } catch (e) {}
+    treAbre('treCli', Array.isArray(l) && l.length ? l : D.cajeros);
+  } else cliAbre('Client');
+}
+$('treCli').onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; const w = treFont.find(x => +x.c === +b.dataset.c); if (w) { setCli({c: 0, n: w.n, ext: {o: 'T', c: +w.c}}); visorTicket(); } };
+$('tarList').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; tarifa = +b.dataset.t; tarPend = 0; shut('mTar');
+  const t = D.tarifas.find(x => x.c === tarifa); if (cliEsTreb() && !(t && t.tra)) cli = null;   // la tarifa nova ja no és de treballador
+  pintaTarifa(); visorTicket(); const f = tarFalta(true); if (f) tarDemana(f); };   // visorTicket: amb «No ensenyar al visor», el que ja hi havia marcat s'amaga a l'instant
 function setCli(c) { cli = c; if (c && tarPend) tarifa = tarPend; else if (c) tarifa = D.tarifas.some(t => t.c === c.t) ? c.t : 1; else tarifa = 1; tarPend = 0; pintaTarifa(); }
 $('btnCli').onclick = () => { cliCobro = null; cliAbre('Client'); };
 $('cliNo').onclick = () => { if (cliPerMov) { cliPerMov = null; shut('mCli'); return; }   // 2.93: des de Moviments, només es tanca
   setCli(null); shut('mCli'); if (cliCobro) { cliCobro = null; open('mForma'); $('formErr').textContent = 'Sense client no es pot fiar: tria un altre cobrament.'; } };
 let tm, cliL = [], cliOrig = 'B';   // 2.79: on es busca (B aquesta botiga, A altres botigues, F facturació)
-const cliRef = c => c.ext ? (c.ext.o === 'F' ? 'fact. #' : (c.ext.o === 'P' ? 'prov. #' : 'tda. ' + c.ext.tie + ' · #')) + c.ext.c : '#' + c.c;
+const cliRef = c => c.ext ? (c.ext.o === 'T' ? 'treb. #' : c.ext.o === 'F' ? 'fact. #' : (c.ext.o === 'P' ? 'prov. #' : 'tda. ' + c.ext.tie + ' · #')) + c.ext.c : '#' + c.c;
 let cliPerMov = null;   // 2.93: la cerca de clients, oberta des de Moviments (client de facturació o proveïdor): en triar-ne un, es crida això
 // 3.01 (l'usuari): des de Cobros, sense res escrit, surten tots els clients que DEUEN (amb el saldo): es toca i passa a cobrar
 let cliDeu = null;
@@ -2672,7 +2689,7 @@ $('cliTotRes').onclick = e => { const b = e.target.closest('[data-c]'); if (b) c
 function cliTria(c) {
   if (cliPerMov) { const cb = cliPerMov; cliPerMov = null; shut('mCli'); cb(c); return; }   // 2.93: era per a un moviment
   if (c.ext && cliCobro) { avis('Para fiar hace falta un cliente de ESTA tienda (los de otras tiendas o de facturación solo van en el ticket).'); return; }
-  setCli(c); shut('mCli');
+  setCli(c); shut('mCli'); visorTicket();   // 5.50: la tarifa del client pot ser de les que no s'ensenyen
   if (cliCobro) { const o = cliCobro; cliCobro = null; formSel = o; open('mForma'); pregunta(); }   // venia del cobrament: ara ja es pot fiar
 }
 // ---------- BUSCAR ARTICLE: com el de clients, i cada resultat diu on és el seu botó (PANADERIA / BARRES / BARRA 200) ----------
@@ -2729,6 +2746,7 @@ $('btnTotal').onclick = () => {
   if (encRef && encRef.mod && encRef.efe > 0 && total() < encRef.efe - 0.004) { toast('El total (' + es(total()) + ' €) no pot ser menor que el que ja s\'ha donat a compte (' + es(encRef.efe) + ' €).'); return; }
   if (encModo()) { if (!cajero) { abreCajeros(true); return; } abreEncForm(); return; }   // encàrrec: el TOTAL obre la fitxa en lloc del cobrament
   if (feTria()) return;   // 4.37: falta dir on es prepara
+  if (!encRef) { const f = tarFalta(false); if (f) { toast('Esta tarifa pide ' + (f.tra ? (f.cli ? 'cliente o trabajador' : 'trabajador') : 'cliente') + ': elígelo y vuelve a pulsar TOTAL', 5000); tarDemana(f); return; } }   // 5.50
   const t = aPagar();
   if (cli && cli.ext && cli.ext.o === 'F') { if (!cajero) { abreCajeros(true); return; } albaraClient(); return; }   // 2.80: client de facturació → ALBARÀ
   if (t < 0) { if (!cajero) { abreCajeros(true); return; } abreDev(); return; }   // tiquet en negatiu: devolució amb moviment de sortida
