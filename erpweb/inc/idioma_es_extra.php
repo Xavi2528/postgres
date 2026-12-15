@@ -1006,4 +1006,15 @@ return [
     'Clients amb plantilla' => 'Clientes con plantilla',
     'al programa vell' => 'en el programa antiguo',
     'Cap plantilla coincideix: segur que és el fitxer d\'aquesta botiga?' => 'Ninguna plantilla coincide: ¿seguro que es el archivo de esta tienda?',
+    // 2.780: stock de cada article de la diada
+    '🧩 Articles de la diada' => '🧩 Artículos de la diada',
+    '(posa el codi i l\'stock; marca 🗑 per treure\'n un)' => '(pon el código y el stock; marca 🗑 para quitar uno)',
+    '📦 Stock igual per a tots:' => '📦 Stock igual para todos:',
+    'Posar-lo a tots' => 'Ponerlo a todos',
+    'i després Desar' => 'y después Guardar',
+    'Compta per' => 'Cuenta por',
+    'Queden' => 'Quedan',
+    'Quant resta del màxim de la diada cada unitat. Normalment, 1: no és l\'stock' => 'Cuánto resta del máximo de la diada cada unidad. Normalmente, 1: no es el stock',
+    'Buit = sense límit propi' => 'Vacío = sin límite propio',
+    '⛔ No acceptat' => '⛔ No aceptado',
 ];

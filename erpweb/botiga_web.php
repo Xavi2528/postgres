@@ -28,6 +28,9 @@ function bwp_diades(): array {
  *  $rows: [['id' => '', 'art' => '', 'can' => '', 'x' => '1'?], …] */
 function bwp_compost_desar(int $cod, array $rows, string $nom): void {
     $vistes = [];
+    // 2.780: el stock de cada article («buit» = sense límit propi)
+    $ambStk = false; foreach ($rows as $r) if (is_array($r) && array_key_exists('stk', $r)) $ambStk = true;
+    if ($ambStk) ex('DELETE FROM diada_stock WHERE art_cod = ?', [$cod]);
     foreach ($rows as $r) if (!empty($r['x']) && (int)($r['id'] ?? 0) > 0) ex('DELETE FROM cen_t11artm WHERE id = ? AND art_cod = ?', [(int)$r['id'], $cod]);
     foreach ($rows as $r) {
         if (!is_array($r) || !empty($r['x'])) continue;
@@ -43,6 +46,11 @@ function bwp_compost_desar(int $cod, array $rows, string $nom): void {
         $vals = [$a, mb_substr((string)$x['art_des'], 0, 25), $can === '' ? 0 : round((float)$can, 3)];
         if ($id > 0) ex('UPDATE cen_t11artm SET art_codm = ?, art_des = ?, art_can = ? WHERE id = ? AND art_cod = ?', array_merge($vals, [$id, $cod]));
         else ex('INSERT INTO cen_t11artm (art_cod, art_codm, art_des, art_can) VALUES (?, ?, ?, ?)', array_merge([$cod], $vals));
+        $stk = trim((string)($r['stk'] ?? ''));
+        if ($stk !== '') {
+            if (!ctype_digit($stk) || (int)$stk > 99999) throw new RuntimeException("$nom: l'stock de l'article $a ha de ser un número sencer.");
+            ex('INSERT INTO diada_stock (art_cod, art_codm, stk) VALUES (?, ?, ?)', [$cod, $a, (int)$stk]);
+        }
     }
 }
 /** Valida i desa una diada / oferta (les mateixes normes que Articles › Compost Caixa › Control de quantitat). */
@@ -245,6 +253,9 @@ $host = 'https://' . preg_replace('/[^A-Za-z0-9.:-]/', '', (string)($_SERVER['HT
 $diades = bwp_diades();
 // 2.503: els articles (compost) de cada diada, per editar-los a la seva fitxa
 $comp = []; if ($diades) { try { foreach (q('SELECT m.id, m.art_cod, m.art_codm, m.art_can, COALESCE(a.art_des, m.art_des) des FROM cen_t11artm m LEFT JOIN articles a ON a.art_cod = m.art_codm WHERE m.art_cod IN (' . implode(',', array_map(fn($x) => (int)$x['art_cod'], $diades)) . ') ORDER BY m.id') as $r) $comp[(int)$r['art_cod']][] = $r; } catch (Throwable $e) { error_log('erpweb botiga_web compost: ' . $e->getMessage()); } }
+// 2.780: stock de cada article i el que en queda (encàrrecs, tiquets i albarans de totes les botigues)
+foreach ($comp as $cod => &$ls) { $stk = bw_stock((int)$cod); $cg = bw_grups_control()[(int)$cod] ?? null; $surt = $stk && $cg ? bw_portat_arts(array_keys($stk), $cg['c1'], $cg['c2']) : [];
+    foreach ($ls as &$l) { $a = (int)$l['art_codm']; $l['stk'] = $stk[$a] ?? null; $l['surt'] = $surt[$a] ?? null; } unset($l); } unset($ls);
 // 2.424 (l'usuari: «no quedan grabados los días de recogida»): si no s'ha pogut desar, a la pantalla es queda el que s'havia escrit
 if ($err && isset($_POST['d']) && is_array($_POST['d'])) foreach ($diades as &$x) {
     $p = $_POST['d'][$x['art_cod']] ?? null; if (!is_array($p)) continue;
@@ -313,7 +324,7 @@ finestra('Botiga web', 'tresoreria', [['desar', 'Desar', 'submit:desar'], ['inf'
 .bw .dcap{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-bottom:8px}.bw .dnom{font-size:17px}.bw .webl{display:flex;align-items:center;gap:6px;font-weight:700}
 .bw .sense{color:#c00}.bw .dcamps{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-bottom:8px}.bw .dcamps label{display:flex;align-items:center;gap:5px}
 .bw .dcamps .rc{background:#fff1e2;border-radius:6px;padding:2px 6px}.bw .dcamps input[type=date]{width:9.5em}.bw input.nn{width:6ch}
-.bw .dcomp table.comp{width:auto;min-width:420px;margin-top:4px}.bw .dcomp tr.buida td{background:#fafafa}
+.bw .dcomp table.comp{width:auto;min-width:420px;margin-top:4px}.bw .dcomp tr.buida td{background:#fafafa}.bw .stkt{margin:8px 0;font-weight:700}.bw .stkb{padding:8px 14px;font-weight:700;color:#000;background:#ffe2c2;border:2px solid #f39a4b;border-radius:8px;cursor:pointer}.bw input.stk{background:#fffbe6;font-weight:700}.bw td.stk0{background:#ffd0ca;color:#b00;font-weight:800}
 .bw details.nova>summary{cursor:pointer;font-weight:700;font-size:16px}.bw details.nova[open]>summary{margin-bottom:8px}
 .bw .clif{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;background:#f3f9f3;border:1px solid #9cc79f;border-radius:8px;padding:8px 10px;margin-bottom:8px}.bw .clif label{display:flex;gap:4px;align-items:center;font-weight:600}
 </style>
@@ -358,19 +369,22 @@ finestra('Botiga web', 'tresoreria', [['desar', 'Desar', 'submit:desar'], ['inf'
           . '<label>Màxim <input class="nn" name="' . $n . '[max]" inputmode="decimal" value="' . $mx . '" style="width:8ch"></label></div>';
   };
   $compTaula = function (string $kk, array $ls): string {
-      $h = '<div class="dcomp"><b>🧩 Articles de la diada</b> <span class="mut">(els que compten: codi i quantitat; marca 🗑 per treure\'n un)</span>'
-         . '<table class="comp"><thead><tr><th>Article</th><th>Descripció</th><th class="n">Quantitat</th><th>🗑</th></tr></thead><tbody>';
+      $h = '<div class="dcomp"><b>🧩 Articles de la diada</b> <span class="mut">(posa el codi i l\'stock; marca 🗑 per treure\'n un)</span>'
+         . '<p class="stkt">📦 Stock igual per a tots: <input class="nn stkv" inputmode="numeric" value="20" aria-label="Stock igual per a tots"> <button type="button" class="stkb">Posar-lo a tots</button> <span class="mut">i després Desar</span></p>'
+         . '<table class="comp"><thead><tr><th>Article</th><th>Descripció</th><th class="n">📦 Stock</th><th class="n">Queden</th><th class="n" title="Quant resta del màxim de la diada cada unitat. Normalment, 1: no és l\'stock">Compta per</th><th>🗑</th></tr></thead><tbody>';
       $i = 0;
       foreach ($ls as $l) {
           $h .= '<tr><td><input type="hidden" name="cm[' . $kk . '][' . $i . '][id]" value="' . (int)$l['id'] . '"><input name="cm[' . $kk . '][' . $i . '][art]" value="' . (int)$l['art_codm'] . '" data-cerca="articles" inputmode="numeric" style="width:9ch"></td>'
               . '<td>' . h(trim((string)$l['des'])) . '</td>'
+              . '<td class="n"><input class="nn stk" name="cm[' . $kk . '][' . $i . '][stk]" inputmode="numeric" maxlength="5" value="' . (($l['stk'] ?? null) === null ? '' : (int)$l['stk']) . '" title="Buit = sense límit propi"></td>'
+              . '<td class="n' . (($l['stk'] ?? null) !== null && (float)$l['stk'] - (float)$l['surt'] < 1 ? ' stk0' : '') . '">' . (($l['stk'] ?? null) === null ? '—' : max(0, (int)floor((float)$l['stk'] - (float)$l['surt']))) . '</td>'
               . '<td class="n"><input class="nn" name="cm[' . $kk . '][' . $i . '][can]" inputmode="decimal" value="' . ((float)$l['art_can'] ? h(rtrim(rtrim(number_format((float)$l['art_can'], 3, '.', ''), '0'), '.')) : '') . '"></td>'
               . '<td><input type="checkbox" name="cm[' . $kk . '][' . $i . '][x]" value="1" title="Treure aquest article de la diada"></td></tr>';
           $i++;
       }
       for ($j = 0; $j < 3; $j++, $i++)
           $h .= '<tr class="buida"><td><input type="hidden" name="cm[' . $kk . '][' . $i . '][id]" value=""><input name="cm[' . $kk . '][' . $i . '][art]" data-cerca="articles" inputmode="numeric" placeholder="＋ Codi" style="width:9ch"></td>'
-              . '<td></td><td class="n"><input class="nn" name="cm[' . $kk . '][' . $i . '][can]" inputmode="decimal" placeholder="1"></td><td></td></tr>';
+              . '<td></td><td class="n"><input class="nn stk" name="cm[' . $kk . '][' . $i . '][stk]" inputmode="numeric" maxlength="5"></td><td></td><td class="n"><input class="nn" name="cm[' . $kk . '][' . $i . '][can]" inputmode="decimal" placeholder="1"></td><td></td></tr>';
       return $h . '</tbody></table></div>';
   };
   ?>
@@ -541,6 +555,11 @@ finestra('Botiga web', 'tresoreria', [['desar', 'Desar', 'submit:desar'], ['inf'
  </section>
 </div>
 <script>
+// 2.780: el mateix stock a tots els articles de la diada (només les files amb article)
+document.addEventListener('click', function (ev) {
+  var b = ev.target.closest('.stkb'); if (!b) return; var d = b.closest('.dcomp'), v = d.querySelector('.stkv').value.trim(); if (v !== '' && !/^\d{1,5}$/.test(v)) { d.querySelector('.stkv').focus(); return; }
+  Array.prototype.forEach.call(d.querySelectorAll('tr'), function (tr) { var a = tr.querySelector('input[name$="[art]"]'), s = tr.querySelector('input.stk'); if (a && s && a.value.trim()) { s.value = v; s.dispatchEvent(new Event('input', {bubbles: true})); s.dispatchEvent(new Event('change', {bubbles: true})); } });
+});
 // 2.497: el logo es redueix aquí (màxim 640 × 240) abans d'enviar-lo; es manté la transparència (PNG)
 document.getElementById('lgfit').addEventListener('change', function () {
   var fi = this.files && this.files[0]; if (!fi) return;

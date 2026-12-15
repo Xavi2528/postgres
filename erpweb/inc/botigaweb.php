@@ -52,6 +52,9 @@ function bw_taules(): void {
         tienda SMALLINT NULL, dia DATE NULL, hora VARCHAR(5) NULL, nom VARCHAR(25) NULL, tel VARCHAR(15) NULL, email VARCHAR(80) NULL, obs VARCHAR(360) NULL,
         lin TEXT NULL, total DECIMAL(10,2) NOT NULL DEFAULT 0, pas TINYINT NULL, prova TINYINT(1) NOT NULL DEFAULT 0, KEY k_creat (creat), KEY k_ip (ip, creat)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'); }
     catch (Throwable $e) { error_log('botigaweb web_fall: ' . $e->getMessage()); }
+    // 2.780 (15/12/2026, l'usuari: «le pondremos un stock de cada coca y cuando se vaya restando la pondremos en rojo cuando no haya»)
+    try { ex('CREATE TABLE IF NOT EXISTS diada_stock (art_cod INT NOT NULL, art_codm INT NOT NULL, stk DECIMAL(12,3) NOT NULL, PRIMARY KEY (art_cod, art_codm)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'); }
+    catch (Throwable $e) { error_log('botigaweb diada_stock: ' . $e->getMessage()); }
     try { ex('CREATE TABLE IF NOT EXISTS art_control (art_cod INT NOT NULL PRIMARY KEY, tipus CHAR(1) NOT NULL DEFAULT \'C\', fec1 DATE NULL, fec2 DATE NULL, maxim DECIMAL(12,3) NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
           ex('ALTER TABLE art_control ADD COLUMN IF NOT EXISTS hores INT NULL, ADD COLUMN IF NOT EXISTS web TINYINT(1) NOT NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS rec1 DATE NULL, ADD COLUMN IF NOT EXISTS rec2 DATE NULL'); }
     catch (Throwable $e) { error_log('botigaweb art_control: ' . $e->getMessage()); }
@@ -158,6 +161,26 @@ function bw_portat(int $mare, string $f1, string $f2): float {
     catch (Throwable $x) {}
     return round($e + $v + actl_albarans($mare, $f1, $f2), 3);
 }
+/** 2.780: stock posat a cada article de la diada: [art => unitats]. Sense fila = sense límit propi (només el màxim de la diada). */
+function bw_stock(int $mare): array {
+    static $o = []; if (isset($o[$mare])) return $o[$mare];
+    $o[$mare] = [];
+    try { foreach (q('SELECT art_codm, stk FROM diada_stock WHERE art_cod = ?', [$mare]) as $r) $o[$mare][(int)$r['art_codm']] = (float)$r['stk']; } catch (Throwable $e) {}
+    return $o[$mare];
+}
+/** 2.780: unitats que ja han sortit de cada article, totes les botigues: encàrrecs no recollits + tiquets + albarans, com bw_portat(). [art => unitats] */
+function bw_portat_arts(array $arts, string $f1, string $f2): array {
+    $arts = array_values(array_unique(array_map('intval', $arts))); $o = array_fill_keys($arts, 0.0); if (!$arts) return $o;
+    $in = implode(',', $arts);
+    $suma = function (string $sql, array $p) use (&$o): void { foreach (q($sql, $p) as $r) $o[(int)$r['a']] += (float)$r['n']; };
+    $sqlE = "SELECT l.tpv_art a, SUM(l.tpv_can) n FROM t71encl l WHERE l.tpv_art IN ($in) AND l.tpv_fec BETWEEN ? AND ?";
+    try { $suma($sqlE . ' AND NOT EXISTS (SELECT 1 FROM ofertes_ticenc x WHERE x.tienda = l.tienda AND x.`any` = l.`any` AND x.enc = l.tpv_doc) GROUP BY l.tpv_art', [$f1, $f2]); }
+    catch (Throwable $x) { try { $suma($sqlE . ' GROUP BY l.tpv_art', [$f1, $f2]); } catch (Throwable $y) {} }
+    try { $suma("SELECT l.tpv_art a, SUM(l.tpv_can) n FROM t21lin l WHERE l.tpv_art IN ($in) AND l.tpv_fec BETWEEN ? AND ? GROUP BY l.tpv_art", [$f1, $f2]); } catch (Throwable $x) {}
+    try { $suma("SELECT l.lin_art a, SUM(l.lin_can) n FROM alblin l WHERE l.lin_art IN ($in) AND l.`any` BETWEEN ? AND ? AND l.lin_fec BETWEEN ? AND ? AND COALESCE(l.lin_enc, '') <> 'S'
+                 AND NOT EXISTS (SELECT 1 FROM t49ten t WHERE t.em_cli = l.lin_cli) GROUP BY l.lin_art", [(int)substr($f1, 0, 4), (int)substr($f2, 0, 4), $f1, $f2]); } catch (Throwable $x) {}
+    return $o;
+}
 /** Primer dia que es pot recollir amb $hores d'antelació. */
 function bw_primer_dia(int $hores): string { return date('Y-m-d', time() + max(0, $hores) * 3600); }
 
@@ -190,7 +213,7 @@ function bw_grups(bool $ambDiades = false): array {
 function bw_articles(string $f): array {
     $c = bw_conf(); $tar = max(1, (int)$c['tarifa']); $per = bw_periode($f); $horesDef = max(0, (int)$c['hores']);
     $maxDia = date('Y-m-d', strtotime('+' . max(1, (int)$c['dies']) . ' days'));
-    $gc = bw_grups_control(); $o = [];
+    $gc = bw_grups_control(); $o = []; $surt = [];
     foreach (bw_grups(true) as $g) foreach ($g['arts'] as $art) {
         if (isset($o[$art])) continue;
         $a = q1('SELECT art_cod, art_des, art_bmp, art_gru FROM articles WHERE art_cod = ?', [$art]); if (!$a) continue;
@@ -211,6 +234,12 @@ function bw_articles(string $f): array {
             if ($avui < $x['f1']) { $r['ok'] = false; $r['motiu'] = 'Es pot encarregar a partir del ' . date('d/m', strtotime($x['f1'])); }
             elseif ($avui > $x['f2']) { $r['ok'] = false; $r['motiu'] = 'Ja no es pot encarregar'; }
             if ($x['maxim'] !== null) { $r['queden'] = max(0.0, $x['maxim'] - bw_portat($mare, $x['c1'], $x['c2'])) / $x['arts'][$art]; if ($r['queden'] < 1) { $r['ok'] = false; $r['motiu'] = 'Exhaurit'; } }
+            $stk = bw_stock($mare);   // 2.780: el stock propi de l'article
+            if (isset($stk[$art])) {
+                $surt[$mare] ??= bw_portat_arts(array_keys($stk), $x['c1'], $x['c2']);
+                $q = max(0.0, $stk[$art] - ($surt[$mare][$art] ?? 0.0)); $r['queden'] = $r['queden'] === null ? $q : min($r['queden'], $q);
+                if ($r['queden'] < 1 && $r['ok']) { $r['ok'] = false; $r['motiu'] = 'Exhaurit'; }
+            }
         } elseif ($fora) {
             $x = $fora[0]; $r['ok'] = false;
             $r['motiu'] = ($x['r1'] === $x['r2'] ? 'Recollida només el ' . date('d/m', strtotime($x['r1']))
