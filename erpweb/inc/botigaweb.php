@@ -111,18 +111,11 @@ function bw_web_ok(string $w): bool { return strlen($w) <= 100 && (bool)preg_mat
 /** Adreça de la botiga web de l'altra empresa amb la botiga ja triada. */
 function bw_externa_url(array $x): string { return 'https://' . $x['web'] . '/encarrecs?botiga=' . (int)$x['bot']; }
 /** Botigues on es recull: les marcades a Botiga web; si no se n'ha marcat cap, totes. */
-/** 2.781 (15/12/2026, l'usuari: «solo quiero que haya Centelles en la web. ¿Podría ser un botón en algún sitio de las tiendas?»): des de la
- *  fitxa de la botiga. $v: '1' hi surt · '0' no hi surt · 'sol' només aquesta. És la mateixa llista que Botiga web › Utilitats › 2 (buida = totes). */
-function bw_botiga_posa(int $t, string $v): bool {
-    $totes = array_keys(bw_botigues(false)); if (!in_array($t, $totes, true)) return false;
-    $ara = array_keys(bw_botigues_web());
-    $nou = $v === 'sol' ? [$t] : ($v === '1' ? array_values(array_unique(array_merge($ara, [$t]))) : array_values(array_diff($ara, [$t])));
-    if (!$nou) return false;   // n'hi ha d'haver almenys una
-    sort($nou); if ($nou === $ara) return false;
-    bw_conf_desar(['botigues' => count($nou) === count($totes) ? '' : implode(',', $nou)]);
-    return true;
+/** 2.782: les botigues que surten a la web: les de la diada activa (fitxa de l'article › 🏪 Botigues); si no en té de posades, les de Botiga web › Utilitats › 2. */
+function bw_botigues_web(): array {
+    $tri = actl_bot_web() ?? array_filter(array_map('intval', explode(',', bw_conf()['botigues'])));
+    return $tri ? array_intersect_key(bw_botigues(false), array_flip($tri)) : bw_botigues(false);
 }
-function bw_botigues_web(): array { return bw_botigues(bw_conf()['botigues'] !== ''); }
 /** Botigues que treballen amb el tpvwin (no veuen els encàrrecs gravats a l'Oficina). */
 function bw_botigues_tpvwin(): array {
     $o = []; try { foreach (q('SELECT DISTINCT botiga FROM tpvwin_agent WHERE token_h IS NOT NULL') as $r) $o[(int)$r['botiga']] = true; } catch (Throwable $e) {}

@@ -197,7 +197,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && !$err) {
                 if ($nom !== '') $grups[$g] = [$nom, $arts];
             }
             // 2.416: diades i ofertes (pas 1); una de nova a partir del codi de l'article guia
-            $dpost = (array)($_POST['d'] ?? []);
+            $dpost = (array)($_POST['d'] ?? []); $nouFora = false;
             $nouArt = (int)($_POST['dnou']['art'] ?? 0);
             if ($nouArt > 0) {
                 $ra = q1('SELECT art_des FROM articles WHERE art_cod = ?', [$nouArt]);
@@ -205,6 +205,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && !$err) {
                 $ja = q1("SELECT tipus FROM art_control WHERE art_cod = ? AND tipus IN ('D', 'O') AND (fec2 IS NULL OR fec2 >= CURDATE())", [$nouArt]);
                 if ($ja) throw new RuntimeException("Diada nova: l'article $nouArt ja és a la llista.");
                 $dpost[$nouArt] = (array)$_POST['dnou'];
+                // 2.782: a internet només hi pot haver una diada: si ja n'hi ha una, la nova es desa però fora de la web
+                if (($dpost[$nouArt]['tip'] ?? 'D') === 'D') foreach ($dpost as $k => $p) if ($k !== $nouArt && is_array($p) && !empty($p['web']) && ($p['tip'] ?? 'D') === 'D') { unset($dpost[$nouArt]['web']); $nouFora = true; break; }
             }
             $pdo = db(); $pdo->beginTransaction();
             try {
@@ -217,6 +219,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && !$err) {
                     if (is_array($rows)) bwp_compost_desar($cod, $rows, $cod . ' ' . trim((string)($ra['art_des'] ?? '')));
                     bwp_diada_desar($cod, $p, $cod . ' ' . trim((string)($ra['art_des'] ?? '')));
                 }
+                $wd = q("SELECT c.art_cod, a.art_des FROM art_control c LEFT JOIN articles a ON a.art_cod = c.art_cod WHERE c.tipus = 'D' AND c.web = 1 AND c.fec1 IS NOT NULL AND (c.fec2 IS NULL OR c.fec2 >= CURDATE()) ORDER BY c.fec1");
+                if (count($wd) > 1) throw new RuntimeException(sprintf(t('A internet només hi pot haver una diada i n\'has marcat %s: %s. Deixa\'n només una.'), count($wd), implode(' · ', array_map(fn($x) => (int)$x['art_cod'] . ' ' . trim((string)$x['art_des']), $wd))));
+                ex('UPDATE art_control SET wbot = NULL WHERE web = 1 AND wbot IS NOT NULL');   // 2.782: aquí es desa la llista del pas 2, que surt amb les de la diada
                 bw_conf_desar(['actiu' => !empty($_POST['actiu']) ? '1' : '0', 'titol' => mb_substr(trim((string)($_POST['titol'] ?? '')), 0, 60), 'text' => mb_substr(trim((string)($_POST['text'] ?? '')), 0, 600),
                     'bizum_tel' => $btel, 'bizum_nom' => mb_substr(trim((string)($_POST['bizum_nom'] ?? '')), 0, 60), 'hores' => (string)(int)$hores, 'dies' => (string)(int)$dies,
                     'tarifa' => (string)max(1, (int)($_POST['tarifa'] ?? 1)), 'botigues' => implode(',', $bots), 'hores_rec' => mb_substr(trim((string)($_POST['hores_rec'] ?? '')), 0, 200),
@@ -233,12 +238,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && !$err) {
                 $pdo->commit();
             } catch (Throwable $e) { $pdo->rollBack(); throw $e; }
             registre('botiga_web', 'configuració desada');
-            header('Location: botiga_web.php?desat=1'); exit;
+            header('Location: botiga_web.php?desat=' . ($nouFora ? 2 : 1)); exit;
         }
     } catch (Throwable $e) { error_log('erpweb botiga_web: ' . $e->getMessage()); $err = $e instanceof PDOException ? motivo_bd($e) : $e->getMessage(); }
 }
-if (!empty($_GET['desat'])) $msg = 'Desat.';
-$c = bw_conf(); $totes = bw_botigues(false); $tpvwin = bw_botigues_tpvwin(); $tri = array_filter(array_map('intval', explode(',', $c['botigues'])));
+if (!empty($_GET['desat'])) $msg = (int)$_GET['desat'] === 2 ? t('Desat. La diada nova queda fora d\'internet, perquè ja n\'hi ha una d\'activa.') : 'Desat.';
+$c = bw_conf(); $totes = bw_botigues(false); $tpvwin = bw_botigues_tpvwin(); $tri = array_keys(bw_botigues_web());   // 2.782: les de la diada activa, si en té
 if (!$tri) $tri = array_keys($totes);   // cap de desada = totes
 $tri = array_values(array_filter($tri, fn($b) => isset($totes[$b])));
 $gr = []; foreach (bw_grups() as $g) $gr[$g['id']] = $g;

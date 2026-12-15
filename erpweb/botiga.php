@@ -241,10 +241,6 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             if (isset($_POST['fw_env'])) { try { $fc = bot_fw_cfg(); $l = (array)($fc['fw_botigues'] ?? []); $nou = $_POST['fw_env'] === '1';
                 if (!array_key_exists($cod, $l) || (bool)$l[$cod] !== $nou) { $l[$cod] = $nou; $fc['fw_botigues'] = $l; bot_fw_desar($fc); registre('botiga_facwin', 'Botiga ' . $cod . ': enviar dades a FACWIN ' . ($nou ? 'SÍ' : 'NO')); } }
                 catch (Throwable $e) { error_log('erpweb botiga fw: ' . $e->getMessage()); } }
-            // 2.781: la botiga surt o no a la web d'encàrrecs (buit = no s'ha tocat)
-            if (in_array($_POST['web_env'] ?? '', ['0', '1', 'sol'], true)) { try { require_once __DIR__ . '/inc/botigaweb.php'; bw_taules();
-                if (bw_botiga_posa($cod, (string)$_POST['web_env'])) registre('botiga_web', 'Botiga ' . $cod . ': web d\'encàrrecs ' . ['0' => 'NO', '1' => 'SÍ', 'sol' => 'NOMÉS AQUESTA'][$_POST['web_env']]); }
-                catch (Throwable $e) { error_log('erpweb botiga web: ' . $e->getMessage()); } }
             // 2.172 (l'usuari: «cuando sales de la tienda se queda con el número de la tienda, error»): desar → la fitxa en blanc (norma de les fitxes)
             header('Location: botiga.php?desat=' . $cod . ($existeix ? '' : '&nova=1')); exit;
         }
@@ -375,24 +371,9 @@ $dis = $buida ? ' disabled' : '';
          . '<script>(function () { var d = document.getElementById("insD"); d.onclick = function (e) { e.preventDefault(); var t = (document.getElementById("insT").value || "").replace(/\D/g, "");'
          . ' location.href = "../' . INSTAL_DIR . '/install/baixa.php?tie=' . (int)$cod . '&ter=" + (t || 0) + "&p=" + document.getElementById("insP").value + (document.getElementById("insX").value ? "&b=32" : ""); }; })();</script>';
   }
-  // 2.781: surt a la web d'encàrrecs? (es desa amb Desar)
-  if (!$buida && !$altaNova) { try {
-      require_once __DIR__ . '/inc/botigaweb.php'; $wT = bw_botigues(false);
-      if (isset($wT[$cod])) {
-          $wW = bw_botigues_web(); $wOn = isset($wW[$cod]); $wAl = count(array_diff_key($wW, [$cod => 1])); $wV = $wOn ? ($wAl ? '1' : 'sol') : '0';
-          echo '<div class="fila" data-altres="' . $wAl . '" style="align-items:center;gap:8px"><b>🌐 ' . h(t('Surt a la web d\'encàrrecs')) . ':</b> <input type="hidden" name="web_env" id="web_env" value="">';
-          foreach (['1' => 'Sí', '0' => 'No', 'sol' => 'Només aquesta botiga'] as $k => $tx)
-              echo '<button type="button" data-web="' . $k . '" style="color:#000;font-weight:700;padding:6px 14px;border-radius:6px;border:' . ((string)$k === $wV ? '3px' : '1px') . ' solid #333;cursor:pointer;background:' . ((string)$k === $wV ? ((string)$k === '0' ? '#ffc9c2' : '#c8efc9') : '#fff') . '">' . h(t($tx)) . '</button> ';
-          echo '<span class="webav" hidden style="color:#b00;font-weight:700">' . h(t('N\'hi ha d\'haver almenys una: posa abans una altra botiga a la web.')) . '</span></div>';
-      } } catch (Throwable $e) { error_log('erpweb botiga web: ' . $e->getMessage()); } }
   $fr = $f; $fr['em_real'] = (string)(int)($f['em_real'] ?? 0); ?>
   <input type="hidden" name="em_real" id="em_real" value="<?= h($fr['em_real']) ?>">
   <script>
-  (function () { var i = document.getElementById('web_env'); if (!i) return; var c = i.closest('.fila'), bs = c.querySelectorAll('[data-web]'), altres = +c.dataset.altres, av = c.querySelector('.webav');
-    c.addEventListener('click', function (e) { var b = e.target.closest('[data-web]'); if (!b) return; e.preventDefault();
-      if (b.dataset.web === '0' && !altres) { av.hidden = false; return; }
-      av.hidden = true; i.value = b.dataset.web; Array.prototype.forEach.call(bs, function (x) { x.style.background = x === b ? (x.dataset.web === '0' ? '#ffc9c2' : '#c8efc9') : '#fff'; x.style.borderWidth = x === b ? '3px' : '1px'; });
-      i.dispatchEvent(new Event('input', {bubbles: true})); i.dispatchEvent(new Event('change', {bubbles: true})); }); })();
   // Botó PROVES/REAL de la barra: canvia el funcionament (es desa amb Desar, com la resta de la fitxa)
   (function () { var b = document.getElementById('breal'), i = document.getElementById('em_real'); if (!b || !i) return;
     function pinta() { var r = i.value === '1'; b.classList.toggle('envsi', r); b.classList.toggle('envno', !r); var s = b.querySelector('.ftxt'); if (s) s.textContent = r ? 'REAL' : 'PROVES';
