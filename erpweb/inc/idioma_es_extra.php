@@ -969,4 +969,17 @@ return [
     'Canvia el valor de la primera fila i prem Enter: passa a l\'article següent. Es desa sol (✓ verd). Fletxa amunt torna a l\'anterior.' => 'Cambia el valor de la primera fila y pulsa Intro: pasa al artículo siguiente. Se guarda solo (✓ verde). Flecha arriba vuelve al anterior.',
     '«Posar a tots» posa el mateix valor a tots els articles de la llista (pregunta abans).' => '«Poner a todos» pone el mismo valor a todos los artículos de la lista (pregunta antes).',
     'Pantalla de cafeteria: l\'article hi surt si té «Demanar a» (Cafeteria, Cuina...) o «Es prepara a la botiga» (aquest, a més, en cobrar-lo resta la seva fórmula del magatzem de la botiga).' => 'Pantalla de cafetería: el artículo sale si tiene «Pedir en» (Cafetería, Cocina...) o «Se prepara en la tienda» (este, además, al cobrarlo resta su fórmula del almacén de la tienda).',
+    // 2.775: Actualitzar dades de FACWIN › Només preus
+    'Només preus' => 'Solo precios', 'Només canvia els preus de venda dels articles que ja hi són. No toca res més ni dona d\'alta articles.' => 'Solo cambia los precios de venta de los artículos que ya están. No toca nada más ni da de alta artículos.',
+    'De l\'FTP (el que envia FACWIN)' => 'Del FTP (lo que envía FACWIN)', 'Triar un fitxer .MMM' => 'Elegir un archivo .MMM',
+    'Val el paquet que FACWIN envia a les botigues (amb «Tarifa» marcada) i també la còpia de l\'empresa (FAC…).' => 'Sirve el paquete que FACWIN envía a las tiendas (con «Tarifa» marcada) y también la copia de la empresa (FAC…).',
+    'A l\'FTP no hi ha cap paquet per a les botigues.' => 'En el FTP no hay ningún paquete para las tiendas.', 'Toca el paquet que vols mirar:' => 'Toca el paquete que quieres mirar:', 'Veure els preus' => 'Ver los precios',
+    'Període' => 'Período', 'Preu actual' => 'Precio actual', 'Preu nou' => 'Precio nuevo', 'Preus que canvien' => 'Precios que cambian', 'preus ja són iguals' => 'precios ya son iguales',
+    'Tots els preus ja són iguals: no hi ha res per canviar.' => 'Todos los precios ya son iguales: no hay nada que cambiar.',
+    'En vermell, els que a FACWIN són a 0 o en blanc: no estan marcats. Si els marques, el preu quedarà a 0.' => 'En rojo, los que en FACWIN están a 0 o en blanco: no están marcados. Si los marcas, el precio quedará a 0.',
+    'No trobats: són a FACWIN i no a fleca360 (no es creen)' => 'No encontrados: están en FACWIN y no en fleca360 (no se crean)', 'Tarifes de FACWIN que aquí no existeixen (no s\'entren):' => 'Tarifas de FACWIN que aquí no existen (no se entran):',
+    'Totes les tarifes' => 'Todas las tarifas', 'Canviar els preus marcats' => 'Cambiar los precios marcados', 'Es canviaran %s preus. Continuar?' => 'Se cambiarán %s precios. ¿Continuar?', 'Preus canviats' => 'Precios cambiados',
+    'Les caixes els agafen soles en un parell de minuts, quan no tenen cap tiquet a mig fer.' => 'Las cajas los cogen solas en un par de minutos, cuando no tienen ningún ticket a medias.', 'sense preu' => 'sin precio',
+    'Aquest paquet no porta preus (ni ARTPREU ni T11TAR). A FACWIN, en enviar, marca «Tarifa».' => 'Este paquete no lleva precios (ni ARTPREU ni T11TAR). En FACWIN, al enviar, marca «Tarifa».', 'El paquet no porta cap preu.' => 'El paquete no lleva ningún precio.',
+    'No s\'ha pogut baixar el paquet.' => 'No se ha podido descargar el paquete.',
 ];
