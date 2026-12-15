@@ -637,6 +637,7 @@ async function miraCanvis() {
   for (const k in confBy) delete confBy[k];
   D.conf.forEach(x => { const k = x[0] + '|' + x[1] + '|' + x[2]; (confBy[k] = confBy[k] || []).push(x); });
   if (D.grupos.length && !D.grupos.some(g => String(g.c) === scr.cai) && scr.tip === 'C') scr = {tip: 'C', cai: String(D.grupos[0].c), n: 1};
+  if (!cli) tarifa = tarIni();   // 5.51: sense tiquet, la inicial (pot haver canviat a l'Oficina)
   pintaGrupos(); pintaGrid(); pintaTarifa();
   toast('Caja actualizada desde la Oficina (precios, artículos, pantalla)', 3000);
 }
@@ -854,6 +855,7 @@ async function init() {
   if (window.CashDro) CashDro.detecta().then(a => { if (a) CashDro.recupera(t => dlg(t, {ok: 'EL TIQUET JA HI ÉS', no: 'EL TORNARÉ A FER'})); cdqPinta(); if (a) cdqTreballa(); else if (CDQ.some(y => y.estat !== 'fet' && y.estat !== 'problema')) cdqAvis("Hi ha cobraments a la llista d'espera però ara no hi ha connexió amb el CashDro."); });   // 4.51: la cua d'espera
   refrescaParking();
   if (D.grupos.length) scr = {tip: 'C', cai: String(D.grupos[0].c), n: 1};
+  tarifa = tarIni();   // 5.51
   pintaGrupos(); pintaGrid(); pintaTicket(); pintaTarifa();
   setInterval(() => { if (!$('hdrHora')) return; const d = new Date(); $('hdrHora').textContent = d.toLocaleTimeString('es-ES') + '  ' + d.toLocaleDateString('es-ES'); }, 1000);
 }
@@ -1050,7 +1052,7 @@ async function horesOk(art, can) {
 function addArt(art, btnTar, etq) {   // etq: la 1a línia del QR de l'etiqueta de l'Obrador (4.22), per no posar la mateixa dues vegades
   const A = D.arts[art]; if (!A) return;
   const tar = btnTar || tarifa;
-  const push = async (can, pre, man) => { if (!(await horesOk(art, can)) || !(await oferOk(art, can))) { buf = ''; pintaTicket(); return; } lines.push({art, d: A[0], can, pre, tar, man: man ? 1 : 0, ...(etq ? {etq} : {})}); sel = lines.length - 1; buf = ''; pintaTicket(); if (can > 0) { fabComprova(art); packOmple(art, can, tar); } };
+  const push = async (can, pre, man) => { if (!(await horesOk(art, can)) || !(await oferOk(art, can))) { buf = ''; pintaTicket(); return; } lines.push({art, d: A[0], can, pre, tar, man: man ? 1 : 0, ...(btnTar ? {tb: 1} : {}), ...(etq ? {etq} : {})}); sel = lines.length - 1; buf = ''; pintaTicket(); if (can > 0) { fabComprova(art); packOmple(art, can, tar); } };
   const precio = precioArt(art, tar) || 0;
   const b = buf === '-' ? '-1' : buf;
   if (A[2]) {                                  // precio libre: el importe se teclea
@@ -2024,6 +2026,7 @@ $('btnDel').onclick = () => {                  // papelera: borra lo escrito; si
   if (buf !== '') { buf = ''; pintaTicket(); return; }
   if (!lines.length) return;
   lines.splice(sel >= 0 ? sel : lines.length - 1, 1); sel = lines.length - 1; pintaTicket();
+  if (!lines.length && !planRef && !encNou && tarifa !== tarIni()) { setCli(null); visorTicket(); }   // 5.51: tiquet buidat = torna la tarifa inicial
 };
 
 // ---------- cajero, tarifa, cliente, búsqueda ----------
@@ -2561,14 +2564,31 @@ async function tarDemana(t) {
     treAbre('treCli', Array.isArray(l) && l.length ? l : D.cajeros);
   } else cliAbre('Client');
 }
-$('treCli').onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; const w = treFont.find(x => +x.c === +b.dataset.c); if (w) { setCli({c: 0, n: w.n, ext: {o: 'T', c: +w.c}}); visorTicket(); } };
+$('treCli').onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; const w = treFont.find(x => +x.c === +b.dataset.c); if (w) { setCli({c: 0, n: w.n, ext: {o: 'T', c: +w.c}}); repreua(); visorTicket(); } };
 $('tarList').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; tarifa = +b.dataset.t; tarPend = 0; shut('mTar');
   const t = D.tarifas.find(x => x.c === tarifa); if (cliEsTreb() && !(t && t.tra)) cli = null;   // la tarifa nova ja no és de treballador
-  pintaTarifa(); visorTicket(); const f = tarFalta(true); if (f) tarDemana(f); };   // visorTicket: amb «No ensenyar al visor», el que ja hi havia marcat s'amaga a l'instant
-function setCli(c) { cli = c; if (c && tarPend) tarifa = tarPend; else if (c) tarifa = D.tarifas.some(t => t.c === c.t) ? c.t : 1; else tarifa = 1; tarPend = 0; pintaTarifa(); }
+  pintaTarifa(); visorTicket(); const f = tarFalta(true); if (f) tarDemana(f); else if (tarDem(tarifa) || repreuaCal()) repreua(); };   // visorTicket: amb «No ensenyar al visor», el que ja hi havia marcat s'amaga a l'instant
+// 5.51 (15/12/2026, l'usuari: «al poner trabajador ha de cambiar al precio de la tarifa, y cuando sale del ticket volver siempre a la tarifa
+// inicial que tenga la tienda» · «la primera»): la inicial = la primera de la fitxa Botiga (si aquesta demana client o treballador, la primera que no en demani)
+function tarIni() { const t = D.tarifas.find(x => !x.cli && !x.tra) || D.tarifas[0]; return t ? t.c : 1; }
+const tarDem = c => { const t = D.tarifas.find(x => x.c === c); return !!(t && (t.cli || t.tra)); };
+// Les línies ja marcades passen al preu de la tarifa del tiquet. No es toquen: preu escrit a mà, preu lliure, els de dins d'un compost (0 €),
+// els botons amb tarifa pròpia (tb), ni els encàrrecs i plantilles (preu pactat)
+function repreua() {
+  if (encRef || planRef) return; let n = 0;
+  for (const l of lines) {
+    const A = D.arts[l.art]; if (l.tar === tarifa || l.pk || l.tb || !A || A[2]) continue;
+    if (l.man && Math.abs((precioArt(l.art, l.tar) ?? -1) - l.pre) > 0.0001) continue;   // man: a mà, o un tiquet aparcat que es recupera (amb el preu de tarifa)
+    const p = precioArt(l.art, tarifa); if (p === null) continue;
+    l.pre = p; l.tar = tarifa; n++;
+  }
+  if (n) { pintaTicket(); toast('Precios cambiados a la tarifa ' + ((D.tarifas.find(x => x.c === tarifa) || {}).d || tarifa), 3000); }
+}
+const repreuaCal = () => lines.some(l => !l.tb && l.tar !== tarifa && tarDem(l.tar));   // línies amb preu de treballador / client que ja no toca
+function setCli(c) { cli = c; if (c && tarPend) tarifa = tarPend; else if (c) tarifa = D.tarifas.some(t => t.c === c.t) ? c.t : tarIni(); else tarifa = tarIni(); tarPend = 0; pintaTarifa(); }
 $('btnCli').onclick = () => { cliCobro = null; cliAbre('Client'); };
 $('cliNo').onclick = () => { if (cliPerMov) { cliPerMov = null; shut('mCli'); return; }   // 2.93: des de Moviments, només es tanca
-  setCli(null); shut('mCli'); if (cliCobro) { cliCobro = null; open('mForma'); $('formErr').textContent = 'Sense client no es pot fiar: tria un altre cobrament.'; } };
+  setCli(null); shut('mCli'); if (!cliCobro && repreuaCal()) repreua(); if (cliCobro) { cliCobro = null; open('mForma'); $('formErr').textContent = 'Sense client no es pot fiar: tria un altre cobrament.'; } };
 let tm, cliL = [], cliOrig = 'B';   // 2.79: on es busca (B aquesta botiga, A altres botigues, F facturació)
 const cliRef = c => c.ext ? (c.ext.o === 'T' ? 'treb. #' : c.ext.o === 'F' ? 'fact. #' : (c.ext.o === 'P' ? 'prov. #' : 'tda. ' + c.ext.tie + ' · #')) + c.ext.c : '#' + c.c;
 let cliPerMov = null;   // 2.93: la cerca de clients, oberta des de Moviments (client de facturació o proveïdor): en triar-ne un, es crida això
@@ -2689,7 +2709,7 @@ $('cliTotRes').onclick = e => { const b = e.target.closest('[data-c]'); if (b) c
 function cliTria(c) {
   if (cliPerMov) { const cb = cliPerMov; cliPerMov = null; shut('mCli'); cb(c); return; }   // 2.93: era per a un moviment
   if (c.ext && cliCobro) { avis('Para fiar hace falta un cliente de ESTA tienda (los de otras tiendas o de facturación solo van en el ticket).'); return; }
-  setCli(c); shut('mCli'); visorTicket();   // 5.50: la tarifa del client pot ser de les que no s'ensenyen
+  const pend = tarPend; setCli(c); shut('mCli'); if (!cliCobro && (pend || repreuaCal())) repreua(); visorTicket();   // 5.50: la tarifa del client pot ser de les que no s'ensenyen
   if (cliCobro) { const o = cliCobro; cliCobro = null; formSel = o; open('mForma'); pregunta(); }   // venia del cobrament: ara ja es pot fiar
 }
 // ---------- BUSCAR ARTICLE: com el de clients, i cada resultat diu on és el seu botó (PANADERIA / BARRES / BARRA 200) ----------
