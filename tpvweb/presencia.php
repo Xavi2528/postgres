@@ -20,6 +20,7 @@ echo '<form class="bar" method="get"><label>Mes <input type="month" name="mes" v
 foreach (q('SELECT g_cod, g_des FROM t13tra WHERE g_caj = 1 ORDER BY g_des') as $t) echo '<option value="' . (int)$t['g_cod'] . '"' . ($caj === (int)$t['g_cod'] ? ' selected' : '') . '>' . h($t['g_des']) . '</option>';
 echo '</select></label> <button>Ver</button></form>';
 
+any_de_data($mes . '-01');
 $p = [$mes . '-01', $mes . '-31']; $w = 'g_fec BETWEEN ? AND ?'; if ($caj) { $w .= ' AND g_cod = ?'; $p[] = $caj; }
 $rows = q("SELECT g_cod, g_des, g_fec, g_hore, g_hors FROM t60pres WHERE $w ORDER BY g_des, g_fec, g_hore", $p);
 $tot = [];

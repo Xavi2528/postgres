@@ -77,7 +77,7 @@ $jaPrev = function (array $o) use ($any, &$fecNova, $bots): string {
     return '';
 };
 $motiu = function (array $o) use ($any, &$fecNova, $COM, $jaPrev): array {
-    if ($COM && (int)substr($fecNova, 0, 4) !== $any) return [t('fora de l\'exercici') . ' ' . $any, q1('SELECT cli_raz FROM clients WHERE cli_cod = ?', [$o['cli']])];
+    $any = (int)substr($fecNova, 0, 4);   // 2.790: cada document, a l'any de la seva data
     $diaNou = (string)date('N', strtotime($fecNova));
     $cl = q1('SELECT cli_cod, cli_raz, cli_baj, cli_fes, cli_for, cli_dto FROM clients WHERE cli_cod = ?', [$o['cli']]);
     if (!$cl) return [t('el client no existeix'), null];
@@ -182,12 +182,12 @@ if ($p) {
     try {
         if ($tipus === '') throw new RuntimeException('Tria Còpia o Plantilla.');
         foreach (['fec_nova' => $fecNova] + ($tipus === 'data' ? ['fec_ori' => $fecOri] : []) as $c => $v) if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $v)) throw new RuntimeException('Posa les dates.');
-        if ((int)substr($fecNova, 0, 4) !== $any) throw new RuntimeException($COM ? "La data de la previsió ha de ser de l'exercici $any." : "La data dels albarans nous ha de ser de l'exercici $any.");
+        $any0 = any_actual(); any_treball($fecNova);   // 2.790: l'any és el de la data (el 31 de desembre es fan els de l'1 de gener)
         $nova0 = $fecNova; $orig = $tots(); $preus = []; $forn = []; @set_time_limit(300);
         if (!$orig) throw new RuntimeException('No hi ha res a copiar amb aquests filtres.');
         $pdo = db(); $pdo->beginTransaction();
         foreach ($orig as $o) {
-            $fecNova = $o['fec']; [$mot, $cl] = $motiu($o);
+            $fecNova = $o['fec']; $any = any_treball($fecNova); [$mot, $cl] = $motiu($o);
             if ($mot !== '') { $saltats[] = [$o['nom'], $cl['cli_raz'] ?? $o['cli'], $mot]; continue; }
             $ls = [];
             foreach ($o['ls'] as $l) {
@@ -211,14 +211,14 @@ if ($p) {
             $k = alb_crear($any, $o['serie'] ?: 'A', $o['cli'], $fecNova, $o['via'] !== null && $o['via'] !== '' ? (string)$o['via'] : null, $ls, $cl['cli_for'] !== null ? (int)$cl['cli_for'] : null);
             $fets[] = [$k, $o['nom'], $cl['cli_raz']];
         }
-        $fecNova = $nova0; $pdo->commit();
+        $fecNova = $nova0; $pdo->commit(); $_SESSION['any'] = $any0;
         foreach ($forn as [$bt, $bd, $bv]) prv_forn(db(), $bt, $bd, $bv);   // 2.596: també a la PREVISIO FORN de la caixa
         // 2.65 (l'usuari: «si le damos al aceptar lo graba y vuelve al inicio»): sense preguntar; es torna a la pantalla buida amb el resultat
         if (!$fets) throw new RuntimeException(t($COM ? 'No s\'ha generat cap previsió' : 'No s\'ha generat cap albarà') . ': ' . implode(' · ', array_unique(array_map(fn($s) => $s[2], $saltats))));
         $_SESSION['gen_msg'] = t($COM ? 'Previsions generades' : 'Albarans generats') . ': ' . count($fets) . ($saltats ? ' · ' . t('No generats') . ': ' . count($saltats) : '');
         registre($COM ? 'generar_previsio' : 'generar_albarans', $tipus . ' · ' . $fecNova . ($setm ? ' (7 dies)' : '') . ' · ' . count($fets));
         header('Location: ' . $SELF, true, 303); exit;
-    } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); error_log('erpweb generar: ' . $e->getMessage()); $err = $e instanceof PDOException ? motivo_bd($e) : $e->getMessage(); $fets = []; $fecNova = $nova0 ?? $fecNova; }
+    } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); if (isset($any0)) $_SESSION['any'] = $any0; error_log('erpweb generar: ' . $e->getMessage()); $err = $e instanceof PDOException ? motivo_bd($e) : $e->getMessage(); $fets = []; $fecNova = $nova0 ?? $fecNova; }
 }
 
 $plantilles = []; foreach (q('SELECT g_cod, g_des FROM planalb ORDER BY g_cod') as $x) $plantilles[(int)$x['g_cod']] = (string)$x['g_des'];

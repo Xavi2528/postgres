@@ -302,7 +302,7 @@ function pt_encarrec(string $k): array {
     $cap = [['Botiga', pt_nomB((int)$e['tienda'])], ['Entrega', date('d/m/Y', strtotime((string)$e['tpv_fec'])) . (trim((string)$e['tpv_hor']) !== '' ? ' ' . substr(trim((string)$e['tpv_hor']), 0, 5) : '')],
             ['Client', pt_nom1((string)$e['tpv_nomc'])], ['Tipus', trim((string)$e['tpv_dia']) === 'SI' ? 'De plantilla' : 'Manual'], ['Estat', $est]];
     if ((int)($e['tpv_per'] ?? 0) > 0) $cap[] = ['Persones', (string)(int)$e['tpv_per']];
-    return ['ok' => 1, 'tit' => 'Encàrrec ' . (int)$e['tpv_doc'], 'cap' => $cap, 'txt' => $txt, 'hd' => ['Quant.', 'Article'], 'ls' => $ls];
+    return ['ok' => 1, 'tit' => 'Encàrrec ' . (int)$e['any'] . '-' . (int)$e['tpv_doc'], 'cap' => $cap, 'txt' => $txt, 'hd' => ['Quant.', 'Article'], 'ls' => $ls];
 }
 /** Detall d'una incidència oberta. */
 // 2.321 (l'usuari): una incidència es pot donar per RESOLTA o ANUL·LAR des de la pantalla: data final = avui, estat R/A, i ja no surt

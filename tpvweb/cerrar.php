@@ -21,12 +21,13 @@ function z_motiu_taula(): void {
     try { db()->exec("CREATE TABLE tpw_zmotiu (tienda SMALLINT NOT NULL DEFAULT 0, num_z INT NOT NULL, motiu VARCHAR(300) NOT NULL, PRIMARY KEY (tienda, num_z))$e"); }
     catch (Throwable $x) { error_log('tpvweb tpw_zmotiu: ' . $x->getMessage()); }
 }
-function z_motiu(int $z): string { try { z_motiu_taula(); return trim((string)(q1('SELECT motiu FROM tpw_zmotiu WHERE tienda = COALESCE(@tienda, 0) AND num_z = ?', [$z])['motiu'] ?? '')); } catch (Throwable $e) { return ''; } }
+function z_motiu(int $z): string { try { z_motiu_taula(); return trim((string)(q1('SELECT motiu FROM tpw_zmotiu WHERE tienda = COALESCE(@tienda, 0) AND num_z = ?', [z_clau($z)])['motiu'] ?? '')); } catch (Throwable $e) { return ''; } }
+if (isset($_GET['hecho'])) any_consulta();   // 5.58: la Z acabada de tancar pot ser de l'any passat
 if (isset($_GET['hecho']) && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['motiu_z'])) {
     csrf_check(); $mz = (int)$_GET['hecho']; $mt = trim(mb_substr((string)$_POST['motiu_z'], 0, 300));
-    if ($mt !== '') { try { z_motiu_taula(); ex('DELETE FROM tpw_zmotiu WHERE tienda = COALESCE(@tienda, 0) AND num_z = ?', [$mz]);
-        ex('INSERT INTO tpw_zmotiu (tienda, num_z, motiu) VALUES (COALESCE(@tienda, 0), ?, ?)', [$mz, $mt]); } catch (Throwable $e) { error_log('tpvweb z motiu: ' . $e->getMessage()); } }
-    $_SESSION['z_mot'][$mz] = 1; header('Location: cerrar.php?hecho=' . $mz); exit;
+    if ($mt !== '') { try { z_motiu_taula(); ex('DELETE FROM tpw_zmotiu WHERE tienda = COALESCE(@tienda, 0) AND num_z = ?', [z_clau($mz)]);
+        ex('INSERT INTO tpw_zmotiu (tienda, num_z, motiu) VALUES (COALESCE(@tienda, 0), ?, ?)', [z_clau($mz), $mt]); } catch (Throwable $e) { error_log('tpvweb z motiu: ' . $e->getMessage()); } }
+    $_SESSION['z_mot'][$mz] = 1; header('Location: cerrar.php?hecho=' . $mz . '&any=' . any_posat()); exit;
 }
 
 if (!isset($_GET['hecho']) && !term_pot_tancar()) {     // tpvwin: terminal "Sense Tancament de Caixa (1 Z)" no tanca, ho fa el terminal mare
@@ -115,7 +116,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     }
                 }
             }
-            header('Location: cerrar.php?hecho=' . $z); exit;
+            header('Location: cerrar.php?hecho=' . $z . '&any=' . any_posat()); exit;
         } catch (Throwable $e) {
             if ($pdo->inTransaction()) $pdo->rollBack();
             $err = 'No se pudo cerrar: ' . err_msg($e);

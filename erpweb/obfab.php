@@ -131,7 +131,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         if ($kP !== '' && in_array($f, ['linies', 'productes', 'acabar', 'bloca', 'tancar', 'inicia', 'esborrar', ''], true)) fab_meva($any, $kP);
         if ($f === 'llista') {           // per defecte, només les que encara no estan acabades (verdes); TOTS: totes les de l'exercici (les acabades, en vermell)
             $tots = !empty($_POST['tots']);
-            json_out(['ok' => 1, 'docs' => array_reverse(q('SELECT x.fab_clave k, c.alb_serie s, c.alb_num n, c.alb_fec f, x.ref, x.for_cod fc, x.for_des fd, x.hora h, x.masses m, (SELECT COALESCE(for_tcan, 0) FROM forcab WHERE for_cod = x.for_cod) t,
+            // 2.790: la nit de Cap d'Any. Les fabricacions començades el 31 i sense acabar són de l'any passat: es pregunta si es volen veure; quan no en queda cap, es torna sol a l'any d'avui
+            $Y = (int)date('Y'); $fa3 = date('Y-m-d H:i:s', time() - 3 * 86400); $altre = null;
+            $sense = fn(int $y): int => (int)(q1('SELECT COUNT(*) n FROM fabricacio x JOIN albmc c ON c.`any` = x.`any` AND c.alb_clave = x.fab_clave WHERE x.`any` = ? AND x.acabat IS NULL AND x.creat >= ?' . (fab_obrador_sessio() ? ' AND c.alb_cli = ' . (int)fab_obrador_sessio() : ''), [$y, $fa3])['n'] ?? 0);
+            if (!empty($_POST['vell']) && $any === $Y && $sense($Y - 1)) $_SESSION['any'] = $any = $Y - 1;
+            elseif ($any === $Y - 1 && (int)date('n') === 1 && !$sense($any)) $_SESSION['any'] = $any = $Y;
+            elseif ($any === $Y && (int)date('n') === 1 && ($nV = $sense($Y - 1))) $altre = ['y' => $Y - 1, 'n' => $nV];
+            json_out(['ok' => 1, 'altre' => $altre, 'docs' => array_reverse(q('SELECT x.fab_clave k, c.alb_serie s, c.alb_num n, c.alb_fec f, x.ref, x.for_cod fc, x.for_des fd, x.hora h, x.masses m, (SELECT COALESCE(for_tcan, 0) FROM forcab WHERE for_cod = x.for_cod) t,
                 (SELECT SUM(COALESCE(l.lin_can, 0)) FROM albml l WHERE l.`any` = x.`any` AND l.lin_clave = x.fab_clave AND l.lin_can > 0) pq,
                 x.cons_clave kc, x.acabat ac, x.tancat tc, x.iniciat ini,
                 (SELECT COUNT(*) FROM fab_pesada p WHERE p.`any` = x.`any` AND p.fab_clave = x.fab_clave) nmat,
@@ -321,7 +327,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         }
         // ACCEPTAR (nova o modificada): fórmula, masses, referència i les matèries (retocades)
         $d = json_decode((string)($_POST['dades'] ?? ''), true); if (!is_array($d)) throw new RuntimeException('Dades incorrectes.');
-        $fec = (string)($d['fec'] ?? ''); if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fec) || (int)substr($fec, 0, 4) !== $any) throw new RuntimeException("La data ha de ser de l'exercici $any.");
+        $fec = (string)($d['fec'] ?? ''); if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fec)) throw new RuntimeException(t('Posa la data.'));
+        $any = any_doc($fec, $any, (string)($d['k'] ?? '') === '');   // 2.790: l'any és el de la data
         $fc = q1('SELECT for_cod, for_des FROM forcab WHERE for_cod = ?', [round($N($d['c'] ?? 0), 2)]); if (!$fc) throw new RuntimeException('Tria una fórmula.');
         // l'obrador (proveïdor d'obrador) triat amb les icones; en modificar, el del document
         $kAnt = (string)($d['k'] ?? '');
@@ -389,7 +396,7 @@ try {
     }
 } catch (Throwable $e) { error_log('erpweb obfab materies: ' . $e->getMessage()); }
 $obDef = fab_obrador_defecte($obs);
-$avui = date('Y') == $any ? date('Y-m-d') : "$any-12-31";
+$avui = date('Y-m-d');
 head('Fabricació');
 ?>
 <div class="obpos obfabr inici" id="obf" data-obs="<?= h(json_encode($obs, JSON_UNESCAPED_UNICODE)) ?>" data-obdef="<?= $obDef ?>" data-obses="<?= fab_obrador_sessio() ? 1 : 0 ?>" data-msg-desar="<?= h(t('Desar la fabricació? És correcte?')) ?>" data-msg-treu="<?= h(t('Esborrar la línia «%s». És correcte?')) ?>"

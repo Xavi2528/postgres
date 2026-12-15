@@ -57,7 +57,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         if ($tok === '') throw new RuntimeException('Torna a carregar la pàgina.');
         if (!$marcades) throw new RuntimeException('Marca alguna comanda.');
         if (!$esData($nova)) throw new RuntimeException('Posa la data de les comandes noves.');
-        if ((int)substr($nova, 0, 4) !== $any) throw new RuntimeException(sprintf(t('La data de les comandes noves ha de ser de l\'exercici %d.'), $any));
+        $any = any_treball($nova);   // 2.790: l'any és el de la data
         $fets = []; $no = []; $pdo = db(); $pdo->beginTransaction();
         foreach (array_keys($marcades) as $x) {
             [$ao, $ko] = $clau($x); $c = compra_comanda_origen($ao, $ko);

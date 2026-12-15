@@ -2070,4 +2070,10 @@ return [
     'Filtres' => 'Filtros',   // 2.676 Impressió de la nit
     'Les dates són les de dalt de la Impressió de la nit.' => 'Las fechas son las de arriba de la Impresión de la noche.',
     'Cada línia és una impressió: tria el llistat i, amb «Filtres», els seus filtres a la mateixa pantalla del llistat. Surten en aquest ordre, i només les marcades. Les dates de dalt valen per a totes.' => 'Cada línea es una impresión: elige el listado y, con «Filtros», sus filtros en la misma pantalla del listado. Salen en este orden, y solo las marcadas. Las fechas de arriba valen para todas.',
+    // 2.790: l'any surt de la data
+    'La data és de l\'any %d: revisa-la.' => 'La fecha es del año %d: revísala.',
+    'No hi ha dades de l\'any %d: revisa la data.' => 'No hay datos del año %d: revisa la fecha.',
+    'L\'any %d ja està tancat: no s\'hi poden fer documents.' => 'El año %d ya está cerrado: no se pueden hacer documentos.',
+    'Aquest document és de l\'any %d: la data ha de ser d\'aquell any. Si és d\'un altre any, fes-ne un de nou.' => 'Este documento es del año %d: la fecha tiene que ser de ese año. Si es de otro año, haz uno nuevo.',
+    'Els albarans són de l\'any %d: la factura també ha de portar data del %d (per exemple, 31/12/%d).' => 'Los albaranes son del año %d: la factura también tiene que llevar fecha del %d (por ejemplo, 31/12/%d).',
 ];

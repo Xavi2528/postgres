@@ -507,7 +507,7 @@ if ($a === 'mover' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $imp = round((float)($in['importe'] ?? 0), 2);
     if ($imp <= 0 || $imp > 100000) json_out(['error' => 'Importe no válido.'], 400);
     $txt = trim((string)($in['texto'] ?? ''));
-    $encN = (int)($in['enc'] ?? 0);                     // DEVOLUCIÓ DE DINERS A COMPTE: sortida amb el nº d'encàrrec
+    $encN = enc_doc($in['enc'] ?? ''); $encY = any_posat(); any_torna();   // DEVOLUCIÓ DE DINERS A COMPTE: sortida amb el nº d'encàrrec
     if ($encN && (int)$tp['g_tip'] !== 1) json_out(['error' => "El nº d'encàrrec només va amb un moviment de SORTIDA (tornar diners a compte)."], 400);
     // 2.93: client (cobrament, amb els seus documents) o proveïdor (pagament)
     $cliF = (int)($in['cli'] ?? 0); $prov = (int)($in['prov'] ?? 0); $docsSel = array_values(array_filter((array)($in['docs'] ?? []), 'is_string'));
@@ -541,16 +541,17 @@ if ($a === 'mover' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
         $docM = null; $anyM = null; $cliM = null; $nomcM = null;
         if ($encN) {
+            any_posa($encY); $encK = enc_codi($encN);          // 5.58: l'encàrrec pot ser de l'any passat
             $en = q1('SELECT tpv_doc, tpv_efe, tpv_tic, tpv_cli, tpv_nomc FROM t71enc WHERE tpv_doc = ? FOR UPDATE', [$encN]);
-            if (!$en) throw new RuntimeException("No existeix l'encàrrec nº $encN.");
-            if (trim((string)$en['tpv_tic']) !== '') throw new RuntimeException("L'encàrrec nº $encN ja està servit.");
+            if (!$en) throw new RuntimeException("No existeix l'encàrrec nº $encK.");
+            if (trim((string)$en['tpv_tic']) !== '') throw new RuntimeException("L'encàrrec nº $encK ja està servit.");
             $efe = round((float)$en['tpv_efe'], 2);
-            if ($efe <= 0) throw new RuntimeException("L'encàrrec nº $encN no té diners a compte.");
-            if ($imp > $efe + 0.004) throw new RuntimeException("A l'encàrrec nº $encN només hi ha " . number_format($efe, 2, ',', '.') . ' € a compte.');
+            if ($efe <= 0) throw new RuntimeException("L'encàrrec nº $encK no té diners a compte.");
+            if ($imp > $efe + 0.004) throw new RuntimeException("A l'encàrrec nº $encK només hi ha " . number_format($efe, 2, ',', '.') . ' € a compte.');
             $resta = round($efe - $imp, 2);
             ex('UPDATE t71enc SET tpv_efe = ? WHERE tpv_doc = ?', [$resta > 0 ? $resta : null, $encN]);
             $docM = $encN; $anyM = 'D'; $cliM = (int)$en['tpv_cli']; $nomcM = mb_substr((string)$en['tpv_nomc'], 0, 30);
-            $txt = 'DEV. ENC. ' . $encN . ' ' . ($txt !== '' ? $txt : (string)$en['tpv_nomc']);
+            $txt = 'DEV. ENC. ' . $encK . ' ' . ($txt !== '' ? $txt : (string)$en['tpv_nomc']); any_torna();
         }
         if ($nomcX) $nomcM = $nomcX;                                  // 2.93: el client o el proveïdor, al moviment
         if ($aplic) {                                                 // 2.93: cobrament dels documents marcats (a l'Oficina)
@@ -1127,7 +1128,8 @@ if ($a === 'cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $tot = round($tot, 2);
     $enc = null; $efeEnc = 0.0;            // recogida de un encargo: lo entregado a cuenta se descuenta
     if (!empty($in['enc'])) {
-        $enc = q1('SELECT tpv_doc, tpv_efe, tpv_tic FROM t71enc WHERE tpv_doc = ?', [(int)$in['enc']]);
+        $encN = enc_doc($in['enc']); $encY = any_posat();   // 5.58: pot ser un encàrrec fet l'any passat
+        $enc = q1('SELECT tpv_doc, tpv_efe, tpv_tic FROM t71enc WHERE tpv_doc = ?', [$encN]);
         if (!$enc || trim((string)$enc['tpv_tic']) !== '') json_out(['error' => 'Este encargo ya se recogió o se anuló.'], 409);
         $efeEnc = round((float)$enc['tpv_efe'], 2);
     }
@@ -1138,6 +1140,7 @@ if ($a === 'cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($enc) $ticEnc = ofer_ticenc_tabla();
         ofer_comprova(array_map(fn($x) => [(int)$x[0]['art_cod'], $x[1]], $lineas), date('Y-m-d'), (string)($in['clave_ofer'] ?? ''), $enc ? (int)$enc['tpv_doc'] : null);
     }
+    any_torna();                           // el tiquet és de l'any del calaix
     // DEVOLUCIÓ (tiquet en negatiu, decidit 19/11/2026): el tiquet NO toca l'efectiu (tpv_efe 0, tpv_cob = el tipus de sortida)
     // i els diners que es tornen surten amb un MOVIMENT de sortida (t42mov g_tip 1, g_doc = nº tiquet). Només si a la caixa hi ha prou efectiu.
     // 5.35 (14/12/2026, l'usuari: «ya puedes hacer las devoluciones desde la caixa»): DEVOLUCIÓ A LA TARGETA. El datàfon ja ha tornat els diners
@@ -1224,7 +1227,7 @@ if ($a === 'cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             ex('INSERT INTO t21cab (tpv_z, tpv_doc, tpv_fec, tpv_ser, tpv_cai, tpv_nom, tpv_cli, tpv_hor, tpv_tot, tpv_efe, tpv_can, tpv_tmon, tpv_cob, tpv_ten, tpv_win, tpv_tur) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
                [$z, $doc, $fec, '1', (int)$caj['g_cod'], $nom, $cli ? (int)$cli['cli_cod'] : null, $horTic, $sinImp ? 0 : $tot, $sinImp ? 0 : $efe, $sinImp ? 0 : $camb, 0, $cob ? (int)$cob['g_cod'] : ($dev ? (int)$dev['g_cod'] : null), 'A', term_nom(), $tur]);
             if ($cliExt) ex('INSERT INTO tpw_tic_cliext (tienda, tpv_z, tpv_doc, origen, cli_cod, cli_tie, cli_nom, creat) VALUES (?,?,?,?,?,?,?,?)',
-                [!empty($_SESSION['en_empresa']) ? (int)($_SESSION['tienda_cod'] ?? 0) : 0, $z, $doc, $cliExt['o'], $cliExt['c'], $cliExt['tie'], $cliExt['n'], date('Y-m-d H:i:s')]);
+                [!empty($_SESSION['en_empresa']) ? (int)($_SESSION['tienda_cod'] ?? 0) : 0, z_clau($z), $doc, $cliExt['o'], $cliExt['c'], $cliExt['tie'], $cliExt['n'], date('Y-m-d H:i:s')]);
             if ($dev) {              // la devolució: moviment de SORTIDA d'efectiu lligat al tiquet
                 ex('INSERT INTO t42mov (g_numz, g_doc, g_fec, g_hor, g_cod, g_des, g_nom, g_imp, g_cli, g_nomc, g_caj, g_nomj, g_tip) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
                    [$z, $doc, $fec, $ahora, (int)$dev['g_cod'], mb_substr((string)$dev['g_des'], 0, 20), mb_substr('DEV. TIQ. ' . $doc . ($dev['txt'] !== '' ? ' ' . $dev['txt'] : ''), 0, 30), round(-$tot, 2),
@@ -1249,8 +1252,8 @@ if ($a === 'cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
                 ex('INSERT INTO t42mov (g_numz, g_doc, g_fec, g_hor, g_cod, g_des, g_nom, g_imp, g_cli, g_nomc, g_caj, g_nomj, g_tip, g_pag) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
                    [$z, $doc, $fec, $ahora, (int)$cob['g_cod'], mb_substr((string)$cob['g_des'], 0, 20), $descT, $resto, $cli ? (int)$cli['cli_cod'] : null, $nomCliT !== '' ? mb_substr($nomCliT, 0, 30) : null, (int)$caj['g_cod'], $nom, (int)$cob['g_tip'], 'T']);
             }
-            if ($enc) ex("UPDATE t71enc SET tpv_tic = 'SI' WHERE tpv_doc = ?", [(int)$enc['tpv_doc']]);
-            if ($ticEnc) ex('INSERT IGNORE INTO `' . ofer_base() . '`.ofertes_ticenc (tienda, `any`, tpv_z, tpv_doc, enc) VALUES (COALESCE(@tienda, 0), COALESCE(@any, 0), ?, ?, ?)', [$z, $doc, (int)$enc['tpv_doc']]);   // 3.13: no es compta dos cops a les ofertes
+            if ($enc) { any_posa($encY); ex("UPDATE t71enc SET tpv_tic = 'SI' WHERE tpv_doc = ?", [(int)$enc['tpv_doc']]); any_torna(); }
+            if ($ticEnc) ex('INSERT IGNORE INTO `' . ofer_base() . '`.ofertes_ticenc (tienda, `any`, tpv_z, tpv_doc, enc) VALUES (COALESCE(@tienda, 0), ?, ?, ?, ?)', [$encY, $encY === any_ara() ? $z : -$z, $doc, (int)$enc['tpv_doc']]);   // l'any és el de l'encàrrec; Z negativa = tiquet d'un altre any   // 3.13: no es compta dos cops a les ofertes
             if ($park) { ex('DELETE FROM t22plin WHERE tpv_z = ? AND tpv_doc = ?', [$park['z'], $park['doc']]); ex('DELETE FROM t22pcab WHERE tpv_z = ? AND tpv_doc = ?', [$park['z'], $park['doc']]); }
             vfc_registra($vfT, $z, $doc, $fec, $lineas, $sinImp ? 0.0 : $tot);
             $pdo->commit();
@@ -1294,7 +1297,7 @@ if ($a === 'ofer_mira' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $f = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($in['fecha'] ?? '')) ? (string)$in['fecha'] : date('Y-m-d');
     $lin = [];
     foreach ((array)($in['lineas'] ?? []) as $l) if (is_array($l)) $lin[] = [(int)($l['art'] ?? 0), (float)($l['can'] ?? 0)];
-    $noEnc = !empty($in['enc']) ? (int)$in['enc'] : null;   // encàrrec que es modifica o es recull: no es compta (ja hi és a les línies)
+    $noEnc = !empty($in['enc']) ? enc_doc($in['enc']) : null;   // encàrrec que es modifica o es recull: no es compta (ja hi és a les línies)
     $falta = ofer_mira($lin, $f, $noEnc);
     if (!$falta) json_out(['ok' => 1]);
     $cla = trim((string)($in['clave'] ?? ''));
@@ -1373,13 +1376,15 @@ if ($a === 'art_info') {
 if ($a === 'enc_cerca') {
     $s = trim((string)($_GET['q'] ?? '')); if (mb_strlen($s) < 2 && !ctype_digit($s)) json_out([]);
     $l = '%' . str_replace(['%', '_'], ['\\%', '\\_'], $s) . '%';
+    $cod = preg_match('/^(20\d\d)\s*-\s*(\d{1,7})$/', $s, $m) ? $m : null;   // 5.58: «2027-15»
     $w = 'e.tpv_nomc LIKE ?'; $p = [$l];
     $dig = preg_replace('/\D/', '', $s);
-    if (strlen($dig) >= 3) { $w .= " OR REPLACE(COALESCE(e.tpv_tel, ''), ' ', '') LIKE ?"; $p[] = '%' . $dig . '%'; }
+    if (strlen($dig) >= 3 && !$cod) { $w .= " OR REPLACE(COALESCE(e.tpv_tel, ''), ' ', '') LIKE ?"; $p[] = '%' . $dig . '%'; }
+    if ($cod) { $w .= ' OR (e.tpv_doc = ? AND COALESCE(@any, 0) = ?)'; array_push($p, (int)$cod[2], (int)$cod[1]); }
     if (ctype_digit($s)) { $w .= ' OR e.tpv_doc = ? OR e.tpv_cli = ?'; array_push($p, (int)$s, (int)$s); }
     $p[] = date('Y-m-d', strtotime('-7 days'));
-    json_out(q("SELECT e.tpv_doc doc, e.tpv_fec f, e.tpv_hor h, e.tpv_nomc n, e.tpv_tel tel, e.tpv_tot t, e.tpv_efe efe, (CASE WHEN e.tpv_win = 'WEB' THEN 1 ELSE 0 END) wb FROM t71enc e
-                WHERE ($w) AND (e.tpv_tic IS NULL OR e.tpv_tic = '') AND e.tpv_fec >= ? ORDER BY e.tpv_fec, e.tpv_hor, e.tpv_doc LIMIT 40", $p));
+    json_out(array_slice(enc_ordena(enc_anys(fn() => q("SELECT e.tpv_doc doc, e.tpv_fec f, e.tpv_hor h, e.tpv_nomc n, e.tpv_tel tel, e.tpv_tot t, e.tpv_efe efe, (CASE WHEN e.tpv_win = 'WEB' THEN 1 ELSE 0 END) wb FROM t71enc e
+                WHERE ($w) AND (e.tpv_tic IS NULL OR e.tpv_tic = '') AND e.tpv_fec >= ? ORDER BY e.tpv_fec, e.tpv_hor, e.tpv_doc LIMIT 40", $p)), ['f', 'h']), 0, 40));
 }
 // ENCÀRRECS WEB D'ALTRES BOTIGUES (TPV 4.03, 05/12/2026). L'usuari: «si hi ha alguna modificació, passa per qualsevol botiga
 // nostra per pagar o modificar amb el número d'encàrrec». Les taules de la base de l'Oficina porten tienda + any: des de la mateixa
@@ -1411,9 +1416,9 @@ if ($a === 'encw_nous') {
     encw_cols($B);
     $t = (int)($_SESSION['tienda_cod'] ?? 0);
     try {
-        json_out(q("SELECT w.`any`, w.tpv_doc doc, e.tpv_fec f, e.tpv_hor h, e.tpv_nomc n, e.tpv_tot t
+        json_out(array_map(fn($r) => ['doc' => enc_codi((int)$r['doc'], (int)$r['any'])] + $r, q("SELECT w.`any`, w.tpv_doc doc, e.tpv_fec f, e.tpv_hor h, e.tpv_nomc n, e.tpv_tot t
                     FROM `$B`.web_enc w JOIN `$B`.t71enc e ON e.tienda = w.tienda AND e.`any` = w.`any` AND e.tpv_doc = w.tpv_doc
-                    WHERE w.tienda = ? AND w.vist_bot IS NULL ORDER BY w.id LIMIT 20", [$t]));
+                    WHERE w.tienda = ? AND w.vist_bot IS NULL ORDER BY w.id LIMIT 20", [$t])));
     } catch (Throwable $e) { error_log('tpvweb encw_nous: ' . $e->getMessage()); json_out([]); }
 }
 if ($a === 'encw_vist' && $_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -1423,7 +1428,7 @@ if ($a === 'encw_vist' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $t = (int)($_SESSION['tienda_cod'] ?? 0); $n = 0;
     foreach ((array)($in['docs'] ?? []) as $d) {
         $n += ex("UPDATE `$B`.web_enc SET vist_bot = ?, vist_bot_per = ? WHERE tienda = ? AND `any` = ? AND tpv_doc = ? AND vist_bot IS NULL",
-                 [date('Y-m-d H:i:s'), mb_substr((string)($in['cajero'] ?? ''), 0, 40), $t, (int)($d['any'] ?? 0), (int)($d['doc'] ?? 0)]);
+                 [date('Y-m-d H:i:s'), mb_substr((string)($in['cajero'] ?? ''), 0, 40), $t, (int)($d['any'] ?? 0), enc_num_de($d['doc'] ?? 0)]);
     }
     json_out(['ok' => 1, 'n' => $n]);
 }
@@ -1431,7 +1436,10 @@ if ($a === 'encw_cerca') {
     $s = trim((string)($_GET['q'] ?? '')); if (mb_strlen($s) < 2 && !ctype_digit($s)) json_out([]);
     try { $B = encw_base(); } catch (Throwable $e) { json_out([]); }
     $t = (int)($_SESSION['tienda_cod'] ?? 0);
-    if (preg_match('/^(?:ENC\s*)?(\d{1,4})\s*[-\/ ]\s*(\d{1,7})$/i', $s, $m) || preg_match('/^T\s*(\d{1,4})\s*[-\/]?\s*E\s*(\d{1,7})$/i', $s, $m)) { $w = 'w.tienda = ? AND w.tpv_doc = ?'; $p = [(int)$m[1], (int)$m[2]]; }   // concepte del Bizum «ENC 1-57»
+    // 5.58: amb l'any, «2027-57», «ENC 1-2027-57» i «T1 E2027-57» (concepte del Bizum)
+    if (preg_match('/^(?:ENC\s*)?(20\d\d)\s*-\s*(\d{1,7})$/i', $s, $m)) { $w = 'w.`any` = ? AND w.tpv_doc = ?'; $p = [(int)$m[1], (int)$m[2]]; }
+    elseif (preg_match('/^(?:ENC\s*|T\s*)?(\d{1,4})\s*[-\/ ]?\s*E?\s*(20\d\d)-(\d{1,7})$/i', $s, $m)) { $w = 'w.tienda = ? AND w.`any` = ? AND w.tpv_doc = ?'; $p = [(int)$m[1], (int)$m[2], (int)$m[3]]; }
+    elseif (preg_match('/^(?:ENC\s*)?(\d{1,4})\s*[-\/ ]\s*(\d{1,7})$/i', $s, $m) || preg_match('/^T\s*(\d{1,4})\s*[-\/]?\s*E\s*(\d{1,7})$/i', $s, $m)) { $w = 'w.tienda = ? AND w.tpv_doc = ?'; $p = [(int)$m[1], (int)$m[2]]; }   // concepte del Bizum «ENC 1-57»
     else {
         $w = 'e.tpv_nomc LIKE ?'; $p = ['%' . str_replace(['%', '_'], ['\\%', '\\_'], $s) . '%'];
         $dig = preg_replace('/\D/', '', $s);
@@ -1444,14 +1452,14 @@ if ($a === 'encw_cerca') {
                 WHERE w.tienda <> ? AND (e.tpv_tic IS NULL OR e.tpv_tic = '') AND e.tpv_fec >= ? AND ($w) ORDER BY e.tpv_fec, e.tpv_hor, w.tpv_doc LIMIT 20",
                array_merge([$t, date('Y-m-d', strtotime('-7 days'))], $p));
     } catch (Throwable $e) { error_log('tpvweb encw_cerca: ' . $e->getMessage()); json_out([]); }
-    foreach ($r as &$x) $x['bn'] = encw_botiga($B, (int)$x['tienda']); unset($x);
+    foreach ($r as &$x) { $x['bn'] = encw_botiga($B, (int)$x['tienda']); $x['doc'] = enc_codi((int)$x['doc'], (int)$x['any']); } unset($x);
     json_out($r);
 }
 if (($a === 'encw_cobrar' || $a === 'encw_portar') && $_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     $in = json_decode(file_get_contents('php://input'), true) ?: [];
     try { $B = encw_base(); } catch (Throwable $e) { json_out(['error' => $e->getMessage()], 400); }
-    $t = (int)($_SESSION['tienda_cod'] ?? 0); $tO = (int)($in['tienda'] ?? 0); $yO = (int)($in['any'] ?? 0); $dO = (int)($in['doc'] ?? 0);
+    $t = (int)($_SESSION['tienda_cod'] ?? 0); $tO = (int)($in['tienda'] ?? 0); $yO = (int)($in['any'] ?? 0); $dO = enc_num_de($in['doc'] ?? 0);
     if ($tO < 1 || $tO === $t || !$yO || !$dO) json_out(['error' => 'Encàrrec no vàlid.'], 400);
     $caj = q1('SELECT g_cod, g_des FROM t13tra WHERE g_cod = ?', [(int)($in['cajero'] ?? 0)]); if (!$caj) json_out(['error' => 'Tria el caixer.'], 400);
     $aqui = encw_botiga($B, $t); $alla = encw_botiga($B, $tO);
@@ -1472,7 +1480,7 @@ if (($a === 'encw_cobrar' || $a === 'encw_portar') && $_SERVER['REQUEST_METHOD']
             ex("UPDATE `$B`.t71enc SET tpv_efe = tpv_tot, tpv_des1 = ? WHERE tienda = ? AND `any` = ? AND tpv_doc = ?",
                [mb_substr('WEB · PAGAT A ' . mb_strtoupper($aqui), 0, 36), $tO, $yO, $dO]);
             ex("UPDATE `$B`.web_enc SET pagat = ?, pagat_per = ? WHERE tienda = ? AND `any` = ? AND tpv_doc = ? AND pagat IS NULL", [date('Y-m-d H:i:s'), mb_substr('Botiga ' . $aqui, 0, 40), $tO, $yO, $dO]);
-            $nomc = mb_substr((string)$e['tpv_nomc'], 0, 30); $txt = mb_substr('ENC WEB ' . $tO . '-' . $dO . ' ' . $nomc, 0, 30);
+            $nomc = mb_substr((string)$e['tpv_nomc'], 0, 30); $txt = mb_substr('ENC WEB ' . $tO . '-' . enc_codi($dO, $yO) . ' ' . $nomc, 0, 30);
             if ($tip) ex('INSERT INTO t42mov (g_numz, g_doc, g_fec, g_hor, g_cod, g_des, g_nom, g_imp, g_cli, g_nomc, g_caj, g_nomj, g_tip) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
                          [$z, null, date('Y-m-d'), date('G:i'), (int)$tip['g_cod'], mb_substr((string)$tip['g_des'], 0, 20), $txt, $falta, 1, $nomc, (int)$caj['g_cod'], mb_substr((string)$caj['g_des'], 0, 20), 0]);
             else ex('INSERT INTO t42mov (g_numz, g_doc, g_fec, g_hor, g_cod, g_des, g_nom, g_imp, g_cli, g_nomc, g_caj, g_nomj, g_tip, g_pag) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
@@ -1485,7 +1493,7 @@ if (($a === 'encw_cobrar' || $a === 'encw_portar') && $_SERVER['REQUEST_METHOD']
     // PORTAR AQUÍ: la capçalera i les línies passen a aquesta botiga i any amb el número següent d'aquí
     $pdo = db(); $pdo->beginTransaction();
     try {
-        $v = q1('SELECT @tienda t, @any y'); $yA = (int)($v['y'] ?? 0); if ((int)($v['t'] ?? 0) !== $t || $yA < 2000) throw new RuntimeException('La sessió no té botiga: torna a entrar.');
+        any_posa(enc_any_nou()); $v = q1('SELECT @tienda t, @any y'); $yA = (int)($v['y'] ?? 0); if ((int)($v['t'] ?? 0) !== $t || $yA < 2000) throw new RuntimeException('La sessió no té botiga: torna a entrar.');
         $e = q1("SELECT * FROM `$B`.t71enc WHERE tienda = ? AND `any` = ? AND tpv_doc = ? FOR UPDATE", [$tO, $yO, $dO]);
         if (!$e || trim((string)$e['tpv_tic']) !== '') throw new RuntimeException("Aquest encàrrec ja s'ha recollit o no existeix.");
         if (!q1("SELECT 1 x FROM `$B`.web_enc WHERE tienda = ? AND `any` = ? AND tpv_doc = ?", [$tO, $yO, $dO])) throw new RuntimeException('Només es poden portar els encàrrecs fets per internet.');
@@ -1505,14 +1513,14 @@ if (($a === 'encw_cobrar' || $a === 'encw_portar') && $_SERVER['REQUEST_METHOD']
     } catch (RuntimeException $x) { $pdo->rollBack(); json_out(['error' => $x->getMessage()], 409); }
     catch (Throwable $x) { $pdo->rollBack(); error_log('tpvweb encw_portar: ' . $x->getMessage()); json_out(['error' => "No s'ha pogut portar: " . err_msg($x)], 500); }
     $av = enc_v2_porta([$tO, $yO, $dO], [$t, $yA, $nou], substr((string)$e['tpv_fec'], 0, 10), '`' . $B . '`.');   // 4.26: l'albarà del viatge 2
-    try { registre_tpv('encw_portar', "de botiga $tO nº $dO a botiga $t nº $nou", (int)$caj['g_cod']); } catch (Throwable $x) {}
-    json_out(['ok' => true, 'doc' => $nou, 'fec' => (string)$e['tpv_fec'], 'alla' => $alla, 'avis' => $av]);
+    try { registre_tpv('encw_portar', "de botiga $tO nº $yO-$dO a botiga $t nº $yA-$nou", (int)$caj['g_cod']); } catch (Throwable $x) {}
+    json_out(['ok' => true, 'doc' => enc_codi($nou, $yA), 'fec' => (string)$e['tpv_fec'], 'alla' => $alla, 'avis' => $av]);
 }
 if ($a === 'enc_lista') {
     $todos = !empty($_GET['todos']);
     $w = $todos ? '' : ' AND e.tpv_fec >= ?';
     $p = $todos ? [] : [date('Y-m-d', strtotime('-3 days'))];
-    json_out(q("SELECT e.tpv_doc doc, e.tpv_fec f, e.tpv_hor h, e.tpv_nomc n, e.tpv_tel tel, e.tpv_tot t, e.tpv_efe efe, e.tpv_des1 obs, e.tpv_nom caj, (SELECT COUNT(*) FROM t71encl l WHERE l.tpv_doc = e.tpv_doc) nl FROM t71enc e WHERE (e.tpv_tic IS NULL OR e.tpv_tic = '')" . $w . " ORDER BY e.tpv_fec, e.tpv_hor, e.tpv_doc LIMIT 150", $p));
+    json_out(array_slice(enc_ordena(enc_anys(fn() => q("SELECT e.tpv_doc doc, e.tpv_fec f, e.tpv_hor h, e.tpv_nomc n, e.tpv_tel tel, e.tpv_tot t, e.tpv_efe efe, e.tpv_des1 obs, e.tpv_nom caj, (SELECT COUNT(*) FROM t71encl l WHERE l.tpv_doc = e.tpv_doc) nl FROM t71enc e WHERE (e.tpv_tic IS NULL OR e.tpv_tic = '')" . $w . " ORDER BY e.tpv_fec, e.tpv_hor, e.tpv_doc LIMIT 150", $p)), ['f', 'h']), 0, 150));
 }
 // Observaciones del encargo: el tpvwin las guarda en líneas de 36 (TPV_DES1..DES5)
 // 4.17 (l'usuari: «a la impressió del client, entre el total i el rètol, les observacions»): les 12 línies separades per salt de línia
@@ -1530,21 +1538,21 @@ function enc_obs_cols($obs): array {
 if ($a === 'enc_textos') json_out(q('SELECT g_cod c, g_des d FROM t43texn WHERE g_des IS NOT NULL AND g_des <> \'\' ORDER BY g_des'));
 // Pantalla ENCARRECS del dia (como TpvEnc.pas): todos los del día o solo pendientes; ?doc= busca por número
 if ($a === 'enc_dia') {
-    $doc = (int)($_GET['doc'] ?? 0);
-    if ($doc) { $r = q1('SELECT tpv_fec FROM t71enc WHERE tpv_doc = ?', [$doc]); if (!$r) json_out(['error' => "No existeix l'encàrrec nº $doc."]); $f = (string)$r['tpv_fec']; }
+    $doc = enc_doc($_GET['doc'] ?? ''); $cod = $doc ? enc_codi($doc) : null;   // 5.58: «2027-15», o només el número
+    if ($doc) { $r = q1('SELECT tpv_fec FROM t71enc WHERE tpv_doc = ?', [$doc]); if (!$r) json_out(['error' => "No existeix l'encàrrec nº $cod."]); $f = (string)$r['tpv_fec']; }
     else $f = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_GET['f'] ?? '')) ? (string)$_GET['f'] : date('Y-m-d');
     $w = empty($_GET['pend']) ? '' : " AND (e.tpv_tic IS NULL OR e.tpv_tic = '')";
     // 5.00: prep = 1 si l'encàrrec està PREPARAT (fila de nota amb tpv_num -1 a tpw_encnotes; cap línia té número negatiu)
     enc_nota_tabla(); $prep = '0';
     try { db()->query('SELECT 1 FROM tpw_encnotes LIMIT 1'); $prep = "(SELECT COUNT(*) FROM tpw_encnotes p WHERE p.tienda = COALESCE(@tienda, 0) AND p.`any` = COALESCE(@any, 0) AND p.tpv_doc = e.tpv_doc AND p.tpv_num = -1)"; } catch (Throwable $x) {}
     // pl = 1: encàrrec generat de la plantilla (tpv_dia 'SI', com el tpvwin) → surt d'un altre color
-    json_out(['f' => $f, 'l' => q("SELECT e.tpv_doc doc, e.tpv_nom caj, e.tpv_cli cli, e.tpv_nomc n, e.tpv_tot t, e.tpv_efe efe, e.tpv_hor h, e.tpv_tel tel, e.tpv_per per, e.tpv_tic tic, e.tpv_fec f, (CASE WHEN e.tpv_dia = 'SI' THEN 1 ELSE 0 END) pl, (CASE WHEN e.tpv_win = 'WEB' THEN 1 ELSE 0 END) wb, $prep prep, " . ENC_OBS . " obs, " . ENC_OBSL . " ol FROM t71enc e WHERE e.tpv_fec = ?$w ORDER BY e.tpv_nomc, e.tpv_doc", [$f])]);
+    json_out(['f' => $f, 'doc' => $cod, 'l' => enc_ordena(enc_anys(fn() => q("SELECT e.tpv_doc doc, e.tpv_nom caj, e.tpv_cli cli, e.tpv_nomc n, e.tpv_tot t, e.tpv_efe efe, e.tpv_hor h, e.tpv_tel tel, e.tpv_per per, e.tpv_tic tic, e.tpv_fec f, (CASE WHEN e.tpv_dia = 'SI' THEN 1 ELSE 0 END) pl, (CASE WHEN e.tpv_win = 'WEB' THEN 1 ELSE 0 END) wb, $prep prep, " . ENC_OBS . " obs, " . ENC_OBSL . " ol FROM t71enc e WHERE e.tpv_fec = ?$w ORDER BY e.tpv_nomc, e.tpv_doc", [$f])), ['n'])]);
 }
-if ($a === 'enc_lin') json_out(enc_lin_notas((int)($_GET['doc'] ?? 0), q('SELECT tpv_art art, tpv_des d, tpv_can can, tpv_pre pre, tpv_imp imp FROM t71encl WHERE tpv_doc = ? ORDER BY tpv_num', [(int)($_GET['doc'] ?? 0)])));
+if ($a === 'enc_lin') { $d = enc_doc($_GET['doc'] ?? ''); json_out(enc_lin_notas($d, q('SELECT tpv_art art, tpv_des d, tpv_can can, tpv_pre pre, tpv_imp imp FROM t71encl WHERE tpv_doc = ? ORDER BY tpv_num', [$d]))); }
 if ($a === 'enc_servit' && $_SERVER['REQUEST_METHOD'] === 'POST') {          // MARCAR SERVIT: como el tpvwin, TPV_TIC = 'SI' en cabecera y líneas
     csrf_check();
     $in = json_decode(file_get_contents('php://input'), true) ?: [];
-    $d = (int)($in['doc'] ?? 0);
+    $d = enc_doc($in['doc'] ?? '');
     $e = q1('SELECT tpv_tic FROM t71enc WHERE tpv_doc = ?', [$d]);
     if (!$e || trim((string)$e['tpv_tic']) !== '') json_out(['error' => 'Encàrrec no disponible (ja servit o anul·lat).'], 404);
     ex("UPDATE t71enc SET tpv_tic = 'SI' WHERE tpv_doc = ?", [$d]); ex("UPDATE t71encl SET tpv_tic = 'SI' WHERE tpv_doc = ?", [$d]);
@@ -1555,7 +1563,7 @@ if ($a === 'enc_servit' && $_SERVER['REQUEST_METHOD'] === 'POST') {          // 
 if ($a === 'enc_preparat' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     $in = json_decode(file_get_contents('php://input'), true) ?: [];
-    $d = (int)($in['doc'] ?? 0);
+    $d = enc_doc($in['doc'] ?? '');
     if (!$d || !q1('SELECT tpv_doc FROM t71enc WHERE tpv_doc = ?', [$d])) json_out(['error' => "No existeix l'encàrrec nº $d."], 404);
     enc_nota_tabla();
     // 5.11 (l'usuari: «en l'avís, al posar està preparat surt un error»): ENC_NOTA_W es defineix més avall (encara no existia aquí) → la condició escrita
@@ -1596,7 +1604,7 @@ function enc_notas_guardar(int $doc, array $notas): void {
 /** 4.25: base de l'empresa amb punt per al control per hores ('' = botiga que no treballa a la base de l'Oficina: sense control). */
 function enc_hores_base(): string { $b = directa_oficina() ? base_empresa() : ''; return $b === '' ? '' : '`' . $b . '`.'; }
 if ($a === 'enc_ver') {
-    $d = (int)($_GET['doc'] ?? 0);
+    $d = enc_doc($_GET['doc'] ?? '');
     $e = q1("SELECT e.tpv_doc, e.tpv_cli, e.tpv_nomc, e.tpv_efe, e.tpv_tel, e.tpv_fec, e.tpv_hor, e.tpv_tic, e.tpv_per, e.tpv_ob, " . ENC_DES . ", " . ENC_OBS . " obs FROM t71enc e WHERE e.tpv_doc = ?", [$d]);
     if (!$e || trim((string)$e['tpv_tic']) !== '') json_out(['error' => 'Encargo no disponible (quizá ya se recogió).'], 404);
     $cn = (int)$e['tpv_cli'] > 1 ? q1('SELECT cli_cod c, cli_nom n, cli_tarf t FROM t12cli WHERE cli_cod = ?', [(int)$e['tpv_cli']]) : null;
@@ -1623,10 +1631,11 @@ if ($a === 'enc_guardar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $ob = !empty($in['ob']) ? 1 : 0; $dia = !empty($in['imp']) ? 'S' : 'N';     // TPV_OB = imprimir obrador, TPV_DIA 'S' = imprimir al grabar (tpvwin)
     $mod = null;
     if (!empty($in['doc'])) {                                                 // MODIFICAR: el encargo ya existe y sigue pendiente
-        $mod = q1('SELECT tpv_doc, tpv_efe, tpv_tic, tpv_fec FROM t71enc WHERE tpv_doc = ?', [(int)$in['doc']]);
+        $mod = q1('SELECT tpv_doc, tpv_efe, tpv_tic, tpv_fec FROM t71enc WHERE tpv_doc = ?', [enc_doc($in['doc'])]);   // deixa la connexió a l'any de l'encàrrec
         if (!$mod || trim((string)$mod['tpv_tic']) !== '') json_out(['error' => 'Aquest encàrrec ja està servit o anul·lat.'], 409);
         $in['acuenta'] = 0;                                                   // lo entregado a cuenta no cambia
     }
+    if (!$mod) any_posa(enc_any_nou());                                       // 5.58: un encàrrec nou és de l'any d'avui
     $acu = round(max(0.0, (float)($in['acuenta'] ?? 0)), 2);
     $ls = []; $tot = 0.0; $notas = [];
     foreach ($in['lineas'] as $i => $l) {
@@ -1665,7 +1674,7 @@ if ($a === 'enc_guardar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         $encFi = function (int $doc) use ($tie, $anyE, $fecha, $tard, $menys, $eb, $conf, $perConf, $caj): array {
             $r = enc_v2_desa($tie, $anyE, $doc, $fecha, $tard, $menys, $eb);
-            if ($conf !== null) enc_incidencia($tie, enc_botiga($tie, $eb)['nom'] ?: 'Botiga ' . $tie, $fecha, "Encàrrec nº $doc fora d'hora per al " . date('d/m/Y', strtotime($fecha)) . ", confirmat per $conf.\n"
+            if ($conf !== null) enc_incidencia($tie, enc_botiga($tie, $eb)['nom'] ?: 'Botiga ' . $tie, $fecha, 'Encàrrec nº ' . enc_codi($doc, $anyE) . " fora d'hora per al " . date('d/m/Y', strtotime($fecha)) . ", confirmat per $conf.\n"
                 . implode("\n", array_column($perConf, 'text')) . ($r['alb'] !== '' ? "\nAlbarà " . $r['alb'] . ' (viatge 2).' : '') . ($r['avis'] !== '' ? "\n" . $r['avis'] . '.' : '') . "\nCaixer/a: " . $caj['g_des'], (string)$caj['g_des'], $eb);
             return $r;
         };
@@ -1688,8 +1697,9 @@ if ($a === 'enc_guardar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             enc_notas_guardar($doc, $notas);
             $pdo->commit();
         } catch (Throwable $e) { $pdo->rollBack(); json_out(['error' => 'No se pudo modificar el encargo: ' . err_msg($e)], 500); }
-        json_out(['ok' => true, 'doc' => $doc, 'total' => $tot, 'acuenta' => 0] + $encFi($doc));
+        json_out(['ok' => true, 'doc' => enc_codi($doc), 'total' => $tot, 'acuenta' => 0] + $encFi($doc));
     }
+    any_torna();                                                              // la Z i els moviments, de l'any del calaix
     $zr = z_abierto(); $z = (int)($zr['num_z'] ?? 0); if (!$z) json_out(['error' => 'No hay un Z abierto.'], 500);
     // Forma de pago del a compte (pantalla FALTA PER COBRAR): lo dado en efectivo va a caja con el tipo de encargos;
     // el resto, a la forma elegida (CRÈDIT = deuda del cliente en T44CRE; las otras = movimiento g_pag 'T', que no es efectivo).
@@ -1710,25 +1720,26 @@ if ($a === 'enc_guardar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     for ($try = 0; $try < 5; $try++) {
         $pdo->beginTransaction();
         try {
-            $doc = (int)(q1('SELECT MAX(tpv_doc) m FROM t71enc')['m'] ?? 0) + 1;
+            any_posa(enc_any_nou());
+            $doc = (int)(q1('SELECT MAX(tpv_doc) m FROM t71enc')['m'] ?? 0) + 1; $cod = enc_codi($doc);
             // 4.05 (l'usuari: «als encàrrecs s'ha de posar quan s'han fet i per quan són»): tpv_fecc / tpv_horc = quan es fa (columnes de FACWIN)
             ex("INSERT INTO t71enc (tpv_doc, tpv_cli, tpv_fec, tpv_cai, tpv_nom, tpv_nomc, tpv_tot, tpv_efe, tpv_dia, " . ENC_DES . ", tpv_win, tpv_hor, tpv_tel, tpv_per, tpv_ob, tpv_fecc, tpv_horc) VALUES (" . implode(',', array_fill(0, 28, '?')) . ")",
                array_merge([$doc, $cl ? (int)$cl['cli_cod'] : 1, $fecha, (int)$caj['g_cod'], mb_substr((string)$caj['g_des'], 0, 15), $nomc, $tot, $acu > 0 ? $acu : null, $dia], $obsC, [term_nom(), $hora !== '' ? $hora : null, $tel !== '' ? $tel : null, $per, $ob, $hoy, date('H:i')]));
             foreach ($ls as $k => [$art, $can, $pre, $imp, $tar])
                 ex('INSERT INTO t71encl (tpv_doc, tpv_num, tpv_fec, tpv_art, tpv_des, tpv_can, tpv_pre, tpv_imp, tpv_tar, tpv_cli, tpv_hor, tpv_gru) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
                    [$doc, $k + 1, $fecha, (int)$art['art_cod'], mb_substr((string)$art['art_des'], 0, 30), $can, $pre, $imp, $tar, $cl ? (int)$cl['cli_cod'] : 1, $hora !== '' ? $hora : null, $art['art_ven']]);
-            enc_notas_guardar($doc, $notas);
+            enc_notas_guardar($doc, $notas); any_torna();
             if ($efeA > 0)
                 ex('INSERT INTO t42mov (g_numz, g_doc, g_fec, g_hor, g_cod, g_des, g_nom, g_imp, g_cli, g_nomc, g_caj, g_nomj, g_tip, g_any) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-                   [$z, $doc, $hoy, $hm, (int)$tip['g_cod'], mb_substr((string)$tip['g_des'], 0, 20), mb_substr('ENC. ' . $doc . ' ' . $nomc, 0, 30), $efeA, $cl ? (int)$cl['cli_cod'] : 1, $nomc, (int)$caj['g_cod'], mb_substr((string)$caj['g_des'], 0, 20), 0, 'E']);
+                   [$z, $doc, $hoy, $hm, (int)$tip['g_cod'], mb_substr((string)$tip['g_des'], 0, 20), mb_substr('ENC. ' . $cod . ' ' . $nomc, 0, 30), $efeA, $cl ? (int)$cl['cli_cod'] : 1, $nomc, (int)$caj['g_cod'], mb_substr((string)$caj['g_des'], 0, 20), 0, 'E']);
             if ($cob && (int)$cob['g_cod'] === 1)          // a compte fiat: deute del client (es cobra amb Crèdit)
                 ex('INSERT INTO ' . tcre() . ' (g_numz, g_doc, g_fec, g_hor, g_cod, g_des, g_nom, g_imp, g_cli, g_nomc, g_caj, g_nomj, g_tip, g_tot, g_sal, g_any) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-                   [$z, $doc, $hoy, $hm, 1, mb_substr((string)$cob['g_des'], 0, 20), mb_substr('ENC. ' . $doc . ' ' . $nomc, 0, 30), $restoA, (int)$cl['cli_cod'], mb_substr((string)$cl['cli_nom'], 0, 30), (int)$caj['g_cod'], mb_substr((string)$caj['g_des'], 0, 20), 2, $acu, $restoA, 'E']);
+                   [$z, $doc, $hoy, $hm, 1, mb_substr((string)$cob['g_des'], 0, 20), mb_substr('ENC. ' . $cod . ' ' . $nomc, 0, 30), $restoA, (int)$cl['cli_cod'], mb_substr((string)$cl['cli_nom'], 0, 30), (int)$caj['g_cod'], mb_substr((string)$caj['g_des'], 0, 20), 2, $acu, $restoA, 'E']);
             elseif ($cob)                                   // targeta, Cashdro...: moviment g_pag 'T' (no és efectiu del calaix)
                 ex('INSERT INTO t42mov (g_numz, g_doc, g_fec, g_hor, g_cod, g_des, g_nom, g_imp, g_cli, g_nomc, g_caj, g_nomj, g_tip, g_pag, g_any) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-                   [$z, $doc, $hoy, $hm, (int)$cob['g_cod'], mb_substr((string)$cob['g_des'], 0, 20), mb_substr('ENC. ' . $doc . ' ' . $nomc, 0, 30), $restoA, $cl ? (int)$cl['cli_cod'] : 1, $nomc, (int)$caj['g_cod'], mb_substr((string)$caj['g_des'], 0, 20), (int)$cob['g_tip'], 'T', 'E']);
+                   [$z, $doc, $hoy, $hm, (int)$cob['g_cod'], mb_substr((string)$cob['g_des'], 0, 20), mb_substr('ENC. ' . $cod . ' ' . $nomc, 0, 30), $restoA, $cl ? (int)$cl['cli_cod'] : 1, $nomc, (int)$caj['g_cod'], mb_substr((string)$caj['g_des'], 0, 20), (int)$cob['g_tip'], 'T', 'E']);
             $pdo->commit();
-            json_out(['ok' => true, 'doc' => $doc, 'total' => $tot, 'acuenta' => $acu] + $encFi($doc));
+            json_out(['ok' => true, 'doc' => $cod, 'total' => $tot, 'acuenta' => $acu] + $encFi($doc));
         } catch (PDOException $e) {
             $pdo->rollBack();
             if (!in_array((string)($e->errorInfo[0] ?? $e->getCode()), ['23000', '40001'], true) || $try === 4) json_out(['error' => 'No se pudo grabar el encargo: ' . err_msg($e)], 500);
@@ -1739,7 +1750,7 @@ if ($a === 'enc_guardar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 if ($a === 'enc_borrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     $in = json_decode(file_get_contents('php://input'), true) ?: [];
-    $d = (int)($in['doc'] ?? 0);
+    $d = enc_doc($in['doc'] ?? '');
     $e = q1("SELECT tpv_doc, tpv_efe, tpv_tic FROM t71enc WHERE tpv_doc = ?", [$d]);
     if (!$e || trim((string)$e['tpv_tic']) !== '') json_out(['error' => 'Encargo no disponible.'], 404);
     // Con dinero a cuenta NO se anula: se MODIFICA (añadir o quitar artículos) mientras el total no baje de lo dado a cuenta,
@@ -1898,6 +1909,8 @@ function plan_data(int $dia, ?string $fes): ?string {
     $hoy = (int)date('N');
     return date('Y-m-d', strtotime('+' . (($dia - $hoy + 7) % 7) . ' days'));
 }
+/** Aquest client o treballador ja té encàrrec aquell dia (fet aquest any o l'anterior). */
+function enc_hi_ha(string $f, int $cli, string $tra): bool { return (bool)enc_anys(fn() => q("SELECT 1 x FROM t71enc WHERE tpv_fec = ? AND tpv_cli = ? AND COALESCE(tpv_tra, '') = ? LIMIT 1", [$f, $cli, $tra])); }
 /** Genera els encàrrecs d'un dia de plantilla per a $fecha (com TpvEnc.GeneraEnc). $nomesFes: només les línies marcades «Festiu». */
 function plan_genera(int $dia, string $fecha, bool $nomesFes, bool $repetir, array $caj, array &$res): void {
     $rows = q('SELECT * FROM t70encl WHERE tpv_dia = ?' . ($nomesFes ? ' AND tpv_fes = 1' : '') . " ORDER BY tpv_cli, COALESCE(tpv_tra, ''), tpv_num", [$dia]);
@@ -1910,7 +1923,7 @@ function plan_genera(int $dia, string $fecha, bool $nomesFes, bool $repetir, arr
         $nom = (string)($f['n'] ?? ('Client ' . $cli));
         if ($f && $f['baja'] && $f['baja'] <= $fecha) { $res['baixa'][] = $nom; continue; }
         if ($f && $f['va1'] && $fecha >= $f['va1'] && $fecha <= ($f['va2'] ?: $f['va1'])) { $res['vacances'][] = $nom; continue; }
-        if (!$repetir && q1("SELECT 1 x FROM t71enc WHERE tpv_fec = ? AND tpv_cli = ? AND COALESCE(tpv_tra, '') = ?", [$fecha, $cli, $tra])) { $res['ja'][] = $nom; continue; }
+        if (!$repetir && enc_hi_ha($fecha, $cli, $tra)) { $res['ja'][] = $nom; continue; }
         $lin = []; $tot = 0.0;
         foreach ($ls as $r) {
             $art = (int)$r['tpv_art']; if ($art <= 0) continue;
@@ -1926,6 +1939,7 @@ function plan_genera(int $dia, string $fecha, bool $nomesFes, bool $repetir, arr
         }
         if ($lin) {
             $r0 = $ls[0]; $hor = trim((string)$r0['tpv_hor']) !== '' ? (string)$r0['tpv_hor'] : null;
+            any_posa(enc_any_nou());                                          // 5.58: l'any del dia que es genera
             $doc = (int)(q1('SELECT MAX(tpv_doc) m FROM t71enc')['m'] ?? 0) + 1;
             // tpv_cai / tpv_nom de l'encàrrec = qui el genera (no qui va fer la plantilla ni qui el cobrarà)
             // 5.09: els textos de la plantilla, a les 12 línies de text de l'encàrrec
@@ -1946,7 +1960,7 @@ if ($a === 'plan_previ') {                                                    //
     $pla = (int)($_GET['pla'] ?? 0); $sem = (int)date('N', strtotime($f)); $dia = $pla === 8 || $pla === 9 ? $pla : $sem;
     $w = $dia > 7 ? '(tpv_dia = ? OR (tpv_dia = ? AND tpv_fes = 1))' : 'tpv_dia = ?'; $p = $dia > 7 ? [$dia, $sem] : [$dia];
     $cl = q("SELECT DISTINCT tpv_cli c, COALESCE(tpv_tra, '') tra FROM t70encl WHERE $w", $p);
-    $ja = 0; foreach ($cl as $c) if (q1("SELECT 1 x FROM t71enc WHERE tpv_fec = ? AND tpv_cli = ? AND COALESCE(tpv_tra, '') = ?", [$f, (int)$c['c'], $c['tra']])) $ja++;
+    $ja = 0; foreach ($cl as $c) if (enc_hi_ha($f, (int)$c['c'], (string)$c['tra'])) $ja++;
     json_out(['f' => $f, 'dia' => $dia, 'sem' => $sem, 'clients' => count($cl), 'ja' => $ja]);
 }
 // 5.52 (15/12/2026, l'usuari: «marcar en un calendario los días»; «una P conforme ya se han hecho las plantillas y una M si ya hay encargos manuales»):
@@ -1955,8 +1969,9 @@ if ($a === 'plan_cal') {
     $f1 = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_GET['f'] ?? '')) ? (string)$_GET['f'] : date('Y-m-d');
     $n = max(1, min(120, (int)($_GET['n'] ?? 28))); $f2 = date('Y-m-d', strtotime($f1 . ' +' . ($n - 1) . ' days'));
     $d = [];
-    foreach (q("SELECT tpv_fec f, SUM(CASE WHEN tpv_dia = 'SI' THEN 1 ELSE 0 END) p, SUM(CASE WHEN tpv_dia = 'SI' THEN 0 ELSE 1 END) m FROM t71enc WHERE tpv_fec BETWEEN ? AND ? GROUP BY tpv_fec", [$f1, $f2]) as $r)
-        $d[substr((string)$r['f'], 0, 10)] = [(int)$r['p'], (int)$r['m']];
+    foreach (enc_anys(fn() => q("SELECT tpv_fec f, SUM(CASE WHEN tpv_dia = 'SI' THEN 1 ELSE 0 END) p, SUM(CASE WHEN tpv_dia = 'SI' THEN 0 ELSE 1 END) m FROM t71enc WHERE tpv_fec BETWEEN ? AND ? GROUP BY tpv_fec", [$f1, $f2])) as $r) {
+        $k = substr((string)$r['f'], 0, 10); $d[$k] = [($d[$k][0] ?? 0) + (int)$r['p'], ($d[$k][1] ?? 0) + (int)$r['m']];
+    }
     json_out(['avui' => date('Y-m-d'), 'd' => (object)$d]);
 }
 if ($a === 'plan_generar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -2032,6 +2047,7 @@ if (in_array($a, ['pantalla', 'prev', 'prev_guardar', 'prev_copiar', 'val_guarda
     $in = $_SERVER['REQUEST_METHOD'] === 'POST' ? (csrf_check() ?? (json_decode(file_get_contents('php://input'), true) ?: [])) : [];
     $fec = (string)($in['fec'] ?? $_GET['fec'] ?? ''); $via = substr(preg_replace('/\D/', '', (string)($in['via'] ?? $_GET['via'] ?? '1')), 0, 1) ?: '1';
     if ($a !== 'pantalla' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $fec)) json_out(['error' => 'Fecha no válida.'], 400);
+    if ($a !== 'pantalla') any_de_data($fec);   // 5.58: comandes al forn i albarans de magatzem, a l'any del seu dia
     try {
         if ($a === 'pantalla') {
             $conf = []; $PT = pant_taules();

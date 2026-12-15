@@ -191,7 +191,14 @@
   //      del treballador (o la llau mestra) abans de gravar. El servidor ho torna a comprovar (control_any_doc).
   (function () {
     var fx = document.getElementById('fitxa'), anyT = +(document.body.dataset.any || 0);
-    if (!fx || !anyT) return;
+    if (!anyT) return;
+    // 2.790: el que es desa va a l'any que ensenya aquesta pantalla, i el desplegable «Exercici» de dalt diu sempre quin any s'està mirant
+    // (a l'Obrador no: és una sola pantalla que no es torna a carregar; mana la sessió)
+    if (!document.querySelector('.obpos')) document.addEventListener('formdata', function (ev) { var f = ev.target; if (String(f.method).toLowerCase() === 'post' && !ev.formData.has('cambiar_any') && !ev.formData.has('any_pant')) ev.formData.append('any_pant', anyT); });
+    try { if (window.parent !== window) { var pd = window.parent.document, sy = pd.querySelector('select[name="cambiar_any"]');
+      if (sy && +sy.value !== anyT) { if (![].some.call(sy.options, function (o) { return +o.value === anyT; })) sy.add(new Option(String(anyT)), 0); sy.value = String(anyT);
+        var tb = pd.querySelector('header.titol b'); if (tb && tb.firstChild && tb.firstChild.nodeType === 3) tb.firstChild.nodeValue = tb.firstChild.nodeValue.replace(/ - 20\d\d\b/, ' - ' + anyT); } } } catch (e) {}
+    if (!fx) return;
     var camp = fx.querySelector('input[type="date"][name="alb_fec"], input[type="date"][name="fec"]');
     if (!camp) return;
     var hid = function (n, v) { var i = fx.querySelector('input[type="hidden"][name="' + n + '"]'); if (!i) { i = document.createElement('input'); i.type = 'hidden'; i.name = n; fx.appendChild(i); } i.value = v; };
@@ -210,6 +217,11 @@
       var a = +camp.value.slice(0, 4);
       if (a === anyT || fx.querySelector('input[name="ok_any"][value="1"]')) return;
       // factures rebudes i comptabilitat: només si l'any de la data ja està tancat
+      // 2.790: la resta de documents es graven a l'any de la seva data; només es pregunta si no és ni l'any d'avui ni el que s'està mirant (una errada en escriure)
+      if (!fx.hasAttribute('data-tancats')) {
+        if (a !== new Date().getFullYear() && !confirm('La data és de l\'any ' + a + '. El document es gravarà a l\'any ' + a + '.\n\nÉs correcte?')) { ev.preventDefault(); camp.focus(); }
+        return;
+      }
       if (fx.hasAttribute('data-tancats') && fx.dataset.tancats.split(',').indexOf(String(a)) < 0) return;
       ev.preventDefault();
       var dt = camp.value.slice(8, 10) + '/' + camp.value.slice(5, 7) + '/' + a;

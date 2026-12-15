@@ -55,17 +55,18 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['util'])) {
             header("Location: $SELF?nou=1&esborrat=" . rawurlencode($cab['alb_serie'] . '-' . $cab['alb_num'])); exit;
         }
         if ($_POST['util'] === 'duplicar') {   // còpia amb la data d'avui (o l'1 de gener si l'exercici no és l'actual), sense facturar
-            $num = (int)(q1("SELECT COALESCE(MAX(alb_num), 0) + 1 n FROM `$TC` WHERE `any` = ? AND alb_serie = ? FOR UPDATE", [$any, $cab['alb_serie']])['n'] ?? 1);
-            $nk = $cab['alb_serie'] . $num; $fec = date('Y') == $any ? date('Y-m-d') : "$any-01-01";
-            $c2 = $cab; $c2['alb_clave'] = $nk; $c2['alb_num'] = $num; $c2['alb_fec'] = $fec; $c2['alb_abo'] = $fec; $c2['alb_fact'] = null;
+            $fec = date('Y-m-d'); $aN = any_treball($fec);   // 2.790: la còpia és d'avui i de l'any d'avui
+            $num = (int)(q1("SELECT COALESCE(MAX(alb_num), 0) + 1 n FROM `$TC` WHERE `any` = ? AND alb_serie = ? FOR UPDATE", [$aN, $cab['alb_serie']])['n'] ?? 1);
+            $nk = $cab['alb_serie'] . $num;
+            $c2 = $cab; $c2['any'] = $aN; $c2['alb_clave'] = $nk; $c2['alb_num'] = $num; $c2['alb_fec'] = $fec; $c2['alb_abo'] = $fec; $c2['alb_fact'] = null;
             if ($COM) { $c2['com_tie'] = null; $c2['com_ori'] = 'O'; }   // 2.528: la còpia és de l'Oficina (si no, seria una altra comanda de la botiga)
             unset($c2['id']);
             ex("INSERT INTO `$TC` (`" . implode('`,`', array_keys($c2)) . '`) VALUES (' . implode(',', array_fill(0, count($c2), '?')) . ')', array_values($c2));
             foreach (q("SELECT * FROM `$TL` WHERE `any` = ? AND lin_clave = ? ORDER BY lin_num", [$any, $k]) as $l) {
-                $l['lin_clave'] = $nk; $l['lin_doc'] = $num; $l['lin_fec'] = $fec; $l['lin_abo'] = $fec; unset($l['id']);
+                $l['any'] = $aN; $l['lin_clave'] = $nk; $l['lin_doc'] = $num; $l['lin_fec'] = $fec; $l['lin_abo'] = $fec; unset($l['id']);
                 ex("INSERT INTO `$TL` (`" . implode('`,`', array_keys($l)) . '`) VALUES (' . implode(',', array_fill(0, count($l), '?')) . ')', array_values($l));
             }
-            if (!$COM) albpag_alta($any, $nk);   // 1.42: cobrament d'albarà de la còpia (si el client en té)
+            if (!$COM) albpag_alta($aN, $nk);   // 1.42: cobrament d'albarà de la còpia (si el client en té)
             $pdo->commit();
             header("Location: $SELF?k=" . rawurlencode($nk) . '&duplicat=' . rawurlencode($cab['alb_serie'] . '-' . $cab['alb_num'])); exit;
         }
@@ -81,9 +82,8 @@ elseif (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     csrf_check();
     try {
         $pdo = db(); $pdo->beginTransaction();
-        $cli = (int)($_POST['alb_cli'] ?? 0); $fec = (string)($_POST['alb_fec'] ?? ''); control_any_doc($fec);
+        $cli = (int)($_POST['alb_cli'] ?? 0); $fec = (string)($_POST['alb_fec'] ?? ''); $any = any_doc($fec, $any, $k === '', $k === '' ? '' : (string)(q1("SELECT alb_fec FROM `$TC` WHERE `any` = ? AND alb_clave = ?", [$any, $k])['alb_fec'] ?? ''));   // 2.790: l'any és el de la data
         if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fec)) throw new RuntimeException('Posa la data de l\'albarà.');
-        if ((int)substr($fec, 0, 4) !== $any) throw new RuntimeException("La data ha de ser de l'exercici $any.");
         $c = q1('SELECT cli_cod, cli_for FROM clients WHERE cli_cod = ?', [$cli]); if (!$c) throw new RuntimeException('El client ' . $cli . ' no existeix.');
         $via = trim((string)($_POST['alb_via'] ?? '')); $via = preg_match('/^[1-9]$/', $via) ? $via : null;
         $dto = (float)str_replace(',', '.', (string)($_POST['alb_dto'] ?? '0'));
@@ -158,7 +158,7 @@ $lin = $cab ? q("SELECT * FROM `$TL` WHERE `any` = ? AND lin_clave = ? ORDER BY 
 $nou = !$cab;
 $numNou = $nou ? max(0, (int)($_GET['num'] ?? 0)) : 0;                   // número triat per donar d'alta (camp Albarà)
 $serieNova = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($_GET['s'] ?? 'A'))) ?: 'A';
-$cab = $cab ?? ['alb_serie' => $serieNova, 'alb_num' => $numNou ?: '', 'alb_fec' => date('Y-m-d') <= "$any-12-31" && date('Y') == $any ? date('Y-m-d') : "$any-01-01", 'alb_cli' => '', 'alb_via' => '', 'alb_dto' => 0, 'alb_tip' => 'T'];
+$cab = $cab ?? ['alb_serie' => $serieNova, 'alb_num' => $numNou ?: '', 'alb_fec' => date('Y-m-d'), 'alb_cli' => '', 'alb_via' => '', 'alb_dto' => 0, 'alb_tip' => 'T'];
 $desDeFac = !$COM && !empty($cab['alb_fact']) && $fac === (string)$cab['alb_fact'] && fac_modificable($any, $fac);   // entrat des de la seva factura
 $bloquejat = !empty($cab['alb_fact']) && !$desDeFac;   // comanda: passada a albarà
 $client = $cab['alb_cli'] !== '' ? q1('SELECT * FROM clients WHERE cli_cod = ?', [(int)$cab['alb_cli']]) : null;
