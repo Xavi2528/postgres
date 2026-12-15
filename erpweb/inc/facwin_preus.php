@@ -5,7 +5,8 @@
 // no es dona d'alta ni s'esborra cap article: els que no són aquí surten a la llista de «no trobats».
 //   · Paquet de l'empresa (FAC<n>-....MMM): taula ARTPREU, cada període al seu període (PV1..PV7).
 //   · Paquet que FACWIN envia a les botigues (R<botiga>....MMM, carpeta \TPVWIN de l'FTP): taula T11TAR, un sol preu per tarifa = el del període
-//     vigent; va al període de tarifa d'avui, el que fan servir les caixes (articles_oficina, tpvweb/inc/app.php).
+//     triat a FACWIN en enviar (comboDia d'Enviar.pas). El paquet NO diu quin és: es tria a la pantalla; per defecte, el d'avui, el que fan servir les caixes
+//     (articles_oficina, tpvweb/inc/app.php).
 //   · Un preu buit o a 0 de FACWIN: surt a la llista en vermell i SENSE marcar (als períodes que no són el d'avui no surt: a FACWIN vol dir «no es fa servir»).
 declare(strict_types=1);
 require_once __DIR__ . '/rejilles.php';   // art_periode(), art_pvd(), art_iva_pct(), art_calc_benefici()
@@ -21,7 +22,7 @@ function fwp_taula(string $carp, string $nom): ?string {
 }
 
 /** Els preus que porta el paquet: ['font' => taula, 'preus' => ["art|tarifa|període" => preu], 'noms' => [art => nom a FACWIN]]. */
-function fwp_paquet(string $carp, int $per): array {
+function fwp_paquet(string $carp, int $per, int $perT): array {
     $rf = fwp_taula($carp, 'ARTPREU'); $font = 'ARTPREU';
     if ($rf === null) { $rf = fwp_taula($carp, 'T11TAR'); $font = 'T11TAR'; }
     if ($rf === null) throw new RuntimeException(t('Aquest paquet no porta preus (ni ARTPREU ni T11TAR). A FACWIN, en enviar, marca «Tarifa».'));
@@ -29,7 +30,7 @@ function fwp_paquet(string $carp, int $per): array {
     $preus = [];
     foreach ($fs as $f) {
         $a = (int)($f['art_cod'] ?? 0); $tar = (int)($f['art_tar'] ?? 0); if ($a < 1 || $tar < 1) continue;
-        if ($font === 'T11TAR') { $preus["$a|$tar|$per"] = (float)($f['pv1'] ?? 0); continue; }
+        if ($font === 'T11TAR') { $preus["$a|$tar|$perT"] = (float)($f['pv1'] ?? 0); continue; }
         for ($i = 1; $i <= 7; $i++) {
             if (!array_key_exists('pv' . $i, $f)) continue;
             $v = (float)($f['pv' . $i] ?? 0); if ($i !== $per && $v <= 0) continue;
@@ -51,12 +52,12 @@ function fwp_paquet(string $carp, int $per): array {
 /** Compara el paquet amb ARTPREU. No canvia res.
  *  'canvis' => [clau => [art, nom, tarifa, període, preu actual o null, preu nou, de baixa]], 'no' => articles que aquí no hi són,
  *  'tarno' => tarifes que aquí no hi són, 'iguals' => preus que ja són iguals. */
-function fwp_compara(string $carp): array {
-    $per = art_periode(); $pvd = art_pvd(); $P = fwp_paquet($carp, $per);
+function fwp_compara(string $carp, int $perT = 0): array {   // $perT: període on van els preus de T11TAR (0 = el d'avui)
+    $per = art_periode(); $pvd = art_pvd(); if ($perT < 1 || $perT > 7) $perT = $per; $P = fwp_paquet($carp, $per, $perT);
     $arts = []; foreach (q('SELECT art_cod, art_des, art_baj FROM articles') as $r) $arts[(int)$r['art_cod']] = $r;
     $tars = []; foreach (q('SELECT g_cod, g_des FROM artnomt') as $r) $tars[(int)$r['g_cod']] = trim((string)$r['g_des']);
     $ara = []; foreach (q('SELECT art_cod, art_tar, pv1, pv2, pv3, pv4, pv5, pv6, pv7 FROM artpreu') as $r) $ara[$r['art_cod'] . '|' . $r['art_tar']] = $r;
-    $o = ['font' => $P['font'], 'per' => $per, 'pvd' => $pvd, 'tars' => $tars, 'canvis' => [], 'no' => [], 'tarno' => [], 'iguals' => 0];
+    $o = ['font' => $P['font'], 'per' => $per, 'pert' => $perT, 'pvd' => $pvd, 'tars' => $tars, 'canvis' => [], 'no' => [], 'tarno' => [], 'iguals' => 0];
     $avui = date('Y-m-d');
     foreach ($P['preus'] as $k => $v) {
         [$a, $tar, $i] = array_map('intval', explode('|', $k)); $nou = round($v, $pvd);
@@ -74,8 +75,8 @@ function fwp_compara(string $carp): array {
 
 /** Posa els preus triats ($tria = claus «art|tarifa|període» de la llista). Es torna a comparar amb el paquet: només entra el que encara és diferent.
  *  Com la fitxa (Tarifa Venda) i art_seq.php: P.V.P., sense IVA i, al període d'avui, preu anterior, data del canvi i benefici. */
-function fwp_aplica(string $carp, array $tria, string $paquet): int {
-    $c = fwp_compara($carp); $per = $c['per']; $pvd = $c['pvd']; $avui = date('Y-m-d'); $n = 0; $log = []; $iva = [];
+function fwp_aplica(string $carp, array $tria, string $paquet, int $perT = 0): int {
+    $c = fwp_compara($carp, $perT); $per = $c['per']; $pvd = $c['pvd']; $avui = date('Y-m-d'); $n = 0; $log = []; $iva = [];
     $arts = []; foreach (q('SELECT art_cod, art_iva, art_cos, art_req FROM articles') as $r) $arts[(int)$r['art_cod']] = $r;
     $fmt = fn($x) => $x === null ? '-' : number_format((float)$x, $pvd, ',', '');
     db()->beginTransaction();

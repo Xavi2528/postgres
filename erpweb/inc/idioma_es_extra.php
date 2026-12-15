@@ -981,5 +981,6 @@ return [
     'Totes les tarifes' => 'Todas las tarifas', 'Canviar els preus marcats' => 'Cambiar los precios marcados', 'Es canviaran %s preus. Continuar?' => 'Se cambiarán %s precios. ¿Continuar?', 'Preus canviats' => 'Precios cambiados',
     'Les caixes els agafen soles en un parell de minuts, quan no tenen cap tiquet a mig fer.' => 'Las cajas los cogen solas en un par de minutos, cuando no tienen ningún ticket a medias.', 'sense preu' => 'sin precio',
     'Aquest paquet no porta preus (ni ARTPREU ni T11TAR). A FACWIN, en enviar, marca «Tarifa».' => 'Este paquete no lleva precios (ni ARTPREU ni T11TAR). En FACWIN, al enviar, marca «Tarifa».', 'El paquet no porta cap preu.' => 'El paquete no lleva ningún precio.',
+    'Període de tarifa on van aquests preus (el paquet no ho diu):' => 'Período de tarifa donde van estos precios (el paquete no lo dice):', 'No és el període d\'avui: les caixes no els faran servir fins a la seva data.' => 'No es el período de hoy: las cajas no los usarán hasta su fecha.',
     'No s\'ha pogut baixar el paquet.' => 'No se ha podido descargar el paquete.',
 ];
