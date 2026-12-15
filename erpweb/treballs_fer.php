@@ -83,13 +83,22 @@ if (($_GET['f'] ?? '') === 'ant') {
 if (($_GET['f'] ?? '') === 'esp') {
     session_write_close(); $l = [];
     if ($MON) try {
-        foreach (q("SELECT m.g_tie, m.nom, m.tipus, c.dir FROM visor_media m JOIN visor_cfg c ON c.g_tie = m.g_tie WHERE m.us IN ('E', 'A')" . ($LLOC ? ' AND m.g_tie = ?' : '') . ' ORDER BY m.g_tie, m.ordre, m.id', $LLOC ? [$LLOC] : []) as $x) {
-            $tb = $tb ?? (int)$x['g_tie']; if ((int)$x['g_tie'] !== $tb) break;
-            if (preg_match('/^[a-f0-9]{20}$/', (string)$x['dir'])) $l[] = ['u' => '../tpvweb/media/visor/' . $x['dir'] . '/' . rawurlencode((string)$x['nom']), 't' => $x['tipus'] === 'V' ? 'V' : 'I'];
+        // 2.788: les de la carpeta d'aquesta pantalla (cafeteria, cuina...); si és buida, les d'ESPERA de la caixa
+        $per = []; foreach (q('SELECT m.*, c.dir FROM visor_media m JOIN visor_cfg c ON c.g_tie = m.g_tie' . ($LLOC ? ' WHERE m.g_tie = ?' : '') . ' ORDER BY m.g_tie, m.ordre, m.id', $LLOC ? [$LLOC] : []) as $x) {
+            $vl = (int)($x['lloc'] ?? 0); $k = $vl ? (!$POS || in_array($vl, $POS, true) ? 'p' : '') : (in_array($x['us'], ['E', 'A'], true) ? 'e' : '');
+            if ($k !== '' && preg_match('/^[a-f0-9]{20}$/', (string)$x['dir'])) $per[(int)$x['g_tie']][$k][] = ['u' => '../tpvweb/media/visor/' . $x['dir'] . '/' . rawurlencode((string)$x['nom']), 't' => $x['tipus'] === 'V' ? 'V' : 'I'];
         }
+        foreach ($per as $x) { $l = $x['p'] ?? $x['e']; break; }
     } catch (Throwable $e) { $l = []; }   // encara no hi ha les taules: cap botiga n'ha posat
     json_out(['ok' => 1, 'l' => $l]);
 }
+/** 2.788 (l'usuari: «cuando solo haya una dependienta, la pantalla de cafetería solo estará en espera»): avui n'hi ha UNA de sola fitxada a la caixa de la botiga
+ *  (Presència; els externs no compten). Cap fitxada = no se sap: com sempre. Només les pantalles de cafeteria (1), no una que sigui només de cuina. */
+$sola = function () use ($MON, $LLOC, $POS): bool {
+    if (!$MON || !$LLOC || ($POS && !in_array(1, $POS, true))) return false;
+    try { $n = 0; foreach (q('SELECT g_cod, g_fec FROM t13tra WHERE tienda = ? AND g_act = 1 AND g_baja IS NULL AND COALESCE(g_tra, 0) <> 4', [$LLOC]) as $x) if (substr((string)$x['g_fec'], 0, 10) === date('Y-m-d')) $n++; return $n === 1; }
+    catch (Throwable $e) { error_log('erpweb treballs_fer sola: ' . $e->getMessage()); return false; }
+};
 // ---- La llista (JSON, cada pocs segons) ----
 if (($_GET['f'] ?? '') === 'll') {
     // 2.622: la tauleta oberta tot el dia es quedava amb la pantalla d'abans. La d'abans de la 2.622 no envia v: «fora» la fa tornar a carregar
@@ -98,7 +107,10 @@ if (($_GET['f'] ?? '') === 'll') {
     try {
         $o = ['ok' => 1, 'v' => strtok(ERP_VERSION, ' '), 'h' => date('H:i'), 'csrf' => $csrf, 'com' => [], 'tre' => [], 'apc' => []];
         $nl = fn($l) => $LLOC || !$l ? '' : ($LLOCS[(int)$l] ?? (string)$l);
-        if (strpos($QUE, 'C') !== false && $LLOC >= 0) $o['com'] = array_map(fn($c) => $c + ['lloc' => $nl($c['tie'])], tb_com_llista($LLOC, $POS));
+        if ($sola()) {   // una de sola: els tiquets no surten; els de fa més de 10 minuts queden fets (són a Tiquets anteriors), perquè no surtin tots de cop quan fitxi la segona
+            $o['sol'] = 1;
+            if (!empty($_GET['g'])) ex("UPDATE treball_com SET estat = 'F', fi = ?, qui = ? WHERE tie = ? AND estat IN ('P', 'E') AND creat < ?" . ($POS ? ' AND (pos IS NULL OR pos IN (' . implode(',', $POS) . '))' : ''), [date('Y-m-d H:i:s'), 'Una sola persona', $LLOC, date('Y-m-d H:i:s', time() - 600)]);
+        } elseif (strpos($QUE, 'C') !== false && $LLOC >= 0) $o['com'] = array_map(fn($c) => $c + ['lloc' => $nl($c['tie'])], tb_com_llista($LLOC, $POS));
         if (strpos($QUE, 'T') !== false) { [$w, $p] = $filtre();
             foreach (tb_ara($w, $p) as $t) $o['tre'][] = ['id' => (int)$t['id'], 'dia' => $t['dia'], 'n' => $t['nom'], 'ins' => (string)$t['descr'], 'urg' => (int)$t['urg'], 'h' => (string)$t['hora'], 'e' => $t['e'], 'tard' => $t['tard'] ? 1 : 0,
                 'dt' => $t['dia'] !== date('Y-m-d') ? date('d/m', strtotime($t['dia'])) : '', 'per' => trim((string)$t['treb_nom']), 'lloc' => $nl($t['lloc']),
@@ -157,7 +169,7 @@ if ($jsonP) {
 $trebs = []; if (!$JO) { try { $trebs = q('SELECT g_cod, g_des FROM trabajo WHERE g_baja IS NULL OR g_baja > CURDATE() ORDER BY g_des'); } catch (Throwable $e) { $err = motivo_bd($e); } }
 $entra = $PERS && !$JO; $jo = $dins ? (int)($_SESSION['treb'] ?? 0) : 0;
 $TX = []; foreach (['taula' => 'Taula nº', 'curs' => 'T en curs', 'capant' => 'Avui encara no hi ha cap tiquet acabat.', 'torna' => 'Tornar a fer', 'min' => 'min', 'totfet' => 'Tot fet', 'anul' => 'ANUL·LAT', 'tard' => 'TARD', 'urg' => 'URGENT', 'marxa' => 'En marxa', 'fets' => 'Fets', 'no' => 'No s\'ha pogut fer', 'per' => 'Per a',
-    'cap' => 'No hi ha res per fer.', 'comandes' => 'Comandes', 'treballs' => 'Treballs', 'xarxa' => 'SENSE CONNEXIÓ: la llista no està al dia', 'com' => 'Escriu al comentari per què no s\'ha pogut fer.', 'err' => 'Sense connexió: no s\'ha desat. Torna-ho a provar.'] as $k => $v) $TX[$k] = t($v);
+    'cap' => 'No hi ha res per fer.', 'sol' => 'Només hi ha una persona treballant: els tiquets no surten aquí.', 'comandes' => 'Comandes', 'treballs' => 'Treballs', 'xarxa' => 'SENSE CONNEXIÓ: la llista no està al dia', 'com' => 'Escriu al comentari per què no s\'ha pogut fer.', 'err' => 'Sense connexió: no s\'ha desat. Torna-ho a provar.'] as $k => $v) $TX[$k] = t($v);
 ?><!doctype html><html lang="<?= idioma() ?>" translate="no" class="notranslate"><head><meta charset="utf-8"><meta name="google" content="notranslate">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title><?= h($MON ? t('Monitor') : t('Treballs a fer')) ?> · fleca360</title><link rel="icon" href="../tpvweb/assets/fleca360.ico?v=2">
 <style>
@@ -266,7 +278,7 @@ if ($entra): ?>
     tr = tr.map(function (x, i) { return [x[0], i, x[1]]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (x) { return x[2]; }); tf = tf.map(function (x) { return x[1]; });
     // 2.621 (l'usuari): a cafeteria, sense el rètol «Comandes»; només surt si a l'aparell també hi ha treballs, per separar-los
     var h = (ob.length ? (tr.length ? '<h2>' + esc(TX.comandes) + ' (' + no + ')</h2>' : '') + '<div class="files">' + ob.join('') + '</div>' : '') + (tr.length ? '<h2>' + esc(TX.treballs) + ' (' + tr.length + ')</h2><div class="files">' + tr.join('') + '</div>' : '');
-    if (!h) h = '<div class="buit">✔ ' + esc(TX.cap) + '</div>';
+    if (!h) h = '<div class="buit">' + (D.sol ? '👤 ' + esc(TX.sol) : '✔ ' + esc(TX.cap)) + '</div>';
     if (tf.length) h += '<button type="button" class="mes" id="mes">' + (veureFets ? '▲ ' : '▼ ') + esc(TX.fets) + ' (' + tf.length + ')</button>' + (veureFets ? '<div class="files">' + tf.join('') + '</div>' : '');
     if (h !== txt) { txt = h; $('ll').innerHTML = h; }
   }

@@ -1032,4 +1032,11 @@ return [
     // 2.787: ordre dels rètols
     'Toca un quadradet per canviar-ne el text, ＋ per fer-ne un de nou, 🗑 per treure\'l. El número de dalt és l\'ordre a la Caixa: els que tenen el mateix número surten junts. Després, Desar.' => 'Toca un cuadradito para cambiar el texto, ＋ para hacer uno nuevo, 🗑 para quitarlo. El número de arriba es el orden en la Caja: los que tienen el mismo número salen juntos. Después, Guardar.',
     'Número d\'ordre' => 'Número de orden',
+    // 2.788: carpetes del visor
+    'Visor d\'imatges de la botiga' => 'Visor de imágenes de la tienda',
+    'Caixa de cobrament' => 'Caja de cobro',
+    'Pantalla de' => 'Pantalla de',
+    'Imatges i vídeos d\'aquesta pantalla: surten als 5 segons sense cap tiquet. Si la carpeta és buida, surten les d\'ESPERA de la caixa. Es desa al moment.' => 'Imágenes y vídeos de esta pantalla: salen a los 5 segundos sin ningún ticket. Si la carpeta está vacía, salen las de ESPERA de la caja. Se guarda al momento.',
+    'Carpeta buida: en aquesta pantalla surten les imatges d\'ESPERA de la caixa.' => 'Carpeta vacía: en esta pantalla salen las imágenes de ESPERA de la caja.',
+    'Només hi ha una persona treballant: els tiquets no surten aquí.' => 'Solo hay una persona trabajando: los tickets no salen aquí.',
 ];

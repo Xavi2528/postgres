@@ -550,11 +550,16 @@ $nTre = max(8, count($filTre) + 3); ?>
 </div></dialog>
 
 <?php // VISOR (2.52 TPV): imatges i vídeos del visor de client d'aquesta botiga — es desen al moment (botiga_visor.php), no amb Desar ?>
-<dialog id="tv" class="botpop"><div class="bptit"><b>🖥 <?= h(t('Visor de client')) ?></b><button type="button" class="bptanca"><?= h(t('Tancar')) ?></button></div><div class="bpcos" style="min-width:min(760px,90vw)">
+<dialog id="tv" class="botpop"><div class="bptit"><b>🖥 <?= h(t('Visor d\'imatges de la botiga')) ?></b><button type="button" class="bptanca"><?= h(t('Tancar')) ?></button></div><div class="bpcos" style="min-width:min(760px,90vw)">
 <?php if ($altaNova): ?><p class="err"><?= h(t('Desa primer la botiga.')) ?></p><?php else: ?>
-  <p class="mut" style="margin:0 0 8px"><?= h(t('Imatges i vídeos del visor (pantalla o tauleta) d\'aquesta botiga. LATERAL: a la dreta del tiquet mentre es ven. ESPERA: a tota la pantalla quan la caixa està parada. CASHDRO: a la dreta del tiquet, només mentre el client paga al CashDro. GRÀCIES: a la dreta del tiquet, en acabar de cobrar. Es desa al moment.')) ?></p>
+<?php // 2.788: una carpeta per pantalla: la caixa i les de preparació que tingui la botiga (cafeteria, cuina...)
+$tvLl = [0 => t('Caixa de cobrament')]; try { require_once __DIR__ . '/inc/treballs.php'; foreach (tb_com_llocs('', (int)$cod) as $k => $n) $tvLl[(int)$k] = t('Pantalla de') . ' ' . $n; } catch (Throwable $e) {} ?>
+  <div class="fila" id="tvCar" role="tablist" style="gap:8px;margin:0 0 8px;flex-wrap:wrap"><?php foreach ($tvLl as $k => $n) echo '<button type="button" role="tab" data-ll="' . $k . '" aria-selected="' . ($k ? 'false' : 'true') . '" class="tvc">' . ($k === 0 ? '🧾 ' : ([1 => '☕ ', 2 => '🍳 '][$k] ?? '📍 ')) . h($n) . ' <small></small></button>'; ?></div>
+  <style>.tvc{font-size:17px;font-weight:700;color:#000;background:#f3efe4;border:2px solid #999;border-radius:10px;padding:10px 16px;cursor:pointer}.tvc[aria-selected=true]{background:#c8e9cb;border-color:#2e7d32}</style>
+  <p class="mut" id="tvA0" style="margin:0 0 8px"><?= h(t('Imatges i vídeos del visor (pantalla o tauleta) d\'aquesta botiga. LATERAL: a la dreta del tiquet mentre es ven. ESPERA: a tota la pantalla quan la caixa està parada. CASHDRO: a la dreta del tiquet, només mentre el client paga al CashDro. GRÀCIES: a la dreta del tiquet, en acabar de cobrar. Es desa al moment.')) ?></p>
+  <p class="mut" id="tvA1" style="margin:0 0 8px" hidden><?= h(t('Imatges i vídeos d\'aquesta pantalla: surten als 5 segons sense cap tiquet. Si la carpeta és buida, surten les d\'ESPERA de la caixa. Es desa al moment.')) ?></p>
   <div class="fila" style="align-items:center;gap:10px">
-   <label class="c"><span><?= h(t('Afegir com a')) ?></span><select id="tvUs"><option value="L"><?= h(t('Lateral')) ?></option><option value="E"><?= h(t('Espera')) ?></option><option value="A"><?= h(t('Lateral i espera')) ?></option><option value="C"><?= h(t('CashDro (mentre cobra)')) ?></option><option value="G"><?= h(t('Gràcies (en acabar el tiquet)')) ?></option></select></label>
+   <label class="c" id="tvUsL"><span><?= h(t('Afegir com a')) ?></span><select id="tvUs"><option value="L"><?= h(t('Lateral')) ?></option><option value="E"><?= h(t('Espera')) ?></option><option value="A"><?= h(t('Lateral i espera')) ?></option><option value="C"><?= h(t('CashDro (mentre cobra)')) ?></option><option value="G"><?= h(t('Gràcies (en acabar el tiquet)')) ?></option></select></label>
    <label class="botic" style="cursor:pointer"><span class="ic" aria-hidden="true">➕</span><?= h(t('Afegir imatges o vídeos')) ?><input type="file" id="tvFi" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" multiple hidden></label>
    <span id="tvEst" class="blau"></span></div>
   <div class="rej" style="max-height:52vh"><table><thead><tr><th></th><th><?= h(t('Fitxer')) ?></th><th><?= h(t('Ús')) ?></th><th><?= h(t('Ordre')) ?></th><th></th></tr></thead><tbody id="tvL"></tbody></table></div>
@@ -604,12 +609,19 @@ document.addEventListener('DOMContentLoaded', function () {
     var C = <?= (int)$cod ?>, CS = <?= json_encode(csrf()) ?>, US = {L: <?= json_encode(t('Lateral')) ?>, E: <?= json_encode(t('Espera')) ?>, A: <?= json_encode(t('Lateral i espera')) ?>, C: <?= json_encode(t('CashDro (mentre cobra)')) ?>, G: <?= json_encode(t('Gràcies (en acabar el tiquet)')) ?>};
     var est = document.getElementById('tvEst');
     function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; }); }
+    // 2.788: la carpeta triada (0 = caixa, la resta = pantalla de cafeteria, cuina...)
+    var LL = 0, TOT = [], CAR = document.getElementById('tvCar');
+    CAR.addEventListener('click', function (e) { var b = e.target.closest('[data-ll]'); if (!b) return; LL = +b.dataset.ll;
+      CAR.querySelectorAll('[data-ll]').forEach(function (x) { x.setAttribute('aria-selected', x === b ? 'true' : 'false'); });
+      document.getElementById('tvA0').hidden = LL > 0; document.getElementById('tvA1').hidden = !LL; document.getElementById('tvUsL').style.display = LL ? 'none' : ''; est.textContent = ''; pinta(TOT); });
     function pinta(l) {
+      TOT = l; CAR.querySelectorAll('[data-ll]').forEach(function (b) { var n = TOT.filter(function (x) { return x.ll === +b.dataset.ll; }).length; b.querySelector('small').textContent = n ? '(' + n + ')' : ''; });
+      l = TOT.filter(function (x) { return x.ll === LL; });
       L.innerHTML = l.length ? l.map(function (x, i) {
         var pre = x.t === 'V' ? '<video src="' + esc(x.u) + '" muted preload="metadata" style="width:120px;height:68px;object-fit:cover;background:#000"></video>' : '<img src="' + esc(x.u) + '" alt="" style="width:120px;height:68px;object-fit:cover;background:#eee">';
-        var sel = '<select data-us="' + x.id + '">' + ['L', 'E', 'A', 'C', 'G'].map(function (k) { return '<option value="' + k + '"' + (x.us === k ? ' selected' : '') + '>' + esc(US[k]) + '</option>'; }).join('') + '</select>';
+        var sel = LL ? esc(US.E) : '<select data-us="' + x.id + '">' + ['L', 'E', 'A', 'C', 'G'].map(function (k) { return '<option value="' + k + '"' + (x.us === k ? ' selected' : '') + '>' + esc(US[k]) + '</option>'; }).join('') + '</select>';
         return '<tr><td>' + pre + '</td><td>' + (x.t === 'V' ? '🎬 ' : '🖼 ') + esc(x.n) + '</td><td>' + sel + '</td><td style="white-space:nowrap"><button type="button" data-mou="' + x.id + '" data-dir="-1"' + (i ? '' : ' disabled') + '>▲</button> <button type="button" data-mou="' + x.id + '" data-dir="1"' + (i < l.length - 1 ? '' : ' disabled') + '>▼</button></td><td><button type="button" data-treu="' + x.id + '">' + <?= json_encode(t('Treure')) ?> + '</button></td></tr>';
-      }).join('') : '<tr><td colspan="5" class="mut">' + <?= json_encode(t('Encara no hi ha cap imatge ni vídeo: el visor ensenya el logo i el nom de la botiga.')) ?> + '</td></tr>';
+      }).join('') : '<tr><td colspan="5" class="mut">' + (LL ? <?= json_encode(t('Carpeta buida: en aquesta pantalla surten les imatges d\'ESPERA de la caixa.')) ?> : <?= json_encode(t('Encara no hi ha cap imatge ni vídeo: el visor ensenya el logo i el nom de la botiga.')) ?>) + '</td></tr>';
     }
     function post(dades) {
       var fd = new FormData(); fd.append('csrf', CS); fd.append('c', C); Object.keys(dades).forEach(function (k) { fd.append(k, dades[k]); });
@@ -637,12 +649,12 @@ document.addEventListener('DOMContentLoaded', function () {
         im.onerror = function () { URL.revokeObjectURL(u); ok(null); }; im.src = u;
       });
     }
-    async function puja(f, us, k, tot) {
+    async function puja(f, us, k, tot, ll) {
       var b = await redueix(f), nom = f.name; if (b) { nom = nom.replace(/\.[^.]+$/, '') + '.jpg'; } else b = f;
       var T = 1024 * 1024, n = Math.max(1, Math.ceil(b.size / T)), tok = Array.from(crypto.getRandomValues(new Uint8Array(12)), function (x) { return x.toString(16).padStart(2, '0'); }).join('');
       for (var i = 0; i < n; i++) {
         est.textContent = <?= json_encode(t('Pujant')) ?> + ' ' + k + '/' + tot + ' · ' + Math.round(i * 100 / n) + '%';
-        var fd = new FormData(); fd.append('csrf', CS); fd.append('c', C); fd.append('a', 'pujar'); fd.append('tok', tok); fd.append('i', i); fd.append('n', n); fd.append('nom', nom); fd.append('us', us);
+        var fd = new FormData(); fd.append('csrf', CS); fd.append('c', C); fd.append('a', 'pujar'); fd.append('tok', tok); fd.append('i', i); fd.append('n', n); fd.append('nom', nom); fd.append('us', us); fd.append('ll', ll);
         fd.append('tros', b.slice(i * T, (i + 1) * T), 'tros');
         var j = await (await fetch('botiga_visor.php', {method: 'POST', body: fd})).json();
         if (j.error) throw new Error(j.error);
@@ -650,8 +662,8 @@ document.addEventListener('DOMContentLoaded', function () {
       }
     }
     document.getElementById('tvFi').addEventListener('change', async function (e) {
-      var fs = Array.from(e.target.files), us = document.getElementById('tvUs').value, errs = [];
-      for (var k = 0; k < fs.length; k++) { try { await puja(fs[k], us, k + 1, fs.length); } catch (x) { errs.push(fs[k].name + ': ' + x.message); } }
+      var fs = Array.from(e.target.files), ll = LL, us = document.getElementById('tvUs').value, errs = [];
+      for (var k = 0; k < fs.length; k++) { try { await puja(fs[k], us, k + 1, fs.length, ll); } catch (x) { errs.push(fs[k].name + ': ' + x.message); } }
       e.target.value = ''; est.textContent = errs.length ? '⚠ ' + errs.join(' · ') : <?= json_encode(t('Fet')) ?>;
     });
   })();
