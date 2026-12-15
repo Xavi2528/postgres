@@ -529,7 +529,7 @@ finestra('Botiga web', 'tresoreria', [['desar', 'Desar', 'submit:desar'], ['inf'
   <div class="scroll"><table><thead><tr><th>Quan</th><th>Motiu</th><th>Pas</th><th>Botiga</th><th>Recollida</th><th>Client</th><th>Telèfon</th><th>Articles</th><th class="n">Total</th></tr></thead><tbody>
   <?php foreach ($falls as $x): ?>
    <tr><td><?= h(date('d/m H:i', strtotime((string)$x['creat']))) ?><?= (int)$x['prova'] ? ' <span class="mut">DEMO</span>' : '' ?></td>
-    <td><?= $x['motiu'] === 'temps' ? '⏰ 15 minuts' : ($x['motiu'] === 'fora' ? '🚫 Massa intents' : '✖ Ha sortit') ?></td><td class="n"><?= (int)$x['pas'] ?></td>
+    <td><?= $x['motiu'] === 'temps' ? '⏰ 15 minuts' : ($x['motiu'] === 'fora' ? '🚫 Massa intents' : ($x['motiu'] === 'rebutjat' ? '<b style="color:#b00">⛔ No acceptat</b>' : '✖ Ha sortit')) ?></td><td class="n"><?= (int)$x['pas'] ?></td>
     <td><?= $x['tienda'] ? h((int)$x['tienda'] . ' · ' . ($totes[(int)$x['tienda']] ?? '')) : '—' ?></td>
     <td><?= $x['dia'] ? h(date('d/m/Y', strtotime((string)$x['dia'])) . ($x['hora'] ? ' ' . $x['hora'] : '')) : '—' ?></td>
     <td><?= h((string)($x['nom'] ?? '')) ?><?= !empty($x['obs']) ? '<br><span class="mut">✏️ ' . h((string)$x['obs']) . '</span>' : '' ?></td>

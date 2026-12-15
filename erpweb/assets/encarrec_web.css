@@ -166,3 +166,7 @@ header.amblogo{padding-top:10px;padding-bottom:10px}header.amblogo h1{font-size:
 @keyframes pagallum{0%,44%{background:#c9efcf;border-color:#2f8a3e;box-shadow:0 0 0 4px #9fdcab}52%,94%{background:#fff;border-color:#eadbc5;box-shadow:none}100%{background:#c9efcf;border-color:#2f8a3e;box-shadow:0 0 0 4px #9fdcab}}
 #paga.tria1 .raj{animation:pagallum 2.4s linear infinite}#paga.tria1 .raj:nth-child(2){animation-delay:-1.2s}
 .biz button.gran{margin:12px 0 6px;padding:14px 16px;border:0;border-radius:14px;background:#f39a4b;font:800 17px system-ui,sans-serif}
+/* 2.779: article que no es pot encarregar o exhaurit: en vermell (rajola i tiquet) */
+.grup .art.mal{border:3px solid #c00;background:#ffe3e0;opacity:1}.art.mal .foto{opacity:.45}.art.mal .m{font-size:15px;font-weight:800;color:#b00}
+.tiq tr.mal td{background:#ffe3e0;color:#b00;font-weight:700;padding:8px 6px}.tiq tr.mal small{font-size:15px}
+.malb{display:grid;gap:10px;margin-top:12px}.malb button{width:100%;color:#000}#malt{background:#ffd0ca;border:2px solid #c00}
