@@ -10,6 +10,7 @@
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/facwin_mmm.php';
 require __DIR__ . '/inc/facwin_taules.php';   // 2.307: FW_SALTA, FW_DOCS, FW_DATES, FW_TRAS, fw_desti, fw_clau, fw_falten
+require_once __DIR__ . '/inc/facwin_preus.php';   // 2.775: carpeta «Només preus»
 require_once __DIR__ . '/inc/facwin_sobra.php';   // 2.629: albarans i línies que ja no són a FACWIN
 
 $api = ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST';
@@ -257,6 +258,18 @@ if ($api && in_array((string)($_POST['a'] ?? ''), ['rec_llista', 'rec_ftp', 'rec
     } catch (Throwable $e) { error_log('erpweb facwin rebre: ' . $e->getMessage()); json_out(['error' => $e->getMessage()], 400); }
 }
 
+// ---- 2.775: NOMÉS PREUS (inc/facwin_preus.php): paquets que FACWIN ha deixat a l'FTP per a les botigues: llista, o baixar-ne un (nom) ----
+if ($api && ($_POST['a'] ?? '') === 'preus_ftp') {
+    csrf_check(); @set_time_limit(300);
+    try {
+        if (!pot_entrar('articles.php')) throw new RuntimeException(t('No tens permís per entrar aquí.'));
+        $nom = (string)($_POST['nom'] ?? ''); if ($nom === '') json_out(['ok' => 1, 'ftp' => fwp_ftp(fw_ftp_cfg())]);
+        if (!preg_match('/^[A-Za-z0-9_-]{1,80}\.MMM$/i', $nom)) throw new RuntimeException(t('Nom de paquet no vàlid.'));
+        if (!is_dir($dir)) mkdir($dir, 0770, true);
+        fwp_ftp(fw_ftp_cfg(), $nom, $dir . '/' . $nom); json_out(['ok' => 1]);
+    } catch (Throwable $e) { error_log('erpweb facwin preus ftp: ' . $e->getMessage()); json_out(['error' => $e->getMessage()], 400); }
+}
+
 // ---- 2.157: ENVIAR DADES A LES BOTIGUES (com FACWIN Enviar.pas; inc/facwin_enviar.php) ----
 if ($api && in_array((string)($_POST['a'] ?? ''), ['env_fer', 'env_baixar'], true)) {
     csrf_check();
@@ -328,6 +341,18 @@ if ($api) {
             json_out(['ok' => 1, 'mida' => filesize($ruta)]);
         }
         if (!is_file($ruta)) throw new RuntimeException(t('Torna a triar el paquet.'));
+        if ($a === 'preus_mirar' || $a === 'preus_aplicar') {   // 2.775: només els preus del paquet (mirar no canvia res)
+            if (!pot_entrar('articles.php')) throw new RuntimeException(t('No tens permís per entrar aquí.'));
+            if ($a === 'preus_aplicar') {
+                $tria = json_decode((string)($_POST['tria'] ?? ''), true); if (!is_array($tria) || !$tria) throw new RuntimeException(t('No has marcat res.'));
+                json_out(['ok' => 1, 'n' => fwp_aplica($carp, $tria, $nomP)]);
+            }
+            if (preg_match('/^FAC(\d+)/i', $nomP, $m) && (int)$m[1] !== (int)empresa_actual() && empty($_POST['forcar']))
+                json_out(['ok' => 1, 'pregunta' => sprintf(t('Aquest paquet és de l\'empresa %s i aquesta Oficina és de l\'empresa %s.'), (int)$m[1], empresa_actual()) . "\n" . t('Continuar?')]);
+            fw_mmm_extreure($ruta, $carp); $c = fwp_compara($carp);
+            $l = []; foreach ($c['canvis'] as $k => $x) $l[] = array_merge([$k], $x);
+            json_out(['ok' => 1, 'canvis' => $l, 'no' => array_values($c['no']), 'tarno' => array_keys($c['tarno'])] + $c);
+        }
         if ($a === 'obrir') {
             if ($esCaixa) $m = [1 => (int)empresa_actual()];   // 2.156: paquet de caixa (de la botiga del nom)
             elseif (!preg_match('/^FAC(\d+)(-TPV\d+)?-/i', $nomP, $m)) throw new RuntimeException(t('No és un paquet d\'empresa de FACWIN (FAC<empresa>-....MMM).'));
@@ -588,8 +613,8 @@ $fc = fw_ftp_cfg();
 ?>
 <?php // 2.155: carpetes «Paquets» i «Connexió FACWIN» (la fitxa FTP) ?>
 <?php // 2.264 (30/11/2026, l'usuari: «les carpetes: una és l'FTP i després les altres són Enviar i Recollir»): FTP · Enviar · Recollir ?>
-<div class="fwcarp" role="tablist"><button type="button" data-c="er" class="fwer1">⇅ <?= h(t('Enviar i rebre FACWIN')) ?></button><button type="button" data-c="ftp"><?= icona_f('ftp', 16) ?> <?= h(t('Connexió FTP')) ?></button><button type="button" data-c="env">⬆ <?= h(t('Enviar')) ?></button><button type="button" data-c="paq">⬇ <?= h(t('Recollir')) ?></button><button type="button" data-c="cop">📂 <?= h(t('Entrar còpies')) ?></button><button type="button" data-c="rep">🔍 <?= h(t('Apunts repetits')) ?></button></div><?php // 2.718 (13/12/2026, l'usuari: «dentro de Actualizar datos FACWIN, junto a Conexión FTP, Enviar, Recoger, Entrar copias y Apuntes repetidos, otra carpeta en grande, Enviar y recibir FACWIN, que al entrar solo tenga los dos botones») ?>
-<div id="fwer" class="fwer" hidden><button type="button" data-ir="env"><?= icona_f('ftp', 120) ?><span><?= h(t('Enviar')) ?></span></button><button type="button" data-ir="paq"><?= icona_f('refrescar', 120) ?><span><?= h(t('Rebre')) ?></span></button><?php // 2.773 (l'usuari: «en Oficina, en Enviar y recibir, la opción de Z») ?><button type="button" onclick="location.href='fitxer_facwin.php?de=er'"><span style="font:900 90px/120px Arial;color:#000">Z</span><span><?= h(t('Enviar la Z')) ?></span></button></div>
+<div class="fwcarp" role="tablist"><button type="button" data-c="er" class="fwer1">⇅ <?= h(t('Enviar i rebre FACWIN')) ?></button><button type="button" data-c="ftp"><?= icona_f('ftp', 16) ?> <?= h(t('Connexió FTP')) ?></button><button type="button" data-c="env">⬆ <?= h(t('Enviar')) ?></button><button type="button" data-c="paq">⬇ <?= h(t('Recollir')) ?></button><button type="button" data-c="cop">📂 <?= h(t('Entrar còpies')) ?></button><button type="button" data-c="pre">€ <?= h(t('Només preus')) ?></button><button type="button" data-c="rep">🔍 <?= h(t('Apunts repetits')) ?></button></div><?php // 2.718 (13/12/2026, l'usuari: «dentro de Actualizar datos FACWIN, junto a Conexión FTP, Enviar, Recoger, Entrar copias y Apuntes repetidos, otra carpeta en grande, Enviar y recibir FACWIN, que al entrar solo tenga los dos botones») ?>
+<div id="fwer" class="fwer" hidden><button type="button" data-ir="env"><?= icona_f('ftp', 120) ?><span><?= h(t('Enviar')) ?></span></button><button type="button" data-ir="paq"><?= icona_f('refrescar', 120) ?><span><?= h(t('Rebre')) ?></span></button><?php // 2.775 ?><button type="button" data-ir="pre"><span style="font:900 90px/120px Arial;color:#000">€</span><span><?= h(t('Només preus')) ?></span></button><?php // 2.773 (l'usuari: «en Oficina, en Enviar y recibir, la opción de Z») ?><button type="button" onclick="location.href='fitxer_facwin.php?de=er'"><span style="font:900 90px/120px Arial;color:#000">Z</span><span><?= h(t('Enviar la Z')) ?></span></button></div>
 <?php // 2.291 (01/12/2026, l'usuari: «la entrada de estos archivos está en la pantalla principal, ponla en una carpeta Entrar còpies»): els paquets de còpia de FACWIN (FAC…MMM) tenen la seva carpeta ?>
 <?php // 2.157: ENVIAR DADES A LES BOTIGUES (com FACWIN): botigues, què s'envia (selector), període de tarifa, dates dels albarans, missatges
 require_once __DIR__ . '/inc/facwin_enviar.php';
@@ -734,6 +759,89 @@ $dema = date('Y-m-d', strtotime('+1 day'));
   };
 })();
 </script>
+<?php // 2.775 (15/12/2026, l'usuari: «una entrada de artículos en facwin que solo me modifique los precios»): NOMÉS PREUS. Es tria un paquet, surt la llista
+      // dels preus que canvien (article, tarifa, preu d'ara, preu de FACWIN) i només entren els marcats. Res més de l'article no es toca. ?>
+<div id="fwpre" class="fitxa fwpre" hidden>
+ <p><b><?= h(t('Només canvia els preus de venda dels articles que ja hi són. No toca res més ni dona d\'alta articles.')) ?></b></p>
+ <p class="fwfila"><button type="button" class="boto fwbgran" id="fwpftp">🌐 <?= h(t('De l\'FTP (el que envia FACWIN)')) ?></button>
+  <button type="button" class="boto fwbgran" id="fwpfit">📂 <?= h(t('Triar un fitxer .MMM')) ?></button><input type="file" id="fwpf" accept=".mmm,.MMM" hidden>
+  <span id="fwpest" class="fwestat" aria-live="polite"></span></p>
+ <p class="mut"><?= h(t('Val el paquet que FACWIN envia a les botigues (amb «Tarifa» marcada) i també la còpia de l\'empresa (FAC…).')) ?></p>
+ <div id="fwpl"></div>
+</div>
+<style>.fwpre{color:#000}.fwpre button.boto{color:#000;background:linear-gradient(#fff,#ece6d7);border:1px solid #9c9583}.fwpre h3{margin:10px 0 4px}.fwpre td.n,.fwpre th.n{text-align:right;white-space:nowrap}.fwpre .fwplt{max-height:56vh;overflow:auto;margin:6px 0}.fwpre .fwplt thead th{position:sticky;top:0;background:#efe6d6;z-index:1}
+ .fwpre tr.z td{background:#ffe3df}.fwpre tr.z td.nou{color:#b3261e}.fwpre td.nou{font-weight:700}.fwpre button.boto.fwpok{background:#c8f0cc;border:2px solid #2e7d32;font-weight:700}.fwpre .fwpok:disabled{opacity:.5}.fwpre select{font-size:17px;color:#000}.fwpre .fwpz{color:#b3261e;font-weight:700}</style>
+<script>
+(function () {
+  var T = <?= json_encode(['puja' => t('Pujant'), 'mira' => t('Mirant'), 'con' => t('Connectant amb l\'FTP…'), 'err' => t('Error'), 'capf' => t('A l\'FTP no hi ha cap paquet per a les botigues.'), 'tria' => t('Toca el paquet que vols mirar:'),
+      'paq' => t('Paquet'), 'bot' => t('Botiga'), 'data' => t('Data'), 'veure' => t('Veure els preus'), 'cod' => t('Codi'), 'art' => t('Article'), 'tar' => t('Tarifa'), 'per' => t('Període'), 'ara' => t('Preu actual'), 'nou' => t('Preu nou'),
+      'canv' => t('Preus que canvien'), 'ig' => t('preus ja són iguals'), 'res' => t('Tots els preus ja són iguals: no hi ha res per canviar.'), 'zero' => t('En vermell, els que a FACWIN són a 0 o en blanc: no estan marcats. Si els marques, el preu quedarà a 0.'),
+      'no' => t('No trobats: són a FACWIN i no a fleca360 (no es creen)'), 'tarno' => t('Tarifes de FACWIN que aquí no existeixen (no s\'entren):'), 'totes' => t('Totes les tarifes'), 'apl' => t('Canviar els preus marcats'),
+      'segur' => t('Es canviaran %s preus. Continuar?'), 'fet' => t('Preus canviats'), 'caixa' => t('Les caixes els agafen soles en un parell de minuts, quan no tenen cap tiquet a mig fer.'), 'bx' => t('baixa'), 'sense' => t('sense preu')], JSON_UNESCAPED_UNICODE) ?>;
+  var $ = function (i) { return document.getElementById(i); }, L = $('fwpl'), est = $('fwpest'), inp = $('fwpf'), cs = <?= json_encode(csrf()) ?>, D = null, nom = '';
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var avisa = function (m, c) { est.textContent = m; est.className = 'fwestat' + (c ? ' ' + c : ''); };
+  var post = function (o) { var fd = new FormData(); fd.append('csrf', cs); Object.keys(o).forEach(function (k) { fd.append(k, o[k]); });
+    return fetch('facwin.php', { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json().catch(function () { return { error: 'HTTP ' + r.status }; }); }).then(function (j) { if (j.error) throw new Error(j.error); return j; }); };
+  var ocupat = false;
+  async function fes(f) { if (ocupat) return; ocupat = true; $('fwpre').querySelectorAll('button').forEach(function (b) { b.disabled = true; });
+    try { await f(); } catch (e) { avisa('✗ ' + T.err + ': ' + e.message, 'err'); }
+    ocupat = false; $('fwpre').querySelectorAll('button').forEach(function (b) { b.disabled = false; }); compta(); }
+  var eur = function (x) { return x == null ? '—' : x.toLocaleString('es-ES', { minimumFractionDigits: D.pvd, maximumFractionDigits: D.pvd }); };
+  async function mira() {
+    avisa(T.mira + ' ' + nom + '…', 'treballa'); L.innerHTML = '';
+    var j = await post({ a: 'preus_mirar', nom: nom });
+    if (j.pregunta) { var si = window.erpPregunta ? await window.erpPregunta(j.pregunta) : confirm(j.pregunta); if (!si) { avisa(''); return; } j = await post({ a: 'preus_mirar', nom: nom, forcar: 1 }); }
+    D = j; avisa(''); pinta('');
+  }
+  // cada canvi: [clau, article, nom, tarifa, període, preu actual, preu nou, de baixa]
+  function pinta(nota) {
+    var h = '<h3>' + esc(nom) + '</h3>' + (nota ? '<div class="fwfet">✔ ' + esc(nota) + '</div>' : ''), c = D.canvis, vp = c.some(function (x) { return x[4] !== D.per; }), tr = {};
+    c.forEach(function (x) { tr[x[3]] = 1; }); tr = Object.keys(tr);
+    if (!c.length) h += '<p><b>' + esc(T.res) + '</b></p>';
+    else h += '<p><b>' + esc(T.canv) + ': ' + c.length + '</b> · ' + D.iguals + ' ' + esc(T.ig) + '</p>' + (c.some(function (x) { return !x[6]; }) ? '<p class="fwpz">⚠ ' + esc(T.zero) + '</p>' : '')
+      + '<p class="fwfila">' + (tr.length > 1 ? '<select id="fwpt"><option value="">' + esc(T.totes) + '</option>' + tr.map(function (t) { return '<option value="' + t + '">' + t + ' - ' + esc(D.tars[t]) + '</option>'; }).join('') + '</select> ' : '')
+      + '<button type="button" class="boto fwbgran fwpok" id="fwpa"></button></p>'
+      + '<div class="rej fwplt"><table class="fwtgran"><thead><tr><th><input type="checkbox" id="fwpt0" checked></th><th>' + esc(T.cod) + '</th><th>' + esc(T.art) + '</th><th>' + esc(T.tar) + '</th>' + (vp ? '<th>' + esc(T.per) + '</th>' : '') + '<th class="n">' + esc(T.ara) + '</th><th class="n">' + esc(T.nou) + '</th></tr></thead><tbody>'
+      + c.map(function (x) { return '<tr data-t="' + x[3] + '"' + (x[6] ? '' : ' class="z"') + '><td><input type="checkbox" class="fwpx" value="' + x[0] + '"' + (x[6] ? ' checked' : '') + '></td><td class="n">' + x[1] + '</td><td>' + esc(x[2]) + (x[7] ? ' <small>(' + esc(T.bx) + ')</small>' : '') + '</td><td>' + x[3] + ' - ' + esc(D.tars[x[3]]) + '</td>'
+          + (vp ? '<td>' + x[4] + '</td>' : '') + '<td class="n">' + (x[5] == null ? '<small>' + esc(T.sense) + '</small>' : eur(x[5])) + '</td><td class="n nou">' + eur(x[6]) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+    if (D.tarno.length) h += '<p>⚠ ' + esc(T.tarno) + ' <b>' + D.tarno.join(', ') + '</b></p>';
+    if (D.no.length) h += '<details' + (D.no.length < 30 ? ' open' : '') + '><summary><b>⚠ ' + esc(T.no) + ': ' + D.no.length + '</b></summary><div class="rej fwplt"><table class="fwtgran"><tbody>' + D.no.map(function (x) { return '<tr><td class="n">' + x[0] + '</td><td>' + esc(x[1]) + '</td></tr>'; }).join('') + '</tbody></table></div></details>';
+    L.innerHTML = h; compta();
+  }
+  var files = function () { return [].filter.call(L.querySelectorAll('.fwpx'), function (c) { return !c.closest('tr').hidden; }); };   // només les de la tarifa que es veu
+  var marcats = function () { return files().filter(function (c) { return c.checked; }).map(function (c) { return c.value; }); };
+  function compta() { var b = $('fwpa'); if (!b) return; var n = marcats().length; b.textContent = '✔ ' + T.apl + ' (' + n + ')'; b.disabled = ocupat || !n; }
+  L.addEventListener('change', function (e) {
+    if (e.target.id === 'fwpt') L.querySelectorAll('tr[data-t]').forEach(function (r) { r.hidden = e.target.value !== '' && r.dataset.t !== e.target.value; });
+    if (e.target.id === 'fwpt0') files().forEach(function (c) { c.checked = e.target.checked && !c.closest('tr').classList.contains('z'); });   // els de 0, només un per un
+    compta();
+  });
+  L.addEventListener('click', function (e) {
+    var p = e.target.closest('button[data-n]');
+    if (p) { fes(async function () { nom = p.dataset.n; avisa(T.con, 'treballa'); await post({ a: 'preus_ftp', nom: nom }); await mira(); }); return; }
+    if (!e.target.closest('#fwpa')) return;
+    var tria = marcats(); if (!tria.length) return;
+    var q = T.segur.replace('%s', tria.length);
+    (window.erpPregunta ? window.erpPregunta(q) : Promise.resolve(confirm(q))).then(function (si) { if (si) fes(async function () {
+      avisa('…', 'treballa'); var j = await post({ a: 'preus_aplicar', nom: nom, tria: JSON.stringify(tria) });
+      D = await post({ a: 'preus_mirar', nom: nom, forcar: 1 }); avisa(''); pinta(T.fet + ': ' + j.n + '. ' + T.caixa);
+    }); });
+  });
+  $('fwpftp').addEventListener('click', function () { fes(async function () {
+    avisa(T.con, 'treballa'); L.innerHTML = ''; var j = await post({ a: 'preus_ftp' }); avisa('');
+    L.innerHTML = !j.ftp.length ? '<p>' + esc(T.capf) + '</p>' : '<p><b>' + esc(T.tria) + '</b></p><div class="rej fwplt"><table class="fwtgran"><thead><tr><th>' + esc(T.paq) + '</th><th>' + esc(T.bot) + '</th><th>' + esc(T.data) + '</th><th></th></tr></thead><tbody>'
+      + j.ftp.map(function (x) { return '<tr><td>' + esc(x.nom) + '</td><td>' + (x.botiga == null ? '' : x.botiga) + '</td><td>' + esc(x.data) + '</td><td><button type="button" class="boto" data-n="' + esc(x.nom) + '">€ ' + esc(T.veure) + '</button></td></tr>'; }).join('') + '</tbody></table></div>';
+  }); });
+  $('fwpfit').addEventListener('click', function () { inp.value = ''; inp.click(); });
+  inp.addEventListener('change', function () { var fl = inp.files[0]; if (!fl) return; fes(async function () {
+    nom = fl.name.replace(/\.mmm$/i, '').replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 80) + '.MMM'; L.innerHTML = '';
+    var tros = 1024 * 1024, n = Math.max(1, Math.ceil(fl.size / tros));
+    for (var k = 0; k < n; k++) { avisa(T.puja + ' ' + fl.name + ' ' + Math.round((k + 1) * 100 / n) + '%', 'treballa'); await post({ a: 'pujar', nom: nom, part: k, total: n, dades: fl.slice(k * tros, (k + 1) * tros) }); }
+    await mira();
+  }); });
+})();
+</script>
 <form id="fwftp" class="fitxa fwftp" hidden onsubmit="return false" autocomplete="off">
  <p class="nota"><?= h(t('La connexió Caixa de FACWIN: el FTP on FACWIN i les caixes deixen i recullen els paquets. És la mateixa fitxa que la caixa (Funcions › Gestió › Comunicacions › Configuració FTP): el que canviïs aquí també val per a la caixa.')) ?></p>
  <div class="fwgrid">
@@ -760,7 +868,7 @@ $dema = date('Y-m-d', strtotime('+1 day'));
   var cs = <?= json_encode(csrf()) ?>, fp = document.getElementById('fwftp'), est = document.getElementById('fwftpest');
   function carpeta(c) { document.querySelectorAll('.fwcarp button').forEach(function (b) { b.classList.toggle('on', b.dataset.c === c); });
     fp.hidden = c !== 'ftp'; document.getElementById('fwenv').hidden = c !== 'env'; document.getElementById('fitxa').hidden = c !== 'paq' && c !== 'cop';
-    document.getElementById('fwrep').hidden = c !== 'rep'; document.getElementById('fwer').hidden = c !== 'er'; try { history.replaceState(null, '', c === 'rep' ? '#rep' : location.pathname + location.search); } catch (e) {} if (c === 'rep') window.fwRepetits();   // 2.590 (#rep: en tornar de l'apunt, la llista)
+    document.getElementById('fwrep').hidden = c !== 'rep'; document.getElementById('fwpre').hidden = c !== 'pre'; document.getElementById('fwer').hidden = c !== 'er'; try { history.replaceState(null, '', c === 'rep' ? '#rep' : location.pathname + location.search); } catch (e) {} if (c === 'rep') window.fwRepetits();   // 2.590 (#rep: en tornar de l'apunt, la llista)
     // 2.291: Recollir = de l'FTP; Entrar còpies = els fitxers de còpia de FACWIN (abans, «De la xarxa» dins de Recollir)
     var cop = c === 'cop'; document.querySelector('.fwori').hidden = cop; document.getElementById('fwrebuts').hidden = cop; document.getElementById('fwxar').hidden = !cop; }
   document.querySelector('.fwcarp').addEventListener('click', function (e) { var b = e.target.closest('button[data-c]'); if (b) carpeta(b.dataset.c); });
@@ -768,7 +876,7 @@ $dema = date('Y-m-d', strtotime('+1 day'));
   document.getElementById('fwer').addEventListener('click', function (e) { var b = e.target.closest('button[data-ir]'); if (b) carpeta(b.dataset.ir); });   // 2.718
   if (location.hash === '#rep') document.addEventListener('DOMContentLoaded', function () { carpeta('rep'); });
   // 2.711: des del menú «Enviar i rebre FACWIN» (facwin.php?c=env / ?c=paq) s'obre directament aquella carpeta
-  var cIni = (location.search.match(/[?&]c=(ftp|env|paq|cop|rep|er)\b/) || [])[1]; if (cIni) document.addEventListener('DOMContentLoaded', function () { carpeta(cIni); });
+  var cIni = (location.search.match(/[?&]c=(ftp|env|paq|cop|rep|er|pre)\b/) || [])[1]; if (cIni) document.addEventListener('DOMContentLoaded', function () { carpeta(cIni); });
   fp.addEventListener('click', function (e) {
     var b = e.target.closest('button[data-f]'); if (!b) return;
     var fd = new FormData(fp); fd.append('csrf', cs); fd.append('a', b.dataset.f); est.textContent = '…'; est.className = 'fwestat treballa';
