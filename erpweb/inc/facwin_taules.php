@@ -44,6 +44,21 @@ function fw_desti(string $fitxer, ?int $botiga = null): array {   // $botiga: pa
     return $cache[$ck] = [null, $botiga !== null ? t('no és una taula de botiga a la base') : ($motiuB ?? t('no hi és a la base'))];
 }
 
+// 2.789 (15/12/2026, l'usuari: les còpies de les 5 botigues de cada any, «que al momento de entrar se vayan colocando para poder hacer estadísticas de
+// todos los años»): l'any és sempre el del nom del paquet (FAC1-TPV5-251123431520**25**.MMM). Abans, amb uns quants paquets de cop, la pantalla enviava
+// l'any de l'últim per a tots. El triat a mà només val si el nom no en porta.
+function fw_any_paquet(string $nom, int $triat = 0): int {
+    if (preg_match('/((?:19|20)\d{2})\.MMM$/i', $nom, $m) && (int)$m[1] >= 1990) return (int)$m[1];
+    if ($triat < 1990 || $triat > 2100) throw new RuntimeException(t('Posa l\'any del paquet.'));
+    return $triat;
+}
+/** Paquet d'un any passat: només hi entra el que va per anys (tiquets, Z, moviments, encàrrecs, albarans, factures, diari). No hi entren els fitxers
+ *  (articles, clients, preus...), ni els crèdits pendents (T44CRE), ni la Z oberta (T23SAL): serien dades velles barrejades amb les d'ara.
+ *  De gener a març l'any anterior encara no es té per passat. */
+const FW_VELL_NO = ['t23sal', 'tpvtemp', 't22pcab', 't22plin'];
+function fw_any_vell(int $any): bool { return $any < (int)date('Y') - ((int)date('n') <= 3 ? 1 : 0); }
+function fw_no_vell(array $d, int $any): bool { return !empty($d[0]) && fw_any_vell($any) && (!isset($d[1]['any']) || in_array($d[0], FW_VELL_NO, true)); }
+
 /** Clau d'una fila (per comparar): els valors de la clau en text. */
 function fw_clau(array $f, array $pk): ?string {
     $v = []; foreach ($pk as $c) { if (!isset($f[$c]) || $f[$c] === '') return null; $v[] = fw_val($f[$c]); }
