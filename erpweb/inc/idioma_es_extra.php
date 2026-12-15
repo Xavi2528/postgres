@@ -1017,4 +1017,8 @@ return [
     'Quant resta del màxim de la diada cada unitat. Normalment, 1: no és l\'stock' => 'Cuánto resta del máximo de la diada cada unidad. Normalmente, 1: no es el stock',
     'Buit = sense límit propi' => 'Vacío = sin límite propio',
     '⛔ No acceptat' => '⛔ No aceptado',
+    // 2.781: la botiga surt a la web
+    'Surt a la web d\'encàrrecs' => 'Sale en la web de encargos',
+    'Només aquesta botiga' => 'Solo esta tienda',
+    'N\'hi ha d\'haver almenys una: posa abans una altra botiga a la web.' => 'Tiene que haber al menos una: pon antes otra tienda en la web.',
 ];
