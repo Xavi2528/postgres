@@ -11,8 +11,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['maestra'])) {        
 if (isset($_GET['no'])) $msg = 'No tienes permiso para: ' . h(PERMISOS[(int)$_GET['no'] - 1] ?? '') . '. Usa la llave maestra para entrar.';
 if (isset($_GET['setyear2'])) { $y = (int)$_GET['setyear2']; if (in_array($y, cfg('years'), true)) { $_SESSION['year'] = $y; header('Location: funciones.php'); exit; } }
 $_SESSION['menu'] = 'funciones.php';   // SORTIR de las pantallas abiertas desde aquí vuelve aquí
-head('Funcions', 'funciones.php', true, true);   // sin la barra de menú: todo está en los botones
-echo idioma_js();   // 5.35 (l'usuari: «Sí, Funcions»): amb l'empresa en Castellano, Funcions surt en castellà (com la pantalla de venda, 5.34)
 $quien = q1('SELECT g_des FROM t13tra WHERE g_cod = ?', [(int)($_SESSION['func_caj'] ?? 0)]);
 
 // Botones como en Funcions del tpvwin, en el mismo orden (4 columnas). [texto, icono, página (null = aún no en la web), permiso]
@@ -40,6 +38,13 @@ foreach ($tiles as &$tl) {
 unset($tl);
 // 4.18 (l'usuari: «previsió = comanda»): amb l'Oficina, un sol botó fa la previsió / comanda (la mateixa proposta que Vendes)
 if (previsio_oficina()) $tiles = array_values(array_filter(array_map(fn($x) => is_array($x) && $x[2] === 'previsio.php' ? ['PREVISIÓ', '🧺', 'previsio.php?m=com', 33] : $x, $tiles), fn($x) => !is_array($x) || $x[0] !== 'PREVISIÓ OFICINA'));
+// 5.58 (15/12/2026, l'usuari: «cuando una dependienta tiene devoluciones le envías directamente a devoluciones, entra y sale, no pidas contraseña»):
+// si al semàfor només té DEVOLUCIONS, no surt cap menú ni la llave maestra: s'obre la pantalla i, en sortir (regul.php), torna a la venda
+$pd = []; foreach ($tiles as $tl) if (is_array($tl) && $tl[2] !== null && $tl[3] > 0 && puede($tl[3])) $pd[] = (int)$tl[3];
+$_SESSION['nomes_dev'] = $pd === [39];
+if ($_SESSION['nomes_dev'] && $_SERVER['REQUEST_METHOD'] === 'GET') { header('Location: regul.php?m=dev'); exit; }
+head('Funcions', 'funciones.php', true, true);   // sin la barra de menú: todo está en los botones
+echo idioma_js();   // 5.35 (l'usuari: «Sí, Funcions»): amb l'empresa en Castellano, Funcions surt en castellà (com la pantalla de venda, 5.34)
 ?>
 <?= MENU_CSS ?>
 <?php // Sin línea de arriba: la llave maestra sale en una ventana al tocar un botón sin permiso (o si hay un aviso)
@@ -57,7 +62,8 @@ $verClau = $msg !== '' || isset($_GET['clau']); ?>
 $pocs = [];
 if (str_contains((string)($_SESSION['perm'] ?? ''), 'N')) foreach ($tiles as $tl) if (is_array($tl) && $tl[2] !== null && $tl[3] > 0 && puede($tl[3])) $pocs[] = $tl;
 if ($pocs && count($pocs) <= 9):
-    $n = count($pocs); $cols = $n === 1 ? 1 : ($n <= 4 ? 2 : 3);   // 1 · 2 · 2×2 · 3×2 · 3×3 $files = (int)ceil($n / $cols); ?>
+    $n = count($pocs); $cols = $n === 1 ? 1 : ($n <= 4 ? 2 : 3);   // 1 · 2 · 2×2 · 3×2 · 3×3
+    $files = (int)ceil($n / $cols); ?>
 <style>
 .fpocs{flex:1;display:grid;grid-template-columns:repeat(<?= $cols ?>,1fr);grid-template-rows:repeat(<?= $files ?>,1fr);gap:14px;padding:10px;min-height:0}
 .fpocs a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:linear-gradient(#fff,#ececec);border:2px solid #b9b9b9;border-radius:22px;box-shadow:0 3px 8px #0003;color:#000;font-weight:800;font-size:clamp(20px,4.5vh,44px);text-align:center;text-decoration:none;padding:8px}

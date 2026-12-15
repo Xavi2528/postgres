@@ -711,13 +711,14 @@ if ($a === 'cred_cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         $pdo->beginTransaction();
         foreach ($items as $it) {
             if ($rest <= 0.004) break;
-            $cr = q1('SELECT * FROM ' . tcre() . " WHERE g_numz = ? AND g_doc = ? AND g_any = ? AND (g_pag IS NULL OR g_pag <> 'C')", [(int)($it['z'] ?? 0), (int)($it['d'] ?? 0), (string)($it['y'] ?? '')]);
+            $fIt = preg_match('/^\d{4}-\d{2}-\d{2}$/', substr((string)($it['f'] ?? ''), 0, 10)) ? substr((string)$it['f'], 0, 10) : '';   // 5.58: també la data (Z i tiquets es repeteixen cada any)
+            $cr = q1('SELECT * FROM ' . tcre() . " WHERE g_numz = ? AND g_doc = ? AND g_any = ? AND (g_pag IS NULL OR g_pag <> 'C')" . ($fIt !== '' ? ' AND g_fec = ?' : ''), array_merge([(int)($it['z'] ?? 0), (int)($it['d'] ?? 0), (string)($it['y'] ?? '')], $fIt !== '' ? [$fIt] : []));
             if (!$cr) throw new RuntimeException('Un crédito marcado ya estaba cobrado. Recarga la lista.');
             if ($cliId !== null && (int)$cr['g_cli'] !== $cliId) throw new RuntimeException('No se pueden cobrar créditos de clientes distintos a la vez.');
             $cliId = (int)$cr['g_cli'];
-            $sal = round((float)$cr['g_sal'], 2);
-            if ($sal <= $rest + 0.004) { $parte = $sal; ex('UPDATE ' . tcre() . " SET g_pag = 'C' WHERE g_numz = ? AND g_doc = ? AND g_any = ?", [$cr['g_numz'], $cr['g_doc'], $cr['g_any']]); }
-            else { $parte = $rest; ex('UPDATE ' . tcre() . ' SET g_sal = ? WHERE g_numz = ? AND g_doc = ? AND g_any = ?', [round($sal - $rest, 2), $cr['g_numz'], $cr['g_doc'], $cr['g_any']]); }
+            $sal = round((float)$cr['g_sal'], 2); $wF = $cr['g_fec'] !== null ? ' AND g_fec = ?' : ''; $pF = $wF !== '' ? [$cr['g_fec']] : [];
+            if ($sal <= $rest + 0.004) { $parte = $sal; ex('UPDATE ' . tcre() . " SET g_pag = 'C' WHERE g_numz = ? AND g_doc = ? AND g_any = ?" . $wF, array_merge([$cr['g_numz'], $cr['g_doc'], $cr['g_any']], $pF)); }
+            else { $parte = $rest; ex('UPDATE ' . tcre() . ' SET g_sal = ? WHERE g_numz = ? AND g_doc = ? AND g_any = ?' . $wF, array_merge([round($sal - $rest, 2), $cr['g_numz'], $cr['g_doc'], $cr['g_any']], $pF)); }
             $rest = round($rest - $parte, 2); $cobrado = round($cobrado + $parte, 2); $cnt++;
             $tipMov = (int)$tp['g_tip'] === 1 ? 2 : (int)$tp['g_tip'];       // si "resta", pasa a neutro (como el original)
             $movs[] = [$z, (int)$cr['g_doc'], date('Y-m-d'), date('G:i'), (int)$tp['g_cod'], mb_substr((string)$tp['g_des'], 0, 20), mb_substr(fecha_es($cr['g_fec']) . ' Z ' . (int)$cr['g_numz'] . ' TIQ. ' . (int)$cr['g_doc'], 0, 30), $parte, $cliId, $cr['g_nomc'], (int)$caj['g_cod'], mb_substr((string)$caj['g_des'], 0, 20), $tipMov, 'C', $cr['g_tra']];
@@ -1243,7 +1244,7 @@ if ($a === 'cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             $descT = mb_substr('TIQ. ' . $doc . ($nomCliT !== '' ? ' · ' . $nomCliT : ''), 0, 30);
             if ($esFiado) {          // el fiado crea la deuda pendiente en T44CRE
                 ex('INSERT INTO ' . tcre() . ' (g_numz, g_doc, g_fec, g_hor, g_cod, g_des, g_nom, g_imp, g_cli, g_nomc, g_caj, g_nomj, g_tip, g_tot, g_sal, g_any) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-                   [$z, $doc, $fec, $ahora, 1, mb_substr((string)$cob['g_des'], 0, 20), $descT, $resto, (int)$cli['cli_cod'], mb_substr((string)$cli['cli_nom'], 0, 30), (int)$caj['g_cod'], $nom, 2, $tot, $resto, (string)year()]);
+                   [$z, $doc, $fec, $ahora, 1, mb_substr((string)$cob['g_des'], 0, 20), $descT, $resto, (int)$cli['cli_cod'], mb_substr((string)$cli['cli_nom'], 0, 30), (int)$caj['g_cod'], $nom, 2, $tot, $resto, es_multi() ? substr((string)$fec, 0, 4) : (string)year()]);   // 5.58: l'any del tiquet (les Z tornen a començar cada any)
             } elseif ($devT) {       // 5.35: devolució a la targeta (import negatiu, g_pag 'T': no és efectiu del calaix)
                 ex('INSERT INTO t42mov (g_numz, g_doc, g_fec, g_hor, g_cod, g_des, g_nom, g_imp, g_cli, g_nomc, g_caj, g_nomj, g_tip, g_pag) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
                    [$z, $doc, $fec, $ahora, (int)$cob['g_cod'], mb_substr((string)$cob['g_des'], 0, 20), mb_substr('DEV. TIQ. ' . $doc . ' P' . $devT['ref'] . ($devT['txt'] !== '' ? ' ' . $devT['txt'] : ''), 0, 30), $tot,

@@ -20,7 +20,7 @@ function ez_taules(): array {
     foreach (EZ_TAULES as $tb => $cz) {
         try { $cs = array_column(q("SHOW COLUMNS FROM `$tb`"), 'Field'); } catch (Throwable $e) { continue; }
         if (!in_array($cz, $cs, true) || !in_array('tienda', $cs, true)) continue;
-        $t[$tb] = ['z' => $cz, 'any' => $tb !== 't23sal' && in_array('any', $cs, true)];   // la Z oberta pot tenir l'any a 0
+        $t[$tb] = ['z' => $cz, 'any' => $tb !== 't23sal' && in_array('any', $cs, true), 'fec' => $tb === 't44cre' && !in_array('any', $cs, true) && in_array('g_fec', $cs, true)];   // 2.790: els crèdits no tenen columna any: per la data   // la Z oberta pot tenir l'any a 0
     }
     return $t;
 }
@@ -28,7 +28,7 @@ function ez_taules(): array {
 function ez_compte(int $tie, int $any, int $z): array {
     $o = [];
     foreach (ez_taules() as $tb => $c) {
-        $w = "tienda = ? AND `{$c['z']}` = ?" . ($c['any'] ? ' AND `any` = ?' : ''); $p = [$tie, $z]; if ($c['any']) $p[] = $any;
+        $w = "tienda = ? AND `{$c['z']}` = ?" . ($c['any'] ? ' AND `any` = ?' : ''); $p = [$tie, $z]; if ($c['any']) $p[] = $any; if ($c['fec']) { $w .= ' AND g_fec BETWEEN ? AND ?'; array_push($p, "$any-01-01", "$any-12-31"); }
         $n = (int)(q1("SELECT COUNT(*) n FROM `$tb` WHERE $w", $p)['n'] ?? 0); if ($n) $o[$tb] = $n;
     }
     return $o;
@@ -50,7 +50,7 @@ if ($api) {
             db()->beginTransaction();
             try {
                 foreach (ez_taules() as $tb => $c) {
-                    $w = "tienda = ? AND `{$c['z']}` = ?" . ($c['any'] ? ' AND `any` = ?' : ''); $p = [$tie, $z]; if ($c['any']) $p[] = $any;
+                    $w = "tienda = ? AND `{$c['z']}` = ?" . ($c['any'] ? ' AND `any` = ?' : ''); $p = [$tie, $z]; if ($c['any']) $p[] = $any; if ($c['fec']) { $w .= ' AND g_fec BETWEEN ? AND ?'; array_push($p, "$any-01-01", "$any-12-31"); }
                     ex("DELETE FROM `$tb` WHERE $w", $p);
                 }
                 db()->commit();

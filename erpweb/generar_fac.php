@@ -37,9 +37,11 @@ $pendents = function () use ($any, $serie, $des, $fin, $cli, $grup, $m): array {
     return q('SELECT a.*, c.cli_raz, c.cli_for, c.cli_dto FROM albcab a LEFT JOIN clients c ON c.cli_cod = a.alb_cli WHERE ' . implode(' AND ', $w) . ' ORDER BY a.alb_cli, a.alb_fec, a.alb_num', $pp);
 };
 $fetes = []; $err = '';
+$dosAnys = (int)substr($fin, 0, 4) !== $any ? t('Les dates són de dos anys: fes primer les factures d\'un any i després les de l\'altre.') : '';   // 2.790
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     try {
+        if ($dosAnys !== '') throw new RuntimeException($dosAnys);
         if ((int)substr($fecF, 0, 4) !== $any) throw new RuntimeException(sprintf(t('Els albarans són de l\'any %d: la factura també ha de portar data del %d (per exemple, 31/12/%d).'), $any, $any, $any));
         any_treball($fecF);
         $albs = $pendents();
@@ -58,6 +60,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         db()->commit();
     } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); $fetes = []; error_log('erpweb generar_fac: ' . $e->getMessage()); $err = $e instanceof PDOException ? motivo_bd($e) : $e->getMessage(); }
 }
+if ($dosAnys !== '' && $err === '' && !empty($_GET['veure'])) $err = $dosAnys;
 $veure = !$fetes && ($err !== '' || !empty($_GET['veure']));
 $faltaGrup = $m !== 'pend' && $grup === '' && !$cli;
 $llista = $veure ? $pendents() : [];

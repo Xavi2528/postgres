@@ -319,6 +319,7 @@ function db(): PDO {
             // 5.58 (l'usuari: «el año de trabajo ha de desaparecer»): l'any és el d'avui, no T52ACC.EM_ANY (inc/anys.php)
             $any = (int)date('Y'); $pdo->exec('SET @tienda = ' . $cod . ', @any = ' . $any);
             $pool['m:' . $b] = $pdo; $GLOBALS['F360_ANY_ARA'] = $GLOBALS['F360_ANY_POSAT'] = $any;
+            require_once __DIR__ . '/terminal.php'; require_once __DIR__ . '/anys.php';   // IMP_W (més avall) ja obre la base quan la web té diverses empreses
             $GLOBALS['F360_ANY_ARA'] = any_calaix($pdo, $any); any_posa((int)$GLOBALS['F360_ANY_ARA']);
         }
         return $pool['m:' . $b] = $pdo;

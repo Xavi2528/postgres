@@ -2420,7 +2420,7 @@ async function creMostra() {
     const [l, d] = await Promise.all([api('cob_tiq', '&c=' + cod + (perNom ? '&n=' + encodeURIComponent(c.nc) : '')), creFor.T ? Promise.resolve(null) : (await fetch('api.php?a=cred_clientes')).json()]);
     if (d) creFor.T = d.tipos.map(t => ({c: t.c, d: t.d, t: +t.t}));
     creTiq = l || [];
-    files = creTiq.map(x => ({k: JSON.stringify({z: x.z, d: x.d, y: x.y}), s: x.s, r: 'TIQ. ' + esc(x.d), f: x.f, t: x.t || '', tot: x.tot}));
+    files = creTiq.map(x => ({k: JSON.stringify({z: x.z, d: x.d, y: x.y, f: x.f}), s: x.s, r: 'TIQ. ' + esc(x.d), f: x.f, t: x.t || '', tot: x.tot}));
   } else {
     const [r, fo] = await Promise.all([api('cob_docs', '&cli=' + cod + '&t=' + creK), creFor.D ? Promise.resolve(null) : api('albara_formes', '')]);
     if (fo) creFor.D = fo;
@@ -2459,7 +2459,7 @@ async function creCobrar() {   // 5.28: com el tiquet normal
                                            : apiPost('cob_docs_cobrar', {cajero: cajero.c, cli: creCli.ext ? creCli.ext.c : 0, forma: tipo, importe: importe, docs: keys});
   const pendents = async () => {   // després de la part en efectiu, els marcats que encara deuen
     if (T) { const c = creCli, l = await api('cob_tiq', '&c=' + c.c + (c.nc !== undefined ? '&n=' + encodeURIComponent(c.nc) : '')) || [];
-      const ks = new Set(l.map(x => JSON.stringify({z: x.z, d: x.d, y: x.y}))); return marc.filter(k => ks.has(k)); }
+      const ks = new Set(l.map(x => JSON.stringify({z: x.z, d: x.d, y: x.y, f: x.f}))); return marc.filter(k => ks.has(k)); }
     const r = await api('cob_docs', '&cli=' + (creCli.ext ? creCli.ext.c : 0) + '&t=' + creK); const ks = new Set(((r && r.docs) || []).map(x => String(x.id))); return marc.filter(k => ks.has(String(k)));
   };
   abreCobro({lbl: 'COBRO ' + (T ? 'TIQUETS' : creK === 'A' ? 'ALBARANS' : 'FACTURES'), t: imp, sub: creCli.n, formes: formes, paga: async (forma, efe) => {

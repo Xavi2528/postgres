@@ -65,6 +65,7 @@ if ($COM) try {
 } catch (Throwable $e) { error_log('erpweb generar_com botigues: ' . $e->getMessage()); }
 /** 2.596: el client ja té previsió (o l'albarà) aquell dia i viatge? El motiu, o ''. */
 $jaPrev = function (array $o) use ($any, &$fecNova, $bots): string {
+    $any = (int)substr($fecNova, 0, 4);   // 2.790: es mira a l'any de la data nova
     $b = $bots[$o['cli']] ?? null; $via = (string)$o['via'];
     if (q1("SELECT 1 x FROM comcab WHERE `any` = ? AND alb_cli = ? AND alb_fec = ? AND COALESCE(alb_via, '') = ?" . ($b ? " AND (com_tie IS NULL OR COALESCE(com_tip, 'P') = ?)" : ''),
            array_merge([$any, $o['cli'], $fecNova, $via], $b ? [$o['tip']] : []))) return t('ja té previsió aquest dia i viatge');
