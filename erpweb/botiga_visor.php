@@ -16,6 +16,8 @@ function vis_taules(): void {
     ex('CREATE TABLE IF NOT EXISTS visor_cfg (g_tie INT NOT NULL PRIMARY KEY, dir CHAR(20) NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
     ex("CREATE TABLE IF NOT EXISTS visor_media (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, g_tie INT NOT NULL, nom VARCHAR(80) NOT NULL, tipus CHAR(1) NOT NULL DEFAULT 'I',
         us CHAR(1) NOT NULL DEFAULT 'L', ordre INT NOT NULL DEFAULT 0, creat DATETIME NULL, KEY k_tie (g_tie, ordre)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    // 2.788 (l'usuari: «una carpeta caja de cobro, otra pantalla de cafetería y otra de cocina… tendrían sus propias imágenes cada una»): lloc 0 = caixa, > 0 = lloc de preparació (gprep)
+    try { q('SELECT lloc FROM visor_media LIMIT 1'); } catch (Throwable $e) { ex('ALTER TABLE visor_media ADD COLUMN IF NOT EXISTS lloc INT NOT NULL DEFAULT 0'); }
 }
 /** Carpeta pública de la botiga (es crea la primera vegada) */
 function vis_dir(int $tie): array {
@@ -28,8 +30,8 @@ function vis_dir(int $tie): array {
 }
 function vis_llista(int $tie): array {
     [$d] = vis_dir($tie);
-    return array_map(fn($r) => ['id' => (int)$r['id'], 'n' => $r['nom'], 't' => $r['tipus'], 'us' => $r['us'], 'u' => '../tpvweb/media/visor/' . $d . '/' . rawurlencode($r['nom'])],
-        q('SELECT id, nom, tipus, us FROM visor_media WHERE g_tie = ? ORDER BY ordre, id', [$tie]));
+    return array_map(fn($r) => ['id' => (int)$r['id'], 'n' => $r['nom'], 't' => $r['tipus'], 'us' => $r['us'], 'll' => (int)$r['lloc'], 'u' => '../tpvweb/media/visor/' . $d . '/' . rawurlencode($r['nom'])],
+        q('SELECT id, nom, tipus, us, lloc FROM visor_media WHERE g_tie = ? ORDER BY ordre, id', [$tie]));
 }
 
 try {
@@ -46,7 +48,7 @@ try {
         json_out(['ok' => 1, 'l' => vis_llista($tie)]);
     }
     if ($a === 'moure') {                                      // ordre: amunt (-1) / avall (+1)
-        $l = vis_llista($tie); $ids = array_column($l, 'id'); $i = array_search((int)$_POST['id'], $ids, true); $j = $i === false ? false : $i + ((int)$_POST['dir'] < 0 ? -1 : 1);
+        $l = vis_llista($tie); $ll = array_column($l, 'll', 'id')[(int)$_POST['id']] ?? 0; $ids = array_column(array_filter($l, fn($x) => $x['ll'] === $ll), 'id'); $i = array_search((int)$_POST['id'], $ids, true); $j = $i === false ? false : $i + ((int)$_POST['dir'] < 0 ? -1 : 1);
         if ($i !== false && $j >= 0 && $j < count($ids)) { [$ids[$i], $ids[$j]] = [$ids[$j], $ids[$i]]; foreach ($ids as $o => $id) ex('UPDATE visor_media SET ordre = ? WHERE id = ?', [$o + 1, $id]); }
         json_out(['ok' => 1, 'l' => vis_llista($tie)]);
     }
@@ -77,9 +79,9 @@ try {
         $base = substr(trim(preg_replace('/[^a-z0-9]+/', '-', strtolower((string)(@iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', pathinfo((string)$_POST['nom'], PATHINFO_FILENAME)) ?: 'fitxer'))), '-') ?: 'fitxer', 0, 50);
         $nom = "$base.$ext"; $k = 2; while (is_file("$p/$nom")) $nom = $base . '-' . $k++ . ".$ext";
         if (!@rename($tmp, "$p/$nom")) { @unlink($tmp); json_out(['error' => t('No s\'ha pogut desar el fitxer.')], 500); }
-        $us = in_array($_POST['us'] ?? '', ['L', 'E', 'A', 'C', 'G'], true) ? $_POST['us'] : 'L';
+        $us = in_array($_POST['us'] ?? '', ['L', 'E', 'A', 'C', 'G'], true) ? $_POST['us'] : 'L'; $ll = max(0, (int)($_POST['ll'] ?? 0)); if ($ll) { $us = 'E'; if (!q1('SELECT 1 x FROM gprep WHERE g_cod = ?', [$ll])) $ll = 0; }
         $o = (int)(q1('SELECT COALESCE(MAX(ordre), 0) + 1 o FROM visor_media WHERE g_tie = ?', [$tie])['o'] ?? 1);
-        ex('INSERT INTO visor_media (g_tie, nom, tipus, us, ordre, creat) VALUES (?, ?, ?, ?, ?, NOW())', [$tie, $nom, $tipus, $us, $o]);
+        ex('INSERT INTO visor_media (g_tie, nom, tipus, us, ordre, creat, lloc) VALUES (?, ?, ?, ?, ?, NOW(), ?)', [$tie, $nom, $tipus, $us, $o, $ll]);
         registre('visor_pujar', "Botiga $tie: $nom");
         json_out(['ok' => 1, 'l' => vis_llista($tie)]);
     }
