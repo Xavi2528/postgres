@@ -454,7 +454,7 @@ return [
     'Plantilla desada:' => 'Plantilla guardada:',
     'Portar l\'encàrrec nº' => 'Traer el encargo nº',
     'Posa la data d\'inici de les vacances.' => 'Pon la fecha de inicio de las vacaciones.',
-    'PREPARAT' => 'PREPARADO',
+    ': tanca primer el que tens obert i torna a passar el codi' => ': cierra primero lo que tienes abierto y vuelve a pasar el código', 'PREPARAT' => 'PREPARADO',
     'Preparat' => 'Preparado',
     'Presència' => 'Presencia',
     'PREVISIO FORN' => 'PREVISIÓN HORNO',

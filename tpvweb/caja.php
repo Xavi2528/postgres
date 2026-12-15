@@ -1298,11 +1298,18 @@ $('btnEnc').onclick = abreEnc;
 $('encLista').onclick = e => { const r = e.target.closest('[data-r]'); if (!r) return; encSel = +r.dataset.r; pintaEncDet(); };
 // 5.00 (l'usuari: «si cliquem dues vegades un encàrrec ens demana, amb lila; un botó de PREPARAT posa les lletres blaves, i si el servim es posa verd»)
 $('encLista').ondblclick = async ev => {
-  const r = ev.target.closest('[data-r]'); if (r) encSel = +r.dataset.r; const e = encE(); if (!e) return;
+  const r = ev.target.closest('[data-r]'); if (r) encSel = +r.dataset.r; const e = encE(); if (e) encMenu(e);
+};
+// 5.57 (l'usuari: «cuando escaneamos un código de encargos, ir directamente a ese encargo»): $lin = les línies → surt l'encàrrec sencer a sobre dels botons
+async function encMenu(e, lin) {
+  const dm = x => String(x || '').slice(0, 10).split('-').reverse().join('/');
+  const det = !lin ? '' : '<p style="font-size:19px;margin:0 0 6px;color:#000">' + (+e.wb ? '<span class="mwb">WEB</span> ' : '') + '📅 <b>' + dm(e.f) + (e.h ? ' · ' + esc(e.h) : '') + '</b>' + (e.tel ? ' · 📞 ' + esc(e.tel) : '') + '</p>'
+    + '<div style="max-height:34vh;overflow:auto;background:#fff;border:1px solid #7b1fa2;border-radius:8px;padding:4px 8px"><table style="width:100%;font-size:19px;color:#000">' + lin.map(x => `<tr><td class="n" style="width:56px"><b>${+x.can}</b></td><td>${esc(x.d || '')}${x.nota ? '<br><small>✎ ' + esc(x.nota) + '</small>' : ''}</td><td class="n">${es(+x.imp)}</td></tr>`).join('') + '</table></div>'
+    + '<p style="font-size:22px;font-weight:800;margin:6px 0;color:#000">TOTAL ' + es(+e.t) + ' €' + (+e.efe > 0 ? ' · A compte ' + es(+e.efe) + ' €' : '') + '</p>' + (e.obs ? '<p style="margin:0 0 6px;color:#000">' + esc(e.obs) + '</p>' : '');
   const op = await new Promise(res => {
-    const m = document.createElement('div'); m.className = 'modal on'; m.style.zIndex = '60';
+    const m = document.createElement('div'); m.className = 'modal on'; m.id = 'encFit'; m.style.zIndex = '60'; m.tanca = () => { m.remove(); res(null); };
     const b = (c, txt, st) => `<button type="button" data-f="${c}" style="font-size:21px;padding:16px;margin:6px 0;width:100%;text-align:left;color:#000;border-radius:10px;${st}">${txt}</button>`;
-    m.innerHTML = '<div class="box" style="max-width:520px;background:#efe3fb;border:3px solid #7b1fa2"><h2 style="margin-top:0;color:#000">Encàrrec nº ' + e.doc + ' · ' + esc(e.n || '') + '</h2>'
+    m.innerHTML = '<div class="box" style="max-width:' + (lin ? 680 : 520) + 'px;max-height:96vh;overflow:auto;background:#efe3fb;border:3px solid #7b1fa2"><h2 style="margin-top:0;color:#000">Encàrrec nº ' + e.doc + ' · ' + esc(e.n || '') + '</h2>' + det
       + (e.tic === 'SI' ? '<p style="color:#00b000;font-weight:700;font-size:18px">✔ Ja està servit</p>'
         : b('p', +e.prep ? '↩ TREURE PREPARAT' : '📦 PREPARAT <small>(lletres vermelles)</small>', 'background:#ffe0e0;border:2px solid #e00000')
         + b('s', '✔ SERVIT <small>(lletres verdes)</small>', 'background:#d9f5d9;border:2px solid #00b000'))
@@ -1314,7 +1321,7 @@ $('encLista').ondblclick = async ev => {
   if (op === 't') encATiquet(false);
   else if (op === 's') { const j = await apiPost('enc_servit', {doc: +e.doc}); if (j.error) { $('encErr').textContent = j.error; return; } pintaEncLista(); }
   else if (op === 'p') { const j = await apiPost('enc_preparat', {doc: +e.doc, on: !+e.prep}); if (j.error) { $('encErr').textContent = j.error; return; } pintaEncLista(); }
-};
+}
 document.querySelectorAll('#mEnc th[data-o]').forEach(th => th.onclick = () => { encOrd = th.dataset.o; pintaEncLista(); });
 $('encAnt').onclick = () => encMou(-1); $('encSeg').onclick = () => encMou(1);
 $('encHoy').onclick = () => { encF = isoD(new Date()); encSel = null; pintaEncLista(); };
@@ -1974,11 +1981,35 @@ document.addEventListener('keydown', e => {
   }
   if (e.key.length === 1 && /[0-9A-Za-z\-.]/.test(e.key)) lecBuf += e.key;
 });
-async function encObreDoc(n) {                                  // 4.13: codi de barres de l'encàrrec → la llista d'encàrrecs amb aquest triat
-  if (!cajero) { abreCajeros(true); return; }
+// 4.13: codi de barres de l'encàrrec (ENC + número, el mateix al paper de la Caixa i al correu dels encàrrecs web) → 5.57: directament l'encàrrec sencer
+let encPend = 0, encPendT = 0;
+async function encObreDoc(n) {
+  const f = $('encFit'); if (f) f.tanca();                         // ja n'hi havia un d'obert: es canvia pel nou
+  const m = [...document.querySelectorAll('.modal.on')].filter(x => x.id !== 'mEnc');
+  if (!cajero) { encPend = n; encPendT = Date.now(); if (!m.length) abreCajeros(true); return; }   // en triar qui atén, s'obre sol
+  if (m.length || cobrant || ($('mEnc').classList.contains('on') && $('encV1').style.display === 'none')) { toast('Encàrrec nº ' + n + ': tanca primer el que tens obert i torna a passar el codi', 5000); return; }
+  encPend = 0;
+  const j = await api('enc_dia', '&doc=' + n); if (!j) return;
+  if (j.error) { toast('⚠ ' + j.error, 5000); return; }
   encFil = 0; encV(1); $('encQ').value = ''; await pintaEncLista(n); open('mEnc');
-  toast('Encàrrec nº ' + n);
+  const tr = document.querySelector('#encLista tr.on'); if (tr) tr.scrollIntoView({block: 'center'});
+  const e = encE(), l = e ? await api('enc_lin', '&doc=' + n) : null; if (e && l && !$('encFit') && $('mEnc').classList.contains('on')) encMenu(e, l);
 }
+setInterval(() => { if (!encPend) return; if (Date.now() - encPendT > 60000) { encPend = 0; return; } if (cajero && !document.querySelector('.modal.on')) encObreDoc(encPend); }, 400);
+// El lector escriu molt de pressa (menys de 120 ms entre tecles): es reconeix a qualsevol lloc, també amb una casella activa (el que hi ha escrit es treu)
+let encLB = '', encLT = 0, encLto = null;
+function encLlegit(t) {
+  clearTimeout(encLto); const b = encLB, m = /ENC(\d{1,9})$/i.exec(b); encLB = ''; if (!m || !D) return false; lecBuf = '';
+  if (t && /^(INPUT|TEXTAREA)$/.test(t.tagName) && t.value.toUpperCase().endsWith(m[0].toUpperCase())) { t.value = t.value.slice(0, -m[0].length); t.dispatchEvent(new Event('input', {bubbles: true})); }
+  encObreDoc(+m[1]); return true;
+}
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.altKey || e.metaKey || e.key === 'Shift' || e.key === 'CapsLock') return;
+  if (e.timeStamp - encLT > 120) encLB = ''; encLT = e.timeStamp; clearTimeout(encLto);
+  if (e.key === 'Enter' || e.key === 'Tab') { if (encLlegit(e.target)) { e.preventDefault(); e.stopImmediatePropagation(); } return; }
+  if (!/^[0-9A-Za-z]$/.test(e.key)) { encLB = ''; return; }
+  encLB = (encLB + e.key).slice(-20); const t = e.target; if (/ENC\d+$/i.test(encLB)) encLto = setTimeout(() => encLlegit(t), 250);   // lector que no envia l'Intro
+}, true);
 
 // ---------- 4.22 ETIQUETA DE PES DE L'OBRADOR (QR de diverses línies; erpweb/inc/etiq_pes.php) ----------
 // L'usuari: «del TPV solo cogeremos la primera línea y lo demás servirá para poner caducidad, alérgenos, de todo».
