@@ -1039,4 +1039,8 @@ return [
     'Imatges i vídeos d\'aquesta pantalla: surten als 5 segons sense cap tiquet. Si la carpeta és buida, surten les d\'ESPERA de la caixa. Es desa al moment.' => 'Imágenes y vídeos de esta pantalla: salen a los 5 segundos sin ningún ticket. Si la carpeta está vacía, salen las de ESPERA de la caja. Se guarda al momento.',
     'Carpeta buida: en aquesta pantalla surten les imatges d\'ESPERA de la caixa.' => 'Carpeta vacía: en esta pantalla salen las imágenes de ESPERA de la caja.',
     'Només hi ha una persona treballant: els tiquets no surten aquí.' => 'Solo hay una persona trabajando: los tickets no salen aquí.',
+    // 2.789: còpies d'anys passats
+    'any passat: es queda el d\'ara' => 'año pasado: se queda el de ahora',
+    'Quins anys hi ha' => 'Qué años hay',
+    'tiquets amb data d\'un altre any' => 'tickets con fecha de otro año',
 ];

@@ -327,6 +327,18 @@ if ($api && in_array((string)($_POST['a'] ?? ''), ['env_fer', 'env_baixar'], tru
     }
 }
 
+// ---- 2.789: quins anys hi ha de cada botiga (per comprovar les còpies entrades): tiquets, import i Z per botiga i any ----
+if ($api && ($_POST['a'] ?? '') === 'anys_hi') {
+    csrf_check(); @set_time_limit(300);
+    try {
+        $o = []; $nb = []; try { foreach (q('SELECT em_cod, em_nom FROM t49ten') as $r) $nb[(int)$r['em_cod']] = trim((string)$r['em_nom']); } catch (Throwable $e) {}
+        foreach (q('SELECT tienda, `any` y, COUNT(*) n, SUM(' . tic_tot() . ') t, MIN(tpv_fec) f1, MAX(tpv_fec) f2, SUM(CASE WHEN YEAR(tpv_fec) <> `any` THEN 1 ELSE 0 END) fora FROM t21cab WHERE tienda > 0 GROUP BY tienda, `any` ORDER BY tienda, `any`') as $r)
+            $o[$r['tienda'] . '|' . $r['y']] = ['b' => (int)$r['tienda'], 'nom' => $nb[(int)$r['tienda']] ?? '', 'y' => (int)$r['y'], 'n' => (int)$r['n'], 't' => round((float)$r['t'], 2), 'f1' => substr((string)$r['f1'], 0, 10), 'f2' => substr((string)$r['f2'], 0, 10), 'fora' => (int)$r['fora'], 'z' => 0];
+        foreach (q('SELECT tienda, `any` y, COUNT(*) n FROM t24cie WHERE tienda > 0 AND num_fec IS NOT NULL GROUP BY tienda, `any`') as $r) if (isset($o[$r['tienda'] . '|' . $r['y']])) $o[$r['tienda'] . '|' . $r['y']]['z'] = (int)$r['n'];
+        json_out(['ok' => 1, 'l' => array_values($o)]);
+    } catch (Throwable $e) { error_log('erpweb facwin anys: ' . $e->getMessage()); json_out(['error' => $e instanceof PDOException ? motivo_bd($e) : $e->getMessage()], 400); }
+}
+
 if ($api) {
     csrf_check();
     @set_time_limit(300); @ini_set('memory_limit', '512M');
@@ -396,11 +408,12 @@ if ($api) {
                 } catch (Throwable $e) { $males[] = $orig; }
             }
             if ($males) throw new RuntimeException(t('El paquet té taules malmeses i no s\'entra:') . ' ' . implode(', ', array_slice($males, 0, 10)) . '. ' . t('Torna a demanar el paquet.'));
-            $any = preg_match('/(\d{4})\.MMM$/i', $nomP, $mm) ? (int)$mm[1] : any_actual();
+            $any = fw_any_paquet($nomP, any_actual());
             $l = [];
             foreach ($fs as $desat => $orig) {
                 $d = fw_desti($desat, $botiga); $n = 0;
                 if ($botiga === null && strtolower((string)preg_replace('/_\d+$/', '', pathinfo($desat, PATHINFO_FILENAME))) === 't41tip') $d = ['t41tip', [], [], null, false];   // 2.704: a cada botiga
+                if (fw_no_vell($d, $any)) $d = [null, t('any passat: es queda el d\'ara')];   // 2.789
                 $h = (string)@file_get_contents($carp . '/' . $desat, false, null, 0, 0x80); if (strlen($h) >= 10) $n = (int)unpack('V', $h, 6)[1];
                 $l[] = ['f' => $desat, 'nom' => $orig, 'desti' => $d[0], 'motiu' => $d[0] ? '' : $d[1], 'files' => $n, 'doc' => $d[0] ? (bool)$d[4] : false];
             }
@@ -411,7 +424,7 @@ if ($api) {
             $f = basename((string)($_POST['f'] ?? '')); $rf = $carp . '/' . $f;
             if (!preg_match('/\.db$/i', $f) || !is_file($rf)) throw new RuntimeException(t('Torna a obrir el paquet.'));
             $d = fw_desti($f, $botiga); if ($d[0] !== 'diario') throw new RuntimeException(t('Acció desconeguda.'));
-            $any = (int)($_POST['any'] ?? 0); if ($any < 1990 || $any > 2100) throw new RuntimeException(t('Posa l\'any del paquet.'));
+            $any = fw_any_paquet($nomP, (int)($_POST['any'] ?? 0));
             $tria = json_decode((string)($_POST['tria'] ?? ''), true); if (!is_array($tria)) throw new RuntimeException(t('Acció desconeguda.'));
             if ($a === 'apunts_fer') $tria = array_filter($tria, fn($v) => $v === 'can' || $v === 'alt');
             $claus = array_map('strval', array_keys($tria)); fw_renum_taula();
@@ -464,7 +477,7 @@ if ($api) {
             $km = [$_POST['mestra_esb'] ?? '', rawurldecode((string)($_SERVER['HTTP_X_MESTRA'] ?? '')), $_POST['esb_mestra'] ?? '', $_POST['clau_esb'] ?? ''];
             if (!array_filter($km, fn($k) => is_string($k) && $k !== '' && es_maestra($k))) throw new RuntimeException(t('Per esborrar i entrar-ho tot de nou cal la llave maestra.'));
             require_once __DIR__ . '/inc/vf_docs.php'; if (VF_DISPONIBLE) throw new RuntimeException(t('Amb VeriFactu no es pot esborrar i tornar a entrar: hi pot haver factures registrades.'));
-            $any = (int)($_POST['any'] ?? 0); if ($any < 1990 || $any > 2100) throw new RuntimeException(t('Posa l\'any del paquet.'));
+            $any = fw_any_paquet($nomP, (int)($_POST['any'] ?? 0));
             $des = (string)($_POST['des'] ?? ''); if ($des !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $des)) $des = '';
             $fit = json_decode((string)($_POST['fitxers'] ?? ''), true); if (!is_array($fit) || !$fit) throw new RuntimeException(t('No has marcat res.'));
             $fets = []; $vist = [];
@@ -472,7 +485,7 @@ if ($api) {
             try {
                 foreach ($fit as $f) {
                     $f = basename((string)$f); $rf = $carp . '/' . $f; if (!preg_match('/\.db$/i', $f) || !is_file($rf)) continue;
-                    $d = fw_desti($f, $botiga); if (!$d[0]) continue;
+                    $d = fw_desti($f, $botiga); if (!$d[0] || fw_no_vell($d, $any)) continue;
                     [$q, $cols, $pk, $auto, $doc, $dc] = $d; $pN = $botiga === null && is_int($d[6] ?? null) ? $d[6] : null; $vk = $q . ($pN !== null ? '#' . $pN : '');
                     if (isset(FW_NO_MATXACAR[$q]) || isset($vist[$vk])) continue;
                     $h = (string)@file_get_contents($rf, false, null, 0, 0x80); if (strlen($h) < 10 || (int)unpack('V', $h, 6)[1] === 0) continue;   // buida al paquet
@@ -506,7 +519,7 @@ if ($api) {
                 if (fw_desti($f, null)[0] !== $q) throw new RuntimeException(t('El paquet no porta els albarans de venda.'));
                 $fs[] = $rf;
             }
-            $any = (int)($_POST['any'] ?? 0); if ($any < 1990 || $any > 2100) throw new RuntimeException(t('Posa l\'any del paquet.'));
+            $any = fw_any_paquet($nomP, (int)($_POST['any'] ?? 0));
             if ($a === 'sobra') {
                 $des = (string)($_POST['des'] ?? ''); if ($des !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $des)) $des = '';
                 [$o] = fw_sobra($fs[0], $fs[1], $any, $des);
@@ -546,9 +559,10 @@ if ($api) {
                 json_out(['ok' => 1, 'fi' => 1, 'off' => count($fls), 'total' => count($fls), 'llegides' => count($fls), 'filtrades' => count($fls), 'falten' => $falten, 'rep' => 0, 'entrades' => $entrades, 'actualitzades' => 0, 'difk' => []]);
             }
             $d = fw_desti($f, $botiga); if (!$d[0]) json_out(['ok' => 1, 'fi' => 1, 'llegides' => 0, 'filtrades' => 0, 'falten' => 0, 'entrades' => 0]);
+            if (fw_no_vell($d, fw_any_paquet($nomP, (int)($_POST['any'] ?? 0)))) json_out(['ok' => 1, 'fi' => 1, 'llegides' => 0, 'filtrades' => 0, 'falten' => 0, 'entrades' => 0]);   // 2.789
             [$q, $cols, $pk, $auto, $doc, $dc] = $d;
             $des = (string)($_POST['des'] ?? ''); if ($des !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $des)) $des = '';
-            $any = (int)($_POST['any'] ?? 0); if ($any < 1990 || $any > 2100) throw new RuntimeException(t('Posa l\'any del paquet.'));
+            $any = fw_any_paquet($nomP, (int)($_POST['any'] ?? 0));
             $off = max(0, (int)($_POST['off'] ?? 0)); $tros = fw_px_tros($rf);   // 2.581: menys files de cop si la taula és ampla
             [$files, $total] = fw_px_files($rf, $off, $tros);
             $bons = [];
@@ -994,10 +1008,11 @@ $dema = date('Y-m-d', strtotime('+1 day'));
   <label class="c"><span><?= h(t('Any del paquet')) ?></span><input type="number" id="fwany" min="1990" max="2100" style="width:9ch" value="<?= any_actual() ?>"></label>
   <button type="button" id="fwmirar" class="boto"><?= h(t('Mirar què falta')) ?></button>
   <button type="button" id="fwtraspas" class="boto fwtraspas" disabled title="<?= h(t('Primer cal mirar què falta')) ?>">⇄ <?= h(t('Traspassar')) ?></button><?php // 2.75 (l'usuari: «no tendría de poner letrero de traspasar») ?>
+  <button type="button" id="fwanysb" class="boto">📊 <?= h(t('Quins anys hi ha')) ?></button>
   <span id="fwestat" class="fwestat" aria-live="polite"></span>
 </div>
 <p class="nota"><?= h(t('Només entra el que falta: el que ja hi és (mateixa clau) no es toca. Albarans, factures, diari i la resta de documents: només des de la data (buida = tots). Clients, articles i la resta de fitxers: tots els que falten.')) ?></p>
-<div id="fwfets"></div><style>dialog.dpregunta.fwapd{max-width:min(1080px,96vw);width:96vw;text-align:left;color:#000}dialog.fwapd .botons button{color:#000;background:#fff;border:1px solid #9c9583}dialog.fwapd .botons button[data-v=ok]{background:#c8f0cc;border:2px solid #2e7d32}.fwapl{max-height:58vh;overflow:auto;margin-bottom:8px}.fwap{border:1px solid #c9a46b;border-radius:8px;padding:8px 10px;margin:0 4px 10px 0}.fwap.falta{border:2px solid #b3261e}.fwap h4{margin:0 0 6px}
+<div id="fwanys"></div><div id="fwfets"></div><style>dialog.dpregunta.fwapd{max-width:min(1080px,96vw);width:96vw;text-align:left;color:#000}dialog.fwapd .botons button{color:#000;background:#fff;border:1px solid #9c9583}dialog.fwapd .botons button[data-v=ok]{background:#c8f0cc;border:2px solid #2e7d32}.fwapl{max-height:58vh;overflow:auto;margin-bottom:8px}.fwap{border:1px solid #c9a46b;border-radius:8px;padding:8px 10px;margin:0 4px 10px 0}.fwap.falta{border:2px solid #b3261e}.fwap h4{margin:0 0 6px}
  .fwapdos{display:flex;flex-wrap:wrap;gap:6px 18px}.fwapc{flex:1 1 400px;min-width:0;overflow-x:auto}.fwapc table{border-collapse:collapse;width:100%;font-size:13px}.fwapc td{padding:2px 6px;border-bottom:1px solid #e6e1d8}.fwapc td.n{text-align:right;white-space:nowrap}.fwapc td.dif{background:#ffe9a8;font-weight:700}
  .fwapo{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:6px}.fwapo label{cursor:pointer}dialog.dpregunta p.fwapf{margin:0 0 8px;color:#b3261e;font-weight:700}
  .fwfet{display:inline-block;margin:4px 8px 4px 0;padding:8px 16px;border-radius:8px;background:#c8f0cc;border:2px solid #2e7d32;color:#000;font-weight:700;font-size:16px}</style>
@@ -1046,7 +1061,7 @@ $dema = date('Y-m-d', strtotime('+1 day'));
       var falta = bones.filter(function (t) { return t.falten; }).sort(function (a, b) { return b.falten - a.falten; });
       var resta = bones.filter(function (t) { return !t.falten; });
       var tot = falta.reduce(function (s, t) { return s + t.falten; }, 0), ent = bones.reduce(function (s, t) { return s + (t.entrades || 0); }, 0);
-      h += '<h3>' + esc(p.nom) + (p.botiga != null ? ' · ' + <?= json_encode(t('Botiga')) ?> + ' ' + p.botiga : '') + '<small class="fwresum"> · ' + bones.length + ' ' + <?= json_encode(t('taules')) ?>
+      h += '<h3>' + esc(p.nom) + (p.botiga != null ? ' · ' + <?= json_encode(t('Botiga')) ?> + ' ' + p.botiga : '') + (p.any ? ' · ' + <?= json_encode(t('Any')) ?> + ' ' + p.any : '') + '<small class="fwresum"> · ' + bones.length + ' ' + <?= json_encode(t('taules')) ?>
          + (falta.length ? ' · ' + <?= json_encode(t('falten')) ?> + ' ' + tot + ' ' + <?= json_encode(t('files en')) ?> + ' ' + falta.length : '') + (ent ? ' · ' + <?= json_encode(t('entrades')) ?> + ' ' + ent : '') + '</small></h3>';
       h += '<div class="rej"><table>' + cap + '<tbody>' + falta.map(fila).join('') + resta.map(fila).join('') + '</tbody></table></div>';
       if (salta.length) h += '<details class="fwsaltades"><summary>' + <?= json_encode(t('No es passen')) ?> + ' (' + salta.length + ')</summary><div class="rej"><table>' + cap + '<tbody>' + salta.map(fila).join('') + '</tbody></table></div></details>';
@@ -1083,7 +1098,7 @@ $dema = date('Y-m-d', strtotime('+1 day'));
           j = await post({ a: 'obrir', nom: fl.name, forcar: 1 });
         }
         document.getElementById('fwany').value = j.any;
-        j.taules.forEach(function (t) { t.id = ++nId; }); paquets.push({ nom: fl.name, botiga: j.botiga, taules: j.taules }); pinta();
+        j.taules.forEach(function (t) { t.id = ++nId; }); paquets.push({ nom: fl.name, any: j.any, botiga: j.botiga, taules: j.taules }); pinta();
       }
       if (paquets.length) { avisa(''); pas(2); }
     } catch (e) { avisa(T.error + ': ' + e.message, true); ocupat(false); return; }
@@ -1141,7 +1156,7 @@ $dema = date('Y-m-d', strtotime('+1 day'));
         await post({ a: 'rec_agafar', nom: nom });
         var j = await post({ a: 'obrir', nom: nom });
         document.getElementById('fwany').value = j.any;
-        j.taules.forEach(function (t) { t.id = ++nId; }); paquets.push({ nom: nom, botiga: j.botiga, taules: j.taules, rebut: true }); pinta();
+        j.taules.forEach(function (t) { t.id = ++nId; }); paquets.push({ nom: nom, any: j.any, botiga: j.botiga, taules: j.taules, rebut: true }); pinta();
       }
       document.getElementById('fwdes').value = '';   // paquet de caixa: tot el que porta
       avisa(''); pas(2);
@@ -1172,6 +1187,19 @@ $dema = date('Y-m-d', strtotime('+1 day'));
   document.getElementById('fwrec').addEventListener('click', function () { recollir(false); });
   document.getElementById('fwrecins').addEventListener('click', function () { recollir(true); });
   post({ a: 'rec_llista' }).then(function (j) { pintaRebuts(j.llista); }).catch(function () {});
+  // 2.789: quins anys hi ha de cada botiga
+  document.getElementById('fwanysb').addEventListener('click', async function () {
+    var c = document.getElementById('fwanys'); if (c.innerHTML) { c.innerHTML = ''; return; }
+    ocupat(true); avisa(T.mira + '…');
+    try {
+      var j = await post({ a: 'anys_hi' }), eu = function (x, d) { return Number(x).toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d }); }, dt = function (s) { return String(s || '').split('-').reverse().join('/'); }, ant = null;
+      c.innerHTML = '<div class="rej"><table class="fwtgran"><thead><tr><th>' + <?= json_encode(t('Botiga')) ?> + '</th><th>' + <?= json_encode(t('Any')) ?> + '</th><th class="n">' + <?= json_encode(t('Tiquets')) ?> + '</th><th class="n">' + <?= json_encode(t('Import')) ?> + '</th><th class="n">Z</th><th>' + <?= json_encode(t('Des de')) ?> + '</th><th>' + <?= json_encode(t('Fins a')) ?> + '</th><th></th></tr></thead><tbody>'
+        + j.l.map(function (x) { var b = x.b !== ant ? '<b>' + x.b + ' ' + esc(x.nom) + '</b>' : ''; ant = x.b;
+            return '<tr><td>' + b + '</td><td><b>' + x.y + '</b></td><td class="n">' + eu(x.n, 0) + '</td><td class="n">' + eu(x.t, 2) + '</td><td class="n">' + eu(x.z, 0) + '</td><td>' + dt(x.f1) + '</td><td>' + dt(x.f2) + '</td><td>' + (x.fora ? '<b style="color:#b3261e">⚠ ' + eu(x.fora, 0) + ' ' + esc(<?= json_encode(t('tiquets amb data d\'un altre any')) ?>) + '</b>' : '✔') + '</td></tr>'; }).join('') + '</tbody></table></div>';
+      avisa('');
+    } catch (e) { avisa(T.error + ': ' + e.message, true); }
+    ocupat(false);
+  });
   // 2 i 3. Mirar (no canvia res) o entrar el que falta, taula per taula i a trossos
   // 2.589: t.difk = apunts de FACWIN amb un número que ja hi és i dades diferents (t.difap = quants): es trien a triaApunts()
   async function recorre(accio, sobre, tot) {   // tot (2.644): després d'esborrar, entren totes les taules sense comparar
@@ -1192,7 +1220,7 @@ $dema = date('Y-m-d', strtotime('+1 day'));
     }
       // 2.294 (01/12/2026, l'usuari: «ha de avisar cada tienda que hace, poner un letrero: ya está en verde tienda 2»)
       if (accio === 'entrar') { var dv = document.createElement('div'); dv.className = 'fwfet';
-        dv.textContent = '✔ ' + <?= json_encode(t('Ja està'), JSON_UNESCAPED_UNICODE) ?> + ': ' + (p.botiga != null ? <?= json_encode(t('Botiga'), JSON_UNESCAPED_UNICODE) ?> + ' ' + p.botiga : p.nom) + ' · ' + sumaP + ' ' + <?= json_encode(t('files entrades'), JSON_UNESCAPED_UNICODE) ?>;
+        dv.textContent = '✔ ' + <?= json_encode(t('Ja està'), JSON_UNESCAPED_UNICODE) ?> + ': ' + (p.botiga != null ? <?= json_encode(t('Botiga'), JSON_UNESCAPED_UNICODE) ?> + ' ' + p.botiga + (p.any ? ' · ' + p.any : '') : p.nom) + ' · ' + sumaP + ' ' + <?= json_encode(t('files entrades'), JSON_UNESCAPED_UNICODE) ?>;
         fets.appendChild(dv); }
     }
     return suma;
