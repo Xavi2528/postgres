@@ -120,12 +120,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && !$err) {
         } elseif (isset($_POST['enc_prep'])) {
             // 2.505: etapa 2 «Preparat i enviat a la botiga»: queda qui ho ha marcat (el treballador de la sessió)
             $id = (int)$_POST['enc_prep']; $qui = (string)($_SESSION['treb_nom'] ?? $_SESSION['usuari'] ?? 'Oficina');
-            $w = q1('SELECT w.id, w.tienda, w.tpv_doc, e.tpv_tic FROM web_enc w JOIN t71enc e ON e.tienda = w.tienda AND e.`any` = w.`any` AND e.tpv_doc = w.tpv_doc WHERE w.id = ?', [$id]);
+            $w = q1('SELECT w.id, w.tienda, w.`any` a, w.tpv_doc, e.tpv_tic FROM web_enc w JOIN t71enc e ON e.tienda = w.tienda AND e.`any` = w.`any` AND e.tpv_doc = w.tpv_doc WHERE w.id = ?', [$id]);
             if (!$w) throw new RuntimeException('Aquest encàrrec ja no hi és (anul·lat).');
             if (trim((string)$w['tpv_tic']) !== '') throw new RuntimeException('Aquest encàrrec ja està entregat.');
             ex('UPDATE web_enc SET prep = ?, prep_per = ? WHERE id = ? AND prep IS NULL', [date('Y-m-d H:i:s'), mb_substr($qui, 0, 40), $id]);
-            registre('encarrec_web_preparat', 'ENC ' . (int)$w['tienda'] . '-' . (int)$w['tpv_doc'] . ' · ' . $qui);
-            $msg = 'Encàrrec ' . (int)$w['tienda'] . '-' . (int)$w['tpv_doc'] . ' preparat i enviat a la botiga (' . $qui . ').';
+            registre('encarrec_web_preparat', 'ENC ' . (int)$w['tienda'] . '-' . (int)$w['a'] . '-' . (int)$w['tpv_doc'] . ' · ' . $qui);
+            $msg = 'Encàrrec ' . (int)$w['tienda'] . '-' . (int)$w['a'] . '-' . (int)$w['tpv_doc'] . ' preparat i enviat a la botiga (' . $qui . ').';
         } elseif (isset($_POST['enc_anul'])) {
             // 2.505: anul·lar = contrasenya d'un treballador (o la llau mestra) i «Anul·lar? Sí / No» (es pregunta abans, a la pantalla).
             // S'esborra de la botiga (t71enc / t71encl), com fa la Caixa en anul·lar, i a web_enc queda quan i qui.
@@ -148,8 +148,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && !$err) {
                 ex('UPDATE web_enc SET anul = ?, anul_per = ? WHERE id = ?', [date('Y-m-d H:i:s'), mb_substr($qui, 0, 40), $id]);
                 $pdo->commit();
             } catch (Throwable $e) { $pdo->rollBack(); throw $e; }
-            registre('encarrec_web_anulat', 'ENC ' . (int)$w['tienda'] . '-' . (int)$w['tpv_doc'] . ' · ' . bw_e2((float)$w['total']) . ' € · ' . $qui . ($w['pagat'] ? ' · ESTAVA PAGAT' : ''));
-            $msg = 'Encàrrec ' . (int)$w['tienda'] . '-' . (int)$w['tpv_doc'] . ' anul·lat (' . $qui . ').' . ($w['pagat'] ? ' Estava pagat: s\'han de tornar els diners.' : '');
+            registre('encarrec_web_anulat', 'ENC ' . (int)$w['tienda'] . '-' . (int)$w['a'] . '-' . (int)$w['tpv_doc'] . ' · ' . bw_e2((float)$w['total']) . ' € · ' . $qui . ($w['pagat'] ? ' · ESTAVA PAGAT' : ''));
+            $msg = 'Encàrrec ' . (int)$w['tienda'] . '-' . (int)$w['a'] . '-' . (int)$w['tpv_doc'] . ' anul·lat (' . $qui . ').' . ($w['pagat'] ? ' Estava pagat: s\'han de tornar els diners.' : '');
             $a2 = enc_v2_desa((int)$w['tienda'], (int)$w['a'], (int)$w['tpv_doc'], date('Y-m-d'), [], null)['avis']; if ($a2 !== '') $msg .= ' ' . $a2 . '.';   // 2.577: fora del viatge 2
         } elseif (isset($_POST['pagat'])) {
             bw_marcar_pagat((int)$_POST['pagat'], (string)($_SESSION['treb_nom'] ?? $_SESSION['usuari'] ?? 'Oficina'));
@@ -505,7 +505,7 @@ finestra('Botiga web', 'tresoreria', [['desar', 'Desar', 'submit:desar'], ['inf'
   <div class="scroll"><table><thead><tr><th>Fet</th><th>Botiga</th><th>Nº</th><th>Recollida</th><th>Client</th><th>Telèfon</th><th class="n">Total</th><th>Etapa</th><th>Pagament</th><th></th></tr></thead><tbody>
   <?php foreach ($encs as $e):
       $rec = trim((string)($e['tpv_tic'] ?? '')) !== ''; $nul = $e['tpv_fec'] === null; ?>
-   <tr class="<?= $nul ? 'anu' : ($rec ? 'srv' : (!empty($e['prep']) ? 'prp' : 'pnd')) ?>"><td><?= h(date('d/m H:i', strtotime((string)$e['creat']))) ?></td><td><?= h((int)$e['tienda'] . ' · ' . ($totes[(int)$e['tienda']] ?? '')) ?></td><td><?= (int)$e['tpv_doc'] ?></td>
+   <tr class="<?= $nul ? 'anu' : ($rec ? 'srv' : (!empty($e['prep']) ? 'prp' : 'pnd')) ?>"><td><?= h(date('d/m H:i', strtotime((string)$e['creat']))) ?></td><td><?= h((int)$e['tienda'] . ' · ' . ($totes[(int)$e['tienda']] ?? '')) ?></td><td><?= (int)$e['any'] . '-' . (int)$e['tpv_doc'] ?></td>
     <td><?= $nul ? '—' : h(date('d/m/Y', strtotime((string)$e['tpv_fec'])) . (trim((string)$e['tpv_hor']) !== '' ? ' ' . $e['tpv_hor'] : '')) ?></td>
     <td><?= h((string)($e['tpv_nomc'] ?? '')) ?></td><td><?= h((string)$e['tel']) ?><?= !empty($e['email']) ? '<br><span class="mut">✉️ ' . h((string)$e['email']) . '</span>' : '' ?></td><td class="n"><?= bw_e2((float)$e['total']) ?></td>
     <?php // 2.505: etapa 1 Pendent · 2 Preparat i enviat (qui) · 3 Entregat (la Caixa n'ha fet el tiquet) · Anul·lat (qui)
@@ -514,7 +514,7 @@ finestra('Botiga web', 'tresoreria', [['desar', 'Desar', 'submit:desar'], ['inf'
                  : ($rec ? '<b>✔ Entregat</b>' : (!empty($e['prep']) ? '<b>📦 Preparat i enviat</b><br><small>' . $dq($e['prep']) . ' · ' . h((string)$e['prep_per']) . '</small>' : '<b>⏳ Pendent</b>')); ?>
     <td><?= $etapa ?></td>
     <td><?= $nul ? '' : ($e['pagat'] ? '<span class="pag">Pagat ' . h(date('d/m H:i', strtotime((string)$e['pagat']))) . '</span>' : '<span class="pen">Bizum pendent</span>') ?></td>
-    <td style="white-space:nowrap"><?= !$nul && !$rec && empty($e['prep']) ? '<button class="bt" name="enc_prep" value="' . (int)$e['id'] . '" onclick="return confirm(\'Encàrrec ' . (int)$e['tienda'] . '-' . (int)$e['tpv_doc'] . ': preparat i enviat a la botiga?\')">📦 Preparat</button> ' : '' ?><?= !$nul && !$rec ? '<button type="button" class="bt anub" data-anul="' . (int)$e['id'] . '" data-nom="' . h((int)$e['tienda'] . '-' . (int)$e['tpv_doc'] . ' · ' . (string)($e['tpv_nomc'] ?? '') . ' · ' . bw_e2((float)$e['total']) . ' €') . '" data-pagat="' . ($e['pagat'] ? 1 : 0) . '">✖ Anul·lar</button> ' : '' ?><?= !$e['pagat'] && !$nul ? '<button class="bt" name="pagat" value="' . (int)$e['id'] . '" onclick="return confirm(\'Has vist el Bizum de ' . h(bw_e2((float)$e['total'])) . ' € amb el concepte T' . (int)$e['tienda'] . ' E' . (int)$e['tpv_doc'] . '?\')">💶 Bizum rebut</button>' : '' ?></td></tr>
+    <td style="white-space:nowrap"><?= !$nul && !$rec && empty($e['prep']) ? '<button class="bt" name="enc_prep" value="' . (int)$e['id'] . '" onclick="return confirm(\'Encàrrec ' . (int)$e['tienda'] . '-' . (int)$e['any'] . '-' . (int)$e['tpv_doc'] . ': preparat i enviat a la botiga?\')">📦 Preparat</button> ' : '' ?><?= !$nul && !$rec ? '<button type="button" class="bt anub" data-anul="' . (int)$e['id'] . '" data-nom="' . h((int)$e['tienda'] . '-' . (int)$e['any'] . '-' . (int)$e['tpv_doc'] . ' · ' . (string)($e['tpv_nomc'] ?? '') . ' · ' . bw_e2((float)$e['total']) . ' €') . '" data-pagat="' . ($e['pagat'] ? 1 : 0) . '">✖ Anul·lar</button> ' : '' ?><?= !$e['pagat'] && !$nul ? '<button class="bt" name="pagat" value="' . (int)$e['id'] . '" onclick="return confirm(\'Has vist el Bizum de ' . h(bw_e2((float)$e['total'])) . ' € amb el concepte T' . (int)$e['tienda'] . ' E' . (int)$e['any'] . '-' . (int)$e['tpv_doc'] . '?\')">💶 Bizum rebut</button>' : '' ?></td></tr>
   <?php endforeach; if (!$encs) echo '<tr><td colspan="10" class="mut">Encara no n\'hi ha cap.</td></tr>'; ?>
   </tbody></table></div></form>
  </div>

@@ -64,7 +64,7 @@ foreach ($rs as $r) {
     if ($r['tip'] === 'w' && str_starts_with((string)$r['tpv_des1'], 'WEB · PAGAT')) $c = $t;   // Bizum rebut (Botiga web) o pagat en una altra botiga
     $fet = $r['tpv_fecc'] ? date('d/m/y', strtotime((string)$r['tpv_fecc'])) . ' ' . (string)($r['tpv_horc'] ?? '') : '';   // els d'abans de la caixa 4.05 no ho porten
     $per = date('d/m/y', strtotime($d)) . ($r['tpv_hor'] ? ' ' . (string)$r['tpv_hor'] : '');
-    $files[] = '<tr class="t' . h($r['tip']) . '"><td>' . h(trim($fet)) . '</td><td><b>' . h($per) . '</b></td><td class="n">' . (int)$r['tpv_doc'] . '</td><td>' . h($nomTip[$r['tip']] ?? '') . '</td><td>' . h((string)$r['tpv_nomc']) . '</td><td>' . h((string)($r['tpv_tel'] ?? '')) . '</td>'
+    $files[] = '<tr class="t' . h($r['tip']) . '"><td>' . h(trim($fet)) . '</td><td><b>' . h($per) . '</b></td><td class="n">' . (int)$r['y'] . '-' . (int)$r['tpv_doc'] . '</td><td>' . h($nomTip[$r['tip']] ?? '') . '</td><td>' . h((string)$r['tpv_nomc']) . '</td><td>' . h((string)($r['tpv_tel'] ?? '')) . '</td>'
              . '<td class="n">' . $en($t) . '</td><td class="n">' . ($c > 0 ? $en($c) : '') . '</td><td class="n">' . ($t - $c > 0.004 ? $en($t - $c) : '') . '</td><td>' . h((int)$r['ser'] ? t('Recollit') : t('Pendent')) . '</td></tr>';
     $k = $r['tienda'] . '-' . $r['y'] . '-' . $r['tpv_doc'];
     foreach ($lins[$k] ?? [] as $i => $l) {

@@ -33,7 +33,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         }
         $d = json_decode((string)($_POST['dades'] ?? ''), true); if (!is_array($d)) throw new RuntimeException('Dades incorrectes.');
         $prov = (int)($d['prov'] ?? 0); if (!q1('SELECT 1 x FROM proveed WHERE g_cod = ?', [$prov])) throw new RuntimeException('Aquest proveïdor no existeix.');
-        $fec = (string)($d['fec'] ?? ''); if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fec) || (int)substr($fec, 0, 4) !== $any) throw new RuntimeException("La data ha de ser de l'exercici $any.");
+        $fec = (string)($d['fec'] ?? ''); if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fec)) throw new RuntimeException(t('Posa la data.'));
+        $any = any_treball($fec);   // 2.790: l'any és el de la data
         $fecf = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($d['fecf'] ?? '')) ? $d['fecf'] : $fec;
         $serie = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($d['serie'] ?? 'A'))) ?: 'A';
         // 25/11/2026 (l'usuari): les comandes i albarans de l'obrador o de la botiga en principi sempre són de la sèrie A (ja no es força la F)
@@ -91,7 +92,7 @@ try {
 } catch (Throwable $e) { error_log('erpweb obcompra: ' . $e->getMessage()); }
 $docs = []; try { $docs = q("SELECT c.alb_clave k, c.alb_serie s, c.alb_num n, c.alb_fec f, c.alb_cli p, v.g_des r, c.alb_pts t FROM `$tc` c LEFT JOIN proveed v ON v.g_cod = c.alb_cli WHERE c.`any` = ? ORDER BY c.alb_fec DESC, c.alb_num DESC LIMIT 300", [$any]); } catch (Throwable $e) { error_log('erpweb obcompra: ' . $e->getMessage()); }
 $series = array_map('strval', array_keys(f_opciones('gserie', 'g_cod', 'g_cod'))) ?: ['A'];
-$avui = date('Y') == $any ? date('Y-m-d') : "$any-12-31";
+$avui = date('Y-m-d');
 head($titol);
 ?>
 <div class="obpos obcompra <?= $t ?> inici" id="obcomp" data-t="<?= $t ?>" data-msg-desar="<?= h(t('Desar el document? És correcte?')) ?>" data-msg-treu="<?= h(t('Esborrar la línia «%s». És correcte?')) ?>"

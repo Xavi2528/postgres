@@ -17,6 +17,7 @@ if (!term_pot_tancar()) {
 
 // Resultat
 if (isset($_GET['fet'])) {
+    any_consulta();
     head($tit, 'funciones.php');
     echo '<div class="card tr-res">';
     if ($m === 'canvi') {
@@ -59,7 +60,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                      'tic_canc' => (int)($sal['tic_canc'] ?? 0), 'tic_efe' => $r['efe']];
             $pdo = db();
             try { $pdo->beginTransaction(); $nou = z_tancar($z, $cols, $imp); $pdo->commit();
-                  header('Location: torn.php?m=canvi&fet=' . $z . '&nou=' . $nou . '&s=' . $imp); exit; }
+                  header('Location: torn.php?m=canvi&fet=' . $z . '&nou=' . $nou . '&s=' . $imp . '&any=' . any_posat()); exit; }
             catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); $err = 'No s\'ha pogut canviar el torn: ' . err_msg($e); }
         }
     } else {
@@ -69,7 +70,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         else {
             $tot = round((float)$ok['tot_cai'] - $imp, 2);
             ex('UPDATE t24cie SET tic_sal = ?, tot_sal = ?, tic_cua = ? WHERE num_z = ?', [$imp, $tot, $tot, $z]);
-            header('Location: torn.php?m=tancar&fet=' . $z); exit;
+            header('Location: torn.php?m=tancar&fet=' . $z . '&any=' . any_posat()); exit;
         }
     }
 }

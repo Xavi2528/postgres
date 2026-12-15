@@ -41,7 +41,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         // Desar (nou o modificat)
         $d = json_decode((string)($_POST['dades'] ?? ''), true); if (!is_array($d)) throw new RuntimeException('Dades incorrectes.');
         $cli = (int)($d['cli'] ?? 0); $cc = q1('SELECT cli_for FROM clients WHERE cli_cod = ?', [$cli]); if (!$cc) throw new RuntimeException('Aquest client no existeix.');
-        $fec = (string)($d['fec'] ?? ''); if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fec) || (int)substr($fec, 0, 4) !== $any) throw new RuntimeException("La data ha de ser de l'exercici $any.");
+        $fec = (string)($d['fec'] ?? ''); if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fec)) throw new RuntimeException(t('Posa la data.'));
+        $any = any_doc($fec, $any, (string)($d['k'] ?? '') === '');   // 2.790: l'any és el de la data
         $serie = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($d['serie'] ?? 'A'))) ?: 'A';
         $via = (string)max(1, min(9, (int)($d['via'] ?? 1)));
         $ls = [];
@@ -87,7 +88,7 @@ try {
 } catch (Throwable $e) { error_log('erpweb obalb: ' . $e->getMessage()); }
 $series = array_map('strval', array_keys(f_opciones('gserie', 'g_cod', 'g_cod'))) ?: ['A'];
 $serieT = in_array('A', $series, true) ? 'A' : $series[0];   // 25/11/2026 (l'usuari): a l'obrador i a la botiga, en principi sempre la A
-$avui = date('Y') == $any ? date('Y-m-d') : "$any-12-31";
+$avui = date('Y-m-d');
 head('Albarà Venda');
 ?>
 <div class="obpos obvenda inici" id="obv" data-serie="<?= h($serieT) ?>" data-msg-desar="<?= h(t('Desar l\'albarà?')) ?>" data-msg-treu="<?= h(t('Esborrar la línia «%s». És correcte?')) ?>"

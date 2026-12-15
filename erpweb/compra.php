@@ -69,7 +69,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['util'] ?? '') === 
 } elseif (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     csrf_check();
     try {
-        $prov = (int)($_POST['alb_cli'] ?? 0); $fec = (string)($_POST['alb_fec'] ?? ''); control_any_doc($fec, $t === 'fac');
+        $prov = (int)($_POST['alb_cli'] ?? 0); $fec = (string)($_POST['alb_fec'] ?? ''); if ($t === 'fac') control_any_doc($fec, true); else $any = any_doc($fec, $any, $k === '', $k === '' ? '' : (string)(q1("SELECT alb_fec FROM `$tc` WHERE `any` = ? AND alb_clave = ?", [$any, $k])['alb_fec'] ?? ''));   // 2.790
         if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fec)) throw new RuntimeException('Posa la data.');   // d'un altre any: es pot, confirmant-ho (control_any_doc)
         if (!q1('SELECT 1 x FROM proveed WHERE g_cod = ?', [$prov])) throw new RuntimeException('Aquest proveïdor no existeix.');
         // 24/11/2026 (l'usuari): un proveïdor d'OBRADOR no pot tenir factures i treballa amb la sèrie F obligatòria
@@ -215,7 +215,7 @@ $cab = $k !== '' ? q1("SELECT * FROM `$tc` WHERE `any` = ? AND alb_clave = ?", [
 $nou = !$cab; $lin = $cab ? q("SELECT * FROM `$tl` WHERE `any` = ? AND lin_clave = ? ORDER BY lin_num", [$any, $k]) : [];
 $numNou = $nou ? max(0, (int)($_GET['num'] ?? 0)) : 0;
 $serieNova = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($_GET['s'] ?? 'A'))) ?: 'A';   // 2.523: la sèrie triada en donar d'alta un número
-$cab = $cab ?? ['alb_serie' => $serieNova, 'alb_num' => $numNou ?: '', 'alb_fec' => date('Y') == $any ? date('Y-m-d') : "$any-01-01", 'alb_cli' => '', 'alb_dto' => 0, 'alb_re' => 0, 'alb_veh' => '', 'alb_fecf' => date('Y-m-d'), 'alb_mon' => ''];
+$cab = $cab ?? ['alb_serie' => $serieNova, 'alb_num' => $numNou ?: '', 'alb_fec' => $t !== 'fac' || date('Y') == $any ? date('Y-m-d') : "$any-01-01", 'alb_cli' => '', 'alb_dto' => 0, 'alb_re' => 0, 'alb_veh' => '', 'alb_fecf' => date('Y-m-d'), 'alb_mon' => ''];
 $bloc = strtoupper((string)($cab['alb_cont'] ?? '')) === 'S';
 $prov = $cab['alb_cli'] !== '' ? q1('SELECT * FROM proveed WHERE g_cod = ?', [(int)$cab['alb_cli']]) : null;
 $ant = !$nou ? q1("SELECT alb_clave k FROM `$tc` WHERE `any` = ? AND alb_serie = ? AND alb_num < ? ORDER BY alb_num DESC LIMIT 1", [$any, $cab['alb_serie'], $cab['alb_num']]) : null;

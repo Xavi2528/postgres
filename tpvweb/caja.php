@@ -1185,7 +1185,12 @@ let encF = isoD(new Date()), encTots = true, encOrd = 'n', encSel = null, encL =
 const encUlt = {get: () => { try { const v = localStorage.getItem('tpv_enc_fec') || ''; return /^\d{4}-\d{2}-\d{2}$/.test(v) && v >= isoD(new Date()) ? v : ''; } catch (e) { return ''; } },
                 set: v => { try { if (/^\d{4}-\d{2}-\d{2}$/.test(v || '')) localStorage.setItem('tpv_enc_fec', v); } catch (e) {} }};
 if (encUlt.get()) encF = encUlt.get();
-const encE = () => encL.find(x => +x.doc === encSel);
+const encE = () => encL.find(x => String(x.doc) === encSel);
+// 5.58: el número d'encàrrec porta l'any davant («2027-15») → és un text. Codi de barres: ENC + any + 5 xifres (ENC202700015, sense guió: hi ha
+// lectors que el canvien); els papers d'abans només porten el número i són tots del 2026
+const encOrdN = d => { const p = String(d).split('-'); return p.length > 1 ? +p[0] * 1e7 + +p[1] : +d || 0; };
+const encBarres = d => { const p = String(d).split('-'); return 'ENC' + (p.length > 1 ? p[0] + p[1].padStart(5, '0') : d); };
+const encDeBarres = s => /^20\d{7}$/.test(s) ? s.slice(0, 4) + '-' + +s.slice(4) : '2026-' + +s;
 const encV = n => { [1, 2, 4, 5].forEach(i => $('encV' + i).style.display = n === i ? 'flex' : 'none'); [3, 6].forEach(i => $('encV' + i).style.display = n === i ? '' : 'none'); $('encTxL').style.display = 'none'; $('encKb').style.display = 'none'; $('plRes').style.display = 'none'; $('plCli').style.display = 'none'; $('encErr').textContent = ''; };
 let encNou = null;                       // ENTRAR ENCARREC: data triada; el tiquet que es fa és l'encàrrec i el TOTAL obre la fitxa
 const encModo = () => !!(encNou || (encRef && encRef.mod));
@@ -1229,7 +1234,7 @@ async function miraEncPrep() {
   m.onclick = async ev => {
     if (ev.target.closest('[data-x]')) { m.remove(); return; }
     const b = ev.target.closest('[data-p]'); if (!b) return; b.disabled = true;
-    const r = await apiPost('enc_preparat', {doc: +b.dataset.p, on: true});
+    const r = await apiPost('enc_preparat', {doc: b.dataset.p, on: true});
     if (r && !r.error) { b.closest('[data-d]').remove(); if (!m.querySelector('[data-d]')) m.remove(); if ($('mEnc') && $('mEnc').classList.contains('on')) pintaEncLista(); }
     else { b.disabled = false; toast((r && r.error) || 'No s\'ha pogut marcar'); }
   };
@@ -1247,7 +1252,7 @@ async function abreEnc() {
     const dm = s => String(s || '').slice(0, 10).split('-').reverse().join('/');
     for (let i = 0; i < nous.length; i++) {
       const w = nous[i]; let e = null, l = [];
-      try { const j = await api('enc_dia', '&doc=' + w.doc); e = j && j.l ? j.l.find(x => +x.doc === +w.doc) : null; } catch (x) {}
+      try { const j = await api('enc_dia', '&doc=' + w.doc); e = j && j.l ? j.l.find(x => String(x.doc) === String(w.doc)) : null; } catch (x) {}
       try { l = (await api('enc_lin', '&doc=' + w.doc)) || []; } catch (x) {}
       e = e || w;
       const t = '🌐 ENCÀRREC PER INTERNET' + (nous.length > 1 ? ' (' + (i + 1) + ' de ' + nous.length + ')' : '') + '\nNº ' + w.doc + ' · ' + (e.n || w.n || '') + (e.tel ? ' · 📞 ' + e.tel : '')
@@ -1257,12 +1262,12 @@ async function abreEnc() {
       const ed = $('dlgTxt'), s = ed.style.cssText;
       ed.style.cssText = 'white-space:pre-line;font-size:22px;line-height:1.3;color:#000;background:#c8f7d0;border:4px solid #1fbf3a;border-radius:10px;padding:14px;text-align:left;margin:10px 0 20px;max-height:60vh;overflow:auto';
       const imp = await dlg(t, {ok: '🖨 SÍ, IMPRIMIR', no: 'NO'}); ed.style.cssText = s;
-      if (imp) await encImprimir([+w.doc]);
+      if (imp) await encImprimir([w.doc]);
     }
-    nous.forEach(e => encWVistos.add(+e.doc));
-    try { await apiPost('encw_vist', {docs: nous.map(e => ({any: +e.any, doc: +e.doc})), cajero: cajero.n || cajero.c}); } catch (e) {}
+    nous.forEach(e => encWVistos.add(String(e.doc)));
+    try { await apiPost('encw_vist', {docs: nous.map(e => ({any: +e.any, doc: e.doc})), cajero: cajero.n || cajero.c}); } catch (e) {}
     encWNous = []; $('btnEnc').classList.remove('encparpa'); $('encW').textContent = '';
-    await pintaEncLista(+nous[0].doc); open('mEnc'); return;
+    await pintaEncLista(nous[0].doc); open('mEnc'); return;
   }
   await pintaEncLista(); open('mEnc');
 }
@@ -1281,24 +1286,24 @@ async function pintaEncLista(doc) {
   $('encFil').style.color = encFil === 1 ? '#7b1fa2' : encFil === 3 ? '#0057b8' : '';
   encL = j.l.filter(e => (!q || String(e.n || '').toLowerCase().includes(q) || String(e.cli) === q)
     && (!encFil || encFil === 4 || (encFil === 1 ? !!+e.pl : encFil === 3 ? !!+e.wb : !+e.pl && !+e.wb)));
-  encL.sort((a, b) => num ? (+a[k] || 0) - (+b[k] || 0) : String(a[k] || '').localeCompare(String(b[k] || '')));
-  if (doc) encSel = +doc; else if (!encE()) encSel = encL.length ? +encL[0].doc : null;
-  $('encLista').innerHTML = encL.length ? encL.map(e => `<tr data-r="${e.doc}" class="${+e.doc === encSel ? 'on' : ''}${encWVistos.has(+e.doc) ? ' wnou' : ''}${e.tic === 'SI' ? ' serv' : +e.prep ? ' prep' : (+e.pl ? ' plan' : (+e.wb ? ' web' : ''))}"><td>${+e.pl ? '📅 ' : ''}${+e.wb ? '<span class="mwb">WEB</span>' : ''}${e.doc}</td><td>${esc(e.caj || '')}</td><td class="n">${e.cli ?? ''}</td><td>${esc(e.n || '')}</td><td class="n">${es(+e.t)}</td><td class="n">${+e.efe > 0 ? es(+e.efe) : ''}</td><td>${esc(e.h || '')}</td><td>${esc(e.tel || '')}</td><td class="n">${+e.per ? +e.per : ''}</td></tr>`).join('') : '<tr><td colspan="9">' + (encFil ? 'No hi ha encàrrecs ' + (encFil === 1 ? 'de plantilla' : encFil === 3 ? 'per internet' : 'fets a mà') + ' aquest dia.' : 'No hi ha encàrrecs aquest dia.') + '</td></tr>';
+  encL.sort((a, b) => k === 'doc' ? encOrdN(a.doc) - encOrdN(b.doc) : num ? (+a[k] || 0) - (+b[k] || 0) : String(a[k] || '').localeCompare(String(b[k] || '')));
+  if (doc) encSel = String(j.doc || doc); else if (!encE()) encSel = encL.length ? String(encL[0].doc) : null;
+  $('encLista').innerHTML = encL.length ? encL.map(e => `<tr data-r="${e.doc}" class="${String(e.doc) === encSel ? 'on' : ''}${encWVistos.has(String(e.doc)) ? ' wnou' : ''}${e.tic === 'SI' ? ' serv' : +e.prep ? ' prep' : (+e.pl ? ' plan' : (+e.wb ? ' web' : ''))}"><td>${+e.pl ? '📅 ' : ''}${+e.wb ? '<span class="mwb">WEB</span>' : ''}${e.doc}</td><td>${esc(e.caj || '')}</td><td class="n">${e.cli ?? ''}</td><td>${esc(e.n || '')}</td><td class="n">${es(+e.t)}</td><td class="n">${+e.efe > 0 ? es(+e.efe) : ''}</td><td>${esc(e.h || '')}</td><td>${esc(e.tel || '')}</td><td class="n">${+e.per ? +e.per : ''}</td></tr>`).join('') : '<tr><td colspan="9">' + (encFil ? 'No hi ha encàrrecs ' + (encFil === 1 ? 'de plantilla' : encFil === 3 ? 'per internet' : 'fets a mà') + ' aquest dia.' : 'No hi ha encàrrecs aquest dia.') + '</td></tr>';
   pintaEncDet();
 }
 async function pintaEncDet() {
-  const e = encE(); document.querySelectorAll('#encLista tr').forEach(t => t.classList.toggle('on', +t.dataset.r === encSel));
+  const e = encE(); document.querySelectorAll('#encLista tr').forEach(t => t.classList.toggle('on', t.dataset.r === encSel));
   if (!e) { $('encLin').innerHTML = ''; $('encInf').innerHTML = ''; return; }
-  const l = await api('enc_lin', '&doc=' + e.doc); if (!l || +e.doc !== encSel) return;
+  const l = await api('enc_lin', '&doc=' + e.doc); if (!l || String(e.doc) !== encSel) return;
   $('encLin').innerHTML = l.map(x => `<tr><td>${esc(x.d || '')}${x.nota ? '<br><small style="color:#7a00c0;font-weight:700">✎ ' + esc(x.nota) + '</small>' : ''}</td><td class="n">${+x.can}</td><td class="n">${es(+x.pre)}</td><td class="n">${es(+x.imp)}</td></tr>`).join('');
   $('encInf').innerHTML = (e.tic === 'SI' ? '<b style="color:#00b000">SERVIT</b><br>' : +e.prep ? '<b style="color:#e00000">PREPARAT</b><br>' : '') + (+e.wb ? '<span class="mwb">WEB</span>' : '') + `<b>Nº ${e.doc}</b> · ${esc(e.n || '')}` + (e.obs ? '<br>' + esc(e.obs) : '');
 }
 const encMou = n => { const d = new Date(encF + 'T12:00'); d.setDate(d.getDate() + n); encF = isoD(d); encSel = null; pintaEncLista(); };
 $('btnEnc').onclick = abreEnc;
-$('encLista').onclick = e => { const r = e.target.closest('[data-r]'); if (!r) return; encSel = +r.dataset.r; pintaEncDet(); };
+$('encLista').onclick = e => { const r = e.target.closest('[data-r]'); if (!r) return; encSel = r.dataset.r; pintaEncDet(); };
 // 5.00 (l'usuari: «si cliquem dues vegades un encàrrec ens demana, amb lila; un botó de PREPARAT posa les lletres blaves, i si el servim es posa verd»)
 $('encLista').ondblclick = async ev => {
-  const r = ev.target.closest('[data-r]'); if (r) encSel = +r.dataset.r; const e = encE(); if (e) encMenu(e);
+  const r = ev.target.closest('[data-r]'); if (r) encSel = r.dataset.r; const e = encE(); if (e) encMenu(e);
 };
 // 5.57 (l'usuari: «cuando escaneamos un código de encargos, ir directamente a ese encargo»): $lin = les línies → surt l'encàrrec sencer a sobre dels botons
 async function encMenu(e, lin) {
@@ -1319,8 +1324,8 @@ async function encMenu(e, lin) {
     m.onclick = x => { const k = x.target.closest('[data-f]'); if (!k) return; m.remove(); res(k.dataset.f === 'x' ? null : k.dataset.f); };
   });
   if (op === 't') encATiquet(false);
-  else if (op === 's') { const j = await apiPost('enc_servit', {doc: +e.doc}); if (j.error) { $('encErr').textContent = j.error; return; } pintaEncLista(); }
-  else if (op === 'p') { const j = await apiPost('enc_preparat', {doc: +e.doc, on: !+e.prep}); if (j.error) { $('encErr').textContent = j.error; return; } pintaEncLista(); }
+  else if (op === 's') { const j = await apiPost('enc_servit', {doc: e.doc}); if (j.error) { $('encErr').textContent = j.error; return; } pintaEncLista(); }
+  else if (op === 'p') { const j = await apiPost('enc_preparat', {doc: e.doc, on: !+e.prep}); if (j.error) { $('encErr').textContent = j.error; return; } pintaEncLista(); }
 }
 document.querySelectorAll('#mEnc th[data-o]').forEach(th => th.onclick = () => { encOrd = th.dataset.o; pintaEncLista(); });
 $('encAnt').onclick = () => encMou(-1); $('encSeg').onclick = () => encMou(1);
@@ -1331,20 +1336,20 @@ let encFil = 0;                                   // 0 = tots, 1 = només els de
 $('encFil').onclick = async () => {   // 4.99: en lloc de passar d'un a l'altre, surten totes les opcions per triar
   const op = await triaOp('Quins encàrrecs vols veure?', [{c: 1, d: '📋 TOTS'}, {c: 5, d: '⏳ PENDENTS'}, {c: 2, d: '📅 DE PLANTILLA'}, {c: 3, d: '✍ FETS A MÀ'}, {c: 4, d: '🌐 PER INTERNET'}]);
   if (!op) return; encFil = [0, 0, 1, 2, 3, 4][op]; encSel = null; pintaEncLista(); };
-$('encBus').onclick = async () => { const n = ((await demana('Número d\'encàrrec', '', 'num')) || '').trim(); if (/^\d+$/.test(n)) { $('encQ').value = ''; pintaEncLista(n); } };
-const encPas = n => { const i = encL.findIndex(x => +x.doc === encSel); const t = encL[Math.min(encL.length - 1, Math.max(0, i + n))]; if (t) { encSel = +t.doc; pintaEncDet(); } };
+$('encBus').onclick = async () => { const n = ((await demana('Número d\'encàrrec', '', 'num')) || '').trim(); if (/^(20\d\d\s*-\s*)?\d+$/.test(n)) { $('encQ').value = ''; pintaEncLista(n); } };
+const encPas = n => { const i = encL.findIndex(x => String(x.doc) === encSel); const t = encL[Math.min(encL.length - 1, Math.max(0, i + n))]; if (t) { encSel = String(t.doc); pintaEncDet(); } };
 $('encUp').onclick = () => encPas(-1); $('encDown').onclick = () => encPas(1);
 $('encSer').onclick = async () => {
   const e = encE(); if (!e || e.tic === 'SI') return;
   if (!await siNo('Encàrrec ' + (e.n || e.doc) + ' servit?')) return;
-  const j = await apiPost('enc_servit', {doc: +e.doc}); if (j.error) { $('encErr').textContent = j.error; return; } pintaEncLista();
+  const j = await apiPost('enc_servit', {doc: e.doc}); if (j.error) { $('encErr').textContent = j.error; return; } pintaEncLista();
 };
 $('encAnu').onclick = async () => {
   const e = encE(); if (!e) return; if (e.tic === 'SI') { $('encErr').textContent = 'Aquest encàrrec ja està servit.'; return; }
   if (+e.efe > 0) { $('encErr').textContent = 'Té ' + es(+e.efe) + ' € a compte: no es pot anul·lar. Es pot MODIFICAR (posar o treure articles) mentre el total no baixi del que s\'ha donat a compte, o tornar els diners amb MOVIMENT (sortida) posant el nº d\'encàrrec ' + e.doc + '.'; return; }
   if (!await siNo('Anul·lar l\'encàrrec nº ' + e.doc + ' de ' + (e.n || '') + '?')) return;
   const clave = ((await demana('Només un ADMINISTRADOR pot anul·lar encàrrecs.\nCodi de l\'administrador:', '', 'password')) || '').trim(); if (!clave) return;
-  const j = await apiPost('enc_borrar', {doc: +e.doc, clave}); if (j.error) { $('encErr').textContent = j.error; return; } if (j.avis) await avis(j.avis + '.'); encSel = null; pintaEncLista();
+  const j = await apiPost('enc_borrar', {doc: e.doc, clave}); if (j.error) { $('encErr').textContent = j.error; return; } if (j.avis) await avis(j.avis + '.'); encSel = null; pintaEncLista();
 };
 async function encATiquet(mod) {
   const e = encE(); if (!e) return;
@@ -1354,7 +1359,7 @@ async function encATiquet(mod) {
   if (j.error) { $('encErr').textContent = j.error; pintaEncLista(); return; }
   parkRef = null; setCli(j.cli ? {c: +j.cli.c, n: j.cli.n, t: j.cli.t ? +j.cli.t : 1} : null);
   lines = j.lineas.map(l => ({art: +l.art, d: l.d, can: +l.can, pre: +l.pre, tar: +l.tar || tarifa, man: 1, nota: l.nota || ''})); sel = lines.length - 1; buf = '';
-  encNou = null; encRef = {doc: +e.doc, efe: j.efe, nom: j.nomc, tel: j.tel || '', fec: j.fec, hor: j.hor || '', lin: j.lin || [], per: j.per || '', ob: !!+j.ob, mod: !!mod}; pintaTicket(); pintaTarifa(); shut('mEnc');
+  encNou = null; encRef = {doc: e.doc, efe: j.efe, nom: j.nomc, tel: j.tel || '', fec: j.fec, hor: j.hor || '', lin: j.lin || [], per: j.per || '', ob: !!+j.ob, mod: !!mod}; pintaTicket(); pintaTarifa(); shut('mEnc');
   toast(mod ? 'Encàrrec nº ' + e.doc + ' carregat: canvia el tiquet (toca 2 cops una línia per posar-hi una NOTA) i prem el TOTAL per guardar-lo.' :'Encargo cargado. ' + (j.efe > 0 ? 'A cuenta ' + es(j.efe) + ' €: se descontará al cobrar.' : 'Cóbralo.'));
 }
 $('encTiq').onclick = () => encATiquet(false); $('encMod').onclick = () => encATiquet(true);
@@ -1462,12 +1467,12 @@ async function encwAccio(w) {
   if (op === 1) {
     const f = await triaOp('Com paga ' + es(falta) + ' €?', [{c: 0, d: '💶 EFECTIU'}].concat(D.cobros.filter(c => +c.val !== 1 && +c.c !== 1 && +c.cli !== 1).map(c => ({c: +c.c, d: '💳 ' + c.n}))));
     if (f === null) return;
-    const j = await apiPost('encw_cobrar', {tienda: +w.tienda, any: +w.any, doc: +w.doc, cajero: cajero.c, cobro: f});
+    const j = await apiPost('encw_cobrar', {tienda: +w.tienda, any: +w.any, doc: w.doc, cajero: cajero.c, cobro: f});
     if (!j || j.error) { await avis((j && j.error) || 'No s\'ha pogut cobrar.'); return; }
     await avis('✔ Cobrat ' + es(j.imp) + ' €.\nL\'encàrrec nº ' + w.doc + ' queda pagat: a ' + j.alla + ' ja no l\'han de cobrar.'); encKbBusca(); return;
   }
   if (!await siNo('Portar l\'encàrrec nº ' + w.doc + ' de ' + w.bn + ' a aquesta botiga?\nTindrà un número nou d\'aquí, i es recollirà aquí.')) return;
-  const j = await apiPost('encw_portar', {tienda: +w.tienda, any: +w.any, doc: +w.doc, cajero: cajero.c}); if (j.avis) await avis(j.avis + '.');
+  const j = await apiPost('encw_portar', {tienda: +w.tienda, any: +w.any, doc: w.doc, cajero: cajero.c}); if (j.avis) await avis(j.avis + '.');
   if (!j || j.error) { await avis((j && j.error) || 'No s\'ha pogut portar.'); return; }
   $('encKb').style.display = 'none'; $('encQ').value = ''; pintaEncLista(j.doc);
   await avis('✔ Ara és l\'encàrrec nº ' + j.doc + ' d\'aquesta botiga (abans nº ' + w.doc + ' de ' + j.alla + ').\nJa el pots modificar o recollir aquí.');
@@ -1476,7 +1481,7 @@ $('encKbQ').addEventListener('input', () => { if (encKbM === 'nom' || encKbM ===
 $('encKbR').onclick = e => {
   const ew = e.target.closest('[data-ew]'); if (ew) { encwAccio(encW[+ew.dataset.ew]); return; }
   const ed = e.target.closest('[data-ed]');                      // un encàrrec trobat: s'obre el seu dia amb ell marcat
-  if (ed) { $('encKb').style.display = 'none'; $('encQ').value = ''; pintaEncLista(+ed.dataset.ed); return; }
+  if (ed) { $('encKb').style.display = 'none'; $('encQ').value = ''; pintaEncLista(ed.dataset.ed); return; }
   const f = e.target.closest('[data-cf]'); if (!f) return; const c = JSON.parse(f.dataset.cf);
   setCli(c); $('encNom').value = String(c.n || '').slice(0, 25); if (c.tel && !$('encTel').value) $('encTel').value = telNorm(c.tel).slice(0, 9); encCliPinta();
   $('encKb').style.display = 'none'; encNumTria($('encTel').value ? ($('encAcu').disabled ? $('encHor') : $('encAcu')) : $('encTel'));
@@ -1579,7 +1584,7 @@ async function encGuarda(cobro, efectivo, impCob, acuTot, claveOfer, conf) {
   if (j.error) return j.error;
   shut('mPay'); shut('mForma');
   const imp = [$('encImpC').checked, $('encImpO').checked];
-  encF = $('encFec').value || encF; encUlt.set(encF); encSel = +j.doc; $('encQ').value = '';
+  encF = $('encFec').value || encF; encUlt.set(encF); encSel = String(j.doc); $('encQ').value = '';
   lines = []; sel = -1; buf = ''; parkRef = null; encRef = null; encNou = null; ofertaClau = ''; setCli(null); pintaTicket(); pintaTarifa();
   encV(1); pintaEncLista();                                    // com el tpvwin: torna a la pantalla d'encàrrecs per fer-ne un altre o llistar
   toast('Encàrrec nº ' + j.doc + (r ? ' modificat' : ' guardat') + (j.acuenta > 0 ? ' · a compte ' + es(j.acuenta) + ' €' : '') + (j.alb ? ' · albarà ' + j.alb + ' (viatge 2)' : ''), j.alb ? 5000 : 2600);
@@ -1615,9 +1620,9 @@ function encObsImp(e) {
 }
 /** El paper d'un encàrrec (el mateix per a la impressora i per a la pantalla). */
 async function encPaper(d, tit) {
-  let e = encL.find(x => +x.doc === +d); if (!e) { const j = await api('enc_dia', '&doc=' + d); e = j && j.l ? j.l.find(x => +x.doc === +d) : null; }
+  let e = encL.find(x => String(x.doc) === String(d)); if (!e) { const j = await api('enc_dia', '&doc=' + d); e = j && j.l ? j.l.find(x => String(x.doc) === String(j.doc || d)) : null; }
   const l = await api('enc_lin', '&doc=' + d); if (!e || !l) return '';
-  return `<div class="t"><h3>${tit ? tit + ' · ' : ''}ENCÀRREC Nº ${e.doc}</h3>${barresSvg('ENC' + (+e.doc))}<p><b>${esc(e.n || '')}</b>${e.tel ? '<br>Tel. ' + esc(e.tel) : ''}<br>${esc((e.f || encF).split('-').reverse().join('/'))}${e.h ? ' · ' + esc(e.h) : ''}${+e.per ? ' · ' + +e.per + ' pers.' : ''}</p><table>${l.map(x => `<tr><td>${+x.can}</td><td>${esc(x.d || '')}</td><td style="text-align:right">${es(+x.imp)}</td></tr>` + (x.nota ? `<tr><td></td><td colspan="2"><b>** ${esc(x.nota)}</b></td></tr>` : '')).join('')}</table><p><b>TOTAL ${es(+e.t)} €</b>${+e.efe > 0 ? '<br>A compte ' + es(+e.efe) + ' €' : ''}</p>${encObsImp(e)}<p><small>Caixer/a: ${esc(e.caj || '')}</small></p></div>`;
+  return `<div class="t"><h3>${tit ? tit + ' · ' : ''}ENCÀRREC Nº ${e.doc}</h3>${barresSvg(encBarres(e.doc))}<p><b>${esc(e.n || '')}</b>${e.tel ? '<br>Tel. ' + esc(e.tel) : ''}<br>${esc((e.f || encF).split('-').reverse().join('/'))}${e.h ? ' · ' + esc(e.h) : ''}${+e.per ? ' · ' + +e.per + ' pers.' : ''}</p><table>${l.map(x => `<tr><td>${+x.can}</td><td>${esc(x.d || '')}</td><td style="text-align:right">${es(+x.imp)}</td></tr>` + (x.nota ? `<tr><td></td><td colspan="2"><b>** ${esc(x.nota)}</b></td></tr>` : '')).join('')}</table><p><b>TOTAL ${es(+e.t)} €</b>${+e.efe > 0 ? '<br>A compte ' + es(+e.efe) + ' €' : ''}</p>${encObsImp(e)}<p><small>Caixer/a: ${esc(e.caj || '')}</small></p></div>`;
 }
 async function encImprimir(docs, tit) {
   docs = docs.filter(Boolean); if (!docs.length) return;
@@ -1647,9 +1652,9 @@ async function encPantalla(docs, i) {
   await mostra();
 }
 $('encImp').onclick = async () => {
-  const docs = encL.map(e => +e.doc).filter(Boolean); if (!docs.length) { toast('No hi ha encàrrecs a la llista'); return; }
+  const docs = encL.map(e => String(e.doc)).filter(Boolean); if (!docs.length) { toast('No hi ha encàrrecs a la llista'); return; }
   const op = await triaOp('🖨 Encàrrecs de la llista (' + docs.length + ')', [{c: 1, d: '🖥 PER PANTALLA (de client a client)'}, {c: 2, d: '🖨 PER IMPRESSORA (tots)'}]);
-  if (op === 1) encPantalla(docs, Math.max(0, docs.indexOf(+encSel)));
+  if (op === 1) encPantalla(docs, Math.max(0, docs.indexOf(encSel)));
   else if (op === 2) encImprimir(docs);
 };
 
@@ -1971,7 +1976,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Enter') {
     const c = lecBuf.trim(); lecBuf = ''; if (c.length < 3) return;
     const me = /^ENC(\d+)$/i.exec(c);
-    if (me) { e.preventDefault(); encObreDoc(+me[1]); return; }
+    if (me) { e.preventDefault(); encObreDoc(encDeBarres(me[1])); return; }
     if (encOb) return;                                            // a la pantalla d'encàrrecs, la resta de codis no fan res (com abans)
     e.preventDefault();
     const art = artDeCodi(c);
@@ -2001,7 +2006,7 @@ let encLB = '', encLT = 0, encLto = null;
 function encLlegit(t) {
   clearTimeout(encLto); const b = encLB, m = /ENC(\d{1,9})$/i.exec(b); encLB = ''; if (!m || !D) return false; lecBuf = '';
   if (t && /^(INPUT|TEXTAREA)$/.test(t.tagName) && t.value.toUpperCase().endsWith(m[0].toUpperCase())) { t.value = t.value.slice(0, -m[0].length); t.dispatchEvent(new Event('input', {bubbles: true})); }
-  encObreDoc(+m[1]); return true;
+  encObreDoc(encDeBarres(m[1])); return true;
 }
 document.addEventListener('keydown', e => {
   if (e.ctrlKey || e.altKey || e.metaKey || e.key === 'Shift' || e.key === 'CapsLock') return;
@@ -2557,7 +2562,7 @@ $('movKeys').onclick = e => { const b = e.target.closest('[data-k]'); if (!b) re
   if (k === 'bs') i.value = i.value.slice(0, -1); else if (k === ',') { if (!i.value.includes(',')) i.value = (i.value || '0') + ','; } else if (!/,\d\d$/.test(i.value)) i.value += k; };
 $('movAtras').onclick = () => { $('movTipos').style.display = ''; $('movForm').style.display = 'none'; };
 $('movOk').onclick = async () => {
-  const j = await (await fetch('api.php?a=mover', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF': CSRF}, body: JSON.stringify({cajero: cajero.c, tipo: movTipo, importe: parseFloat($('movImp').value.replace(',', '.')), texto: $('movTxt').value, enc: parseInt($('movEnc').value, 10) || null, cli: movX.cli || null, prov: movX.prov || null, docs: movX.docs})})).json().catch(() => ({error: 'Error de red'}));
+  const j = await (await fetch('api.php?a=mover', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF': CSRF}, body: JSON.stringify({cajero: cajero.c, tipo: movTipo, importe: parseFloat($('movImp').value.replace(',', '.')), texto: $('movTxt').value, enc: $('movEnc').value.trim() || null, cli: movX.cli || null, prov: movX.prov || null, docs: movX.docs})})).json().catch(() => ({error: 'Error de red'}));
   if (j.error) { $('movErr').textContent = j.error; return; }
   shut('mMov'); toast('Movimiento grabado. En caja: ' + j.caja.toLocaleString('es-ES', {minimumFractionDigits: 2}) + ' €');
 };

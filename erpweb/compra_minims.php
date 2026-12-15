@@ -35,7 +35,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         if (!$tria) throw new RuntimeException('Marca algun article.');
         if (count(array_filter($posat, fn($l) => !empty($l['si']))) < $ent($_POST['n'] ?? 0)) throw new RuntimeException('Hi ha massa articles marcats: fes-ho per proveïdor.');   // PHP retalla els formularis molt llargs (max_input_vars)
         if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $nova, $m) || !checkdate((int)$m[2], (int)$m[3], (int)$m[1])) throw new RuntimeException('Posa la data de les comandes noves.');
-        if ((int)$m[1] !== $any) throw new RuntimeException(sprintf(t('La data de les comandes noves ha de ser de l\'exercici %d.'), $any));
+        $any = any_treball($nova);   // 2.790: l'any és el de la data
         $pdo = db(); $pdo->beginTransaction(); [$fets, $no] = min_crear($tria, $any, $nova, $alm);
         if (!$fets) throw new RuntimeException(t('No s\'ha fet cap comanda') . ': ' . implode(' · ', array_map(fn($n) => $n[0] . ': ' . $n[1], $no)));
         $pdo->commit();

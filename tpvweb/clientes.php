@@ -39,8 +39,10 @@ if (isset($_GET['id']) || isset($_GET['nuevo'])) {
     echo '</select></label><label>Descuento %<input name="cli_dto" value="' . h($c['cli_dto'] ?? '') . '"></label></div><p><button>Guardar</button></p></form>';
     if ($id) {
         echo '<h2>Últimas compras</h2><div class="scroll"><table><tr><th>Fecha</th><th>Z</th><th>Nº</th><th class="n">Total</th></tr>';
-        foreach (q('SELECT tpv_fec, tpv_z, tpv_doc, tpv_tot FROM t21cab WHERE tpv_cli = ? ORDER BY tpv_fec DESC, tpv_doc DESC LIMIT 20', [$id]) as $r)
-            echo '<tr><td>' . fecha_es($r['tpv_fec']) . '</td><td>' . (int)$r['tpv_z'] . '</td><td><a href="ventas.php?z=' . (int)$r['tpv_z'] . '&doc=' . (int)$r['tpv_doc'] . '">' . (int)$r['tpv_doc'] . '</a></td><td class="n">' . money($r['tpv_tot']) . '</td></tr>';
+        $cmp = []; foreach (any_ara() ? [any_ara(), any_ara() - 1] : [0] as $y) { any_posa($y); foreach (q('SELECT tpv_fec, tpv_z, tpv_doc, tpv_tot FROM t21cab WHERE tpv_cli = ? ORDER BY tpv_fec DESC, tpv_doc DESC LIMIT 20', [$id]) as $r) $cmp[] = $r + ['y' => $y]; }
+        any_torna();   // 5.58: també les de l'any passat
+        foreach (array_slice($cmp, 0, 20) as $r)
+            echo '<tr><td>' . fecha_es($r['tpv_fec']) . '</td><td>' . (int)$r['tpv_z'] . '</td><td><a href="ventas.php?z=' . (int)$r['tpv_z'] . '&doc=' . (int)$r['tpv_doc'] . ($r['y'] ? '&any=' . $r['y'] : '') . '">' . (int)$r['tpv_doc'] . '</a></td><td class="n">' . money($r['tpv_tot']) . '</td></tr>';
         echo '</table></div>';
     }
     foot(); exit;

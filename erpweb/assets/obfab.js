@@ -30,7 +30,10 @@
   function demana(t, v) { return window.erpDemana ? window.erpDemana(t, v) : Promise.resolve(prompt(t, v)); }
 
   // ============ 1) Llista ============
-  function carrega() { return post('llista', { tots: tots ? 1 : '' }).then(function (d) { if (d.error) { avis(d.error, true); return; } docs = d.docs || []; if (docSel < 0 || docSel >= docs.length) docSel = docs.length - 1; pintaDocs(); }); }
+  var anyPreg = false;   // 2.790: un sol cop, les fabricacions del 31 de desembre sense acabar
+  function carrega(vell) { return post('llista', { tots: tots ? 1 : '', vell: vell === true ? 1 : '' }).then(function (d) { if (d.error) { avis(d.error, true); return; }
+    if (d.altre && !anyPreg) { anyPreg = true; pregunta(es ? 'Hay ' + d.altre.n + ' fabricaciones del ' + d.altre.y + ' sin acabar. ¿Verlas?' : 'Hi ha ' + d.altre.n + ' fabricacions del ' + d.altre.y + ' sense acabar. Les vols veure?').then(function (si) { if (si) carrega(true); }); }
+    docs = d.docs || []; if (docSel < 0 || docSel >= docs.length) docSel = docs.length - 1; pintaDocs(); }); }
   // Cada fabricació és una ICONA (com els encàrrecs del display): pendent = VERD, acabada = VERMELL ✔ (i només surt amb TOTS); al costat, els productes i les matèries
   function perPesar(x) { return x && +x.nmat > 0 && +x.npes < +x.nmat; }   // (2.20) encara hi ha matèries sense pesar (no en verd)
   function pintaDocs() { var g = $('fDocs'); g.innerHTML = '';

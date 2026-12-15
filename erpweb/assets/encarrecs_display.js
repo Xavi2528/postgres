@@ -85,7 +85,7 @@
     var nou = !!nous[clau(e)], nota = e.txt.length || e.ls.some(function (l) { return l.nota; });
     return '<button type="button" class="eico' + (e.ser ? ' ser' : '') + (prep(e) ? ' pr' : '') + (e.pl ? ' pl' : '') + (nou ? ' nou' : '') + '" data-k="' + esc(clau(e)) + '" title="' + esc((e.h || '') + ' ' + (e.n || '') + (e.ser ? ' · ' + TX.Servit : (e.alb ? ' · ' + TX.Preparat + ' · ' + TX.Alb + ' ' + e.alb : ''))) + '">'
       + '<span class="ih">' + (e.pl ? '<i class="etag pl">P</i>' : '') + esc(e.h || '--:--') + '</span>'
-      + '<span class="in">' + esc(e.n || 'nº ' + e.doc) + '</span>'
+      + '<span class="in">' + esc(e.n || 'nº ' + e.y + '-' + e.doc) + '</span>'
       + '<span class="ia">' + e.ls.length + ' ' + esc(TX.art) + (nota ? ' <b title="' + esc(TX.Textos) + '">✎</b>' : '') + (e.ser ? ' <b class="iok">✔</b>' : '') + '</span>'
       + (e.alb ? '<span class="ialb">' + esc(TX.Alb) + ' ' + esc(e.alb) + '</span>' : '')
       + (nou ? '<i class="etag nou">' + esc(TX.Nou) + '</i>' : '') + '</button>';
@@ -96,7 +96,7 @@
     if (!e) { if (d.open) d.close(); obert = ''; return; }
     obert = k; preparant = false;
     var b = dades.b.filter(function (x) { return x.t === e.t; })[0];
-    d.querySelector('.dtit').textContent = (b ? b.n + ' · ' : '') + 'nº ' + e.doc;
+    d.querySelector('.dtit').textContent = (b ? b.n + ' · ' : '') + 'nº ' + e.y + '-' + e.doc;
     // traçabilitat: albarà a la botiga i, si n'hi ha, la seva factura; si està pendent, el botó PREPARAT
     var peu = '';
     if (e.alb) peu = '<div class="dtra"><span class="etag pr">' + esc(TX.Preparat) + '</span> ' + esc(TX.Alb) + ' <b>' + esc(e.alb) + '</b>' + (e.fac ? ' · ' + esc(TX.Fac) + ' <b>' + esc(e.fac) + '</b>' : '') + '</div>';
@@ -140,7 +140,7 @@
     return '<article class="eenc' + (e.ser ? ' ser' : '') + (prep(e) ? ' pr' : '') + (e.pl ? ' pl' : '') + (nou ? ' nou' : '') + '">'
       + '<div class="ecap"><span class="eh">' + esc(e.h || '--:--') + '</span><span class="en">' + esc(e.n || '') + '</span>'
       + (nou ? '<span class="etag nou">' + esc(TX.Nou) + '</span>' : '') + (e.pl ? '<span class="etag pl" title="' + esc(TX.Plantilla) + '">P</span>' : '')
-      + (e.ser ? '<span class="etag ser">' + esc(TX.Servit) + '</span>' : '') + (e.per ? '<small>' + e.per + ' ' + esc(TX.Pers) + '</small>' : '') + '<small>nº ' + e.doc + '</small></div>'
+      + (e.ser ? '<span class="etag ser">' + esc(TX.Servit) + '</span>' : '') + (e.per ? '<small>' + e.per + ' ' + esc(TX.Pers) + '</small>' : '') + '<small>nº ' + e.y + '-' + e.doc + '</small></div>'
       + (e.ls.length ? '<ul class="els">' + e.ls.map(function (l) { return '<li><span class="q">' + qt(l.c) + (l.pes ? ' <small>kg</small>' : '') + '</span><span>' + esc(l.d) + (l.pes ? ' <small title="' + esc(TX.Kg) + '">⚖</small>' : '') + '</span>' + (l.nota ? '<span class="nota">✎ ' + esc(l.nota) + '</span>' : '') + '</li>'; }).join('') + '</ul>' : '')
       + (e.txt.length ? '<div class="etxt">' + e.txt.map(esc).join('\n') + '</div>' : '') + '</article>';
   }

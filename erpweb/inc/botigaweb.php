@@ -260,11 +260,10 @@ function bw_articles(string $f): array {
     foreach (array_intersect_key($o, enc_hores_arts()) as $a => $x) if ($x['ok'] && (enc_hores_mira([$a => 1], $f)[$a]['mot'] ?? '') === 'C') { $o[$a]['ok'] = false; $o[$a]['motiu'] = 'Fora d\'hora per a aquest dia'; }
     return $o;
 }
-/** Any de treball de la botiga (com la caixa: t52acc.em_any). */
-function bw_any_botiga(int $t): int {
-    $a = 0; try { $a = (int)(q1('SELECT em_any FROM t52acc WHERE tienda = ? LIMIT 1', [$t])['em_any'] ?? 0); } catch (Throwable $e) {}
-    return $a >= 2000 && $a <= 2100 ? $a : (int)date('Y');
-}
+/** 2.790: els encàrrecs són de l'any del dia que es fan, com a la Caixa (abans, l'any de treball de la botiga). */
+function bw_any_botiga(int $t): int { return (int)date('Y'); }
+/** Codi de barres de l'encàrrec: ENC + any + 5 xifres (2027-15 → ENC202700015), com el de la Caixa. */
+function bw_codi_barres(string $doc): string { return preg_match('/^(\d{4})-(\d+)$/', $doc, $m) ? 'ENC' . $m[1] . str_pad($m[2], 5, '0', STR_PAD_LEFT) : 'ENC' . (int)$doc; }
 /** Línies de text de l'encàrrec (12 de 36 lletres, com el tpvwin); la primera diu que és de la web i si està pagat. */
 function bw_linies_obs(string $primera, string $obs): array {
     $o = [mb_substr($primera, 0, 36)];
@@ -299,7 +298,7 @@ function bw_email_enc(string $a, array $r): bool {
         . '<div style="max-width:560px;margin:0 auto;padding:16px"><div style="background:#f39a4b;color:#000;border-radius:14px;padding:14px 16px;font-size:20px;font-weight:bold">🥐 ' . $hh($nomEmp) . '</div>'
         . '<div style="background:#fff;border:2px solid #2f8a3e;border-radius:14px;padding:16px;margin-top:12px">'
         . '<h2 style="margin:0 0 8px;color:#2c7a3a">✅ Encàrrec nº ' . $hh($r['doc']) . '</h2>'
-        . bw_barres_html('ENC' . (int)$r['doc'])   // 2.446 (l'usuari: «debajo del número de encargo» / «cuando lo envías por email ya tendría que tener el código»)
+        . bw_barres_html(bw_codi_barres((string)$r['doc']))   // 2.446 (l'usuari: «debajo del número de encargo» / «cuando lo envías por email ya tendría que tener el código»)
         . '<p>Hola ' . $hh($r['nom']) . ', hem rebut el teu encàrrec.</p>'
         . '<p>🏪 <b>' . $hh($r['botiga']) . '</b><br>📅 Recollida: <b>' . $hh($r['dia']) . '</b>' . ($r['hora'] !== '' ? ' · 🕒 ' . $hh($r['hora']) : '')
         . '<br>👤 ' . $hh($r['nom']) . (!empty($r['tel']) ? ' · 📞 ' . $hh($r['tel']) : '') . '<br>✉️ ' . $hh($a) . '</p>'   // 2.502 (l'usuari: «a l'encàrrec també l'email» · «i el telèfon»)
@@ -465,9 +464,9 @@ function bw_gravar(array $in, bool $prova = false): array {
             ex('INSERT INTO web_enc (tienda, `any`, tpv_doc, creat, ip, tel, total, lim, email, vist_bot, vist_of) VALUES (?,?,?,?,?,?,?,?,?,NULL,NULL)', [$t, $any, $doc, date('Y-m-d H:i:s'), $ip, $tel, $tot, $prova ? 0 : 1, $email !== '' ? $email : null]);
             $pdo->commit();
             enc_v2_desa($t, $any, $doc, $f, $tard);   // 2.577: el que arriba fora d'hora, a l'albarà del viatge 2
-            try { registre('encarrec_web', ($prova ? 'PROVA · ' : '') . "botiga $t · nº $doc · $f · " . bw_e2($tot) . ' €', 'WEB'); } catch (Throwable $e) {}
-            $r = ['tienda' => $t, 'doc' => $doc, 'barres' => bw_barres_html('ENC' . $doc), 'total' => bw_e2($tot), 'botiga' => $bots[$t], 'dia' => date('d/m/Y', strtotime($f)), 'hora' => $hora, 'nom' => $nom, 'tel' => $tel,
-                    'bizum_tel' => $ambBizum ? trim(chunk_split(preg_replace('/\D/', '', $c['bizum_tel']), 3, ' ')) : '', 'bizum_nom' => $c['bizum_nom'], 'concepte' => 'T' . $t . ' E' . $doc,   /* 2.561 (l'usuari): T + número de botiga, E + número d'encàrrec */
+            try { registre('encarrec_web', ($prova ? 'PROVA · ' : '') . "botiga $t · nº $any-$doc · $f · " . bw_e2($tot) . ' €', 'WEB'); } catch (Throwable $e) {}
+            $r = ['tienda' => $t, 'doc' => $any . '-' . $doc, 'barres' => bw_barres_html(bw_codi_barres($any . '-' . $doc)), 'total' => bw_e2($tot), 'botiga' => $bots[$t], 'dia' => date('d/m/Y', strtotime($f)), 'hora' => $hora, 'nom' => $nom, 'tel' => $tel,
+                    'bizum_tel' => $ambBizum ? trim(chunk_split(preg_replace('/\D/', '', $c['bizum_tel']), 3, ' ')) : '', 'bizum_nom' => $c['bizum_nom'], 'concepte' => 'T' . $t . ' E' . $any . '-' . $doc,   /* 2.561 (l'usuari): T + número de botiga, E + número d'encàrrec */
                     'pagar' => date('d/m/Y', strtotime($pagar)), 'obs' => trim((string)($in['obs'] ?? '')),
                     'lin' => array_map(fn($x) => [$x[1], $x[0]['nom'], bw_e2($x[3])], $ls)];
             // el correu no ha d'impedir l'encàrrec: si falla, l'encàrrec ja és gravat

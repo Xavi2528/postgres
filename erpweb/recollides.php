@@ -69,7 +69,7 @@ function rc_zticket(array $c, string $botiga, string $caixera, bool $mon = true,
     $cu = round((float)($c['tic_cua'] ?? 0), 2);
     $cuT = (float)($c['tic_can'] ?? 0) == 0.0 ? 'SIN CAMBIO: EL SALDO PASA A LA PROXIMA Z' : ($cu == 0.0 ? 'CUADRA' : ($cu < 0 ? 'SOBRAN ' . $e2(-$cu) : 'FALTAN ' . $e2($cu)));
     $h .= '<table class="r"><tr><td>Saldo de caja</td><td class="n">' . $e2($c['tot_cai']) . '</td></tr><tr><td>Retirado</td><td class="n">' . $e2($c['tic_sal']) . '</td></tr><tr><td>Queda de cambio</td><td class="n">' . $e2($c['tic_can']) . '</td></tr></table><h3 class="c">' . h($cuT) . '</h3>';
-    $mot = ''; try { $mot = trim((string)(q1('SELECT motiu FROM tpw_zmotiu WHERE tienda = ? AND num_z = ?', [(int)$c['tienda'], $z])['motiu'] ?? '')); } catch (Throwable $e) {}
+    $mot = ''; try { $mot = trim((string)(q1('SELECT motiu FROM tpw_zmotiu WHERE tienda = ? AND num_z = ?', [(int)$c['tienda'], (int)($c['any'] ?? 0) >= 2027 ? (int)$c['any'] * 100000 + $z : $z])['motiu'] ?? '')); } catch (Throwable $e) {}
     if ($mot !== '') $h .= '<p><b>Motivo:</b> ' . h($mot) . '</p>';
     if ($mov) {   // com la Z de la Caixa amb «Tots els moviments a la Z»: agrupats per tipus, amb el total de cada un
         $hm = ''; $gr = null; $sm = 0.0;
@@ -106,7 +106,7 @@ function rc_zfiles(array $c, bool $mon, bool $mov): array {
     $f[] = '<tr><td>Retirado</td><td></td><td class="n">' . $e2($c['tic_sal']) . '</td></tr>';
     $f[] = '<tr><td>Queda de cambio</td><td></td><td class="n">' . $e2($c['tic_can']) . '</td></tr>';
     $f[] = '<tr class="ltot"><td colspan="3">' . h($cuT) . '</td></tr>';
-    $mot = ''; try { $mot = trim((string)(q1('SELECT motiu FROM tpw_zmotiu WHERE tienda = ? AND num_z = ?', [(int)$c['tienda'], $z])['motiu'] ?? '')); } catch (Throwable $e) {}
+    $mot = ''; try { $mot = trim((string)(q1('SELECT motiu FROM tpw_zmotiu WHERE tienda = ? AND num_z = ?', [(int)$c['tienda'], (int)($c['any'] ?? 0) >= 2027 ? (int)$c['any'] * 100000 + $z : $z])['motiu'] ?? '')); } catch (Throwable $e) {}
     if ($mot !== '') $f[] = '<tr><td colspan="3"><b>Motivo:</b> ' . h($mot) . '</td></tr>';
     if ($mov) {
         $f[] = '<tr class="lgrup"><td colspan="3">MOVIMIENTOS</td></tr>'; $gr = null; $sm = 0.0; $n = 0;

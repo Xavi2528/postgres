@@ -123,7 +123,9 @@ function prev_guardar(string $fec, string $via, array $lineas): void {
 function prev_copiar(string $fec, string $de): int {
     if ($fec <= date('Y-m-d')) throw new RuntimeException('La comanda no puede ser para hoy.');
     if (q1('SELECT lin_fec FROM t72ped WHERE lin_fec = ? LIMIT 1', [$fec])) throw new RuntimeException(date('d/m/Y', strtotime($fec)) . ' ya tiene comanda.');
+    any_de_data($de);
     $l = q('SELECT p.lin_via, p.lin_art, p.lin_can, a.art_des FROM t72ped p JOIN t11art a ON a.art_cod = p.lin_art WHERE p.lin_fec = ? ORDER BY p.lin_via, p.lin_num', [$de]);
+    any_de_data($fec);
     if (!$l) throw new RuntimeException('El ' . date('d/m/Y', strtotime($de)) . ' no hay comanda.');
     $num = [];
     foreach ($l as $r) {

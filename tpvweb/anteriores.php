@@ -11,13 +11,17 @@ $zr = z_abierto(); $z = $zr ? (int)$zr['num_z'] : 0;
 // vella de proves), es veu aquella. Els seus tiquets només es miren i s'imprimeixen: CLIENT i A CRÈDIT, només a la Z oberta d'aquesta Caixa.
 // 4.87 (l'usuari: «necesito que estén todas las Z»): ◀ ▶ per anar a qualsevol Z de la botiga (?z=); per defecte la Z oberta si ja té tiquets,
 // si no l'última amb tiquets
-$zOb = $z; $zs = [];
+// 5.58: ?any= mira els tiquets d'un altre any; si aquest any encara no n'hi ha cap (1 de gener), surten els de l'any passat
+$yT = any_consulta(); $zOb = $yT === any_ara() ? $z : 0; if (!$zOb) $z = 0; $zs = [];
+if ($yT && !isset($_GET['any']) && !q1('SELECT 1 x FROM t21cab LIMIT 1')) { any_posa($yT - 1); if (q1('SELECT 1 x FROM t21cab LIMIT 1')) { $yT--; $z = $zOb = 0; } else any_torna(); }
+$yQ = $yT ? '&any=' . $yT : '';
 try { $zs = array_map(fn($r) => (int)$r['z'], q('SELECT DISTINCT tpv_z z FROM t21cab ORDER BY tpv_z DESC')); } catch (Throwable $e) { error_log('tpvweb anteriores z: ' . $e->getMessage()); }
 if ($zOb && !in_array($zOb, $zs, true)) { array_unshift($zs, $zOb); rsort($zs); }
 $zDem = (int)($_GET['z'] ?? 0);
 if ($zDem && in_array($zDem, $zs, true)) $z = $zDem;
 elseif ($zOb && !q1('SELECT 1 x FROM t21cab WHERE tpv_z = ? LIMIT 1', [$zOb]) && $zs) { foreach ($zs as $x) if ($x !== $zOb) { $z = $x; break; } }
-$propia = $z === $zOb;
+if (!$z && $zs) $z = $zs[0];
+$propia = $zOb && $z === $zOb;
 if (!$propia) $zr = q1('SELECT * FROM t24cie WHERE num_z = ?', [$z]) ?: ['num_z' => $z];
 $zi = array_search($z, $zs, true); $zAnt = $zi !== false && isset($zs[$zi + 1]) ? $zs[$zi + 1] : 0; $zSeg = $zi !== false && $zi > 0 ? $zs[$zi - 1] : 0;
 
@@ -166,7 +170,7 @@ head('Tiquets anteriors', 'funciones.php', true, true);
 </style>
 <div class="ant" data-csrf="<?= h(csrf()) ?>">
  <h1>TIQUETS ANTERIORS · Z <?= $z ?: '—' ?><?= $propia ? '' : ' <span style="font-size:15px;color:#7a4b00">(només mirar)</span>' ?> <?php // 4.87: ◀ ▶ totes les Z ?>
-  <span class="znav"><?= $zAnt ? '<a class="btn" href="anteriores.php?z=' . $zAnt . '" title="Z anterior">◀ Z ' . $zAnt . '</a>' : '' ?><?php if (count($zs) > 1): ?><select onchange="location.href='anteriores.php?z='+this.value" title="Totes les Z"><?php foreach ($zs as $x) echo '<option value="' . $x . '"' . ($x === $z ? ' selected' : '') . '>Z ' . $x . ($x === $zOb ? ' (oberta)' : '') . '</option>'; ?></select><?php endif; ?><?= $zSeg ? '<a class="btn" href="anteriores.php?z=' . $zSeg . '" title="Z següent">Z ' . $zSeg . ' ▶</a>' : '' ?></span> <small style="font-weight:400;font-size:15px;color:#555"><?= $zr ? ($desde !== '' ? 'des del ' . h(trim($desde)) . ' · ' : '') . count($tics) . ' tiquets' : 'No hi ha cap Z oberta.' ?></small></h1>
+  <span class="znav"><?php if ($yT) { ?><select onchange="location.href='anteriores.php?any='+this.value" title="Any"><?php for ($y = (int)date('Y'); $y >= 2024; $y--) echo '<option value="' . $y . '"' . ($y === $yT ? ' selected' : '') . '>' . $y . '</option>'; ?></select><?php } ?><?= $zAnt ? '<a class="btn" href="anteriores.php?z=' . $zAnt . $yQ . '" title="Z anterior">◀ Z ' . $zAnt . '</a>' : '' ?><?php if (count($zs) > 1): ?><select onchange="location.href='anteriores.php?z='+this.value+'<?= h($yQ) ?>'" title="Totes les Z"><?php foreach ($zs as $x) echo '<option value="' . $x . '"' . ($x === $z ? ' selected' : '') . '>Z ' . $x . ($x === $zOb ? ' (oberta)' : '') . '</option>'; ?></select><?php endif; ?><?= $zSeg ? '<a class="btn" href="anteriores.php?z=' . $zSeg . $yQ . '" title="Z següent">Z ' . $zSeg . ' ▶</a>' : '' ?></span> <small style="font-weight:400;font-size:15px;color:#555"><?= $zr ? ($desde !== '' ? 'des del ' . h(trim($desde)) . ' · ' : '') . count($tics) . ' tiquets' : 'No hi ha cap Z oberta.' ?></small></h1>
  <div class="ll" id="llista" tabindex="0"><table><thead><tr><th class="n">Núm.</th><th><?= $dies > 1 ? 'Dia / hora' : 'Hora' ?></th><th>Dependenta</th><th>Cobrament</th><th class="n">Total</th></tr></thead><tbody id="tics">
  <?php foreach ($tics as $i => $t) echo '<tr data-i="' . $i . '"><td class="n">' . (int)$t['d'] . '</td><td>' . ($dies > 1 && $t['f'] ? h(date('d/m', strtotime((string)$t['f']))) . ' ' : '') . h(substr((string)$t['h'], 0, 5)) . '</td><td>' . h($t['nom']) . '</td><td>' . h($t['cob'] ?: 'Efectiu') . '</td><td class="n">' . number_format((float)$t['tot'], 2, ',', '.') . '</td></tr>';
  if (!$tics) echo '<tr><td colspan="5">No hi ha tiquets des de l\'última Z tancada.</td></tr>'; ?>
@@ -206,7 +210,7 @@ head('Tiquets anteriors', 'funciones.php', true, true);
     var tr = document.querySelector('#tics tr[data-i="' + i + '"]'); if (tr) { tr.classList.add('on'); tr.scrollIntoView({block: 'nearest'}); }
     $('cap').innerHTML = cap(t); $('tot').textContent = eu(t.tot) + ' €'; $('lins').innerHTML = '';
     var n = ++req;
-    fetch('anteriores.php?f=lin&z=<?= $z ?>&doc=' + t.d).then(function (r) { return r.json(); }).then(function (j) {
+    fetch('anteriores.php?f=lin<?= $yQ ?>&z=<?= $z ?>&doc=' + t.d).then(function (r) { return r.json(); }).then(function (j) {
       if (n !== req) return;
       if (!j.error && (j.nom || j.taula)) { t.avis = j.nom; $('cap').innerHTML = cap(t) + (j.taula ? '<br>🍽 Mesa <b>' + esc(j.taula) + '</b>' : ''); }   // 4.40: el nom, al costat del número
       $('lins').innerHTML = j.error ? '<tr><td colspan="4">' + esc(j.error) + '</td></tr>' : j.ls.map(function (l) {
@@ -221,7 +225,7 @@ head('Tiquets anteriors', 'funciones.php', true, true);
     var k = {ArrowDown: 1, ArrowUp: -1, PageDown: 10, PageUp: -10}[e.key]; if (!k || !T.length) return;
     e.preventDefault(); tria(Math.max(0, Math.min(T.length - 1, sel + k)));
   };
-  $('bImp').onclick = function () { if (sel >= 0) window.open('ticket.php?z=<?= $z ?>&doc=' + T[sel].d + '&print=1', '_blank'); };
+  $('bImp').onclick = function () { if (sel >= 0) window.open('ticket.php?z=<?= $z ?><?= $yQ ?>&doc=' + T[sel].d + '&print=1', '_blank'); };
   // CLIENT: canviar el client del tiquet triat
   var tm, modeCre = false, creCli = null;
   function obre(cre) {

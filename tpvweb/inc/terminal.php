@@ -398,6 +398,11 @@ function z_oberta_vella(array $r): bool {
 
 /** Z obert del calaix (fila de T23SAL). Si el calaix encara no en té, n'obre un amb el número següent. */
 function z_abierto(?int $cal = null): ?array {
+    // 5.58: sempre a l'any del calaix, encara que la pantalla estigui mirant un altre any
+    $y = any_posat(); if ($y === any_ara()) return z_abierto_any($cal);
+    any_torna(); try { return z_abierto_any($cal); } finally { any_posa($y); }
+}
+function z_abierto_any(?int $cal = null): ?array {
     term_tablas();
     if (!sal_te_calaix()) return q1('SELECT * FROM t23sal LIMIT 1') ?: null;      // sense permís per afegir la columna: un sol Z, com abans
     $cal = $cal ?? term_calaix();

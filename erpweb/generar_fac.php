@@ -23,6 +23,7 @@ $fecF = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($p['fecf'] ?? '')) ? $p['fe
 $cli = (int)($p['cli'] ?? 0); $grup = (string)($p['grup'] ?? ''); $dto = trim((string)($p['dto'] ?? '')); $pago = (int)($p['pago'] ?? 0);
 $perAlb = !empty($p['peralb']);
 $triats = array_flip(array_filter(explode(',', is_string($p['triats'] ?? null) ? $p['triats'] : ''), fn($x) => $x !== ''));   // 2.530: en un sol camp (max_input_vars)
+$any = (int)substr($des, 0, 4);   // 2.790: l'any és el dels albarans (la data «Des de»)
 /** Albarans pendents segons els filtres. */
 $pendents = function () use ($any, $serie, $des, $fin, $cli, $grup, $m): array {
     $w = ['a.`any` = ?', 'a.alb_serie = ?', 'a.alb_fec BETWEEN ? AND ?', "(a.alb_fact IS NULL OR a.alb_fact = '')", 'a.alb_cli > 0']; $pp = [$any, $serie, $des, $fin];
@@ -39,7 +40,8 @@ $fetes = []; $err = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     try {
-        if ((int)substr($fecF, 0, 4) !== $any) throw new RuntimeException("La data de la factura ha de ser de l'exercici $any.");
+        if ((int)substr($fecF, 0, 4) !== $any) throw new RuntimeException(sprintf(t('Els albarans són de l\'any %d: la factura també ha de portar data del %d (per exemple, 31/12/%d).'), $any, $any, $any));
+        any_treball($fecF);
         $albs = $pendents();
         if (!$triats) throw new RuntimeException('No queda cap albarà a la llista.');   // mai es factura res que no s'hagi vist a la llista
         $albs = array_values(array_filter($albs, fn($a) => isset($triats[$a['alb_clave']])));

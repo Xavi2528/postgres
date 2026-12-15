@@ -1,5 +1,6 @@
 <?php
 require __DIR__ . '/inc/app.php'; require_login();
+$yC = any_consulta(); $yQ = $yC ? '&any=' . $yC : '';   // 5.58: ?any= per veure les Z d'un altre any
 if (isset($_GET['mmm'], $_GET['z'])) {                 // descargar el envío a la central de ese Z (se vuelve a generar)
     require_once __DIR__ . '/inc/envio.php';
     $c = q1('SELECT num_fec FROM t24cie WHERE num_z = ? AND num_fec IS NOT NULL', [(int)$_GET['z']]);
@@ -14,9 +15,9 @@ head('Cierres', 'cierres.php');
 if (isset($_GET['z'])) {
     $z = (int)$_GET['z'];
     $c = q1('SELECT * FROM t24cie WHERE num_z = ?', [$z]);
-    $open = z_abierto();
+    any_torna(); $open = $yC === any_ara() ? z_abierto() : null; any_posa($yC);
     if (isset($_GET['cerrado'])) echo '<p style="background:#e5f4e5;padding:10px;border-radius:8px"><b>Z ' . $z . ' cerrado correctamente.</b> Ya está abierto el siguiente.</p>';
-    echo '<h1>Z ' . $z . '</h1><p><a href="cierres.php">← Todos los cierres</a>' . ($open && (int)$open['num_z'] === $z ? ' · <b>Z abierto actualmente</b>' : '') . '</p>';
+    echo '<h1>Z ' . $z . '</h1><p><a href="cierres.php?x=1' . $yQ . '">← Todos los cierres</a>' . ($open && (int)$open['num_z'] === $z ? ' · <b>Z abierto actualmente</b>' : '') . '</p>';
     $s = q1('SELECT COUNT(*) n, COALESCE(SUM(tpv_tot),0) t, MIN(tpv_fec) d1, MAX(tpv_fec) d2 FROM t21cab WHERE tpv_z = ?', [$z]);
     echo '<div class="kpis"><div class="kpi"><span>Tickets de este Z</span><b>' . (int)$s['n'] . '</b></div><div class="kpi"><span>Total calculado</span><b>' . money($s['t']) . '</b></div>';
     if ($c) echo '<div class="kpi"><span>Total grabado en el cierre</span><b>' . money($c['tic_tot']) . '</b></div>';
@@ -27,7 +28,7 @@ if (isset($_GET['z'])) {
     foreach (q('SELECT g.g_des fam, SUM(l.tpv_imp) s FROM t21lin l LEFT JOIN t32cai g ON g.g_cod = l.tpv_gcai WHERE l.tpv_z = ? GROUP BY g.g_des ORDER BY s DESC', [$z]) as $r)
         echo '<tr><td>' . h($r['fam'] ?: '(sin familia)') . '</td><td class="n">' . money($r['s']) . '</td></tr>';
     echo '</table></div>';
-    if ($c && $c['num_fec']) echo '<p><a class="btn sec" href="cierres.php?z=' . $z . '&mmm=1">⬇ Envío a la central (.MMM) del ' . fecha_es($c['num_fec']) . '</a></p>';
+    if ($c && $c['num_fec']) echo '<p><a class="btn sec" href="cierres.php?z=' . $z . $yQ . '&mmm=1">⬇ Envío a la central (.MMM) del ' . fecha_es($c['num_fec']) . '</a></p>';
     if ($c && $c['num_fec']) {
         $cu = (float)$c['tic_cua'];
         echo '<div class="card"><b>Saldo de caja:</b> ' . money($c['tot_cai']) . ' · <b>Salida:</b> ' . money($c['tic_sal']) . ' · <b>Queda:</b> ' . money($c['tic_can']) . ' · '
@@ -40,10 +41,11 @@ if (isset($_GET['z'])) {
     }
     foot(); exit;
 }
-$ab = z_abierto();
+any_torna(); $ab = z_abierto(); any_posa($yC);
+if (any_ara()) { echo '<p>'; for ($y = any_ara(); $y >= 2024; $y--) echo '<a class="btn' . ($y === $yC ? '' : ' sec') . '" href="cierres.php?any=' . $y . '">' . $y . '</a> '; echo '</p>'; }
 echo '<h1>Cierres de caja (Z)</h1><p>' . ($ab ? 'Z abierto: <b>' . (int)$ab['num_z'] . '</b> · ' : '') . '<a class="btn" href="cerrar.php">Cerrar caja (hacer Z)</a></p>';
 echo '<div class="scroll"><table><tr><th>Z</th><th>Fecha</th><th>Hora</th><th class="n">Tickets</th><th class="n">Total tickets</th><th class="n">Caja</th></tr>';
 foreach (q('SELECT num_z, num_fec, num_hor, num_tic, tic_tot, tot_cai FROM t24cie WHERE num_fec IS NOT NULL ORDER BY num_z DESC LIMIT 200') as $r)
-    echo '<tr><td><a href="?z=' . (int)$r['num_z'] . '">' . (int)$r['num_z'] . '</a></td><td>' . fecha_es($r['num_fec']) . '</td><td>' . h($r['num_hor']) . '</td><td class="n">' . (int)$r['num_tic'] . '</td><td class="n">' . money($r['tic_tot']) . '</td><td class="n">' . money($r['tot_cai']) . '</td></tr>';
+    echo '<tr><td><a href="?z=' . (int)$r['num_z'] . $yQ . '">' . (int)$r['num_z'] . '</a></td><td>' . fecha_es($r['num_fec']) . '</td><td>' . h($r['num_hor']) . '</td><td class="n">' . (int)$r['num_tic'] . '</td><td class="n">' . money($r['tic_tot']) . '</td><td class="n">' . money($r['tot_cai']) . '</td></tr>';
 echo '</table></div>';
 foot();

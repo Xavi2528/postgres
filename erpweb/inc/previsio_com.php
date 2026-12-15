@@ -233,8 +233,7 @@ function prv_forn(PDO $pd, int $tda, string $dia, string $via): void {
     if ($tda < 1 || $via === '') return;
     try {
         if (prv_q1($pd, "SELECT 1 x FROM t72ped WHERE tienda = ? AND lin_fec = ? AND lin_via = ? AND (COALESCE(lin_alb, 0) <> 0 OR COALESCE(lin_env, '') = 'SI') LIMIT 1", [$tda, $dia, $via])) return;
-        $any = 0; try { $any = (int)(prv_q1($pd, 'SELECT em_any FROM t52acc WHERE tienda = ? LIMIT 1', [$tda])['em_any'] ?? 0); } catch (Throwable $ex) {}   // l'any de treball de la caixa
-        if ($any < 2000 || $any > 2100) $any = (int)date('Y');
+        $any = (int)substr($dia, 0, 4);   // 2.790: l'any del dia de la comanda, com la Caixa (5.58)
         $ls = prv_q($pd, 'SELECT l.lin_art a, MAX(l.lin_des) d, SUM(l.lin_can) c FROM comlin l JOIN comcab k ON k.`any` = l.`any` AND k.alb_clave = l.lin_clave
                           WHERE k.`any` = ? AND k.com_tie = ? AND k.alb_fec = ? AND k.alb_via = ? AND COALESCE(l.lin_art, 0) > 0 GROUP BY l.lin_art ORDER BY MIN(l.lin_num)', [(int)substr($dia, 0, 4), $tda, $dia, $via]);
         $ult = []; try { foreach (prv_q($pd, 'SELECT l.art, MAX(l.ult) u FROM prvlin l JOIN prvcab c ON c.id = l.cab WHERE c.tienda = ? AND c.data = ? AND c.via = ? GROUP BY l.art', [$tda, $dia, (int)$via]) as $l) $ult[(int)$l['art']] = (float)$l['u']; } catch (Throwable $ex) {}
