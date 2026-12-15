@@ -576,7 +576,7 @@ if ($a === 'feina') {
     try { if (($B = feina_base()) !== '' && tb_com_actiu($B, (int)($_SESSION['tienda_cod'] ?? 0))) { tb_taules($B);
         // 4.34: els llocs de preparació d'aquesta botiga (cafeteria, cuina...), les condicions i a quin lloc es demana cada article
         $ll = tb_com_llocs($B, (int)($_SESSION['tienda_cod'] ?? 0)); $cond = []; $ids = array_slice(array_filter(array_map('intval', explode(',', (string)($_GET['arts'] ?? '')))), 0, 300);
-        foreach (q("SELECT g_des, g_prep FROM {$B}gcond ORDER BY g_cod") as $x) $cond[] = ['p' => (int)$x['g_prep'], 't' => trim(str_replace(',', ' ', (string)$x['g_des']))];   // la coma separa les condicions
+        foreach (q("SELECT g_des, g_prep FROM {$B}gcond ORDER BY COALESCE(NULLIF(g_ord, 0), 9999), g_cod") as $x) $cond[] = ['p' => (int)$x['g_prep'], 't' => trim(str_replace(',', ' ', (string)$x['g_des']))];   // la coma separa les condicions
         // 4.37: tot=1 → tots els articles que es preparen (la Caixa s'ho guarda); -1 = el lloc s'ha de triar
         $arts = !empty($_GET['tot']) ? tb_com_mapa($B, $ll) : array_filter(tb_com_mapa($B, $ll, $ids), fn($p) => $p > 0);
         json_out(['act' => $ll ? 1 : 0, 'llocs' => array_map(fn($c, $n) => ['c' => $c, 'n' => $n], array_keys($ll), array_values($ll)), 'cond' => $cond, 'arts' => (object)$arts,
