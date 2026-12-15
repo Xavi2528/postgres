@@ -1938,7 +1938,7 @@ function plan_genera(int $dia, string $fecha, bool $nomesFes, bool $repetir, arr
             $res['fets']++; $res['docs'][] = $doc;
         }
         // Quan l'extra ja ha passat, es treu (com el tpvwin)
-        ex("UPDATE t70encl SET tpv_fec1 = NULL, tpv_fec2 = NULL, tpv_ex = NULL, tpv_can1 = NULL WHERE tpv_cli = ? AND COALESCE(tpv_tra, '') = ? AND tpv_dia = ? AND tpv_fec2 IS NOT NULL AND tpv_fec2 < ?", [$cli, $tra, $dia, $fecha]);
+        ex("UPDATE t70encl SET tpv_fec1 = NULL, tpv_fec2 = NULL, tpv_ex = NULL, tpv_can1 = NULL WHERE tpv_cli = ? AND COALESCE(tpv_tra, '') = ? AND tpv_dia = ? AND tpv_fec2 IS NOT NULL AND tpv_fec2 < ?", [$cli, $tra, $dia, min($fecha, date('Y-m-d'))]);   // 5.52: quan ha passat de debò (amb el calendari es pot generar abans un dia més llunyà)
     }
 }
 if ($a === 'plan_previ') {                                                    // abans de generar: quants clients té la plantilla d'aquell dia i quants ja tenen encàrrec
@@ -1949,6 +1949,16 @@ if ($a === 'plan_previ') {                                                    //
     $ja = 0; foreach ($cl as $c) if (q1("SELECT 1 x FROM t71enc WHERE tpv_fec = ? AND tpv_cli = ? AND COALESCE(tpv_tra, '') = ?", [$f, (int)$c['c'], $c['tra']])) $ja++;
     json_out(['f' => $f, 'dia' => $dia, 'sem' => $sem, 'clients' => count($cl), 'ja' => $ja]);
 }
+// 5.52 (15/12/2026, l'usuari: «marcar en un calendario los días»; «una P conforme ya se han hecho las plantillas y una M si ya hay encargos manuales»):
+// per a cada dia del calendari, quants encàrrecs hi ha de plantilla (tpv_dia = 'SI') i quants fets a mà (els altres, també els d'internet)
+if ($a === 'plan_cal') {
+    $f1 = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_GET['f'] ?? '')) ? (string)$_GET['f'] : date('Y-m-d');
+    $n = max(1, min(120, (int)($_GET['n'] ?? 28))); $f2 = date('Y-m-d', strtotime($f1 . ' +' . ($n - 1) . ' days'));
+    $d = [];
+    foreach (q("SELECT tpv_fec f, SUM(CASE WHEN tpv_dia = 'SI' THEN 1 ELSE 0 END) p, SUM(CASE WHEN tpv_dia = 'SI' THEN 0 ELSE 1 END) m FROM t71enc WHERE tpv_fec BETWEEN ? AND ? GROUP BY tpv_fec", [$f1, $f2]) as $r)
+        $d[substr((string)$r['f'], 0, 10)] = [(int)$r['p'], (int)$r['m']];
+    json_out(['avui' => date('Y-m-d'), 'd' => (object)$d]);
+}
 if ($a === 'plan_generar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     $in = json_decode(file_get_contents('php://input'), true) ?: [];
@@ -1957,14 +1967,26 @@ if ($a === 'plan_generar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $pla = (int)($in['pla'] ?? 0);
     if ($fes) { if ($fes < date('Y-m-d')) json_out(['error' => 'Aquest dia ja ha passat.'], 400); $dias = [$pla === 8 || $pla === 9 ? $pla : (int)date('N', strtotime($fes))]; }
     else $dias = array_values(array_unique(array_filter(array_map('intval', (array)($in['dias'] ?? [])), fn($d) => $d >= 1 && $d <= 7)));   // (forma antiga: pròxims dies de la setmana)
-    if (!$dias) json_out(['error' => 'Tria el dia.'], 400);
+    // 5.52: uns quants dies de cop, cadascun amb la seva plantilla: llista = [{f, pla}]. Per ordre de data i sense repetits
+    $feina = array_map(fn($d) => [$d, $fes], $dias);
+    if (is_array($in['llista'] ?? null)) {
+        $feina = [];
+        foreach ($in['llista'] as $x) {
+            $f = (string)($x['f'] ?? ''); $pla = (int)($x['pla'] ?? 0);
+            if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $f, $m) || !checkdate((int)$m[2], (int)$m[3], (int)$m[1])) json_out(['error' => 'Tria el dia.'], 400);
+            if ($f < date('Y-m-d')) json_out(['error' => 'Aquest dia ja ha passat.'], 400);
+            $feina[$f] = [$pla === 8 || $pla === 9 ? $pla : (int)date('N', strtotime($f)), $f];
+        }
+        ksort($feina); if (count($feina) > 31) json_out(['error' => 'Massa dies de cop.'], 400);
+    }
+    if (!$feina) json_out(['error' => 'Tria el dia.'], 400);
     $repetir = !empty($in['repetir']);
     $caj = q1('SELECT g_cod, g_des FROM t13tra WHERE g_cod = ?', [(int)($in['cajero'] ?? 0)]); if (!$caj) json_out(['error' => 'Tria qui atén (caixer/a).'], 400);
     $pdo = db(); $pdo->beginTransaction();
     $out = [];
     try {
-        foreach ($dias as $d) {
-            $fecha = plan_data($d, $fes);
+        foreach ($feina as [$d, $f]) {
+            $fecha = plan_data($d, $f);
             $res = ['dia' => $d, 'f' => $fecha, 'fets' => 0, 'docs' => [], 'ja' => [], 'vacances' => [], 'baixa' => []];
             plan_genera($d, $fecha, false, $repetir, $caj, $res);
             if ($d > 7) { $sem = (int)date('N', strtotime($fecha)); plan_genera($sem, $fecha, true, $repetir, $caj, $res); }   // festiu: també els clients d'aquell dia marcats «Festiu»
