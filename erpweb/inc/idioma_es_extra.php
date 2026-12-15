@@ -1017,8 +1017,10 @@ return [
     'Quant resta del màxim de la diada cada unitat. Normalment, 1: no és l\'stock' => 'Cuánto resta del máximo de la diada cada unidad. Normalmente, 1: no es el stock',
     'Buit = sense límit propi' => 'Vacío = sin límite propio',
     '⛔ No acceptat' => '⛔ No aceptado',
-    // 2.781: la botiga surt a la web
-    'Surt a la web d\'encàrrecs' => 'Sale en la web de encargos',
-    'Només aquesta botiga' => 'Solo esta tienda',
-    'N\'hi ha d\'haver almenys una: posa abans una altra botiga a la web.' => 'Tiene que haber al menos una: pon antes otra tienda en la web.',
+    // 2.782: botigues i una sola diada a la web
+    'Botigues a la web' => 'Tiendas en la web',
+    'marca almenys una botiga per a la web.' => 'marca al menos una tienda para la web.',
+    'A internet només hi pot haver una diada i ja hi ha activa: %s. Treu-la primer d\'internet.' => 'En internet solo puede haber una diada y ya está activa: %s. Quítala primero de internet.',
+    'A internet només hi pot haver una diada i n\'has marcat %s: %s. Deixa\'n només una.' => 'En internet solo puede haber una diada y has marcado %s: %s. Deja solo una.',
+    'Desat. La diada nova queda fora d\'internet, perquè ja n\'hi ha una d\'activa.' => 'Guardado. La diada nueva queda fuera de internet, porque ya hay una activa.',
 ];

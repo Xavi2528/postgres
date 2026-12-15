@@ -490,7 +490,26 @@ $i = 0; foreach (array_merge($filProv, $blanques) as $r): $n = "prv[$i]"; $e = !
    <label class="c"><span><?= h(t('Quantitat màxima')) ?></span><input name="actl_max" value="<?= h($ac && $ac['maxim'] !== null ? rtrim(rtrim(number_format((float)$ac['maxim'], 3, '.', ''), '0'), '.') : '') ?>" inputmode="decimal" class="n" style="width:9ch"></label>
    <label class="c"><span><?= h(t('Recollida del dia')) ?></span><input type="date" name="actl_r1" value="<?= h((string)($ac['rec1'] ?? '')) ?>" title="<?= h(t('Els únics dies que es recull (pot ser després dels dies d\'encàrrecs). Buit = els dies d\'encàrrecs.')) ?>"></label>
    <label class="c"><span><?= h(t('Recollida al dia')) ?></span><input type="date" name="actl_r2" value="<?= h((string)($ac['rec2'] ?? '')) ?>"></label>
-   <label class="c actlweb"><span><?= h(t('Botiga web activa')) ?></span><span><input type="checkbox" name="actl_web" value="1"<?= !empty($ac['web']) ? ' checked' : '' ?>> <?= h(t('es pot encarregar per internet (/encarrecs)')) ?></span></label>
+   <label class="c actlweb"><span><?= h(t('Botiga web activa')) ?></span><span><?php $wAl = !$buida ? actl_altra_web((int)$cod) : null; ?><input type="checkbox" name="actl_web" value="1"<?= !empty($ac['web']) ? ' checked' : '' ?><?= $wAl ? ' data-altra="1"' : '' ?>> <?= h(t('es pot encarregar per internet (/encarrecs)')) ?></span></label>
+   <?php if ($wAl): ?><p id="wbav" hidden style="background:#ffe0e0;border:2px solid #c00;border-radius:6px;padding:6px 10px;color:#000;font-weight:700">⛔ <?= h(actl_altra_txt($wAl)) ?></p><?php endif; ?>
+   <?php // 2.782 (l'usuari): «un botón que saliesen las tiendas y activamos una o las activamos todas»
+   $wTot = $buida ? [] : actl_botigues(); if ($wTot): $wSi = $err && isset($_POST['actl_botf']) ? array_map('intval', (array)($_POST['actl_bot'] ?? [])) : actl_bot_fitxa((int)$cod); ?>
+   <div class="wbot" data-diada hidden><input type="hidden" name="actl_botf" value="1">
+    <button type="button" id="wbbt" data-totes="<?= h(t('Totes')) ?>" data-cap="<?= h(t('Cap')) ?>">🏪 <?= h(t('Botigues a la web')) ?>: <b></b> ▾</button>
+    <div id="wbpan" hidden><div class="wbx"><button type="button" data-tot="1">✔ <?= h(t('Totes')) ?></button> <button type="button" data-tot="0">✖ <?= h(t('Cap')) ?></button></div>
+     <?php foreach ($wTot as $k => $n) echo '<label><input type="checkbox" name="actl_bot[]" value="' . $k . '" data-n="' . h($n) . '"' . (in_array($k, $wSi, true) ? ' checked' : '') . '> ' . h($k . ' · ' . $n) . '</label>'; ?></div></div>
+   <script>
+   (function () { var b = document.getElementById('wbbt'), p = document.getElementById('wbpan'), w = document.querySelector('[name=actl_web]'), tip = document.getElementById('actl_tip'), av = document.getElementById('wbav'); if (!b || !p) return;
+     var cs = function () { return Array.prototype.slice.call(p.querySelectorAll('[name="actl_bot[]"]')); };
+     function diu() { var l = cs().filter(function (c) { return c.checked; }), n = cs().length; b.querySelector('b').textContent = l.length === n ? b.dataset.totes : (l.length === 0 ? b.dataset.cap : (l.length <= 2 ? l.map(function (c) { return c.dataset.n; }).join(', ') : l.length + ' / ' + n)); b.classList.toggle('cap', !l.length); }
+     b.addEventListener('click', function () { p.hidden = !p.hidden; });
+     p.addEventListener('click', function (e) { var t = e.target.closest('[data-tot]'); if (!t) return; cs().forEach(function (c) { c.checked = t.dataset.tot === '1'; }); var f = cs()[0]; if (f) f.dispatchEvent(new Event('change', {bubbles: true})); });
+     p.addEventListener('change', diu); diu();
+     var mira = function (e) { if (!w || !w.dataset.altra) return; var no = w.checked && tip.value === 'D'; if (no) { w.checked = false; } if (e) av.hidden = !no; };
+     if (w) w.addEventListener('change', mira); tip.addEventListener('change', mira); })();
+   </script>
+   <style>.wbot button{color:#000;background:#fff1e2;border:2px solid #f39a4b;border-radius:8px;padding:7px 14px;font-weight:600;cursor:pointer}.wbot button.cap{background:#ffd0ca;border-color:#c00}#wbpan{margin-top:6px;border:1px solid #9fb3d6;border-radius:8px;background:#fff;padding:8px 10px}#wbpan[hidden],.wbot[hidden]{display:none}#wbpan label{display:flex;gap:8px;align-items:center;padding:5px 2px;font-size:15px;cursor:pointer}#wbpan input{width:20px;height:20px}.wbx{display:flex;gap:8px;margin-bottom:4px}</style>
+   <?php endif; ?>
    <label class="c"><span><?= h(t('Antelació web (hores)')) ?></span><input name="actl_hores" value="<?= h($ac && ($ac['hores'] ?? null) !== null ? (string)(int)$ac['hores'] : '') ?>" inputmode="numeric" class="n" style="width:6ch" title="<?= h(t('Botiga web d\'encàrrecs: quantes hores abans s\'ha d\'encarregar. Buit = la de Botiga web.')) ?>"></label>
 <?php if ($ac && $acT !== 'C' && $ac['fec1']):   // 2.121: sense «Al dia» = sense final
     // 2.426: el màxim compta de la primera a la darrera data (encàrrecs o recollida)

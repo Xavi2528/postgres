@@ -18,7 +18,7 @@ const ACTL_WTIT = 37;   // 2.559: missatge a la web = el nom de l'article (27) +
  *  el missatge que surt a dalt de la botiga web en lloc del nom de l'article, i el logo de la diada en lloc del general. */
 function actl_taules_web(): void {
     static $fet = false; if ($fet) return; $fet = true;
-    try { ex('ALTER TABLE art_control ADD COLUMN IF NOT EXISTS wtit VARCHAR(37) NULL, ADD COLUMN IF NOT EXISTS wlogo MEDIUMTEXT NULL, ADD COLUMN IF NOT EXISTS wlogov DATETIME NULL'); }
+    try { ex('ALTER TABLE art_control ADD COLUMN IF NOT EXISTS wtit VARCHAR(37) NULL, ADD COLUMN IF NOT EXISTS wlogo MEDIUMTEXT NULL, ADD COLUMN IF NOT EXISTS wlogov DATETIME NULL, ADD COLUMN IF NOT EXISTS wbot VARCHAR(250) NULL'); }
     catch (Throwable $e) { error_log('erpweb art_control web: ' . $e->getMessage()); }
 }
 /** [art_cod => ['tit', 'v' (versió del logo, 0 = sense)]] */
@@ -41,6 +41,39 @@ function actl_web_desar(int $cod): void {
     if ($lo !== '') ex('UPDATE art_control SET wlogo = ?, wlogov = ? WHERE art_cod = ?', [$lo, date('Y-m-d H:i:s'), $cod]);
     elseif (!empty($_POST['actl_wtreu'])) ex('UPDATE art_control SET wlogo = NULL, wlogov = NULL WHERE art_cod = ?', [$cod]);
 }
+
+// 2.782 (15/12/2026, l'usuari: «el artículo es el que manda» · «un botón que saliesen las tiendas y activamos una o las activamos todas»):
+// art_control.wbot = botigues on es pot recollir aquesta diada: NULL = sense posar (les de Botiga web), '' = totes, '5' / '1,5' = aquestes.
+/** Botigues d'alta: [codi => nom]. */
+function actl_botigues(): array {
+    $o = []; try { foreach (q('SELECT em_cod, em_nom FROM t49ten WHERE COALESCE(em_baja, 0) = 0 ORDER BY em_cod') as $r) if ((int)$r['em_cod'] > 0) $o[(int)$r['em_cod']] = trim((string)$r['em_nom']) ?: t('Botiga') . ' ' . (int)$r['em_cod']; } catch (Throwable $e) { error_log('erpweb actl_botigues: ' . $e->getMessage()); }
+    return $o;
+}
+function actl_bot_ids(?string $v): array { return array_values(array_filter(array_map('intval', explode(',', (string)$v)))); }
+/** Botigues de la diada que ara és a la web: [codis] ([] = totes) o null si no en té de posades. */
+function actl_bot_web(): ?array {
+    try { $r = q1("SELECT wbot FROM art_control WHERE web = 1 AND wbot IS NOT NULL AND tipus IN ('D', 'O') AND fec1 IS NOT NULL AND (fec2 IS NULL OR fec2 >= CURDATE()) ORDER BY tipus, fec1 LIMIT 1"); }
+    catch (Throwable $e) { return null; }
+    return $r ? actl_bot_ids((string)$r['wbot']) : null;
+}
+/** Les que surten marcades a la fitxa de l'article (sense posar: les de Botiga web; si no n'hi ha, totes). */
+function actl_bot_fitxa(int $cod): array {
+    $v = null; try { $v = q1('SELECT wbot FROM art_control WHERE art_cod = ?', [$cod])['wbot'] ?? null; if ($v === null) $v = q1("SELECT valor FROM web_conf WHERE clau = 'botigues'")['valor'] ?? ''; } catch (Throwable $e) {}
+    $tot = array_keys(actl_botigues()); $l = array_values(array_intersect(actl_bot_ids((string)$v), $tot));
+    return $l ?: $tot;
+}
+function actl_bot_desar(int $cod, bool $web): void {
+    if (!isset($_POST['actl_botf'])) return;
+    $tot = array_keys(actl_botigues()); $l = array_values(array_intersect($tot, array_map('intval', (array)($_POST['actl_bot'] ?? []))));
+    if ($tot && !$l && $web) throw new RuntimeException(t('Compost Caixa') . ': ' . t('marca almenys una botiga per a la web.'));
+    ex('UPDATE art_control SET wbot = ? WHERE art_cod = ?', [!$l ? null : (count($l) === count($tot) ? '' : implode(',', $l)), $cod]);
+}
+/** 2.782 (l'usuari: «el tema Internet solo puede estar activado en una diada; no pueden haber 2 diadas»): l'altra diada que ja és a la web, o null. */
+function actl_altra_web(int $cod): ?array {
+    try { return q1("SELECT c.art_cod, c.fec2, a.art_des FROM art_control c LEFT JOIN articles a ON a.art_cod = c.art_cod WHERE c.tipus = 'D' AND c.web = 1 AND c.fec1 IS NOT NULL AND c.art_cod <> ? AND (c.fec2 IS NULL OR c.fec2 >= CURDATE()) ORDER BY c.fec1 LIMIT 1", [$cod]) ?: null; }
+    catch (Throwable $e) { error_log('erpweb actl_altra_web: ' . $e->getMessage()); return null; }
+}
+function actl_altra_txt(array $x): string { return sprintf(t('A internet només hi pot haver una diada i ja hi ha activa: %s. Treu-la primer d\'internet.'), (int)$x['art_cod'] . ' ' . trim((string)$x['art_des'])); }
 
 /** Taules (abans de cap transacció: CREATE / ALTER fan commit). */
 function actl_taules(): void {
@@ -84,6 +117,7 @@ function actl_desar(int $cod): void {
     $ho = $ho === '' ? null : (int)$ho;
     if ($tip === 'C' && !$f1 && !$f2 && $mx === null) { ex('DELETE FROM art_control WHERE art_cod = ?', [$cod]); return; }
     $web = $tip !== 'C' && !empty($_POST['actl_web']) ? 1 : 0;
+    if ($web && $tip === 'D' && ($al = actl_altra_web($cod))) throw new RuntimeException(t('Compost Caixa') . ': ' . actl_altra_txt($al));   // 2.782
     // 2.403: dies de recollida (els dos buits = qualsevol dia de Del dia – Al dia; un de sol = aquell dia)
     $r1 = $tip !== 'C' ? $d('actl_r1') : null; $r2 = $tip !== 'C' ? $d('actl_r2') : null;
     if ($r1 && !$r2) $r2 = $r1; if ($r2 && !$r1) $r1 = $r2;
@@ -96,6 +130,7 @@ function actl_desar(int $cod): void {
     ex('INSERT INTO art_control (art_cod, tipus, fec1, fec2, maxim, hores, web, rec1, rec2) VALUES (?,?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE tipus = VALUES(tipus), fec1 = VALUES(fec1), fec2 = VALUES(fec2), maxim = VALUES(maxim), hores = VALUES(hores), web = VALUES(web), rec1 = VALUES(rec1), rec2 = VALUES(rec2)',
        [$cod, $tip, $f1, $f2, $mx, $ho, $web, $r1, $r2]);
     actl_web_desar($cod);   // 2.559
+    actl_bot_desar($cod, $web === 1);   // 2.782
 }
 
 /** El que ja porta (totes les botigues): ['enc' => encàrrecs encara no recollits, 'ven' => totes les vendes, 'tot' => suma].
