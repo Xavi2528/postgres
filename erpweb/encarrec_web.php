@@ -81,7 +81,10 @@ if ($f === 'fer' || $f === 'fallit' || $f === 'client' || $f === 'hola') {
     if ($f === 'fallit') { try { bw_json(['ok' => bw_fallit($in, $prova) ? 1 : 0]); } catch (Throwable $e) { error_log('encarrec_web fallit: ' . $e->getMessage()); bw_json(['ok' => 0]); } }
     if (trim((string)($in['web'] ?? '')) !== '') bw_json(['error' => 'Petició no vàlida.'], 400);   // camp parany (robots)
     try { bw_json(['ok' => 1, 'prova' => $prova] + bw_gravar($in, $prova)); }
-    catch (RuntimeException $e) { bw_json(['error' => $e->getMessage()], 400); }
+    catch (RuntimeException $e) {   // 2.779: per què no s'ha acceptat, també a Encàrrecs fallits; i els articles que fallen, per pintar-los en vermell
+        try { bw_fallit(['pas' => 6] + $in, $prova, $e->getMessage()); } catch (Throwable $x) { error_log('encarrec_web rebutjat: ' . $x->getMessage()); }
+        bw_json(['error' => $e->getMessage()] + ($e instanceof BwRebuig ? ['arts' => array_map(fn($x) => ['a' => $x[0], 'n' => $x[1], 'm' => $x[2]], $e->arts)] : []), 400);
+    }
     catch (Throwable $e) { error_log('encarrec_web fer: ' . $e->getMessage()); bw_json(['error' => 'No s\'ha pogut gravar l\'encàrrec. Torna-ho a provar.'], 500); }
 }
 

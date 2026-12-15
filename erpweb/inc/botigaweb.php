@@ -320,8 +320,9 @@ function bw_mail_prova(string $a): string {
  * Grava l'encàrrec web. $in = ['botiga', 'dia', 'hora', 'nom', 'tel', 'obs', 'lin' => [[art, can]]]. Torna ['doc', 'total', 'botiga', ...] o llança RuntimeException amb el text per al client.
  */
 /** 2.491: encàrrec web que no s'ha acabat (15 minuts, o el client surt) → taula web_fall + activitat. Torna true si s'ha gravat. */
-function bw_fallit(array $in, bool $prova = false): bool {
-    $motiu = in_array($in['motiu'] ?? '', ['temps', 'sortir', 'fora'], true) ? (string)$in['motiu'] : 'sortir';
+// 2.779: $perque = el servidor no ha acceptat l'encàrrec (motiu 'rebutjat') i per què; queda a Encàrrecs fallits i a l'activitat
+function bw_fallit(array $in, bool $prova = false, string $perque = ''): bool {
+    $motiu = $perque !== '' ? 'rebutjat' : (in_array($in['motiu'] ?? '', ['temps', 'sortir', 'fora'], true) ? (string)$in['motiu'] : 'sortir');
     $ip = mb_substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45);
     // fre: com a molt 20 per hora des del mateix lloc
     if ((int)(q1('SELECT COUNT(*) n FROM web_fall WHERE ip = ? AND creat > ?', [$ip, date('Y-m-d H:i:s', time() - 3600)])['n'] ?? 0) >= 20) return false;
@@ -339,14 +340,24 @@ function bw_fallit(array $in, bool $prova = false): bool {
         $p = isset($arts[$a]['preu']) && $arts[$a]['preu'] !== null ? (float)$arts[$a]['preu'] : 0.0; $total += $q * $p;
         $lin[] = $q . ' × ' . $a . ' ' . $nm . ($p ? ' (' . number_format($q * $p, 2, ',', '') . ' €)' : '');
     }
+    if ($perque !== '') array_unshift($lin, '✗ ' . $perque);
     // sense cap dada (ni botiga, ni dia, ni nom, ni telèfon, ni articles): només l'activitat
-    $res = ($motiu === 'temps' ? 'Temps esgotat (' . 15 . ' min)' : ($motiu === 'fora' ? 'Massa intents de telèfon' : 'El client ha sortit')) . ' · pas ' . max(1, min(6, (int)($in['pas'] ?? 1)))
+    $res = ($motiu === 'rebutjat' ? 'No acceptat: ' . mb_substr(str_replace("\n", ' ', $perque), 0, 200) : ($motiu === 'temps' ? 'Temps esgotat (' . 15 . ' min)' : ($motiu === 'fora' ? 'Massa intents de telèfon' : 'El client ha sortit'))) . ' · pas ' . max(1, min(6, (int)($in['pas'] ?? 1)))
         . ($t ? ' · botiga ' . $t . ' ' . $bots[$t] : '') . ($nom !== '' ? ' · ' . $nom : '') . ($tel !== '' ? ' · ' . $tel : '') . ($lin ? ' · ' . count($lin) . ' art. ' . number_format($total, 2, ',', '') . ' €' : '');
     registre('encarrec_web_fallit', $res . ($prova ? ' (DEMO)' : ''), 'web');
     if (!$t && !$dia && $nom === '' && $tel === '' && !$lin) return true;
     ex('INSERT INTO web_fall (creat, motiu, ip, tienda, dia, hora, nom, tel, email, obs, lin, total, pas, prova) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
        [date('Y-m-d H:i:s'), $motiu, $ip, $t ?: null, $dia, $hora ?: null, $nom ?: null, $tel ?: null, $email ?: null, $obs ?: null, $lin ? implode("\n", $lin) : null, round($total, 2), max(1, min(6, (int)($in['pas'] ?? 1))), $prova ? 1 : 0]);
     return true;
+}
+/** 2.779 (15/12/2026, l'usuari: «si dice que un artículo no se puede vender o no hay, tendría que decir qué artículo, ponerlo en rojo»):
+ *  l'encàrrec no es pot fer per aquests articles: [[art, nom, motiu], ...]. La pàgina els pinta en vermell al tiquet i a les rajoles. */
+class BwRebuig extends RuntimeException {
+    public array $arts;
+    public function __construct(array $arts) {
+        $this->arts = array_values($arts);
+        parent::__construct("No s'ha fet l'encàrrec:\n" . implode("\n", array_map(fn($x) => '• ' . $x[1] . ': ' . $x[2], $this->arts)));
+    }
 }
 function bw_gravar(array $in, bool $prova = false): array {
     $c = bw_conf();
@@ -376,24 +387,30 @@ function bw_gravar(array $in, bool $prova = false): array {
     if (!$prova && ((int)(q1('SELECT COUNT(*) n FROM web_enc WHERE lim = 1 AND ip = ? AND creat > ?', [$ip, date('Y-m-d H:i:s', time() - 3600)])['n'] ?? 0) >= 6
         || (int)(q1('SELECT COUNT(*) n FROM web_enc WHERE lim = 1 AND tel = ? AND creat > ?', [$tel, date('Y-m-d H:i:s', time() - 86400)])['n'] ?? 0) >= 4))
         throw new RuntimeException('Ja has fet molts encàrrecs seguits. Si en necessites més, truca a la botiga.');
-    $arts = bw_articles($f); $ls = []; $tot = 0.0; $perMare = [];
+    $arts = bw_articles($f); $ls = []; $tot = 0.0; $perMare = []; $mal = [];   // 2.779: $mal = tots els articles que no poden ser, amb el motiu
     foreach ((array)($in['lin'] ?? []) as $l) {
         $art = (int)($l[0] ?? 0); $can = (int)($l[1] ?? 0);
         if ($can <= 0) continue;
-        if ($can > 99) throw new RuntimeException('Massa unitats d\'un article: truca a la botiga.');
-        $a = $arts[$art] ?? null; if (!$a) throw new RuntimeException('Un dels articles ja no es pot demanar. Torna a carregar la pàgina.');
-        if (!$a['ok']) throw new RuntimeException($a['nom'] . ': ' . $a['motiu'] . '.');
-        if ($a['queden'] !== null && $can > $a['queden']) throw new RuntimeException($a['nom'] . ': només en queden ' . (int)$a['queden'] . '.');
+        $a = $arts[$art] ?? null;
+        if (!$a) {
+            $n = ''; try { $n = trim((string)(q1('SELECT art_des FROM articles WHERE art_cod = ?', [$art])['art_des'] ?? '')); } catch (Throwable $e) {}
+            $mal[$art] = [$art, $n !== '' ? $n : 'Article ' . $art, 'ja no es pot encarregar per internet']; continue;
+        }
+        if (!$a['ok']) { $mal[$art] = [$art, $a['nom'], $a['motiu']]; continue; }
+        if ($a['queden'] !== null && $can > $a['queden']) { $mal[$art] = [$art, $a['nom'], 'només en queden ' . (int)$a['queden']]; continue; }
+        if ($can > 99) { $mal[$art] = [$art, $a['nom'], 'massa unitats, truca a la botiga']; continue; }
         if ($a['mare']) $perMare[$a['mare']] = ($perMare[$a['mare']] ?? 0) + $can * (bw_grups_control()[$a['mare']]['arts'][$art] ?? 1);
         $imp = round($can * (float)$a['preu'], 2); $tot += $imp; $ls[] = [$a, $can, (float)$a['preu'], $imp];
     }
-    if (!$ls) throw new RuntimeException('No has triat cap article.');
-    foreach ($perMare as $mare => $n) { $x = bw_grups_control()[$mare]; if ($x['maxim'] !== null && bw_portat($mare, $x['c1'], $x['c2']) + $n > $x['maxim'] + 0.0005)
-        throw new RuntimeException(mb_strtoupper($x['nom']) . ': no en queden prou per a tot el que demanes.'); }
+    if (!$ls && !$mal) throw new RuntimeException('No has triat cap article.');
+    foreach ($perMare as $mare => $n) { $x = bw_grups_control()[$mare]; if ($x['maxim'] === null) continue;
+        $queda = max(0, (int)floor($x['maxim'] - bw_portat($mare, $x['c1'], $x['c2']) + 0.0005));
+        if ($n > $queda + 0.0005) foreach ($ls as $l) if ((int)$l[0]['mare'] === (int)$mare) $mal[(int)$l[0]['art']] ??= [(int)$l[0]['art'], $l[0]['nom'], 'entre tots els de ' . $x['nom'] . ' només en queden ' . $queda]; }
     $tot = round($tot, 2); $any = bw_any_botiga($t);
     $cans = []; foreach ($ls as $x) $cans[(int)$x[0]['art']] = ($cans[(int)$x[0]['art']] ?? 0) + $x[1];
     $tard = enc_hores_mira($cans, $f, '', $t);   // 2.577
-    foreach ($tard as $x) if ($x['mot'] === 'C') throw new RuntimeException($x['nom'] . ': fora d\'hora per a aquest dia i aquesta quantitat. Truca a la botiga per confirmar-ho.');
+    foreach ($tard as $k => $x) if ($x['mot'] === 'C') $mal[(int)$k] ??= [(int)$k, $x['nom'], 'fora d\'hora per a aquest dia i aquesta quantitat, truca a la botiga per confirmar-ho'];
+    if ($mal) throw new BwRebuig($mal);
     // 2.507 (l'usuari: «a la botiga les observacions van en una fila única, no al costat del pagar abans»): línies de l'encàrrec (36 caràcters,
     // 12 com a molt): 1 WEB · BIZUM PENDENT / COBRAR · 2 EMAIL (2.472) · PAGAR ABANS DEL dd/mm · i a sota, les observacions del client
     $des = [mb_substr(($ambBizum ? 'WEB · BIZUM PENDENT ' : 'WEB · COBRAR ') . bw_e2($tot) . ' EUR', 0, 36)];   // sense Bizum: es cobra en recollir-lo

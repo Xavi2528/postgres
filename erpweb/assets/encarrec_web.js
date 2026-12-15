@@ -12,7 +12,7 @@
   var dmy = function (d) { var p = String(d).split('-'); return p[2] + '/' + p[1] + '/' + p[0]; };
   var ICG = ['🥐', '🎂', '🥖', '🍰', '🍪', '🥧'];
   var MESOS = ['Gener', 'Febrer', 'Març', 'Abril', 'Maig', 'Juny', 'Juliol', 'Agost', 'Setembre', 'Octubre', 'Novembre', 'Desembre'];
-  var est = {p: 1, bot: 0, dia: '', q: {}, arts: {}, gi: {}, paga: C.biz ? '' : 'botiga'}, D = null, rh = -1, rm = 0;
+  var est = {p: 1, bot: 0, dia: '', q: {}, arts: {}, gi: {}, paga: C.biz ? '' : 'botiga', mal: {}}, D = null, rh = -1, rm = 0;
   function url(f) { return API + '?f=' + f + (C.prova ? '&prova=1' : '') + (C.w ? '&' + C.w : ''); }
   function err(t) { $('err').textContent = t || ''; if (t) $('err').scrollIntoView({behavior: 'smooth', block: 'center'}); }
   function tancat() { $('app').innerHTML = '<div class="pas tancat"><div class="ic">🔒</div><p>Ara mateix no es poden fer encàrrecs per internet.<br>Pots fer-lo a la botiga o per telèfon.</p></div>'; var p = $('peu'); if (p) p.remove(); }
@@ -37,10 +37,13 @@
     document.body.classList.toggle('ultim', n === 6);   // 2.554: a l'última pàgina, el botó gran en una fila pròpia
     peu(); window.scrollTo(0, 0); fletxes();
   }
+  // 2.779: articles que el servidor no ha acceptat (est.mal[art] = {n, m}): en vermell, no sumen i no es pot confirmar fins que es treuen
+  function hiHaMal() { return Object.keys(est.q).some(function (k) { return est.mal[k]; }); }
+  function refrescaArts() { D.g.forEach(function (g, gi) { g.a.forEach(function (a) { est.arts[a.a] = a; est.gi[a.a] = gi; }); }); }
   function peu() {
-    var t = 0, n = 0; Object.keys(est.q).forEach(function (k) { var a = est.arts[k]; if (a) { t += est.q[k] * (a.p || 0); n += est.q[k]; } });
+    var t = 0, n = 0; Object.keys(est.q).forEach(function (k) { var a = est.arts[k]; if (a && !est.mal[k]) { t += est.q[k] * (a.p || 0); n += est.q[k]; } });
     $('tot').textContent = e2(t); $('ncis').textContent = n; $('ncis').hidden = !n;
-    var ok = {1: !!est.bot, 2: !!est.dia, 3: rh >= 0, 4: true, 5: n > 0, 6: n > 0 && !!est.paga}[est.p];
+    var ok = {1: !!est.bot, 2: !!est.dia, 3: rh >= 0, 4: true, 5: n > 0, 6: n > 0 && !!est.paga && !hiHaMal()}[est.p];
     $('seg').disabled = !ok;
   }
   function nomBot() { var b = (D && D.b || []).filter(function (x) { return x.c === est.bot; })[0]; return b ? b.n : ''; }
@@ -81,7 +84,7 @@
     $('cal').innerHTML = h;
   }
   $('cal').addEventListener('click', function (ev) {
-    var b = ev.target.closest('[data-d]'); if (!b) return; est.dia = b.dataset.d;
+    var b = ev.target.closest('[data-d]'); if (!b) return; est.dia = b.dataset.d; est.mal = {};
     Array.prototype.forEach.call(this.querySelectorAll('[data-d]'), function (x) { x.classList.toggle('r', x === b); });
     peu(); carrega(est.dia, function () { if (est.p === 5) pintaArts(); setTimeout(function () { if (est.p === 2) ves(3); }, 300); });   // 2.556: si ja ha tocat Següent, no el torna enrere
   });
@@ -112,19 +115,19 @@
     return a.i ? '<img src="' + BMP + encodeURIComponent(a.i) + '.png" alt="" loading="lazy" onerror="this.outerHTML=\'<span class=ic>' + ic + '</span>\'">' : '<span class="ic">' + ic + '</span>';
   }
   function pintaArts() {
-    var h = ''; est.arts = {};
+    var h = ''; est.arts = {}; refrescaArts(); Object.keys(est.q).forEach(function (k) { if (!est.arts[k]) delete est.q[k]; });   // 2.779: un article que ja no hi és no es pot quedar amagat a l'encàrrec
     D.g.forEach(function (g, gi) {
       h += '<div class="grup g' + (gi % 6) + '"><h3><span class="ic">' + ICG[gi % ICG.length] + '</span>' + esc(g.n) + '</h3><div class="rajoles arts">';
       g.a.forEach(function (a) {
         est.arts[a.a] = a; est.gi[a.a] = gi;
         if (!a.ok && est.q[a.a]) delete est.q[a.a];
         var q = est.q[a.a] || 0;
-        var pot = a.ok && (a.q == null || q < a.q);
+        var pot = a.ok && (a.q == null || q < a.q), mal = est.mal[a.a];
         // 2.420 (l'usuari: «la quantitat fes-ho com abans a la part baixa de la icona, sense entrar a la icona»): − n + a sota; tocar la foto = una més
-        h += '<div class="art' + (!a.ok ? ' no' : '') + (q ? ' te' : '') + '">' + (q ? '<span class="badge">' + q + '</span>' : '')
+        h += '<div class="art' + (!a.ok ? ' no' : '') + (q ? ' te' : '') + (!a.ok || mal ? ' mal' : '') + '">' + (q ? '<span class="badge">' + q + '</span>' : '')
           + '<button type="button" class="foto"' + (pot ? ' data-p="' + a.a + '"' : ' tabindex="-1"') + ' aria-label="Afegir ' + esc(a.n) + '">' + foto(a, gi) + '</button>'
           + '<div class="tx"><span class="nm">' + esc(a.n) + '</span><span class="pr">' + (a.p != null ? e2(a.p) : '') + '</span>'
-          + (!a.ok ? '<span class="m">' + esc(a.m) + '</span>' : (a.q != null ? '<span class="q">En queden ' + a.q + '</span>' : '')) + '</div>'
+          + (!a.ok || mal ? '<span class="m">' + esc(a.ok ? mal.m : a.m) + '</span>' : (a.q != null ? '<span class="q">En queden ' + a.q + '</span>' : '')) + '</div>'
           + '<div class="qty"><button type="button" data-m="' + a.a + '"' + (!a.ok || !q ? ' disabled' : '') + ' aria-label="Treure">−</button><b>' + q + '</b>'
           + '<button type="button" data-p="' + a.a + '"' + (!pot ? ' disabled' : '') + ' aria-label="Afegir">+</button></div></div>';
       });
@@ -134,8 +137,9 @@
     peu(); fletxes();
   }
   $('grups').addEventListener('click', function (ev) {
-    var p = ev.target.closest('[data-p]'), m = ev.target.closest('[data-m]'); if (!p && !m) return;
-    var k = (p || m).dataset[p ? 'p' : 'm']; est.q[k] = Math.max(0, (est.q[k] || 0) + (p ? 1 : -1)); if (!est.q[k]) delete est.q[k]; pintaArts();
+    // 2.779: només els botons. El pas sencer també porta data-p="5": el − no restava i afegia d'amagat l'article 5, i l'encàrrec es rebutjava
+    var m = ev.target.closest('button[data-m]'), p = m ? null : ev.target.closest('button[data-p]'); if (!p && !m) return;
+    est.mal = {}; var k = (p || m).dataset[p ? 'p' : 'm']; est.q[k] = Math.max(0, (est.q[k] || 0) + (p ? 1 : -1)); if (!est.q[k]) delete est.q[k]; pintaArts();
   });
 
   // ⑥ tiquet amb el total i com es paga
@@ -146,10 +150,14 @@
   }
   function pintaTiq() {
     var t = 0, h = '<div class="tiq"><div class="tc">🏪 <b>' + esc(nomBot()) + '</b><br>📅 ' + esc(diaLlarg(est.dia)) + ' · 🕒 ' + esc($('hora').value) + '<br>👤 ' + esc($('nom').value.trim()) + ' · 📞 ' + esc($('tel').value.trim()) + ($('email').value.trim() ? '<br>✉️ ' + esc($('email').value.trim()) : '') + '</div><table>';
-    Object.keys(est.q).forEach(function (k) { var a = est.arts[k]; if (!a) return; var imp = est.q[k] * (a.p || 0); t += imp;
+    Object.keys(est.q).forEach(function (k) { var a = est.arts[k], mal = est.mal[k];
+      if (mal) { h += '<tr class="mal"><td>' + est.q[k] + ' × ' + esc(mal.n) + '<br><small>⛔ ' + esc(mal.m) + '</small></td><td class="r">—</td></tr>'; return; }
+      if (!a) return; var imp = est.q[k] * (a.p || 0); t += imp;
       h += '<tr><td>' + est.q[k] + ' × ' + esc(a.n) + '</td><td class="r">' + e2(imp) + '</td></tr>'; });
     h += '<tr class="tot"><td>TOTAL</td><td class="r">' + e2(t) + '</td></tr></table></div>';
+    if (hiHaMal()) h += '<div class="malb"><button type="button" class="gran" id="malt">🗑 Treure els vermells i continuar</button><button type="button" class="gran" id="malc">✏️ Canviar la quantitat</button></div>';
     $('tiq').innerHTML = h;
+    if ($('malt')) { $('malt').onclick = function () { Object.keys(est.mal).forEach(function (k) { delete est.q[k]; }); est.mal = {}; if (Object.keys(est.q).length) { err(''); pintaTiq(); peu(); window.scrollTo(0, 0); } else ves(5); }; $('malc').onclick = function () { Object.keys(est.mal).forEach(function (k) { if (!est.arts[k] || !est.arts[k].ok) delete est.q[k]; }); ves(5); }; }
     $('paga').innerHTML = (C.biz ? '<button type="button" class="raj' + (est.paga === 'bizum' ? ' on' : '') + '" data-g="bizum"><span class="ic">📱</span><span class="nm">Pagar per Bizum</span></button>' : '')
       + '<button type="button" class="raj' + (est.paga === 'botiga' ? ' on' : '') + '" data-g="botiga"><span class="ic">🏪</span><span class="nm">Passaré per una botiga a pagar-lo</span></button>';
     $('paga').classList.toggle('tria1', !est.paga);   // 2.560: s'il·luminen d'una a l'altra fins que en tria una
@@ -189,7 +197,12 @@
     fetch(url('fer'), {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({botiga: est.bot, dia: est.dia, hora: $('hora').value,
       nom: $('nom').value, tel: $('tel').value, email: $('email').value.trim(), obs: $('obs').value, web: $('web').value, paga: est.paga, lin: Object.keys(est.q).map(function (k) { return [+k, est.q[k]]; })})})
       .then(function (r) { return r.json(); }).then(function (d) {
-        if (d.error) { err(d.error); b.disabled = false; carrega(est.dia); return; }
+        if (d.error) {
+          // 2.779: carrega() esborrava l'avís de seguida i no es veia el motiu: ara es torna a posar, amb els articles que fallen en vermell
+          est.mal = {}; (d.arts || []).forEach(function (x) { est.mal[x.a] = {n: x.n, m: x.m}; });
+          var diu = function () { pintaTiq(); peu(); err(d.error); if (d.arts) window.scrollTo(0, 0); };
+          b.disabled = false; diu(); carrega(est.dia, function () { refrescaArts(); diu(); }); return;
+        }
         final(d, !!(C.prova || d.prova)); preguntaDades(d);
       }).catch(function () { err('Sense connexió. Torna-ho a provar.'); b.disabled = false; });
   }
