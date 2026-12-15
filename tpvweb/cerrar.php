@@ -251,8 +251,7 @@ foreach (['01', '02', '05', '10', '20', '50', 'e1', 'e2'] as $k) {
 }
 echo '</div><div class="tz-bil">';
 foreach (['e5', 'e10', 'e20', 'e50', 'e100', 'e200'] as $k) echo '<button type="button" class="bi" data-k="' . $k . '"><span class="b' . (int)$DEN[$k] . '"><b>' . (int)$DEN[$k] . '</b><small>EURO</small></span></button>';
-// 5.13: sense «a cegues», el que hi hauria d'haver a la caixa (fons + efectiu + entrades - sortides)
-if (!$TZ['ceg']) { $rC = resumen_z($z); echo '<div class="tz-esp">' . h('A la caixa hi hauria d\'haver') . ' <b>' . money(round($zant + $rC['efe'] + $rC['ent'] - $rC['sal'], 2)) . '</b></div>'; }
+// 5.58 (15/12/2026, l'usuari: «el letrero de A la caixa hi… no tiene de salir para nada»): mai es diu a la dependenta el que hi hauria d'haver, ni sense «a cegues»
 echo '</div><div class="tz-in" id="vis"></div><div class="tz-bot"><div class="tz-k">';
 foreach (['7', '8', '9', '4', '5', '6', '1', '2', '3', '0'] as $n) echo '<button type="button" data-t="' . $n . '">' . $n . '</button>';
 echo '<button type="button" data-t="del" class="del" title="Borrar">🗑️</button></div><div class="tz-b">';
@@ -306,7 +305,6 @@ body{background:#ffffe0}main.wide{max-width:none;padding:8px}
 .bi b{align-self:flex-end;font:900 clamp(22px,3.4vh,34px) Arial,sans-serif;opacity:.85}.bi small{font:700 10px Arial,sans-serif;text-align:left}
 .b5{background:linear-gradient(90deg,#c9c9c9,#eee 60%,#aaa)}.b10{background:linear-gradient(90deg,#f6b4a8,#fde6df 60%,#e45d4a)}.b20{background:linear-gradient(90deg,#9ec4ea,#e5f0fb 60%,#4d84c4)}
 .b50{background:linear-gradient(90deg,#f6c08a,#fde8cc 60%,#ec8a2e)}.b100{background:linear-gradient(90deg,#9fd29c,#e3f4e1 60%,#3e9b47)}.b200{background:linear-gradient(90deg,#f1dd7a,#fbf4cf 60%,#d5ae2c)}
-.tz-esp{margin:8px 0 0;padding:8px 10px;background:#fff;border:2px solid #1a1aff;color:#000;font:700 22px Arial,sans-serif;text-align:center}.tz-esp b{font-size:28px}
 .tz-in{height:48px;margin:8px 0;background:#fff;border:1px solid #888;font:700 30px Arial,sans-serif;padding:4px 10px;color:#00c}
 .tz-bot{display:grid;grid-template-columns:1.15fr 1fr;gap:14px;align-items:start}
 .tz-k{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;background:#ddd;padding:2px}
@@ -328,6 +326,19 @@ body{background:#ffffe0}main.wide{max-width:none;padding:8px}
 .tz-rp tr.g td{font-weight:700}.tz-rp tr.g td:first-child{padding-left:10px}
 @media print{body *{visibility:hidden}.tz-rp,.tz-rp *{visibility:visible}.tz-rp{position:absolute;left:0;top:0;border:0}}
 @media(max-width:900px){.tz{grid-template-columns:1fr 1fr}.tz-m{grid-column:1/-1;order:0}}
+/* 5.58 (15/12/2026, l'usuari, foto de la botiga: l'1, el 2, el 3 i el 0 quedaven fora de la pantalla): tot cap sempre a l'alçada de la pantalla */
+@media(min-width:901px){
+main.wide{margin:0;padding:4px 6px}.tz{height:calc(100vh - 8px);grid-template-rows:minmax(0,1fr)}
+.tz-p{min-height:0;overflow:auto;padding:min(8px,1vh) 10px}.tz-t{font-size:min(3vw,4.6vh,38px);padding:min(8px,.8vh) 0}.tz-s{margin:min(10px,.9vh) 0 min(14px,1vh);font-size:min(14px,2.1vh)}
+.tz-p table{font-size:min(2vw,2.9vh,25px);line-height:1.25}.tz-p td{padding:min(3px,.35vh) 2px}.tz-p tr.tot td{font-size:min(2.4vw,3.6vh,30px);padding-top:min(12px,1vh)}
+.tz-m{display:flex;flex-direction:column;gap:min(8px,.9vh);min-height:0}
+.tz-mon,.tz-bil{flex:21 1 0;min-height:0;margin:0;grid-auto-rows:minmax(0,1fr)}
+.mo,.bi{height:auto;min-height:0;overflow:hidden}.mo span{width:min(8.4vh,76px);font-size:min(3vh,28px)}.bi{padding:min(6px,.6vh)}.bi b{font-size:min(3.4vh,34px);line-height:1.1}.bi small,.mo small{font-size:min(10px,1.5vh)}
+.tz-in{flex:none;height:min(48px,6.4vh);margin:0;font-size:min(30px,4vh);line-height:1.2}
+.tz-bot{flex:42 1 0;min-height:0;align-items:stretch}.tz-k,.tz-b{min-height:0;grid-auto-rows:minmax(0,1fr)}.tz-k button{height:auto;min-height:0;padding:0;font-size:min(5vh,48px);line-height:1}
+.tz-b{gap:min(14px,1.4vh);padding:0}.tz-b button{height:auto;min-height:0;padding:2px;font-size:min(16px,2.5vh)}.tz-b span{font-size:min(30px,4vh)}
+.tz-err,.tz-z{flex:none;margin:0}.tz-err{font-size:min(18px,2.6vh)}.tz-z{font-size:min(13px,1.9vh)}
+}
 </style>
 <script>
 const f = document.getElementById('f'), vis = document.getElementById('vis');
