@@ -2,7 +2,9 @@
 // CARTELL AMB EL QR de la botiga web d'encàrrecs (ERP 2.399, 05/12/2026). L'usuari: «me has de crear un QR para entrar por el móvil» ·
 // «el QR lo podrías hacer en la ficha de la diada, para imprimir por pantalla o descargar en el PC».
 // S'obre des de la fitxa de l'article (Compost Caixa › Control de quantitat, ?art=) i des de Botigues Caixa › Botiga web.
-// 🖨 Imprimir (diàleg del navegador) · ⬇ Descarregar PNG (imatge per al PC, feta al navegador) · ⬇ SVG.
+// 2.778 (l'usuari: «el QR me puede salir más grande en pantalla y para imprimir me ha de elegir a qué impresora»): a la pantalla, el QR tan gran
+// com hi càpiga; la barra és «eines» + imp_script(): surt el desplegable d'impressores dels llistats (assets/impressio.js). El paper no canvia.
+// 🖨 Imprimir (a la impressora triada) · ⬇ Descarregar PNG (imatge per al PC, feta al navegador) · ⬇ SVG.
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/qr.php';
 require_login();
@@ -15,8 +17,8 @@ $titol = mb_substr($titol, 0, 60);
 $svg = qr_svg($url, 420);
 $fitxer = 'qr-encarrecs-' . preg_replace('/[^a-z0-9]+/', '-', strtolower((string)($_SERVER['HTTP_HOST'] ?? 'web')));
 ?><!DOCTYPE html>
-<html lang="ca" translate="no"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="google" content="notranslate">
-<title><?= h(t('QR botiga web')) ?></title>
+<html lang="<?= idioma() ?>" translate="no"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="google" content="notranslate">
+<title><?= h(t('QR botiga web')) ?></title><?= imp_script() ?>
 <style>
 body{margin:0;font:16px/1.4 system-ui,"Segoe UI",sans-serif;background:#eee;color:#000}
 .barra{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 14px;background:#fff;border-bottom:1px solid #ccc}
@@ -26,10 +28,13 @@ body{margin:0;font:16px/1.4 system-ui,"Segoe UI",sans-serif;background:#eee;colo
 .full .emp{font-size:20pt;font-weight:700}.full h1{font-size:34pt;margin:6mm 0 4mm;line-height:1.1}
 .full .qr svg{width:120mm;height:120mm}.full .pas{font-size:18pt;margin:6mm 0 2mm}.full .url{font:700 16pt Consolas,monospace}
 .full .biz{margin-top:6mm;font-size:14pt;color:#333}
+/* a la pantalla: el QR fins a on arriba l'alçada (o l'amplada, al mòbil) */
+@media screen{.full{width:auto;max-width:1400px;min-height:0;margin:10px;padding:12px}.full .emp{font-size:18px}.full h1{font-size:30px;margin:2px 0 4px}.full .qr svg{display:block;width:min(92vw,max(340px,calc(100vh - 235px)));height:min(92vw,max(340px,calc(100vh - 235px)))}.full .pas{font-size:20px;margin:4px 0 0}.full .url{font-size:20px}.full .biz{display:none}}
 @media print{@page{size:A4;margin:10mm}body{background:#fff}.barra{display:none}.full{box-shadow:none;margin:0;width:auto;min-height:0;height:270mm}}
 </style></head><body>
-<div class="barra">
+<div class="barra eines">
  <button type="button" onclick="window.print()">🖨 <?= h(t('Imprimir')) ?></button>
+ <span id="blgua"></span><?php /* ja té els seus botons per desar la imatge: impressio.js no hi afegeix «Guardar com» */ ?>
  <button type="button" id="bpng">⬇ <?= h(t('Descarregar imatge (PNG)')) ?></button>
  <button type="button" id="bsvg">⬇ SVG</button>
  <label><?= h(t('Títol')) ?> <input id="tit" value="<?= h($titol) ?>" maxlength="60"></label>
