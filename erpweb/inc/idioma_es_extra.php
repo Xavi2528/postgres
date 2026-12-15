@@ -1029,4 +1029,7 @@ return [
     'Rètol' => 'Letrero',
     'Per a tots els llocs' => 'Para todos los sitios',
     'Toca un quadradet per canviar-ne el text, ＋ per fer-ne un de nou, 🗑 per treure\'l. Després, Desar. Valen per a totes les botigues.' => 'Toca un cuadradito para cambiar el texto, ＋ para hacer uno nuevo, 🗑 para quitarlo. Después, Guardar. Valen para todas las tiendas.',
+    // 2.787: ordre dels rètols
+    'Toca un quadradet per canviar-ne el text, ＋ per fer-ne un de nou, 🗑 per treure\'l. El número de dalt és l\'ordre a la Caixa: els que tenen el mateix número surten junts. Després, Desar.' => 'Toca un cuadradito para cambiar el texto, ＋ para hacer uno nuevo, 🗑 para quitarlo. El número de arriba es el orden en la Caja: los que tienen el mismo número salen juntos. Después, Guardar.',
+    'Número d\'ordre' => 'Número de orden',
 ];

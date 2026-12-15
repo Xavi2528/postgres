@@ -22,7 +22,8 @@ const TB_COND = [1 => ['Leche caliente', 'Leche fría', 'Leche templada', 'Con a
 function tb_taules(string $B = ''): void {
     static $fet = []; if (isset($fet[$B])) return; $fet[$B] = true;
     $lin = function () use ($B): void { try { q("SELECT lin FROM {$B}treball_com LIMIT 1"); } catch (Throwable $e) { ex("ALTER TABLE {$B}treball_com ADD COLUMN IF NOT EXISTS lin INT NULL"); }
-        try { q("SELECT nom FROM {$B}treball_com LIMIT 1"); } catch (Throwable $e) { ex("ALTER TABLE {$B}treball_com ADD COLUMN IF NOT EXISTS nom VARCHAR(30) NULL"); } };   // 2.617: a qui s'ha d'avisar
+        try { q("SELECT nom FROM {$B}treball_com LIMIT 1"); } catch (Throwable $e) { ex("ALTER TABLE {$B}treball_com ADD COLUMN IF NOT EXISTS nom VARCHAR(30) NULL"); }   // 2.617: a qui s'ha d'avisar
+        try { q("SELECT g_ord FROM {$B}gcond LIMIT 1"); } catch (Throwable $e) { ex("ALTER TABLE {$B}gcond ADD COLUMN IF NOT EXISTS g_ord INT NULL"); } };   // 2.787: número d'ordre dels rètols (1, 1, 1, 2, 2...)
       // 2.615: quina línia del tiquet en curs és
     $hi = true; try { q("SELECT g_cod FROM {$B}gcond LIMIT 1"); } catch (Throwable $e) { $hi = false; } if ($hi) { $lin(); return; }   // gcond és l'última que es crea
     $e = ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci';
