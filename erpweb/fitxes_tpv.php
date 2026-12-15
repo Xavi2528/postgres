@@ -70,7 +70,7 @@ const FT = [
     'prep' => FG + ['titol' => 'Llocs de preparació', 'taula' => 'gprep', 'ic' => '🍳', 'grup' => 'tpv',
                'ajuda' => 'On es prepara el que es demana a la Caixa: cafeteria, cuina, magatzem... A la fitxa de l\'article, «Demanar a» diu a quin lloc va; a la del terminal, de quins llocs rep comandes cada aparell.',
                'usos' => [['articles', 'art_prep', 'articles'], ['gcond', 'g_prep', 'condicions'], ['terminal', 'em_fpos', 'terminals', null, 'llista'], ['treball_com', 'pos', 'comandes per fer', "estat IN ('P', 'E') AND creat > NOW() - INTERVAL 16 HOUR"]]],
-    'cond' => ['titol' => 'Condicions dels articles', 'taula' => 'gcond', 'ic' => '☕', 'grup' => 'tpv', 'cen' => null, 'clau' => ['g_cod'], 'auto' => 'g_cod', 'bot' => false,
+    'cond' => ['titol' => 'Rètols de cafeteria i cuina', 'taula' => 'gcond', 'ic' => '☕', 'grup' => 'tpv', 'cen' => null, 'clau' => ['g_cod'], 'auto' => 'g_cod', 'bot' => false,
                'ajuda' => 'El que demana el client: amb sucre, sense sucre, poc fet... Surten com a botons a la Caixa en enviar l\'article a preparar. Amb lloc de preparació, només surten per als articles d\'aquell lloc; en blanc, per a tots. A la Caixa també es pot escriure a mà.',
                'camps' => ['g_cod' => ['n', 'Codi', 6], 'g_des' => ['t', 'Nom', 30], 'g_prep' => ['f:gprep', 'Lloc de preparació', 0]], 'usos' => []],
 ];
@@ -225,10 +225,40 @@ $fila = function (string $k, array $r, bool $nou) use ($F, $ivas, $opPassar, $ac
 <?php if (($F['grup'] ?? '') === 'ana') { echo '<nav class="gfmodes">'; foreach (FT as $fk => $fx) if ($fx['grup'] === 'ana') echo '<a href="analitica.php?t=' . $fk . '"' . ($fk === $tp ? ' class="on"' : '') . '>' . h(t($fx['titol'])) . '</a>'; echo '</nav>'; } ?>
 <form method="post" id="fitxa" class="fitxa"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
 <?php if (!empty($F['ajuda'])) echo '<p style="margin:0 0 4px;max-width:95ch">' . h(t($F['ajuda'])) . '</p>'; ?>
-<p class="mut" style="margin:0 0 8px;max-width:95ch"><?= h(!empty($F['pag']) ? t('El codi es pot canviar (el que el feia servir passa al nou). La darrera fila és per donar-ne d\'alta una de nova; ✖ = treure-la (si està en ús, tria a quin passar-ho tot).') : t('Comuns a totes les botigues: en desar, cada fila queda igual a totes. El codi es pot canviar (el que el feia servir passa al nou). La darrera fila és per donar-ne d\'alta una de nova; ✖ = treure-la (si està en ús, tria a quin passar-ho tot).')) ?></p>
+<p class="mut" style="margin:0 0 8px;max-width:95ch"><?= h($tp === 'cond' ? t('Toca un quadradet per canviar-ne el text, ＋ per fer-ne un de nou, 🗑 per treure\'l. Després, Desar. Valen per a totes les botigues.') : (!empty($F['pag']) ? t('El codi es pot canviar (el que el feia servir passa al nou). La darrera fila és per donar-ne d\'alta una de nova; ✖ = treure-la (si està en ús, tria a quin passar-ho tot).') : t('Comuns a totes les botigues: en desar, cada fila queda igual a totes. El codi es pot canviar (el que el feia servir passa al nou). La darrera fila és per donar-ne d\'alta una de nova; ✖ = treure-la (si està en ús, tria a quin passar-ho tot).'))) ?></p>
+<?php if ($tp === 'cond'):
+// 2.783 (15/12/2026, l'usuari: «en letreros de cafetería o cocina, poner un botón para poner los diferentes letreros»): quadradets per lloc, com surten a la Caixa.
+// Desa el mateix formulari de sempre (m[clau][g_des], g_prep); els nous porten la clau n1, n2...
+$llR = []; foreach (tb_prep() as $c => $n) $llR[$c] = $n; $llR[0] = t('Per a tots els llocs');
+$perL = array_fill_keys(array_keys($llR), []); foreach ($ls as $k => $r) { $c = (int)($r['g_prep'] ?? 0); $perL[isset($perL[$c]) ? $c : 0][$k] = $r; }
+$quad = fn(string $k, string $cod, string $des, int $lloc): string => '<div class="rtq"><input type="hidden" name="m[' . $k . '][orig]" value="' . h($cod) . '"><input type="hidden" name="m[' . $k . '][g_cod]" value="' . h($cod) . '"><input type="hidden" name="m[' . $k . '][g_prep]" value="' . ($lloc ?: '') . '"><input type="hidden" class="rtx" name="m[' . $k . '][x]" value="">'
+    . '<textarea name="m[' . $k . '][g_des]" maxlength="30" rows="2" spellcheck="false" aria-label="' . h(t('Rètol')) . '">' . h($des) . '</textarea><button type="button" class="rtt" title="' . h(t('Treure')) . '">🗑</button></div>'; ?>
+<div id="rtols">
+<?php foreach ($llR as $c => $n): ?>
+ <section data-lloc="<?= (int)$c ?>"><h3><?= [1 => '☕ ', 2 => '🍳 ', 0 => '🏷️ '][$c] ?? '📍 ' ?><?= h($n) ?></h3><div class="rtg"><?php foreach ($perL[$c] as $k => $r) echo $quad((string)$k, (string)$k, trim((string)$r['g_des']), $c); ?><button type="button" class="rtn">＋<small><?= h(t('Rètol nou')) ?></small></button></div></section>
+<?php endforeach; ?>
+</div>
+<template id="rtm"><?= $quad('@K@', '', '', 0) ?></template>
+<style>#rtols h3{margin:14px 0 6px}.rtg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;max-width:1150px}.rtq{position:relative;height:104px;border:2px solid #f39a4b;border-radius:12px;background:#fff6ea;padding:8px 8px 30px;box-sizing:border-box}
+.rtq textarea{width:100%;height:100%;border:0;background:transparent;resize:none;text-align:center;font:700 18px/1.2 system-ui,sans-serif;color:#000;padding:4px 0;box-sizing:border-box;overflow:hidden}.rtq textarea:focus{outline:2px solid #1d56a5;border-radius:6px;background:#fff}
+.rtt{position:absolute;right:6px;bottom:5px;border:1px solid #bbb;background:#fff;color:#000;border-radius:6px;padding:1px 8px;cursor:pointer}.rtq.fora{background:#ffd0ca;border-color:#c00}.rtq.fora textarea{text-decoration:line-through}
+.rtn{height:104px;border:2px dashed #999;border-radius:12px;background:#fff;color:#000;font-size:30px;font-weight:800;cursor:pointer}.rtn small{display:block;font-size:15px}</style>
+<script>
+(function () { var R = document.getElementById('rtols'), n = 0;
+  function canvi(e) { e.dispatchEvent(new Event('input', {bubbles: true})); e.dispatchEvent(new Event('change', {bubbles: true})); }
+  function nou(b) { var d = document.createElement('div'); d.innerHTML = document.getElementById('rtm').innerHTML.replace(/@K@/g, 'n' + (++n)); var q = d.firstElementChild; q.querySelector('[name$="[g_prep]"]').value = +b.closest('section').dataset.lloc || ''; b.parentNode.insertBefore(q, b); q.querySelector('textarea').focus(); }
+  R.addEventListener('click', function (e) { var b = e.target.closest('.rtn'); if (b) { nou(b); return; }
+    var t = e.target.closest('.rtt'); if (!t) return; var q = t.closest('.rtq'); if (!q.querySelector('[name$="[orig]"]').value) { q.remove(); return; }
+    var x = q.querySelector('.rtx'), f = !x.value; x.value = f ? '1' : ''; q.classList.toggle('fora', f); t.textContent = f ? '↩' : '🗑'; canvi(x); });
+  // Intro = un altre rètol al mateix lloc (el nom va en una línia)
+  R.addEventListener('keydown', function (e) { if (e.key !== 'Enter' || e.target.tagName !== 'TEXTAREA') return; e.preventDefault(); e.stopPropagation(); if (e.target.value.trim()) nou(e.target.closest('section').querySelector('.rtn')); });
+})();
+</script>
+<?php else: ?>
 <div class="rej" style="max-height:none"><table><thead><tr><th></th><?php foreach ($F['camps'] as $c => [$ti, $et, $mi]) echo '<th>' . h(t($et)) . '</th>'; ?></tr></thead><tbody>
 <?php foreach ($ls as $k => $r) echo $fila((string)$k, $r, false); echo $fila('nou', [], true); ?>
 </tbody></table></div>
+<?php endif; ?>
 </form>
 <script>
 // ✖ marcat: surt «Passar a...» (per si està en ús); el seu propi codi no s'hi pot triar

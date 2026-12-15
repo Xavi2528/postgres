@@ -1023,4 +1023,10 @@ return [
     'A internet només hi pot haver una diada i ja hi ha activa: %s. Treu-la primer d\'internet.' => 'En internet solo puede haber una diada y ya está activa: %s. Quítala primero de internet.',
     'A internet només hi pot haver una diada i n\'has marcat %s: %s. Deixa\'n només una.' => 'En internet solo puede haber una diada y has marcado %s: %s. Deja solo una.',
     'Desat. La diada nova queda fora d\'internet, perquè ja n\'hi ha una d\'activa.' => 'Guardado. La diada nueva queda fuera de internet, porque ya hay una activa.',
+    // 2.783: rètols de cafeteria i cuina
+    'Rètols de cafeteria i cuina' => 'Letreros de cafetería y cocina',
+    'Rètol nou' => 'Letrero nuevo',
+    'Rètol' => 'Letrero',
+    'Per a tots els llocs' => 'Para todos los sitios',
+    'Toca un quadradet per canviar-ne el text, ＋ per fer-ne un de nou, 🗑 per treure\'l. Després, Desar. Valen per a totes les botigues.' => 'Toca un cuadradito para cambiar el texto, ＋ para hacer uno nuevo, 🗑 para quitarlo. Después, Guardar. Valen para todas las tiendas.',
 ];
