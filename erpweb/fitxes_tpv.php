@@ -232,19 +232,24 @@ $fila = function (string $k, array $r, bool $nou) use ($F, $ivas, $opPassar, $ac
 $llR = []; foreach (tb_prep() as $c => $n) $llR[$c] = $n; $llR[0] = t('Per a tots els llocs');
 $perL = array_fill_keys(array_keys($llR), []); foreach ($ls as $k => $r) { $c = (int)($r['g_prep'] ?? 0); $perL[isset($perL[$c]) ? $c : 0][$k] = $r; }
 $quad = fn(string $k, string $cod, string $des, int $lloc): string => '<div class="rtq"><input type="hidden" name="m[' . $k . '][orig]" value="' . h($cod) . '"><input type="hidden" name="m[' . $k . '][g_cod]" value="' . h($cod) . '"><input type="hidden" name="m[' . $k . '][g_prep]" value="' . ($lloc ?: '') . '"><input type="hidden" class="rtx" name="m[' . $k . '][x]" value="">'
-    . '<textarea name="m[' . $k . '][g_des]" maxlength="30" rows="2" spellcheck="false" aria-label="' . h(t('Rètol')) . '">' . h($des) . '</textarea><button type="button" class="rtt" title="' . h(t('Treure')) . '">🗑</button></div>'; ?>
+    . '<textarea name="m[' . $k . '][g_des]" maxlength="30" rows="1" spellcheck="false" aria-label="' . h(t('Rètol')) . '">' . h($des) . '</textarea><button type="button" class="rtt" title="' . h(t('Treure')) . '">🗑</button></div>'; ?>
 <div id="rtols">
 <?php foreach ($llR as $c => $n): ?>
  <section data-lloc="<?= (int)$c ?>"><h3><?= [1 => '☕ ', 2 => '🍳 ', 0 => '🏷️ '][$c] ?? '📍 ' ?><?= h($n) ?></h3><div class="rtg"><?php foreach ($perL[$c] as $k => $r) echo $quad((string)$k, (string)$k, trim((string)$r['g_des']), $c); ?><button type="button" class="rtn">＋<small><?= h(t('Rètol nou')) ?></small></button></div></section>
 <?php endforeach; ?>
 </div>
 <template id="rtm"><?= $quad('@K@', '', '', 0) ?></template>
-<style>#rtols h3{margin:14px 0 6px}.rtg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;max-width:1150px}.rtq{position:relative;height:104px;border:2px solid #f39a4b;border-radius:12px;background:#fff6ea;padding:8px 8px 30px;box-sizing:border-box}
-.rtq textarea{width:100%;height:100%;border:0;background:transparent;resize:none;text-align:center;font:700 18px/1.2 system-ui,sans-serif;color:#000;padding:4px 0;box-sizing:border-box;overflow:hidden}.rtq textarea:focus{outline:2px solid #1d56a5;border-radius:6px;background:#fff}
-.rtt{position:absolute;right:6px;bottom:5px;border:1px solid #bbb;background:#fff;color:#000;border-radius:6px;padding:1px 8px;cursor:pointer}.rtq.fora{background:#ffd0ca;border-color:#c00}.rtq.fora textarea{text-decoration:line-through}
-.rtn{height:104px;border:2px dashed #999;border-radius:12px;background:#fff;color:#000;font-size:30px;font-weight:800;cursor:pointer}.rtn small{display:block;font-size:15px}</style>
+<style>#rtols h3{margin:14px 0 6px}.rtg{display:grid;grid-template-columns:repeat(auto-fill,minmax(116px,1fr));gap:8px;max-width:1300px}.rtq{position:relative;min-height:84px;border:2px solid #f39a4b;border-radius:12px;background:#fff6ea;padding:20px 3px 6px;box-sizing:border-box;display:flex;align-items:center;justify-content:center}
+.rtq textarea{width:100%;height:20px;border:0;background:transparent;resize:none;text-align:center;font:700 16px/20px system-ui,sans-serif;color:#000;padding:0;margin:0;box-sizing:border-box;overflow:hidden}.rtq textarea:focus{outline:2px solid #1d56a5;border-radius:6px;background:#fff}
+.rtt{position:absolute;right:3px;top:2px;border:0;background:transparent;color:#000;font-size:13px;line-height:16px;padding:1px 4px;cursor:pointer}.rtq.fora{background:#ffd0ca;border-color:#c00}.rtq.fora textarea{text-decoration:line-through}
+.rtn{min-height:84px;border:2px dashed #999;border-radius:12px;background:#fff;color:#000;font-size:24px;font-weight:800;cursor:pointer;padding:2px}.rtn small{display:block;font-size:13px}</style>
 <script>
 (function () { var R = document.getElementById('rtols'), n = 0;
+  // 2.784 (l'usuari: «los podrías centrar… en 2 líneas saldrían más estrechos y cabrían más»): la casella creix amb el text i queda centrada
+  function alt(t) { t.style.height = '20px'; t.style.height = Math.max(20, t.scrollHeight) + 'px'; }
+  function tots() { Array.prototype.forEach.call(R.querySelectorAll('textarea'), alt); }
+  R.addEventListener('input', function (e) { if (e.target.tagName === 'TEXTAREA') { if (/\n/.test(e.target.value)) e.target.value = e.target.value.replace(/\s*\n\s*/g, ' '); alt(e.target); } });
+  window.addEventListener('resize', tots); window.addEventListener('load', tots); tots();
   function canvi(e) { e.dispatchEvent(new Event('input', {bubbles: true})); e.dispatchEvent(new Event('change', {bubbles: true})); }
   function nou(b) { var d = document.createElement('div'); d.innerHTML = document.getElementById('rtm').innerHTML.replace(/@K@/g, 'n' + (++n)); var q = d.firstElementChild; q.querySelector('[name$="[g_prep]"]').value = +b.closest('section').dataset.lloc || ''; b.parentNode.insertBefore(q, b); q.querySelector('textarea').focus(); }
   R.addEventListener('click', function (e) { var b = e.target.closest('.rtn'); if (b) { nou(b); return; }
