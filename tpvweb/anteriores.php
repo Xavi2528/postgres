@@ -75,7 +75,7 @@ if ($ajax) {
             ex('INSERT INTO ' . tcre() . ' (g_numz, g_doc, g_fec, g_hor, g_cod, g_des, g_nom, g_imp, g_cli, g_nomc, g_caj, g_nomj, g_tip, g_tot, g_sal, g_any) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
                [$z, $doc, $c['tpv_fec'], $c['tpv_hor'], 1, mb_substr((string)($tip['g_des'] ?? 'CREDIT'), 0, 20), mb_substr('TIQ. ' . $doc . ' · ' . trim((string)$cli['cli_nom']), 0, 30), $resta, (int)$cli['cli_cod'],   // 2.95: número i nom, com a Moviments
                 mb_substr((string)$cli['cli_nom'], 0, 30),
-                (int)$c['tpv_cai'], mb_substr((string)$c['tpv_nom'], 0, 20), 2, $tot, $resta, (string)year()]);
+                (int)$c['tpv_cai'], mb_substr((string)$c['tpv_nom'], 0, 20), 2, $tot, $resta, es_multi() ? substr((string)$c['tpv_fec'], 0, 4) : (string)year()]);
             $pdo->commit();
         } catch (Throwable $e) { $pdo->rollBack(); error_log('tpvweb anteriores cre: ' . $e->getMessage()); json_out(['error' => $e instanceof RuntimeException ? $e->getMessage() : 'No s\'ha pogut desar.'], 400); }
         json_out(['ok' => 1, 'cli' => (int)$cli['cli_cod'], 'n' => (string)$cli['cli_nom'], 'cob' => (string)($tip['g_des'] ?? 'CREDIT'), 'resta' => $resta]);

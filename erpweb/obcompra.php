@@ -10,6 +10,7 @@ require __DIR__ . '/inc/botiga_pont.php';   // des de la caixa (TPV): magatzem i
 require_once __DIR__ . '/inc/lots.php';     // 2.628: lot i caducitat de cada matèria que entra
 require_login();
 prov_alm_columna();
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET' && any_actual() > (int)date('Y')) $_SESSION['any'] = (int)date('Y');   // 2.790: el 31 de desembre, després d'un document de l'1 de gener, es torna a avui
 $any = any_actual();
 $t = ($_GET['t'] ?? '') === 'com' ? 'com' : 'alb';
 [$tc, $tl, $titol] = $t === 'com' ? ['albmped', 'albmlp', 'Comanda Compra'] : ['albmc', 'albml', 'Albarans de Compra'];

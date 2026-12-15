@@ -41,7 +41,12 @@ function parcials(int $caj): array {
     $w = 'c.num_fec IS NOT NULL AND COALESCE(c.tic_sal, 0) = 0 AND COALESCE(c.tic_can, 0) = 0 AND COALESCE(c.tic_cua, 0) = 0';
     $p = [];
     if ($caj && !$sup) { $w .= ' AND c.num_cai = ?'; $p[] = $caj; }
-    return q("SELECT c.num_z, c.num_fec, c.num_hor, c.num_cai, c.tot_cai, c.num_pend, t.g_des FROM t24cie c LEFT JOIN t13tra t ON t.g_cod = c.num_cai WHERE $w ORDER BY c.num_z", $p);
+    // 5.58: també els de final de desembre que encara no s'han comptat (cada un amb el seu any, 'y')
+    $l = []; foreach (any_ara() ? [any_ara() - 1, any_ara()] : [0] as $y) {
+        $w2 = $w; $p2 = $p; if ($y && $y !== any_ara()) { $w2 .= ' AND c.num_fec >= ?'; $p2[] = date('Y-m-d', strtotime('-40 days')); }
+        any_posa($y); foreach (q("SELECT c.num_z, c.num_fec, c.num_hor, c.num_cai, c.tot_cai, c.num_pend, t.g_des FROM t24cie c LEFT JOIN t13tra t ON t.g_cod = c.num_cai WHERE $w2 ORDER BY c.num_z", $p2) as $r) $l[] = $r + ['y' => $y];
+    }
+    any_torna(); return $l;
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -64,11 +69,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); $err = 'No s\'ha pogut canviar el torn: ' . err_msg($e); }
         }
     } else {
-        $z = (int)($_POST['z'] ?? 0);
-        $ok = false; foreach (parcials($caj) as $p) if ((int)$p['num_z'] === $z) $ok = $p;
+        [$yZ, $z] = array_map('intval', explode('-', (string)($_POST['z'] ?? ''), 2) + [0, 0]);
+        $ok = false; foreach (parcials($caj) as $p) if ((int)$p['num_z'] === $z && (int)$p['y'] === $yZ) $ok = $p;
         if (!$ok) $err = 'Aquest Z ja no està pendent.';
         else {
-            $tot = round((float)$ok['tot_cai'] - $imp, 2);
+            $tot = round((float)$ok['tot_cai'] - $imp, 2); any_posa($yZ);
             ex('UPDATE t24cie SET tic_sal = ?, tot_sal = ?, tic_cua = ? WHERE num_z = ?', [$imp, $tot, $tot, $z]);
             header('Location: torn.php?m=tancar&fet=' . $z . '&any=' . any_posat()); exit;
         }
@@ -103,7 +108,7 @@ $lst = $m === 'tancar' ? parcials($caj) : [];
   <p class="info"><?= h(term_txt()) ?></p>
   <?php if (!$lst): ?><p class="info"><b>No hi ha cap torn/calaix pendent de tancar.</b></p><?php else: ?>
   <div class="lbl">Tria el torn/calaix</div><div class="zl">
-  <?php foreach ($lst as $p) echo '<button type="button" data-z="' . (int)$p['num_z'] . '">Z ' . (int)$p['num_z'] . ' · ' . h(fecha_es($p['num_fec'])) . ' ' . h($p['num_hor']) . ' · ' . h(trim((string)$p['g_des']) ?: 'Caixer ' . (int)$p['num_cai']) . ($p['num_pend'] ? ' · Terminal ' . (int)$p['num_pend'] : '') . '</button>'; ?>
+  <?php foreach ($lst as $p) echo '<button type="button" data-z="' . (int)$p['y'] . '-' . (int)$p['num_z'] . '">Z ' . (int)$p['num_z'] . ' · ' . h(fecha_es($p['num_fec'])) . ' ' . h($p['num_hor']) . ' · ' . h(trim((string)$p['g_des']) ?: 'Caixer ' . (int)$p['num_cai']) . ($p['num_pend'] ? ' · Terminal ' . (int)$p['num_pend'] : '') . '</button>'; ?>
   </div><div class="lbl" id="lr">DINERS QUE RETIREM</div>
   <?php endif; ?>
 <?php endif; ?>
@@ -123,7 +128,7 @@ document.querySelectorAll('.k button').forEach(b => b.onclick = () => {
 });
 document.querySelectorAll('.zl button').forEach(b => b.onclick = () => {
   document.querySelectorAll('.zl button').forEach(x => x.classList.toggle('on', x === b));
-  document.getElementById('z').value = b.dataset.z; document.getElementById('lr').textContent = 'DINERS QUE RETIREM DEL Z ' + b.dataset.z;
+  document.getElementById('z').value = b.dataset.z; document.getElementById('lr').textContent = 'DINERS QUE RETIREM DEL Z ' + b.dataset.z.split('-')[1];
 });
 document.getElementById('ok').onclick = e => {
   const z = document.getElementById('z');

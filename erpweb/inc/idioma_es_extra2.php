@@ -2076,4 +2076,5 @@ return [
     'L\'any %d ja està tancat: no s\'hi poden fer documents.' => 'El año %d ya está cerrado: no se pueden hacer documentos.',
     'Aquest document és de l\'any %d: la data ha de ser d\'aquell any. Si és d\'un altre any, fes-ne un de nou.' => 'Este documento es del año %d: la fecha tiene que ser de ese año. Si es de otro año, haz uno nuevo.',
     'Els albarans són de l\'any %d: la factura també ha de portar data del %d (per exemple, 31/12/%d).' => 'Los albaranes son del año %d: la factura también tiene que llevar fecha del %d (por ejemplo, 31/12/%d).',
+    'Les dates són de dos anys: fes primer les factures d\'un any i després les de l\'altre.' => 'Las fechas son de dos años: haz primero las facturas de un año y después las del otro.',
 ];

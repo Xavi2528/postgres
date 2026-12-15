@@ -151,12 +151,13 @@ function tocaArt(art) {
   };
   carga();
 })();
-$('bSor').onclick = () => location = 'funciones.php';
+const SURT = <?= json_encode($dev && !empty($_SESSION['nomes_dev']) ? 'funciones.php?fin=1' : 'funciones.php') ?>;   // 5.58: només DEVOLUCIONS → directe a la venda
+$('bSor').onclick = () => location = SURT;
 $('bImp').onclick = () => window.print();
 $('bAce').onclick = async () => {
   if (DEV) {
     const j = await post('dev_guardar', {fec, lineas: L.map(l => ({art: l.art, can: l.can}))});
-    if (j.error) { toast(j.error); return; } toast(j.n ? j.n + ' línies de devolució guardades.' : 'Devolucions esborrades.'); setTimeout(() => location = 'funciones.php', 1500); return;
+    if (j.error) { toast(j.error); return; } toast(j.n ? j.n + ' línies de devolució guardades.' : 'Devolucions esborrades.'); setTimeout(() => location = SURT, 1500); return;
   }
   const nuevas = L.filter(l => !l.ya); if (!nuevas.length) { location = 'funciones.php'; return; }
   const j = await post('regul_guardar', {fec, lineas: nuevas.map(l => ({art: l.art, can: l.can}))});

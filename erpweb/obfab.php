@@ -20,6 +20,7 @@ require __DIR__ . '/inc/envas.php';         // 1.97: ACABAR per envasos (safates
 require_once __DIR__ . '/inc/lots.php';     // 2.628: sacs actius i lots de cada fabricació
 require_login();
 prov_alm_columna();
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET' && any_actual() > (int)date('Y')) $_SESSION['any'] = (int)date('Y');   // 2.790: el 31 de desembre, després d'un document de l'1 de gener, es torna a avui
 $any = any_actual();
 $N = fn($v) => (float)str_replace(',', '.', (string)$v);
 

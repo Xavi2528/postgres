@@ -7,6 +7,7 @@ require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/form.php';
 require_once __DIR__ . '/inc/albara.php'; require_once __DIR__ . '/inc/enc_hores.php';   // 2.577: enc_marques()
 require_login();
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET' && any_actual() > (int)date('Y')) $_SESSION['any'] = (int)date('Y');   // 2.790: el 31 de desembre, després d'un document de l'1 de gener, es torna a avui
 $any = any_actual();
 $f = (string)($_GET['f'] ?? '');
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
