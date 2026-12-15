@@ -239,16 +239,17 @@ $quad = fn(string $k, string $cod, string $des, int $lloc): string => '<div clas
 <?php endforeach; ?>
 </div>
 <template id="rtm"><?= $quad('@K@', '', '', 0) ?></template>
-<style>#rtols h3{margin:14px 0 6px}.rtg{display:grid;grid-template-columns:repeat(auto-fill,minmax(116px,1fr));gap:8px;max-width:1300px}.rtq{position:relative;min-height:84px;border:2px solid #f39a4b;border-radius:12px;background:#fff6ea;padding:20px 3px 6px;box-sizing:border-box;display:flex;align-items:center;justify-content:center}
+<style>#rtols h3{margin:14px 0 6px}.rtg{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:6px;max-width:1300px}.rtq{position:relative;min-height:84px;border:2px solid #f39a4b;border-radius:12px;background:#fff6ea;padding:20px 3px 6px;box-sizing:border-box;display:flex;align-items:center;justify-content:center}
 .rtq textarea{width:100%;height:20px;border:0;background:transparent;resize:none;text-align:center;font:700 16px/20px system-ui,sans-serif;color:#000;padding:0;margin:0;box-sizing:border-box;overflow:hidden}.rtq textarea:focus{outline:2px solid #1d56a5;border-radius:6px;background:#fff}
 .rtt{position:absolute;right:3px;top:2px;border:0;background:transparent;color:#000;font-size:13px;line-height:16px;padding:1px 4px;cursor:pointer}.rtq.fora{background:#ffd0ca;border-color:#c00}.rtq.fora textarea{text-decoration:line-through}
 .rtn{min-height:84px;border:2px dashed #999;border-radius:12px;background:#fff;color:#000;font-size:24px;font-weight:800;cursor:pointer;padding:2px}.rtn small{display:block;font-size:13px}</style>
 <script>
 (function () { var R = document.getElementById('rtols'), n = 0;
   // 2.784 (l'usuari: «los podrías centrar… en 2 líneas saldrían más estrechos y cabrían más»): la casella creix amb el text i queda centrada
-  function alt(t) { t.style.height = '20px'; t.style.height = Math.max(20, t.scrollHeight) + 'px'; }
+  function alt(t) { t.style.fontSize = t.value.split(/\s+/).some(function (w) { return w.length > 10; }) ? '12px' : ''; t.style.wordSpacing = t.value.trim().split(/\s+/).length === 2 && t !== document.activeElement ? '200px' : ''; t.style.height = '20px'; t.style.height = Math.max(20, t.scrollHeight) + 'px'; }
   function tots() { Array.prototype.forEach.call(R.querySelectorAll('textarea'), alt); }
   R.addEventListener('input', function (e) { if (e.target.tagName === 'TEXTAREA') { if (/\n/.test(e.target.value)) e.target.value = e.target.value.replace(/\s*\n\s*/g, ' '); alt(e.target); } });
+  R.addEventListener('focusin', function (e) { if (e.target.tagName === 'TEXTAREA') alt(e.target); }); R.addEventListener('focusout', function (e) { if (e.target.tagName === 'TEXTAREA') { var t = e.target; setTimeout(function () { alt(t); }, 0); } });   // dues paraules = dues línies (mentre s'escriu, normal)
   window.addEventListener('resize', tots); window.addEventListener('load', tots); tots();
   function canvi(e) { e.dispatchEvent(new Event('input', {bubbles: true})); e.dispatchEvent(new Event('change', {bubbles: true})); }
   function nou(b) { var d = document.createElement('div'); d.innerHTML = document.getElementById('rtm').innerHTML.replace(/@K@/g, 'n' + (++n)); var q = d.firstElementChild; q.querySelector('[name$="[g_prep]"]').value = +b.closest('section').dataset.lloc || ''; b.parentNode.insertBefore(q, b); q.querySelector('textarea').focus(); }
