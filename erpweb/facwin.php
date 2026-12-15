@@ -345,11 +345,11 @@ if ($api) {
             if (!pot_entrar('articles.php')) throw new RuntimeException(t('No tens permís per entrar aquí.'));
             if ($a === 'preus_aplicar') {
                 $tria = json_decode((string)($_POST['tria'] ?? ''), true); if (!is_array($tria) || !$tria) throw new RuntimeException(t('No has marcat res.'));
-                json_out(['ok' => 1, 'n' => fwp_aplica($carp, $tria, $nomP)]);
+                json_out(['ok' => 1, 'n' => fwp_aplica($carp, $tria, $nomP, (int)($_POST['per'] ?? 0))]);
             }
             if (preg_match('/^FAC(\d+)/i', $nomP, $m) && (int)$m[1] !== (int)empresa_actual() && empty($_POST['forcar']))
                 json_out(['ok' => 1, 'pregunta' => sprintf(t('Aquest paquet és de l\'empresa %s i aquesta Oficina és de l\'empresa %s.'), (int)$m[1], empresa_actual()) . "\n" . t('Continuar?')]);
-            fw_mmm_extreure($ruta, $carp); $c = fwp_compara($carp);
+            fw_mmm_extreure($ruta, $carp); $c = fwp_compara($carp, (int)($_POST['per'] ?? 0));
             $l = []; foreach ($c['canvis'] as $k => $x) $l[] = array_merge([$k], $x);
             json_out(['ok' => 1, 'canvis' => $l, 'no' => array_values($c['no']), 'tarno' => array_keys($c['tarno'])] + $c);
         }
@@ -777,8 +777,8 @@ $dema = date('Y-m-d', strtotime('+1 day'));
       'paq' => t('Paquet'), 'bot' => t('Botiga'), 'data' => t('Data'), 'veure' => t('Veure els preus'), 'cod' => t('Codi'), 'art' => t('Article'), 'tar' => t('Tarifa'), 'per' => t('Període'), 'ara' => t('Preu actual'), 'nou' => t('Preu nou'),
       'canv' => t('Preus que canvien'), 'ig' => t('preus ja són iguals'), 'res' => t('Tots els preus ja són iguals: no hi ha res per canviar.'), 'zero' => t('En vermell, els que a FACWIN són a 0 o en blanc: no estan marcats. Si els marques, el preu quedarà a 0.'),
       'no' => t('No trobats: són a FACWIN i no a fleca360 (no es creen)'), 'tarno' => t('Tarifes de FACWIN que aquí no existeixen (no s\'entren):'), 'totes' => t('Totes les tarifes'), 'apl' => t('Canviar els preus marcats'),
-      'segur' => t('Es canviaran %s preus. Continuar?'), 'fet' => t('Preus canviats'), 'caixa' => t('Les caixes els agafen soles en un parell de minuts, quan no tenen cap tiquet a mig fer.'), 'bx' => t('baixa'), 'sense' => t('sense preu')], JSON_UNESCAPED_UNICODE) ?>;
-  var $ = function (i) { return document.getElementById(i); }, L = $('fwpl'), est = $('fwpest'), inp = $('fwpf'), cs = <?= json_encode(csrf()) ?>, D = null, nom = '';
+      'segur' => t('Es canviaran %s preus. Continuar?'), 'fet' => t('Preus canviats'), 'caixa' => t('Les caixes els agafen soles en un parell de minuts, quan no tenen cap tiquet a mig fer.'), 'perT' => t('Període de tarifa on van aquests preus (el paquet no ho diu):'), 'perN' => t('No és el període d\'avui: les caixes no els faran servir fins a la seva data.'), 'pers' => (function () use ($eConf, $ePer, $dm) { $o = []; for ($i = 1; $i <= 7; $i++) if ($i === 1 || !empty($eConf['art_fec' . $i])) $o[] = [$i, $i . (!empty($eConf['art_fec' . $i]) ? ' · ' . $dm($eConf['art_fec' . $i]) . ' - ' . $dm($eConf['art_fec' . $i . 'f'] ?? '') : '') . ($i === min($ePer, 7) ? ' (' . t('ara') . ')' : '')]; return $o; })(), 'bx' => t('baixa'), 'sense' => t('sense preu')], JSON_UNESCAPED_UNICODE) ?>;
+  var $ = function (i) { return document.getElementById(i); }, L = $('fwpl'), est = $('fwpest'), inp = $('fwpf'), cs = <?= json_encode(csrf()) ?>, D = null, nom = '', per = 0;   // per: període dels preus de T11TAR (0 = el d'avui)
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var avisa = function (m, c) { est.textContent = m; est.className = 'fwestat' + (c ? ' ' + c : ''); };
   var post = function (o) { var fd = new FormData(); fd.append('csrf', cs); Object.keys(o).forEach(function (k) { fd.append(k, o[k]); });
@@ -790,14 +790,15 @@ $dema = date('Y-m-d', strtotime('+1 day'));
   var eur = function (x) { return x == null ? '—' : x.toLocaleString('es-ES', { minimumFractionDigits: D.pvd, maximumFractionDigits: D.pvd }); };
   async function mira() {
     avisa(T.mira + ' ' + nom + '…', 'treballa'); L.innerHTML = '';
-    var j = await post({ a: 'preus_mirar', nom: nom });
-    if (j.pregunta) { var si = window.erpPregunta ? await window.erpPregunta(j.pregunta) : confirm(j.pregunta); if (!si) { avisa(''); return; } j = await post({ a: 'preus_mirar', nom: nom, forcar: 1 }); }
+    var j = await post({ a: 'preus_mirar', nom: nom, per: per });
+    if (j.pregunta) { var si = window.erpPregunta ? await window.erpPregunta(j.pregunta) : confirm(j.pregunta); if (!si) { avisa(''); return; } j = await post({ a: 'preus_mirar', nom: nom, per: per, forcar: 1 }); }
     D = j; avisa(''); pinta('');
   }
   // cada canvi: [clau, article, nom, tarifa, període, preu actual, preu nou, de baixa]
   function pinta(nota) {
     var h = '<h3>' + esc(nom) + '</h3>' + (nota ? '<div class="fwfet">✔ ' + esc(nota) + '</div>' : ''), c = D.canvis, vp = c.some(function (x) { return x[4] !== D.per; }), tr = {};
     c.forEach(function (x) { tr[x[3]] = 1; }); tr = Object.keys(tr);
+    if (D.font === 'T11TAR') h += '<p class="fwfila"><label><b>' + esc(T.perT) + '</b> <select id="fwpp">' + T.pers.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === D.pert ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join('') + '</select></label></p>' + (D.pert !== D.per ? '<p class="fwpz">⚠ ' + esc(T.perN) + '</p>' : '');
     if (!c.length) h += '<p><b>' + esc(T.res) + '</b></p>';
     else h += '<p><b>' + esc(T.canv) + ': ' + c.length + '</b> · ' + D.iguals + ' ' + esc(T.ig) + '</p>' + (c.some(function (x) { return !x[6]; }) ? '<p class="fwpz">⚠ ' + esc(T.zero) + '</p>' : '')
       + '<p class="fwfila">' + (tr.length > 1 ? '<select id="fwpt"><option value="">' + esc(T.totes) + '</option>' + tr.map(function (t) { return '<option value="' + t + '">' + t + ' - ' + esc(D.tars[t]) + '</option>'; }).join('') + '</select> ' : '')
@@ -813,19 +814,20 @@ $dema = date('Y-m-d', strtotime('+1 day'));
   var marcats = function () { return files().filter(function (c) { return c.checked; }).map(function (c) { return c.value; }); };
   function compta() { var b = $('fwpa'); if (!b) return; var n = marcats().length; b.textContent = '✔ ' + T.apl + ' (' + n + ')'; b.disabled = ocupat || !n; }
   L.addEventListener('change', function (e) {
+    if (e.target.id === 'fwpp') { per = +e.target.value; fes(mira); return; }
     if (e.target.id === 'fwpt') L.querySelectorAll('tr[data-t]').forEach(function (r) { r.hidden = e.target.value !== '' && r.dataset.t !== e.target.value; });
     if (e.target.id === 'fwpt0') files().forEach(function (c) { c.checked = e.target.checked && !c.closest('tr').classList.contains('z'); });   // els de 0, només un per un
     compta();
   });
   L.addEventListener('click', function (e) {
     var p = e.target.closest('button[data-n]');
-    if (p) { fes(async function () { nom = p.dataset.n; avisa(T.con, 'treballa'); await post({ a: 'preus_ftp', nom: nom }); await mira(); }); return; }
+    if (p) { fes(async function () { nom = p.dataset.n; per = 0; avisa(T.con, 'treballa'); await post({ a: 'preus_ftp', nom: nom }); await mira(); }); return; }
     if (!e.target.closest('#fwpa')) return;
     var tria = marcats(); if (!tria.length) return;
     var q = T.segur.replace('%s', tria.length);
     (window.erpPregunta ? window.erpPregunta(q) : Promise.resolve(confirm(q))).then(function (si) { if (si) fes(async function () {
-      avisa('…', 'treballa'); var j = await post({ a: 'preus_aplicar', nom: nom, tria: JSON.stringify(tria) });
-      D = await post({ a: 'preus_mirar', nom: nom, forcar: 1 }); avisa(''); pinta(T.fet + ': ' + j.n + '. ' + T.caixa);
+      avisa('…', 'treballa'); var j = await post({ a: 'preus_aplicar', nom: nom, per: per, tria: JSON.stringify(tria) });
+      D = await post({ a: 'preus_mirar', nom: nom, per: per, forcar: 1 }); avisa(''); pinta(T.fet + ': ' + j.n + '. ' + (D.font === 'T11TAR' && D.pert !== D.per ? T.perN : T.caixa));
     }); });
   });
   $('fwpftp').addEventListener('click', function () { fes(async function () {
@@ -835,7 +837,7 @@ $dema = date('Y-m-d', strtotime('+1 day'));
   }); });
   $('fwpfit').addEventListener('click', function () { inp.value = ''; inp.click(); });
   inp.addEventListener('change', function () { var fl = inp.files[0]; if (!fl) return; fes(async function () {
-    nom = fl.name.replace(/\.mmm$/i, '').replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 80) + '.MMM'; L.innerHTML = '';
+    nom = fl.name.replace(/\.mmm$/i, '').replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 80) + '.MMM'; per = 0; L.innerHTML = '';
     var tros = 1024 * 1024, n = Math.max(1, Math.ceil(fl.size / tros));
     for (var k = 0; k < n; k++) { avisa(T.puja + ' ' + fl.name + ' ' + Math.round((k + 1) * 100 / n) + '%', 'treballa'); await post({ a: 'pujar', nom: nom, part: k, total: n, dades: fl.slice(k * tros, (k + 1) * tros) }); }
     await mira();
