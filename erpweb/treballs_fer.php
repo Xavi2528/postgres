@@ -78,6 +78,18 @@ if (($_GET['f'] ?? '') === 'ant') {
     try { json_out(['ok' => 1, 'com' => strpos($QUE, 'C') !== false && $LLOC >= 0 ? array_map(fn($c) => $c + ['lloc' => $LLOC ? '' : (string)($LLOCS[$c['tie']] ?? '')], tb_com_anteriors($LLOC, $POS)) : []]); }
     catch (Throwable $e) { error_log('erpweb treballs_fer: ' . $e->getMessage()); json_out(['error' => $e instanceof PDOException ? motivo_bd($e) : t($e->getMessage())]); }
 }
+// 2.786 (15/12/2026, l'usuari: «cuando lleve cinco segundos sin que haya un ticket, me has de poner la pantalla de espera, la propaganda»):
+// les imatges i vídeos d'ESPERA de la botiga (Botigues › Visor, les mateixes del visor de client). Monitor de tots els llocs: la primera botiga que en té.
+if (($_GET['f'] ?? '') === 'esp') {
+    session_write_close(); $l = [];
+    if ($MON) try {
+        foreach (q("SELECT m.g_tie, m.nom, m.tipus, c.dir FROM visor_media m JOIN visor_cfg c ON c.g_tie = m.g_tie WHERE m.us IN ('E', 'A')" . ($LLOC ? ' AND m.g_tie = ?' : '') . ' ORDER BY m.g_tie, m.ordre, m.id', $LLOC ? [$LLOC] : []) as $x) {
+            $tb = $tb ?? (int)$x['g_tie']; if ((int)$x['g_tie'] !== $tb) break;
+            if (preg_match('/^[a-f0-9]{20}$/', (string)$x['dir'])) $l[] = ['u' => '../tpvweb/media/visor/' . $x['dir'] . '/' . rawurlencode((string)$x['nom']), 't' => $x['tipus'] === 'V' ? 'V' : 'I'];
+        }
+    } catch (Throwable $e) { $l = []; }   // encara no hi ha les taules: cap botiga n'ha posat
+    json_out(['ok' => 1, 'l' => $l]);
+}
 // ---- La llista (JSON, cada pocs segons) ----
 if (($_GET['f'] ?? '') === 'll') {
     // 2.622: la tauleta oberta tot el dia es quedava amb la pantalla d'abans. La d'abans de la 2.622 no envia v: «fora» la fa tornar a carregar
@@ -171,6 +183,7 @@ label{display:block;margin:8px 0 3px;font-weight:700}input,select{width:100%;pad
 .tec{display:flex;flex-wrap:wrap;margin:6px -3px 0}.tec button{width:calc(33.33% - 6px);margin:3px;padding:9px 0;border:1px solid #a08560;border-radius:8px;background:#fff6e6;font-weight:800;font-size:21px;cursor:pointer}
 .bs{display:flex;flex-wrap:wrap;margin:8px -4px 0}.bs button{flex:1 1 40%;margin:4px;padding:13px 8px;border:2px solid #8a5a1f;border-radius:10px;background:#fff6e6;font-weight:800;cursor:pointer}.bs .si{background:#c8e6c9;border-color:#2e7d32}.bs .en{background:#ffe1b8;border-color:#e07b00}.bs .ko{background:#ffd9dc;border-color:#c62828}
 .atanca,.atorna{border:2px solid #8a5a1f;border-radius:8px;background:#fff6e6;font-weight:700;padding:8px 14px;cursor:pointer}.antf{display:flex;align-items:center;padding:8px 14px;border-top:1px solid #ddd}.antf .ah{width:64px;font-weight:800}.antf .at{width:170px;font-weight:700;overflow-wrap:anywhere;padding-right:8px}.antf .al{flex:1;min-width:0;padding-right:8px}.antf s{color:#444}.all{display:flex;border-radius:5px;padding:3px 8px;margin:2px 0}.all>b{margin-right:6px}.alp{margin-left:auto;padding-left:8px;font-weight:700}
+#espera{position:fixed;left:0;top:0;right:0;bottom:0;z-index:15;background:#000;cursor:pointer}#espera img,#espera video{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain}#espera .eh{position:absolute;left:0;right:0;top:34%;text-align:center;color:#fff;font-size:22vmin;font-weight:800}
 .err{background:#ffcdd2;border:1px solid #c62828;padding:8px;border-radius:6px;margin:8px 0;font-weight:700}
 @media (max-width:1000px){.t{width:calc(50% - 12px)}}
 @media (max-width:620px){.t{width:100%;min-width:0;margin:4px 0}.cap{padding:5px 8px}.cap b{font-size:17px;margin-right:6px}.cap .hora{font-size:17px;margin:0 4px}.cap .on{font-size:14px}.cap a,.cap button{padding:4px 8px;font-size:15px}h2{margin:6px 2px 0;font-size:16px}button.t{min-height:0;padding:9px}.fons{padding:4px}}
@@ -190,7 +203,7 @@ if ($entra): ?>
   <label for="clau"><?= h(t('La teva clau')) ?></label><?= $pwd . $teclat ?>
   <div class="bs"><button class="si"><?= h(t('Entrar')) ?></button></div></form></div></div></main>
 <?php else: ?>
-<div id="xarxa" hidden></div><main id="ll"></main>
+<div id="xarxa" hidden></div><main id="ll"></main><?php if ($MON): ?><div id="espera" hidden></div><?php endif; ?>
 <div class="fons" id="fAnt" hidden><div class="fin" style="max-width:900px"><div class="ft" style="display:flex;align-items:center"><span style="flex:1">🧾 <?= h(t('Tiquets anteriors')) ?> · <?= h(t('Avui')) ?></span><button type="button" id="aNo" class="atanca"><?= h(t('Tancar')) ?></button></div><div id="aLl"></div></div></div>
 <div class="fons" id="fons" hidden><div class="fin"><div class="ft" id="fT"></div><div class="fc">
  <div class="ins" id="fI"></div><p id="fE" style="margin:6px 0"></p>
@@ -220,7 +233,7 @@ if ($entra): ?>
     var pcT = $('pc').textContent, pcP = function () { $('pc').textContent = pcE() ? <?= json_encode('🗗 ' . t('Treure pantalla completa'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?> : pcT; }; document.addEventListener('fullscreenchange', pcP); document.addEventListener('webkitfullscreenchange', pcP); }
   if ($('tec')) $('tec').onclick = function (ev) { var b = ev.target.closest('button'); if (!b) return; var k = b.getAttribute('data-k'); clau.value = k === 'C' ? '' : (k === '⌫' ? clau.value.slice(0, -1) : clau.value + k); };
   if (!$('ll')) return;
-  var TX = <?= json_encode($TX, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>, CSRF = <?= json_encode(csrf()) ?>, URL0 = 'treballs_fer.php<?= $dins ? '?tie=' . $LLOC . '&' : '?' ?>', D = null, cur = null, txt = '', veureFets = false, ocupat = false, vistos = null, quan = 0;
+  var TX = <?= json_encode($TX, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>, CSRF = <?= json_encode(csrf()) ?>, URL0 = 'treballs_fer.php<?= $dins ? '?tie=' . $LLOC . '&' : '?' ?>', D = null, cur = null, txt = '', veureFets = false, ocupat = false, vistos = null, quan = 0, eMira = function () {};
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; }); };
   var VER = <?= json_encode(strtok(ERP_VERSION, ' ')) ?>, ini = Date.now();
   var fora = function (j) { if (j && j.fora) { location.href = 'treballs_fer.php'; return true; } return false; };
@@ -265,7 +278,7 @@ if ($entra): ?>
       if (j.error) { $('xarxa').textContent = j.error; $('xarxa').hidden = false; return; }
       $('xarxa').hidden = true; D = j; CSRF = j.csrf; $('hora').textContent = j.h;
       var ara = {}, nou = false; j.com.forEach(function (c) { c.ls.forEach(function (l) { var k = 'c' + l.id; ara[k] = 1; if (vistos && !vistos[k] && l.e === 'P') nou = true; }); }); j.tre.forEach(function (x) { var k = 't' + x.id + x.dia; ara[k] = 1; if (vistos && !vistos[k] && !x.e) nou = true; });
-      vistos = ara; pinta(); if (nou) sona();
+      vistos = ara; pinta(); eMira(); if (nou) sona();
     }).catch(function () { $('xarxa').textContent = '⚠ ' + TX.xarxa; $('xarxa').hidden = false; });
   }
   function envia(d, fi) {
@@ -322,6 +335,32 @@ if ($entra): ?>
     };
   }
   document.addEventListener('keydown', function (ev) { if (ev.key !== 'Escape') return; if ($('fSor') && !$('fSor').hidden) { $('fSor').hidden = true; return; } if (!$('fAnt').hidden) $('fAnt').hidden = true; else if (!$('fons').hidden) tanca(); else if ($('enrere')) $('enrere').click(); });   // Esc = una pantalla enrere
+  // ---- 2.786: PANTALLA D'ESPERA del monitor: 5 segons sense cap tiquet → propaganda de la botiga; arriba un tiquet o es toca → se'n va ----
+  if ($('espera')) {
+    var eB = $('espera'), eL = [], eI = -1, eT = null, eDes = Date.now(), ESP = 5000, TOC = 20000;   // en tocar, 20 s per poder fer servir els botons de dalt
+    var eCarrega = function () { fetch(URL0 + 'f=esp', {credentials: 'same-origin'}).then(function (r) { return r.json(); }).then(function (j) { if (j && j.l && JSON.stringify(j.l) !== JSON.stringify(eL)) { eL = j.l; eI = -1; if (!eB.hidden) eSeg(); } }).catch(function () {}); };
+    var ePosa = function (x) { while (eB.firstChild) eB.removeChild(eB.firstChild); eB.appendChild(x); };
+    var eSeg = function () {
+      clearTimeout(eT); if (eB.hidden) return;
+      if (!eL.length) { var r = document.createElement('div'); r.className = 'eh'; r.textContent = $('hora').textContent; ePosa(r); eT = setTimeout(eSeg, 10000); return; }   // sense propaganda: l'hora
+      var it = eL[eI = (eI + 1) % eL.length], sol = eL.length === 1, x;
+      if (it.t === 'V') {
+        x = document.createElement('video'); x.muted = true; x.setAttribute('playsinline', ''); x.loop = sol; x.autoplay = true;
+        x.onended = eSeg; x.onerror = function () { clearTimeout(eT); eT = setTimeout(eSeg, 2000); }; x.src = it.u; ePosa(x);
+        var pr = x.play(); if (pr && pr.catch) pr.catch(function () {}); if (!sol) eT = setTimeout(eSeg, 600000);
+      } else {
+        x = new Image(); x.alt = ''; x.onload = function () { if (!eB.hidden && eL[eI] === it) ePosa(x); }; x.onerror = function () { clearTimeout(eT); eT = setTimeout(eSeg, 2000); };
+        if (!sol) eT = setTimeout(eSeg, 8000); x.src = it.u;
+      }
+    };
+    var eTreu = function () { if (eB.hidden) return; eB.hidden = true; clearTimeout(eT); while (eB.firstChild) eB.removeChild(eB.firstChild); };
+    eMira = function () {   // també amb cada llista nova: un tiquet la treu a l'instant
+      if (!D || D.com.length || !$('xarxa').hidden || !$('fAnt').hidden || !$('fons').hidden || ($('fSor') && !$('fSor').hidden)) { eDes = Math.max(eDes, Date.now()); eTreu(); return; }
+      if (eB.hidden && Date.now() - eDes >= ESP) { eB.hidden = false; eSeg(); }
+    };
+    document.addEventListener('click', function () { eDes = Date.now() + TOC - ESP; eTreu(); }, true);
+    eCarrega(); setInterval(eCarrega, 60000); setInterval(eMira, 1000);
+  }
   mira(); setInterval(mira, 3000);
   // la tauleta de la paret no s'ha d'apagar (si el navegador ho sap fer)
   function desperta() { try { if (navigator.wakeLock && document.visibilityState === 'visible') navigator.wakeLock.request('screen').catch(function () {}); } catch (e) {} }
