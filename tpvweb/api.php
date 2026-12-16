@@ -884,6 +884,43 @@ if ($a === 'cli_varis' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 }
+// 5.57.2 (16/12/2026, l'usuari: «generar un cliente de la tienda para hacer sus plantillas de trabajo» · «la encargada tendría que tener el permiso»):
+// client nou de la botiga des de PLANTILLA ENCARRECS. Permís «MODIFICAR CLIENTES» (nº 12) de qui atén; si no el té, la contrasenya d'algú que el tingui.
+if ($a === 'plan_cli_nou' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_check(); $in = json_decode(file_get_contents('php://input'), true) ?: [];
+    caixers_oficina();   // botiga directa: contrasenyes i permisos de l'Oficina
+    $caj = q1('SELECT g_acc FROM t13tra WHERE g_cod = ? AND g_baja IS NULL', [(int)($in['cajero'] ?? 0)]); if (!$caj) json_out(['error' => 'Tria qui atén (caixer/a).'], 400);
+    if (substr(perm_acc($caj['g_acc'] ?? ''), 11, 1) !== 'S') {
+        $cla = trim((string)($in['clave'] ?? '')); if ($cla === '') json_out(['clau' => 1]);
+        if (freno_bloqueado('cod') && !desbloquear_maestra($cla)) json_out(['error' => 'Demasiados intentos. Espera 15 minutos o escribe la llave maestra.'], 429);
+        if (!es_maestra($cla)) {
+            $si = false;
+            foreach (q('SELECT g_cla, g_acc FROM t13tra WHERE g_baja IS NULL AND g_cla IS NOT NULL AND g_cla <> ?', ['']) as $t)
+                if (seg_clau_igual((string)$t['g_cla'], $cla) && substr(perm_acc($t['g_acc']), 11, 1) === 'S') { $si = true; break; }
+            if (!$si) { freno_fallo('cod'); usleep(700000); json_out(['error' => 'Contraseña incorrecta o sin el permiso «Modificar clientes».'], 403); }
+        }
+    }
+    if (!empty($in['mira'])) json_out(['ok' => true]);   // només el permís, abans de demanar les dades
+    $nom = mb_substr(trim(preg_replace('/\s+/u', ' ', (string)($in['nom'] ?? ''))), 0, 30); $tel = preg_replace('/\D/', '', (string)($in['tel'] ?? ''));
+    if (mb_strlen($nom) < 2) json_out(['error' => 'Escribe el nombre.'], 400);
+    if (strlen($tel) !== 9) json_out(['error' => 'El teléfono ha de tener 9 cifras.'], 400);
+    $tar = max(1, (int)($in['tarifa'] ?? 1)); if ($tar > 1 && !q1('SELECT 1 x FROM t11artn WHERE g_cod = ?', [$tar])) json_out(['error' => 'Tarifa no válida.'], 400);
+    $num = fn($c) => "REPLACE(REPLACE(REPLACE(COALESCE($c, ''), ' ', ''), '.', ''), '-', '') = ?";
+    $ex = q1('SELECT cli_cod, cli_nom, cli_rdif FROM t12cli WHERE (' . $num('cli_te1') . ' OR ' . $num('cli_te2') . ') AND (cli_fecb IS NULL OR cli_rdif = ?) ORDER BY cli_fecb IS NOT NULL, cli_cod LIMIT 1', [$tel, $tel, CLI_VARIS]);
+    if ($ex) {   // ja hi és: s'obre la seva fitxa. Un VARIS (només per fiar) passa a client normal: si no, en pagar es donaria de baixa i la plantilla no es generaria
+        if ((string)$ex['cli_rdif'] === CLI_VARIS) ex('UPDATE t12cli SET cli_rdif = NULL, cli_fecb = NULL WHERE cli_cod = ?', [(int)$ex['cli_cod']]);
+        json_out(['ok' => true, 'existia' => true, 'cli' => ['c' => (int)$ex['cli_cod'], 'n' => trim((string)$ex['cli_nom'])]]);
+    }
+    for ($try = 0; $try < 5; $try++) {
+        try {
+            $cod = (int)(q1('SELECT MAX(cli_cod) m FROM t12cli')['m'] ?? 0) + 1;
+            ex('INSERT INTO t12cli (cli_cod, cli_nom, cli_te1, cli_alta, cli_tarf) VALUES (?,?,?,?,?)', [$cod, $nom, $tel, date('Y-m-d'), $tar]);
+            json_out(['ok' => true, 'existia' => false, 'cli' => ['c' => $cod, 'n' => $nom]]);
+        } catch (PDOException $e) {
+            if ((string)($e->errorInfo[0] ?? $e->getCode()) !== '23000' || $try === 4) json_out(['error' => 'No se pudo crear el cliente: ' . err_msg($e)], 500);
+        }
+    }
+}
 // 5.50: tots els treballadors d'alta (no només els caixers), per a les tarifes amb «Demanar Trab.»
 if ($a === 'treb_tots') json_out(array_map(fn($x) => ['c' => (int)$x['c'], 'n' => (string)$x['n']], q('SELECT g_cod c, g_des n FROM t13tra WHERE g_baja IS NULL ORDER BY g_des')));
 if ($a === 'clientes') {

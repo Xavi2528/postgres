@@ -98,7 +98,7 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
     <div id="movDocs" style="max-height:30vh;overflow:auto"></div>
     <div style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap">
       <div style="flex:1;min-width:240px"><label>Importe (€)<input id="movImp" inputmode="none" autocomplete="off" style="width:100%;font-size:30px;text-align:right"></label>
-        <label id="movEncL">Nº encàrrec (només per tornar diners a compte)<input id="movEnc" inputmode="numeric" style="width:100%;font-size:20px"></label>
+        <label id="movEncL">Nº encàrrec (només per tornar diners a compte)<input id="movEnc" inputmode="numeric" data-tecflot style="width:100%;font-size:20px"></label>
         <label>Descripción<input id="movTxt" maxlength="30" style="width:100%;font-size:18px"></label></div>
       <div class="movnum" id="movKeys"><button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k=",">,</button><button type="button" data-k="0">0</button><button type="button" data-k="bs" class="sec">⌫</button></div>
     </div>
@@ -422,7 +422,7 @@ tr.wnou td{background:#c8f7d0!important;font-weight:800}
       <input id="plCq" placeholder="Nom o telèfon del client" autocomplete="off" autocapitalize="characters" spellcheck="false">
       <div id="plCres" class="plcres"><p class="mut">Escriu el nom o el telèfon (o el codi).</p></div>
       <div data-teclado></div>
-      <p style="margin:0;text-align:center"><button type="button" class="sec" id="plCx">✖ TANCAR</button></p>
+      <p style="margin:0;text-align:center"><button type="button" id="plCnou" style="color:#000;background:#c8e9cb;border:2px solid #2e7d32;font-size:18px;font-weight:700;padding:10px 18px">➕ CLIENT NOU</button> <button type="button" class="sec" id="plCx">✖ TANCAR</button></p>
     </div></div>
     <div class="plmid">
       <div class="pllst"><table class="encl"><thead><tr><th>CLIENT</th><th>DIES</th></tr></thead><tbody id="plClis"></tbody></table></div>
@@ -1706,12 +1706,33 @@ $('plCq').oninput = () => { clearTimeout(plCt); plCt = setTimeout(async () => {
   const r = await api('clientes', '&n=30&q=' + encodeURIComponent(q)); if (!r || $('plCq').value.trim() !== q) return;
   plCl = r;
   $('plCres').innerHTML = r.length ? r.map((c, i) => `<button type="button" data-ci="${i}"${i === 0 ? ' class="on"' : ''}><b>${esc(c.n)}</b><small>#${c.c}${c.tel ? ' · ☎ ' + esc(c.tel) : ''}${c.tel2 ? ' · ' + esc(c.tel2) : ''}${c.pob ? ' · ' + esc(c.pob) : ''}</small>${c.pl ? '<span class="tepl">📅 té plantilla</span>' : ''}</button>`).join('')
-    : '<p>Cap client amb aquest nom o telèfon.</p>';
+    : '<p>Cap client amb aquest nom o telèfon.</p><p>Per donar-lo d\'alta, prem ➕ CLIENT NOU.</p>';
 }, 220); };
 const plTria = i => { const c = plCl[i]; if (!c) return; $('plCli').style.display = 'none'; plCarrega(c.c, ''); };
 $('plCres').onclick = e => { const b = e.target.closest('[data-ci]'); if (b) plTria(+b.dataset.ci); };
 $('plCq').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); if (plCl.length) plTria(0); } };   // ENTER = el primer de la llista
 $('plCx').onclick = () => { $('plCli').style.display = 'none'; };
+// 5.57.2 (l'usuari: «generar un cliente de la tienda para hacer sus plantillas»): client nou sense sortir d'aquí; el que s'ha escrit a la cerca ja hi surt posat
+let plNouOc = false;
+$('plCnou').onclick = async () => {
+  if (!cajero) { abreCajeros(true); return; }
+  if (plNouOc) return; plNouOc = true;
+  try {
+    const q = $('plCq').value.trim(), base = {cajero: cajero.c}; let j = await apiPost('plan_cli_nou', {...base, mira: 1});
+    if (j.clau) {
+      base.clave = ((await demana('Per crear un client cal el permís «Modificar clients».\nContrasenya de l\'encarregada:', '', 'password')) || '').trim(); if (!base.clave) return;
+      j = await apiPost('plan_cli_nou', {...base, mira: 1});
+    }
+    if (j.error) { await avis(j.error); return; }
+    let nom = /\D/.test(q.replace(/[ .\-]/g, '')) ? q : '', tel = /^[\d .\-]+$/.test(q) && q.replace(/\D/g, '').length === 9 ? q.replace(/\D/g, '') : '';
+    while (true) { nom = await demana('CLIENT NOU · NOM', nom, 'text', 30); if (nom === null) return; nom = nom.trim(); if (nom.length >= 2) break; }
+    while (true) { tel = await demana('CLIENT NOU · TELÈFON (9 xifres)', tel, 'num', 15); if (tel === null) return; tel = tel.replace(/\D/g, ''); if (tel.length === 9) break; await avis('El telèfon ha de tenir 9 xifres.'); }
+    let tar = 1; if (D.tarifas.length > 1) { tar = await triaOp('CLIENT NOU · TARIFA de ' + nom, D.tarifas.map(t => ({c: t.c, d: t.d}))); if (!tar) return; }
+    j = await apiPost('plan_cli_nou', {...base, nom, tel, tarifa: +tar}); if (j.error) { await avis(j.error); return; }
+    if (j.existia) await avis('Ja hi ha un client amb aquest telèfon: ' + j.cli.n + '. S\'obre la seva plantilla.'); else toast('Client nou: ' + j.cli.n + ' (nº ' + j.cli.c + '). Toca un dia per fer-li la plantilla.', 5000);
+    cliTots = null; $('plCli').style.display = 'none'; await plCarrega(j.cli.c, '');
+  } finally { plNouOc = false; }
+};
 $('plTorna').onclick = () => { encV(1); pintaEncLista(); };
 $('plClis').onclick = e => { const t = e.target.closest('[data-pc]'); if (t) plCarrega(+t.dataset.pc, t.dataset.pt); };
 $('plBus').onclick = plDemana;
