@@ -12,7 +12,7 @@ $TIT = ['art' => 'Informe Articles', 'artdia' => 'Informe Articles per dia', 'ho
         'iva' => 'Llistat d\'IVA', 'mov' => 'Informe Moviments Caixa', 'ben' => 'Informe Benefici', 'anual' => 'Informe Anual Venda', 'tiq' => 'Imprimir Tiquets',
         'esttiq' => 'Estadística Tiquets', 'caixer' => 'Informe Caixer/a',
         // 2.195: presència (t60pres), stock de cada botiga (t80alm), albarans del magatzem (t73alb/t73albl), Z i comanda del forn (t24cie/t72ped)
-        'pres' => 'Informe Presència', 'stock' => 'Informe Stock Actual', 'albmag' => 'Llistat Albarans Magatzem', 'locz' => 'Localitzar Z i Comanda forn'];
+        'pres' => 'Informe Presència', 'stock' => 'Informe Stock Actual', 'albmag' => 'Llistat Albarans Magatzem', 'locz' => 'Localitzar Z i Comanda forn', 'cre' => 'Crèdits de les botigues'];
 $g = $_GET;
 $inf = isset($TIT[$g['inf'] ?? '']) ? (string)$g['inf'] : 'art';
 $titol = t($TIT[$inf]);
@@ -20,6 +20,7 @@ $re = '/^\d{4}-\d{2}-\d{2}$/';
 $des = preg_match($re, (string)($g['des'] ?? '')) ? (string)$g['des'] : date('Y-m-d');
 $fin = preg_match($re, (string)($g['fin'] ?? '')) ? (string)$g['fin'] : $des;
 if ($fin < $des) [$des, $fin] = [$fin, $des];
+if ($inf === 'cre') { $des = preg_match($re, (string)($g['des'] ?? '')) ? (string)$g['des'] : '1990-01-01'; $fin = preg_match($re, (string)($g['fin'] ?? '')) ? (string)$g['fin'] : date('Y-m-d'); if ($fin < $des) [$des, $fin] = [$fin, $des]; }   // en blanc = des del principi
 $any = max(2000, min(2100, (int)($g['any'] ?? date('Y')))); $any2 = (int)($g['any2'] ?? 0); if ($any2 && ($any2 < 2000 || $any2 > 2100 || $any2 === $any)) $any2 = 0;
 if ($inf === 'anual') { $des = $any2 && $any2 < $any ? "$any2-01-01" : "$any-01-01"; $fin = $any2 && $any2 > $any ? "$any2-12-31" : "$any-12-31"; }
 $sep = !empty($g['sep']);
@@ -363,13 +364,45 @@ try {
             if ($det) $pintaCom($k); }
         if ($zs || $com) $files[] = $fila([$td(t('TOTAL')), $td(''), $td(count($zs), true), $td(''), $td($T[0], true), $td($e2($T[1]), true), $td(''), $td('')], 'ltot');
         break;
+
+    // ============ CRÈDITS DE LES BOTIGUES (2.789.7) ============
+    case 'cre':
+        require_once __DIR__ . '/inc/facwin_taules.php'; require_once __DIR__ . '/inc/credits.php';
+        $est = in_array($g['est'] ?? '', ['C', 'T'], true) ? (string)$g['est'] : ''; $res = !empty($g['res']);
+        $net = fn(string $x) => mb_strtoupper(strtr($x, ['à' => 'a', 'á' => 'a', 'è' => 'e', 'é' => 'e', 'í' => 'i', 'ï' => 'i', 'ò' => 'o', 'ó' => 'o', 'ú' => 'u', 'ü' => 'u', 'À' => 'A', 'Á' => 'A', 'È' => 'E', 'É' => 'E', 'Í' => 'I', 'Ï' => 'I', 'Ò' => 'O', 'Ó' => 'O', 'Ú' => 'U', 'Ü' => 'U']));
+        $busca = $net(trim((string)($g['nom'] ?? '')));
+        $jaC = []; if ($est !== 'C') foreach (cre_repetits($tdas) as [$t, $k]) $jaC[$t . '#' . $k] = true;   // ja consten pagats: no surten com a pendents
+        $fich = []; foreach (q('SELECT tienda, cli_cod, cli_nom FROM t12cli WHERE ' . $bw) as $r) $fich[(int)$r['tienda'] . '|' . (int)$r['cli_cod']] = trim((string)$r['cli_nom']);
+        $rs = [];
+        foreach (q('SELECT * FROM t44cre WHERE ' . $bw . ' AND g_fec BETWEEN ? AND ?' . ($est === '' ? ' AND COALESCE(g_sal, 0) > 0 AND ' . CRE_PEND : ($est === 'C' ? " AND g_pag = 'C'" : '')) . ' ORDER BY g_fec, g_doc', [$des, $fin]) as $r) {
+            $c = cre_cobrat($r); if (!$c && isset($jaC[(int)$r['tienda'] . '#' . cre_clau($r)])) continue;
+            $n = trim((string)$r['g_nomc']); if ($n === '') $n = $fich[(int)$r['tienda'] . '|' . (int)$r['g_cli']] ?? '#' . (int)$r['g_cli'];
+            if ($busca !== '' && !str_contains($net($n), $busca)) continue;
+            $rs[] = [(int)$r['tienda'], $n, $net($n), (string)$r['g_fec'], (int)$r['g_doc'], $r['g_numz'], (float)$r['g_tot'], $c ? 0.0 : (float)$r['g_sal'], $c];
+        }
+        if (!$res && count($rs) > 6000) { $sub .= ' · ' . t('Massa crèdits: només el total de cada client'); $res = true; }
+        usort($rs, fn($x, $y) => ($x[0] <=> $y[0]) ?: strcmp($x[2], $y[2]) ?: strcmp($x[3], $y[3]) ?: ($x[4] <=> $y[4]));
+        if ($des === '1990-01-01') $sub = t('Fins al') . ' ' . $dm($fin) . ($tdas ? ' · ' . t('Botigues') . ' ' . implode(', ', $tdas) : ' · ' . t('Totes les botigues')) . ($res && count($rs) > 6000 ? ' · ' . t('Massa crèdits: només el total de cada client') : '');
+        $sub .= ' · ' . t($est === '' ? 'Pendents de cobrar' : ($est === 'C' ? 'Cobrats' : 'Tots')) . ($busca !== '' ? ' · «' . trim((string)$g['nom']) . '»' : '');
+        $hd = ['CLIENT' => 0, 'DATA' => 24, 'TIQUET' => 20, 'Z' => 16, 'IMPORT' => 24, 'PENDENT' => 24, 'ESTAT' => 24];
+        $T = [0, 0.0, 0.0]; $tanca = fn(string $txt, array $a, string $cls) => $fila([$td($txt), $td(''), $td($a[0], true), $td(''), $td($e2($a[1]), true), $td($e2($a[2]), true), $td('')], $cls);
+        $bot = null; $cli = null; $B = $C = $T;
+        $fiC = function () use (&$files, &$C, &$cli, $res, $tanca) { if ($cli !== null && ($res || $C[0] > 1)) $files[] = $tanca($res ? $cli : t('Total') . ' ' . $cli, $C, $res ? '' : 'lsub'); };
+        foreach ($rs as [$t, $n, $nn, $f, $d, $z, $imp, $pen, $c]) {
+            if ($bot !== $t || $cli === null || $net($cli) !== $nn) { $fiC(); $C = [0, 0.0, 0.0]; $cli = $n; }
+            if ($bot !== $t) { if ($bot !== null) $files[] = $tanca(t('Subtotal') . ' ' . $nomB($bot), $B, 'lsub'); $bot = $t; $B = [0, 0.0, 0.0]; $files[] = $fila(['<td colspan="7">' . h($nomB($t)) . '</td>'], 'lgrup'); }
+            foreach ([&$C, &$B, &$T] as &$a) { $a[0]++; $a[1] += $imp; $a[2] += $pen; } unset($a);
+            if (!$res) $files[] = $fila([$td($n), $td($dm($f)), $td($d, true), $td($q3($z), true), $td($e2($imp), true), $td($c ? '' : $e2($pen), true), $td(t($c ? 'Cobrat' : 'Pendent'))]);
+        }
+        $fiC(); if ($bot !== null) { $files[] = $tanca(t('Subtotal') . ' ' . $nomB($bot), $B, 'lsub'); $files[] = $tanca(t('TOTAL'), $T, 'ltot'); }
+        break;
     }
 } catch (Throwable $e) { error_log('erpweb informes_vendes ' . $inf . ': ' . $e->getMessage() . ' @' . $e->getLine()); $err = motivo_bd($e); }
 
 // ---- pàgines (com els altres llistats de FACWIN) ----
 $ncol = count($hd); $i0 = 0;
 $cols = '<colgroup>' . implode('', array_map(fn($w) => $w ? '<col style="width:' . $w . 'mm">' : '<col>', $hd)) . '</colgroup><thead><tr>'
-      . implode('', array_map(function ($x) use (&$i0) { $c = $i0++; return '<th' . ($c >= 1 && !in_array($x, ['DESCRIPCIÓ', 'BOTIGA', 'CAIXER/A', 'CONCEPTE', 'TIPUS', 'HORA', '', 'TREBALLADOR/A', 'DATA', 'ENTRADA', 'SORTIDA', 'REFERÈNCIA', 'DIA'], true) ? ' class="n"' : '') . '>' . h(t($x)) . '</th>'; }, array_keys($hd))) . '</tr></thead>';
+      . implode('', array_map(function ($x) use (&$i0) { $c = $i0++; return '<th' . ($c >= 1 && !in_array($x, ['DESCRIPCIÓ', 'BOTIGA', 'CAIXER/A', 'CONCEPTE', 'TIPUS', 'HORA', '', 'TREBALLADOR/A', 'DATA', 'ENTRADA', 'SORTIDA', 'REFERÈNCIA', 'DIA', 'ESTAT'], true) ? ' class="n"' : '') . '>' . h(t($x)) . '</th>'; }, array_keys($hd))) . '</tr></thead>';
 $ara = date('d/m/Y') . '   ' . date('H:i');
 $empN = (string)(ficha_empresa()['em_nom'] ?? '');
 $cap = fn(int $n) => '<div class="lcap"><h1>' . h($titol) . '</h1></div><div class="lemp"><span>' . h($empN) . '</span><span>' . h($ara) . '</span></div><div class="lsub">' . h($sub) . '</div>'

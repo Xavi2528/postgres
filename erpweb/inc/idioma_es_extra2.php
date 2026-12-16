@@ -2133,4 +2133,14 @@ return [
     'triar-ne un altre' => 'elegir otro',
     'Files repetides a la còpia que s\'han posat una sola vegada' => 'Filas repetidas en la copia que se han puesto una sola vez',
     'versió' => 'versión',
+    // 2.789.7: Botigues › Crèdits de les botigues
+    'Crèdits de les botigues' => 'Créditos de las tiendas', 'Crèdits' => 'Créditos', 'Pendents de cobrar' => 'Pendientes de cobrar', 'Cobrats' => 'Cobrados', 'Nom del client' => 'Nombre del cliente',
+    'Només el total de cada client' => 'Solo el total de cada cliente', 'Data inicial en blanc: des del principi.' => 'Fecha inicial en blanco: desde el principio.', 'Fins al' => 'Hasta el', 'PENDENT' => 'PENDIENTE', 'ESTAT' => 'ESTADO',
+    'Massa crèdits: només el total de cada client' => 'Demasiados créditos: solo el total de cada cliente', 'Hi ha %s crèdits que ja consten pagats i encara surten pendents a la Caixa.' => 'Hay %s créditos que ya constan pagados y todavía salen pendientes en la Caja.',
+    'Arreglar-los' => 'Arreglarlos', 'Comparar amb el programa vell (tpvwin)' => 'Comparar con el programa antiguo (tpvwin)',
+    'Tria la botiga i el fitxer T44CRE.DB, de la carpeta C:\\tpvwin de l\'ordinador de la caixa. Primer surt la llista; no canvia res fins que ho acceptes.' => 'Elige la tienda y el archivo T44CRE.DB, de la carpeta C:\\tpvwin del ordenador de la caja. Primero sale la lista; no cambia nada hasta que lo aceptes.',
+    'Triar el fitxer T44CRE.DB' => 'Elegir el archivo T44CRE.DB', 'Tria el fitxer T44CRE.DB.' => 'Elige el archivo T44CRE.DB.', 'Aquest fitxer no és el dels crèdits. Ha de ser T44CRE.DB.' => 'Este archivo no es el de los créditos. Ha de ser T44CRE.DB.',
+    'Ja estan pagats al programa vell i aquí surten pendents' => 'Ya están pagados en el programa antiguo y aquí salen pendientes', 'N\'han pagat una part: aquí surt més del que deuen' => 'Han pagado una parte: aquí sale más de lo que deben', 'Es deuen al programa vell i aquí no hi són' => 'Se deben en el programa antiguo y aquí no están',
+    'Els crèdits ja són iguals que els del programa vell: no hi ha res per canviar.' => 'Los créditos ya son iguales que los del programa antiguo: no hay nada que cambiar.', 'Es canviaran %s crèdits. Continuar?' => 'Se cambiarán %s créditos. ¿Continuar?', 'Crèdits arreglats' => 'Créditos arreglados',
+    'Cap crèdit coincideix: segur que és el fitxer d\'aquesta botiga?' => 'Ningún crédito coincide: ¿seguro que es el archivo de esta tienda?', 'Crèdits pendents' => 'Créditos pendientes', 'Es trauran de pendents els crèdits que ja consten pagats. Continuar?' => 'Se quitarán de pendientes los créditos que ya constan pagados. ¿Continuar?',
 ];
