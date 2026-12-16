@@ -7,6 +7,7 @@
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/facwin_taules.php';
 require __DIR__ . '/inc/tpvwin.php';
+require __DIR__ . '/inc/credits.php';
 header('Cache-Control: no-store');
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') json_out(['error' => 'POST'], 405);
 $d = json_decode((string)file_get_contents('php://input'), true) ?: [];
@@ -59,7 +60,9 @@ try {
         }
         require_once __DIR__ . '/inc/vf_docs.php'; $bons = vf_treu_registrades(db(), (string)$q, $bons);   // 2.546: VeriFactu (apagat)
         $entrades = 0; $actualitzades = 0;
-        $falten = $bons ? fw_falten($dst, $bons) : [];
+        // 2.789.7: un crèdit que es cobra al tpvwin ja no entra com una fila nova (la pendent s'hi quedava): actualitza la que hi ha
+        if ($q === 't44cre') { [$falten, $can] = cre_separa($bot, $bons); $actualitzades = cre_canvia($bot, $can); }
+        else $falten = $bons ? fw_falten($dst, $bons) : [];
         // 2.346 (03/12/2026, l'usuari: «cuando van entrando los datos podría grabar los segundos en el ticket cogiendo el tiempo del server»):
         // el tpvwin només guarda HH:MM. El programa envia cada 5 s, així que el tiquet NOU d'avui que arriba ara pren l'hora del servidor
         // amb els segons (si l'HH:MM del tiquet és a menys de 3 minuts de l'hora del servidor; si no, p. ex. tiquets endarrerits, es deixa com ve).

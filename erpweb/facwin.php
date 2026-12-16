@@ -10,6 +10,7 @@
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/facwin_mmm.php';
 require __DIR__ . '/inc/facwin_taules.php';   // 2.307: FW_SALTA, FW_DOCS, FW_DATES, FW_TRAS, fw_desti, fw_clau, fw_falten
+require_once __DIR__ . '/inc/credits.php';   // 2.789.7: crèdits cobrats que sortien pendents
 require_once __DIR__ . '/inc/facwin_preus.php';   // 2.775: carpeta «Només preus»
 require_once __DIR__ . '/inc/facwin_sobra.php';   // 2.629: albarans i línies que ja no són a FACWIN
 
@@ -584,6 +585,7 @@ if ($api) {
                     $fl[$c] = preg_match('/char|text/', $tp) ? '' : (preg_match('/^date/', $tp) ? '1900-01-01' . (str_starts_with($tp, 'datetime') ? ' 00:00:00' : '') : (str_starts_with($tp, 'time') ? '00:00:00' : 0));
                 unset($fl);
             }
+            elseif ($q === 't44cre' && $botiga !== null) { [$falten, $can] = cre_separa($botiga, $bons); if ($a === 'entrar') cre_canvia($botiga, $can); }   // 2.789.7
             elseif ($q !== 'diario') $falten = fw_falten($d, $bons);
             else {
                 // 2.114: els apunts de FACWIN que ja s'han entrat amb número nou (taula fw_renum) van al seu número nou.
