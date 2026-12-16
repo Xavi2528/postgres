@@ -4,12 +4,29 @@
 // torna a posar TOTES les taules tal com eren aquell dia: cada taula de la còpia es buida i s'omple amb les files de la còpia (les columnes que
 // coincideixen); la taula que ja no existeix es crea. Tot en UNA transacció: si alguna cosa falla, no canvia res. Taules que no són a la còpia: no es toquen.
 // MariaDB i PostgreSQL (a PostgreSQL, després es posen bé els comptadors automàtics).
+// 2.789.1 (16/12/2026, l'usuari: «puja y mira qué porta… no haces nada»: la còpia feia 143 MB i el servidor n'accepta 26 per enviament): el fitxer es
+// puja a trossos amb percentatge; mirar-lo i restaurar-lo es fan al servidor encara que es talli la connexió (com copia.php) i la pantalla pregunta per on va.
 require __DIR__ . '/inc/app.php';
+
+const RES_MAX = 4294967296;   // 4 GB
+// Fitxers de cada restauració ($jo = número a l'atzar fet pel navegador): .gz la còpia · .res què porta · .est per on va
+function res_fit(string $jo, string $ext): string { return sys_get_temp_dir() . '/f360rs_' . $jo . '.' . $ext; }
+function res_jo($v): string { return is_string($v) && preg_match('/^[a-f0-9]{32}$/D', $v) ? $v : ''; }
+function res_llegeix(string $jo, string $ext): ?array {
+    if ($jo === '' || !is_file(res_fit($jo, $ext))) return null;
+    $e = json_decode((string)@file_get_contents(res_fit($jo, $ext)), true); return is_array($e) ? $e : null;
+}
+// Per on va: ABANS de require_login, perquè no miri la base (mentre es restaura hi ha taules ocupades). Només diu comptes, i cal saber el número.
+if (isset($_GET['estat'])) {
+    session_write_close(); $e = res_llegeix(res_jo($_GET['estat']), 'est');
+    if ($e) $e['fa'] = time() - (int)($e['ara'] ?? 0);
+    json_out($e ?: ['cap' => 1]);
+}
 require_login();
-@set_time_limit(1800); @ini_set('memory_limit', '512M');
+@set_time_limit(0); @ini_set('memory_limit', '512M');
 
 $ok = (int)($_SESSION['copia_ok'] ?? 0) > time() - 1800;   // la mateixa llave maestra que Fer còpia (30 minuts)
-$err = ''; $fet = null;
+$err = '';
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['clau_mestra'])) {
     csrf_check();
     if (freno_bloqueado('mestra')) $err = t('Massa intents. Torna-ho a provar d\'aquí a 15 minuts.');
@@ -18,12 +35,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['clau_mestra']
 }
 
 /** Llegeix la còpia de cap a peus: capçalera, taules amb el nombre de files i si és sencera (línia final). */
-function res_resum(string $fit): array {
+function res_resum(string $fit, callable $diu): array {
     $g = @gzopen($fit, 'rb'); if (!$g) throw new RuntimeException(t('No es pot obrir el fitxer.'));
     $cap = json_decode((string)gzgets($g), true);
     if (!is_array($cap) || (int)($cap['f360copia'] ?? 0) !== 1) { gzclose($g); throw new RuntimeException(t('Aquest fitxer no és una còpia de fleca360 (Utilitats › Fer còpia de l\'empresa).')); }
-    $taules = []; $cur = null; $fi = false; $errs = [];
+    $taules = []; $cur = null; $fi = false; $errs = []; $n = 0;
     while (($l = gzgets($g)) !== false) {
+        if (++$n % 20000 === 0) $diu(['f' => $n]);
         if (str_starts_with($l, '{"r":')) { if ($cur !== null) $taules[$cur]++; continue; }
         $j = json_decode($l, true); if (!is_array($j)) continue;
         if (isset($j['t'])) { $cur = (string)$j['t']; $taules[$cur] = 0; }
@@ -47,124 +65,215 @@ function res_tipus(array $c): string {
     };
 }
 
-// pujar el fitxer → es guarda al temporal del servidor fins que es confirma
-if ($ok && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_FILES['copia'])) {
-    csrf_check();
-    try {
-        $u = $_FILES['copia'];
-        if ((int)$u['error'] === UPLOAD_ERR_INI_SIZE || (int)$u['error'] === UPLOAD_ERR_FORM_SIZE) throw new RuntimeException(t('El fitxer és massa gros per al servidor (límit') . ' ' . ini_get('upload_max_filesize') . ').');
-        if ((int)$u['error'] !== UPLOAD_ERR_OK || !is_uploaded_file($u['tmp_name'])) throw new RuntimeException(t('No ha arribat cap fitxer.'));
-        if (!empty($_SESSION['res_fit'])) @unlink((string)$_SESSION['res_fit']);
-        $dest = sys_get_temp_dir() . '/f360res_' . bin2hex(random_bytes(8)) . '.gz';
-        if (!move_uploaded_file($u['tmp_name'], $dest)) throw new RuntimeException(t('No s\'ha pogut guardar el fitxer al servidor.'));
-        $_SESSION['res_fit'] = $dest; $_SESSION['res_nom'] = mb_substr(basename((string)$u['name']), 0, 120);
-        res_resum($dest);   // comprova que és una còpia
-        header('Location: restaurar.php'); exit;
-    } catch (Throwable $e) { $err = $e->getMessage(); if (!empty($_SESSION['res_fit'])) { @unlink((string)$_SESSION['res_fit']); unset($_SESSION['res_fit']); } }
+$jo = res_jo($_SESSION['res_jo'] ?? ''); $fit = $jo !== '' ? res_fit($jo, 'gz') : '';
+$treu = function (string $j): void { if ($j !== '') foreach (['gz', 'est', 'res'] as $x) @unlink(res_fit($j, $x)); };
+/** Hi ha feina en marxa d'aquest número? (apunta per on va cada mig segon; 10 minuts sense res = aturada) */
+$marxa = function (string $j): bool { $e = res_llegeix($j, 'est'); return $e && empty($e['fi']) && ($e['err'] ?? '') === '' && time() - (int)($e['ara'] ?? 0) < 600; };
+$a = ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' ? (string)($_POST['a'] ?? '') : '';
+if ($a !== '') { csrf_check(); if (!$ok) json_out(['error' => t('Torna a obrir aquesta pantalla.')], 403); }
+
+// 1) PUJAR, tros a tros (off = fins on ja hi és): un tros repetit perquè s'havia tallat la connexió no es posa dues vegades
+if ($a === 'tros') {
+    $j = res_jo($_POST['jo'] ?? ''); $off = (int)($_POST['off'] ?? -1); $x = $_FILES['tros'] ?? null;
+    if ($j === '' || $off < 0 || !is_array($x) || (int)$x['error'] !== UPLOAD_ERR_OK || !is_uploaded_file($x['tmp_name'])) json_out(['error' => t('No ha arribat cap fitxer.')], 400);
+    if ($off === 0 && $j !== $jo) {
+        if ((string)@file_get_contents($x['tmp_name'], false, null, 0, 2) !== "\x1f\x8b") json_out(['error' => t('Aquest fitxer no és una còpia de fleca360 (Utilitats › Fer còpia de l\'empresa).')], 400);
+        if ($marxa($jo)) json_out(['error' => t('Ja s\'està fent.')], 409);
+        foreach (array_merge(glob(sys_get_temp_dir() . '/f360rs_*') ?: [], glob(sys_get_temp_dir() . '/f360res_*') ?: []) as $v) if ((int)@filemtime($v) < time() - 12 * 3600) @unlink($v);   // de restauracions que ningú no va acabar
+        $treu($jo); $jo = $j; $fit = res_fit($j, 'gz'); $_SESSION['res_jo'] = $j; $_SESSION['res_nom'] = mb_substr(basename((string)($_POST['nom'] ?? '')), 0, 120);
+    }
+    if ($j !== $jo || $marxa($jo)) json_out(['error' => t('Torna a obrir aquesta pantalla.')], 409);
+    clearstatcache(); $hi = is_file($fit) ? (int)filesize($fit) : 0; $mida = (int)$x['size'];
+    if ($mida > 0 && $hi === $off + $mida) json_out(['ok' => 1]);   // ja hi era
+    if ($hi !== $off || $hi + $mida > RES_MAX) json_out(['error' => t('La pujada s\'ha tallat: torna a triar el fitxer.')], 409);
+    if ($hi === 0) { @touch($fit); @chmod($fit, 0600); }
+    $de = @fopen($x['tmp_name'], 'rb'); $cap = @fopen($fit, 'ab');
+    $n = $de && $cap ? (int)stream_copy_to_stream($de, $cap) : -1; $be = $cap && fclose($cap) && $n === $mida;
+    if (!$be) { if ($r = @fopen($fit, 'r+b')) { ftruncate($r, $hi); fclose($r); } json_out(['error' => t('No s\'ha pogut guardar el fitxer al servidor.')], 500); }
+    json_out(['ok' => 1]);
 }
-if (isset($_GET['treure'])) { if (!empty($_SESSION['res_fit'])) @unlink((string)$_SESSION['res_fit']); unset($_SESSION['res_fit'], $_SESSION['res_nom']); header('Location: restaurar.php'); exit; }
+if (isset($_GET['treure'])) { if (!$marxa($jo)) { $treu($jo); unset($_SESSION['res_jo'], $_SESSION['res_nom']); } header('Location: restaurar.php'); exit; }
 
-$fit = (string)($_SESSION['res_fit'] ?? ''); if ($fit !== '' && !is_file($fit)) { unset($_SESSION['res_fit']); $fit = ''; }
-$res = null; if ($ok && $fit !== '') { try { $res = res_resum($fit); } catch (Throwable $e) { $err = $e->getMessage(); } }
+$res = $ok && $fit !== '' && is_file($fit) ? res_llegeix($jo, 'res') : null;
 
-// RESTAURAR
-if ($ok && $res && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['restaurar'])) {
-    csrf_check();
+// 2) MIRAR què porta i 3) RESTAURAR: no depenen de la connexió
+if ($a === 'mira' || $a === 'fer') {
+    if ($jo === '' || !is_file($fit) || ($a === 'fer' && !$res)) json_out(['error' => t('Torna a obrir aquesta pantalla.')], 409);
+    if ($a === 'fer' && trim((string)($_POST['conf'] ?? '')) !== 'RESTAURAR') json_out(['error' => t('Per restaurar, escriu RESTAURAR a la casella.')], 400);
+    if ($a === 'fer' && empty($res['sencera'])) json_out(['error' => t('La còpia no és sencera (el fitxer està tallat): no es pot restaurar.')], 400);
+    $pany = @fopen($fit, 'rb'); if (!$pany || !flock($pany, LOCK_EX | LOCK_NB)) json_out(['error' => t('Ja s\'està fent.')], 409);   // dos clics: només un
+    $nomF = (string)($_SESSION['res_nom'] ?? ''); session_write_close(); ignore_user_abort(true);
+    $est = ['que' => $a, 'f' => 0, 'tot' => $a === 'fer' ? max(1, (int)array_sum($res['taules'])) : 0, 't' => '', 'fi' => 0, 'err' => '']; $ult = 0.0;
+    $diu = function (array $c, bool $ja = false) use (&$est, &$ult, $jo): void {
+        $est = $c + $est; if (!$ja && microtime(true) - $ult < 0.5) return;
+        $ult = microtime(true); $f = res_fit($jo, 'est');
+        if (@file_put_contents($f . '.nou', json_encode(['ara' => time()] + $est, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE)) !== false) @rename($f . '.nou', $f);
+    };
+    register_shutdown_function(function () use (&$est, $diu): void { if (empty($est['fi']) && $est['err'] === '') $diu(['err' => t('S\'ha aturat al servidor.')], true); });
+    $diu([], true);
+    if ($a === 'mira') {
+        try {
+            $x = res_resum($fit, $diu);
+            if (@file_put_contents(res_fit($jo, 'res'), json_encode($x, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE)) === false) throw new RuntimeException(t('No s\'ha pogut guardar el fitxer al servidor.'));
+            $diu(['fi' => 1], true);
+        } catch (Throwable $e) { @unlink($fit); $diu(['err' => $e->getMessage()], true); }
+        json_out(['ok' => 1]);
+    }
     try {
-        if (!$res['sencera']) throw new RuntimeException(t('La còpia no és sencera (el fitxer està tallat): no es pot restaurar.'));
-        if (trim((string)($_POST['conf'] ?? '')) !== 'RESTAURAR') throw new RuntimeException(t('Per restaurar, escriu RESTAURAR a la casella.'));
-        ignore_user_abort(true); $ini = microtime(true); $pg = motor_bd() === 'pgsql';
+        $ini = microtime(true); $pg = motor_bd() === 'pgsql';
+        // Mai els usuaris connectats ara; i si la còpia és d'una altra web, tampoc els terminals d'aquesta (aquest ordinador es quedaria fora)
+        $salta = ['actius' => 1] + ((string)($res['cap']['base'] ?? '') !== (string)cfg('base') ? ['terminal' => 1] : []);
         $hi = []; foreach (q("SELECT table_name t FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'") as $r) $hi[strtolower((string)$r['t'])] = (string)$r['t'];
-        // 1) taules que ja no existeixen: es creen abans (un CREATE tancaria la transacció a MariaDB)
-        $g = gzopen($fit, 'rb'); gzgets($g); $creades = [];
+        // a) taules que ja no existeixen: es creen abans (un CREATE tancaria la transacció a MariaDB)
+        $g = gzopen($fit, 'rb'); if (!$g) throw new RuntimeException(t('No es pot obrir el fitxer.')); gzgets($g); $creades = [];
         while (($l = gzgets($g)) !== false) {
-            if (!str_starts_with($l, '{"t":')) continue;
+            $diu([]); if (!str_starts_with($l, '{"t":')) continue;
             $j = json_decode($l, true); $t = (string)($j['t'] ?? ''); if (!preg_match('/^\w+$/', $t) || isset($hi[strtolower($t)])) continue;
-            $defs = []; foreach ((array)$j['cols'] as $c) if (preg_match('/^\w+$/', (string)$c['n'])) $defs[] = '`' . $c['n'] . '` ' . res_tipus($c) . (!empty($c['nul']) ? ' NULL' : ' NULL');
+            $defs = []; foreach ((array)$j['cols'] as $c) if (preg_match('/^\w+$/', (string)$c['n'])) $defs[] = '`' . $c['n'] . '` ' . res_tipus($c) . ' NULL';
             $pk = array_values(array_filter((array)($j['pk'] ?? []), fn($c) => preg_match('/^\w+$/', (string)$c)));
             if ($pk) $defs[] = 'PRIMARY KEY (' . implode(', ', array_map(fn($c) => '`' . $c . '`', $pk)) . ')';
             ex("CREATE TABLE IF NOT EXISTS `$t` (" . implode(', ', $defs) . ') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci');
             $hi[strtolower($t)] = $t; $creades[] = $t;
         }
         gzclose($g);
-        // 2) buidar i omplir, tot en una transacció
+        // b) buidar i omplir, tot en una transacció. La instrucció d'una tanda sencera es prepara un sol cop per taula (milions de files)
         $pdo = db(); $pdo->beginTransaction();
-        $nT = 0; $nF = 0; $t = null; $map = []; $cols = []; $lot = []; $maxLot = 200; $mida = 0;
-        $buida = function () use (&$lot, &$t, &$cols, &$nF) {
+        $nT = 0; $nF = 0; $vist = 0; $t = null; $map = []; $cols = []; $lot = []; $maxLot = 200; $mida = 0; $prep = null; $bin = [];
+        $buida = function () use (&$lot, &$t, &$cols, &$nF, &$maxLot, &$prep, &$bin, $pdo) {
             if (!$lot || $t === null || !$cols) { $lot = []; return; }
-            $ph = '(' . implode(', ', array_fill(0, count($cols), '?')) . ')'; $vals = [];
-            foreach ($lot as $f) foreach ($f as $v) $vals[] = $v;
-            ex('INSERT INTO `' . $t . '` (' . implode(', ', array_map(fn($c) => '`' . $c . '`', $cols)) . ') VALUES ' . implode(', ', array_fill(0, count($lot), $ph)), $vals);
-            $nF += count($lot); $lot = [];
+            $n = count($lot); $st = $n === $maxLot ? $prep : null;
+            if (!$st) {
+                $ph = '(' . implode(', ', array_map(fn($b) => $b ? 'FROM_BASE64(?)' : '?', $bin)) . ')';   // documents i fotos: en base64 (com pdf.php); PostgreSQL no els accepta com a text
+                $st = $pdo->prepare('INSERT INTO `' . $t . '` (' . implode(', ', array_map(fn($c) => '`' . $c . '`', $cols)) . ') VALUES ' . implode(', ', array_fill(0, $n, $ph)));
+                if ($n === $maxLot) $prep = $st;
+            }
+            $vals = []; foreach ($lot as $f) foreach ($f as $v) $vals[] = $v;
+            $st->execute($vals); $nF += $n; $lot = [];
         };
         $g = gzopen($fit, 'rb'); gzgets($g);
         while (($l = gzgets($g)) !== false) {
             if (str_starts_with($l, '{"r":')) {
+                if (++$vist % 200 === 0) $diu(['f' => $vist, 't' => (string)$t]);
                 if ($t === null) continue;
-                $r = json_decode($l, true)['r'] ?? []; $f = [];
-                foreach ($map as $i) { $v = $r[$i] ?? null; if (is_array($v) && isset($v['b64'])) $v = base64_decode((string)$v['b64']); elseif (is_bool($v)) $v = (int)$v; $f[] = $v; }
+                $r = json_decode($l, true)['r'] ?? null; if (!is_array($r)) throw new RuntimeException(t('El fitxer té una línia malmesa.')); $f = [];
+                foreach ($map as $k => $i) {
+                    $v = $r[$i] ?? null; $b = is_array($v) && isset($v['b64']);
+                    if ($bin[$k]) $v = $v === null ? null : ($b ? (string)$v['b64'] : base64_encode((string)$v)); elseif ($b) $v = base64_decode((string)$v['b64']); elseif (is_bool($v)) $v = (int)$v;
+                    $f[] = $v;
+                }
                 $lot[] = $f; $mida += strlen($l); if (count($lot) >= $maxLot || $mida > 4000000) { $buida(); $mida = 0; }   // massa ? o massa bytes (documents PDF): tanda més petita
                 continue;
             }
-            $j = json_decode($l, true); if (!is_array($j)) continue;
-            if (isset($j['t'])) {
-                $buida(); $t = null; $map = []; $cols = [];
-                $tn = (string)$j['t']; if (!preg_match('/^\w+$/', $tn) || !isset($hi[strtolower($tn)])) continue;
-                $t = $hi[strtolower($tn)];
-                $ara = []; foreach (q('SELECT column_name c FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ?', [$t]) as $c) $ara[strtolower((string)$c['c'])] = (string)$c['c'];
-                foreach ((array)$j['cols'] as $i => $c) { $k = strtolower((string)$c['n']); if (isset($ara[$k])) { $map[] = $i; $cols[] = $ara[$k]; } }
-                ex("DELETE FROM `$t`"); $nT++; $maxLot = max(1, min(200, intdiv(30000, max(1, count($cols))))); $mida = 0;
-            }
+            $j = json_decode($l, true); if (!is_array($j) || !isset($j['t'])) continue;
+            $buida(); $t = null; $map = []; $cols = []; $bin = []; $prep = null; $mida = 0;
+            $tn = strtolower((string)$j['t']); if (!preg_match('/^\w+$/', $tn) || !isset($hi[$tn]) || isset($salta[$tn])) continue;
+            $t = $hi[$tn]; $diu(['t' => $t]);
+            $ara = []; foreach (q('SELECT column_name c FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ?', [$t]) as $c) $ara[strtolower((string)$c['c'])] = (string)$c['c'];
+            foreach ((array)$j['cols'] as $i => $c) { $k = strtolower((string)$c['n']); if (isset($ara[$k])) { $map[] = $i; $cols[] = $ara[$k]; $ty = strtolower((string)($c['ty'] ?? '')); $bin[] = $ty === 'bytea' || str_contains($ty, 'blob') || str_contains($ty, 'binary'); } }
+            ex("DELETE FROM `$t`"); $nT++; $maxLot = max(1, min(1000, intdiv(30000, max(1, count($cols)))));
         }
-        $buida(); gzclose($g);
+        $buida(); gzclose($g); $diu(['f' => $vist, 't' => ''], true);
         $pdo->commit();
-        // 3) PostgreSQL: els comptadors automàtics continuen després del número més alt
+        // c) PostgreSQL: els comptadors automàtics continuen després del número més alt
         if ($pg) {
-            try { foreach (q("SELECT table_name t, column_name c FROM information_schema.columns WHERE table_schema = DATABASE() AND (COALESCE(column_default, '') LIKE 'nextval(%' OR is_identity = 'YES')") as $s) {
-                $tt = (string)$s['t']; $cc = (string)$s['c']; if (!preg_match('/^\w+$/', $tt . $cc)) continue;
+            try { foreach (q("SELECT table_name t, column_name c FROM information_schema.columns WHERE table_schema = DATABASE() AND (COALESCE(column_default, '') LIKE 'nextval(%' OR is_identity = 'YES')") as $x) {
+                $tt = (string)$x['t']; $cc = (string)$x['c']; if (!preg_match('/^\w+$/', $tt . $cc)) continue;
                 try { q("SELECT setval(pg_get_serial_sequence(?, ?), GREATEST(COALESCE((SELECT MAX(`$cc`) FROM `$tt`), 0), 1))", [$tt, $cc]); } catch (Throwable $e) {}
             } } catch (Throwable $e) { error_log('erpweb restaurar seq: ' . $e->getMessage()); }
         }
-        $cap = $res['cap'];
-        registre('restaurar_copia', 'còpia del ' . ($cap['data'] ?? '?') . ' (' . ($_SESSION['res_nom'] ?? '') . '): ' . $nT . ' taules, ' . $nF . ' files' . ($creades ? ', creades: ' . implode(',', $creades) : '') . ', ' . round(microtime(true) - $ini) . ' s');
-        @unlink($fit); unset($_SESSION['res_fit']);
-        $fet = ['t' => $nT, 'f' => $nF, 'data' => (string)($cap['data'] ?? ''), 'creades' => $creades]; $res = null;
+        $data = (string)($res['cap']['data'] ?? '?');
+        $diu(['fi' => 1, 'f' => $nF, 'nt' => $nT, 'data' => $data], true);
+        registre('restaurar_copia', 'còpia del ' . $data . ' (' . $nomF . '): ' . $nT . ' taules, ' . $nF . ' files' . ($creades ? ', creades: ' . implode(',', $creades) : '') . ', ' . round(microtime(true) - $ini) . ' s');
+        @unlink($fit); @unlink(res_fit($jo, 'res'));
     } catch (Throwable $e) {
         try { if (db()->inTransaction()) db()->rollBack(); } catch (Throwable $e2) {}
         error_log('erpweb restaurar: ' . $e->getMessage());
-        $err = t('No s\'ha restaurat: no ha canviat res.') . ' (' . mb_substr($e->getMessage(), 0, 200) . ')';
+        $diu(['err' => t('No s\'ha restaurat: no ha canviat res.') . ' (' . mb_substr($e->getMessage(), 0, 200) . ')'], true);
     }
+    json_out(['ok' => 1]);
 }
 
 head('Restaurar còpia');
 finestra('Restaurar una còpia de l\'empresa', 'refrescar', [['sortir', 'Sortir', 'href:inici.php']], $err ? '<span class="err" role="alert">' . h($err) . '</span>' : '');
-echo '<form method="post" id="fitxa" class="fitxa" enctype="multipart/form-data" data-no-pregunta style="font-size:18px"><input type="hidden" name="csrf" value="' . h(csrf()) . '">';
-if ($fet) {
-    echo '<p style="font-size:22px;color:#1b5e20;font-weight:800">✔ ' . h(t('Còpia restaurada')) . '</p><p>' . h(t('L\'empresa torna a estar com el')) . ' <b>' . h($fet['data']) . '</b>: ' . (int)$fet['t'] . ' ' . h(t('taules')) . ', ' . number_format($fet['f'], 0, ',', '.') . ' ' . h(t('files')) . '.</p>'
-       . '<p><a class="bt" href="inici.php" style="color:#000">' . h(t('Tornar al menú')) . '</a></p>';
-} elseif (!$ok) {
+echo '<form method="post" id="fitxa" class="fitxa" data-no-pregunta style="font-size:18px"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><div id="resCos">';
+if (!$ok) {
     echo '<p>' . h(t('Torna a posar l\'empresa tal com era el dia d\'una còpia feta amb Utilitats › Fer còpia de l\'empresa.')) . '</p>'
        . '<label class="c"><span>' . h(t('Llave maestra')) . '</span><input type="text" class="pwd" name="clau_mestra" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore autofocus style="width:20ch"></label>'
        . '<p><button type="submit" style="color:#000;font-size:18px">' . h(t('Entrar')) . '</button></p>';
 } elseif (!$res) {
-    echo '<p>' . h(t('1. Tria el fitxer de la còpia (copia_fleca360_....f360.gz):')) . '</p><p><input type="file" name="copia" accept=".gz" required style="font-size:18px"></p>'
-       . '<p><button type="submit" style="color:#000;font-size:18px">' . h(t('Pujar i mirar què porta')) . '</button></p>'
-       . '<p class="mut">' . h(t('Encara no es canvia res: primer es veu de quan és la còpia i què porta.')) . ' ' . h(t('Límit del servidor')) . ': ' . h((string)ini_get('upload_max_filesize')) . '</p>';
+    echo '<p>' . h(t('1. Tria el fitxer de la còpia (copia_fleca360_....f360.gz):')) . '</p><p><input type="file" id="resFit" accept=".gz" style="font-size:18px"></p>'
+       . '<p><button type="button" id="resPuja" style="color:#000;font-size:20px;font-weight:800;padding:12px 24px;background:#c8efc9;border:2px solid #2e9d3a;border-radius:10px">⬆ ' . h(t('Pujar i mirar què porta')) . '</button></p>'
+       . '<p class="mut">' . h(t('Encara no es canvia res: primer es veu de quan és la còpia i què porta.')) . '</p>';
 } else {
     $cap = $res['cap']; $nF = array_sum($res['taules']); $altra = (string)($cap['base'] ?? '') !== (string)cfg('base');
     echo '<p>' . h(t('Fitxer')) . ': <b>' . h((string)($_SESSION['res_nom'] ?? '')) . '</b> · <a href="restaurar.php?treure=1">' . h(t('triar-ne un altre')) . '</a></p>'
        . '<p>' . h(t('Còpia feta el')) . ' <b style="font-size:22px">' . h((string)($cap['data'] ?? '?')) . '</b> · ' . count($res['taules']) . ' ' . h(t('taules')) . ', ' . number_format($nF, 0, ',', '.') . ' ' . h(t('files')) . ' · ' . h(t('versió')) . ' ' . h((string)($cap['versio'] ?? '')) . '</p>';
-    if (!$res['sencera']) echo '<p class="err">✖ ' . h(t('La còpia no és sencera (el fitxer està tallat): no es pot restaurar.')) . '</p>';
-    if ($altra) echo '<p class="err">⚠ ' . h(t('Aquesta còpia és d\'una altra base')) . ' (' . h((string)($cap['base'] ?? '')) . '), ' . h(t('no d\'aquesta')) . ' (' . h((string)cfg('base')) . ').</p>';
+    if (empty($res['sencera'])) echo '<p class="err">✖ ' . h(t('La còpia no és sencera (el fitxer està tallat): no es pot restaurar.')) . '</p>';
+    if ($altra) echo '<p class="err">⚠ ' . h(t('Aquesta còpia és d\'una altra base')) . ' (' . h((string)($cap['base'] ?? '')) . '), ' . h(t('no d\'aquesta')) . ' (' . h((string)cfg('base')) . '). ' . h(t('Els terminals es quedaran els d\'aquesta web.')) . '</p>';
     if ($res['errs']) echo '<p class="err">⚠ ' . h(t('Taules que no van entrar a la còpia')) . ': ' . h(implode(', ', $res['errs'])) . '</p>';
-    if ($res['sencera']) {
+    if (!empty($res['sencera'])) {
         echo '<div style="border:3px solid #c62828;border-radius:10px;padding:12px 16px;background:#fff3f1;max-width:760px">'
-           . '<p style="margin-top:0"><b>⚠ ' . h(t('Tot el que s\'ha fet després d\'aquesta data es perdrà')) . '</b> ' . h(t('(vendes, albarans, apunts...). Abans, fes una còpia de com està ara:')) . ' <a href="copia.php" target="_blank" style="color:#000;font-weight:700">💾 ' . h(t('Fer còpia ara')) . '</a></p>'
-           . '<label class="c"><span>' . h(t('Escriu RESTAURAR per confirmar')) . '</span><input name="conf" autocomplete="off" autocapitalize="characters" style="width:14ch;font-size:20px"></label>'
-           . '<p><button type="submit" name="restaurar" value="1" id="resFer" style="color:#000;font-size:20px;font-weight:800;padding:12px 24px;background:#ffd2cc;border:2px solid #c62828;border-radius:10px">↺ ' . h(t('Restaurar aquesta còpia')) . '</button></p>'
-           . '<p id="resEsp" class="mut" hidden>⏳ ' . h(t('Restaurant... no tanquis aquesta pantalla, pot trigar uns minuts.')) . '</p></div>'
-           . '<script>document.getElementById("fitxa").addEventListener("submit", function (e) { if (e.submitter && e.submitter.id === "resFer") { document.getElementById("resEsp").hidden = false; setTimeout(function () { document.getElementById("resFer").disabled = true; }, 50); } });</script>';
+           . '<p style="margin-top:0">' . h(t('Web')) . ': <b style="font-size:22px">' . h((string)($_SERVER['HTTP_HOST'] ?? '')) . '</b></p>'
+           . '<p><b>⚠ ' . h(t('Tot el que s\'ha fet després d\'aquesta data es perdrà')) . '</b> ' . h(t('(vendes, albarans, apunts...). Abans, fes una còpia de com està ara:')) . ' <a href="copia.php" target="_blank" style="color:#000;font-weight:700">💾 ' . h(t('Fer còpia ara')) . '</a></p>'
+           . '<label class="c"><span>' . h(t('Escriu RESTAURAR per confirmar')) . '</span><input id="resConf" autocomplete="off" autocapitalize="characters" style="width:14ch;font-size:20px"></label>'
+           . '<p><button type="button" id="resFer" style="color:#000;font-size:20px;font-weight:800;padding:12px 24px;background:#ffd2cc;border:2px solid #c62828;border-radius:10px">↺ ' . h(t('Restaurar aquesta còpia')) . '</button></p></div>';
     }
 }
+echo '</div>';
+// la barra surt també si es torna a obrir la pantalla amb la feina a mig fer
+$tx = []; foreach (['tria' => 'Tria primer el fitxer de la còpia.', 'puja' => 'Pujant el fitxer... no tanquis aquesta pantalla.', 'mira' => 'Mirant què porta la còpia...', 'files' => 'files', 'taula' => 'taula', 'fent' => 'Restaurant...',
+    'pots' => 'Es fa al servidor: si es talla la connexió, continua.', 'lent' => 'Fa una estona que no avança. Espera una mica més.', 'acabant' => 'Acabant de guardar-ho tot...', 'fet' => 'Còpia restaurada. L\'empresa torna a estar com el', 'taules' => 'taules',
+    'menu' => 'Tornar al menú', 'talla' => 'Sense connexió amb el servidor: ho torno a provar...', 'no' => 'No s\'ha pogut pujar el fitxer.', 'conf' => 'Per restaurar, escriu RESTAURAR a la casella.', 'cap' => 'Torna a obrir aquesta pantalla.'] as $k => $v) $tx[$k] = t($v);
+echo '<div id="resBar" hidden style="max-width:760px;margin:14px 0"><div style="height:38px;border:2px solid #2e9d3a;border-radius:10px;background:#fff;overflow:hidden;position:relative"><div id="resPle" style="height:100%;width:0;background:#a5dca9;transition:width .6s"></div>'
+   . '<b id="resPct" role="status" style="position:absolute;inset:0;display:grid;place-items:center;font-size:22px;color:#000"></b></div></div><p id="resTxt" role="alert" style="font-size:18px;margin:8px 0 0"></p>';
+?><script>(function () {
+  var T = <?= json_encode($tx, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?>, K = 'f360rs', TROS = 8388608, $ = function (i) { return document.getElementById(i); }, jo = '', que = '', cap = 0, rel = 0, pujant = false;
+  var nf = function (n) { return Number(n).toLocaleString('es-ES'); };
+  var desa = function (v) { try { v ? sessionStorage.setItem(K, v) : sessionStorage.removeItem(K); } catch (e) {} };
+  function pinta(p, txt) { $('resBar').hidden = false; $('resPle').style.width = (p || 0) + '%'; $('resPct').textContent = p === null ? '…' : p + ' %'; $('resTxt').textContent = txt; }
+  function bots(v) { ['resPuja', 'resFer', 'resFit', 'resConf'].forEach(function (i) { if ($(i)) $(i).disabled = v; }); }
+  function falla(txt) { clearInterval(rel); rel = 0; pujant = false; desa(''); bots(false); $('resBar').hidden = true; $('resTxt').textContent = '✖ ' + txt; }
+  function envia(d) { var f = new FormData(), k; f.append('csrf', document.querySelector('#fitxa [name=csrf]').value); for (k in d) f.append(k, d[k]); return fetch('restaurar.php', { method: 'POST', body: f, credentials: 'same-origin' }); }
+  function mira() {
+    fetch('restaurar.php?estat=' + jo, { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (e) {
+      if (!rel || (que && e.que && e.que !== que)) return;   // encara hi ha apuntat el pas d'abans
+      if (e.cap) { if (++cap > 20) falla(T.cap); return; }
+      cap = 0;
+      if (e.err) { falla(e.err); return; }
+      if (e.que === 'mira') { if (e.fi) { clearInterval(rel); rel = 0; desa(''); location.href = 'restaurar.php'; return; } pinta(null, '⏳ ' + T.mira + ' ' + nf(e.f) + ' ' + T.files + (e.fa > 120 ? ' ⚠ ' + T.lent : '')); return; }
+      if (e.fi) {
+        clearInterval(rel); rel = 0; desa(''); $('resCos').hidden = true; pinta(100, '✔ ' + T.fet + ' ' + e.data + ': ' + nf(e.nt) + ' ' + T.taules + ', ' + nf(e.f) + ' ' + T.files + '. ');
+        var l = document.createElement('a'); l.href = 'inici.php'; l.className = 'bt'; l.style.color = '#000'; l.textContent = T.menu; $('resTxt').appendChild(l); return;
+      }
+      pinta(Math.min(99, Math.floor(e.f * 100 / e.tot)), '⏳ ' + (e.f >= e.tot ? T.acabant : T.fent + ' ' + nf(e.f) + ' / ' + nf(e.tot) + ' ' + T.files + (e.t ? ' · ' + T.taula + ' ' + e.t : '') + '.') + ' ' + (e.fa > 300 ? '⚠ ' + T.lent : T.pots));
+    }).catch(function () { if (rel) $('resTxt').textContent = T.talla; });
+  }
+  function segueix(txt) { cap = 0; bots(true); pinta(null, '⏳ ' + txt); clearInterval(rel); rel = setInterval(mira, 1000); }
+  function feina(d, txt) {   // la resposta només importa si diu que no ha començat; si el servidor web talla l'espera, la feina continua
+    desa(jo); que = d.a; segueix(txt); d.jo = jo;
+    envia(d).then(function (r) { return r.status >= 400 && r.status < 500 ? r.json() : null; }).then(function (j) { if (j && j.error && rel) falla(j.error); }).catch(function () {});
+  }
+  if ($('resPuja')) $('resPuja').addEventListener('click', function () {
+    var f = $('resFit').files[0]; if (!f || pujant) { if (!f) $('resTxt').textContent = T.tria; return; }
+    pujant = true; bots(true); $('resTxt').textContent = ''; jo = Array.from(crypto.getRandomValues(new Uint8Array(16)), function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
+    var off = 0, cops = 0;
+    (function tros() {
+      pinta(Math.floor(off * 100 / f.size), '⏳ ' + T.puja + ' ' + nf(Math.round(off / 1048576)) + ' / ' + nf(Math.round(f.size / 1048576)) + ' MB');
+      var b = f.slice(off, off + TROS);
+      envia({ a: 'tros', jo: jo, off: off, nom: f.name, tros: b }).then(function (r) { return r.json(); }).then(function (j) {
+        if (!j || !j.ok) { falla((j && j.error) || T.no); return; }
+        off += b.size; cops = 0; if (off < f.size) { tros(); return; }
+        pujant = false; feina({ a: 'mira' }, T.mira);
+      }).catch(function () { if (++cops > 5) { falla(T.no); return; } $('resTxt').textContent = T.talla; setTimeout(tros, 2000 * cops); });
+    })();
+  });
+  window.addEventListener('beforeunload', function (e) { if (pujant) { e.preventDefault(); e.returnValue = ''; } });
+  if ($('resFer')) $('resFer').addEventListener('click', function () {
+    if (rel) return; if ($('resConf').value.trim().toUpperCase() !== 'RESTAURAR') { $('resTxt').textContent = T.conf; $('resConf').focus(); return; }
+    jo = <?= json_encode($jo) ?>; feina({ a: 'fer', conf: 'RESTAURAR' }, T.fent);
+  });
+  document.getElementById('fitxa').addEventListener('submit', function (e) { if (!document.querySelector('[name=clau_mestra]')) e.preventDefault(); });
+  var v = ''; try { v = sessionStorage.getItem(K) || ''; } catch (e) {} if (/^[a-f0-9]{32}$/.test(v)) { jo = v; segueix(T.pots); }
+})();</script><?php
 echo '</form>';
 finestra_fi(); foot();
