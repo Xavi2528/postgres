@@ -1378,7 +1378,8 @@ function abreEncForm() {
   $('encNom').value = r ? r.nom || '' : (cli ? cli.n : ''); $('encTel').value = r ? r.tel : (cli && cli.tel ? cli.tel : '');
   $('encFec').value = r ? r.fec : encNou.fec; $('encHor').value = r && /^\d{1,2}:\d\d$/.test(r.hor) ? r.hor.padStart(5, '0') : '';
   $('encAcu').value = r && r.efe > 0 ? r.efe : ''; $('encAcu').disabled = !!r; $('encPer').value = r ? r.per || '' : '';
-  $('encImpC').checked = false; $('encImpO').checked = r ? r.ob : false;
+  $('encImpC').checked = !r;   // 5.57.5 (16/12/2026, l'usuari: «los encargos manuales… son gente que no viene nunca: el código de barras es necesario»): encàrrec nou → el paper del client surt marcat
+   $('encImpO').checked = r ? r.ob : false;
   const lin = r ? r.lin : [];
   $('encTx').innerHTML = Array.from({length: 12}, (_, i) => `<div><b>${i + 1}</b><input maxlength="36" data-l="${i}" value="${esc(lin[i] || '')}" readonly inputmode="none" style="cursor:pointer;background:#fff"><button type="button" class="sec" data-tx="${i}" title="Textos">📝</button></div>`).join('');
   encV(2); encCliPinta(); open('mEnc');
