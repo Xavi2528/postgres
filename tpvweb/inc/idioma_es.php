@@ -723,4 +723,9 @@ return [
     'S\'obre la seva plantilla.' => 'Se abre su plantilla.',
     'Client nou:' => 'Cliente nuevo:',
     'Toca un dia per fer-li la plantilla.' => 'Toca un día para hacerle la plantilla.',
+    'Bon dia,' => 'Buenos días,',
+    'persona deu' => 'persona debe',
+    'persones deuen' => 'personas deben',
+    '€ de tiquets dels últims 3 mesos.' => '€ de tickets de los últimos 3 meses.',
+    'Vols imprimir la llista de crèdits?' => '¿Quieres imprimir la lista de créditos?',
 ];

@@ -769,6 +769,18 @@ if ($a === 'cred_cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 // FACTURES del client de facturació de l'Oficina (els pendents de mov_pendents). Es cobren amb les formes dels albarans (albara_formes):
 // EFECTIU → moviment FACTURACIÓ i subcompta de caixa de la botiga; les altres → el seu moviment i la seva subcompta de la fitxa de la botiga.
 // 3.01 (l'usuari): en obrir la cerca de client de Cobros › TIQUETS surten ja els clients de la botiga que DEUEN (amb el saldo), per tocar-los.
+if ($a === 'cred_mati' || $a === 'cred_mati_fet') {   // 5.57.7: pregunta del matí a l'encarregada (inc/credits_mati.php)
+    require_once __DIR__ . '/inc/credits_mati.php';
+    if ($a === 'cred_mati_fet') {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') json_out(['error' => 'Método no válido.'], 405);
+        csrf_check(); $in = json_decode(file_get_contents('php://input'), true) ?: [];
+        registre_tpv('credits_mati', !empty($in['imp']) ? 'impresos' : 'ha dit que no', (int)($in['t'] ?? 0) ?: null);
+        json_out(['ok' => true]);
+    }
+    if (!cm_encarregada((int)($_GET['t'] ?? 0))) json_out(['enc' => 0]);
+    if (cm_fet()) json_out(['enc' => 1, 'fet' => 1]);
+    $l = cm_llista(); json_out(['enc' => 1, 'fet' => 0, 'n' => count($l), 's' => round(array_sum(array_column($l, 's')), 2)]);
+}
 if ($a === 'cob_deutors') {
     // 5.20 (l'usuari: «si ponemos un número, ¿lo buscará por teléfono?»): també els telèfons, per trobar-los a l'instant a Cobros
     // 5.23 (l'usuari: «en la búsqueda de clientes en tickets para cobrar no salen los nombres varios»): un client (p. ex. VARIOS) amb
