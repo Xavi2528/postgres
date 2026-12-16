@@ -566,7 +566,7 @@ tr.wnou td{background:#c8f7d0!important;font-weight:800}
 
 <script>
 const $ = id => document.getElementById(id);
-const r2 = v => Math.round((v + Number.EPSILON) * 100) / 100;
+const r2 = v => Math.round((+v + Number.EPSILON) * 100) / 100;   // 5.57.6: PostgreSQL torna els decimals com a text (sortia «NaN €» a Cobros)
 const es = v => r2(v).toLocaleString('es-ES', {minimumFractionDigits: 2, maximumFractionDigits: 2});
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const COL = {clRed:'#ff0000',clBlack:'#000000',clGreen:'#008000',clBlue:'#0000ff',clPurple:'#800080',clMaroon:'#800000',clTeal:'#008080',clOlive:'#808000',clGray:'#808080',clSilver:'#c0c0c0',clYellow:'#ffff00',clNavy:'#000080',clLime:'#00ff00',clFuchsia:'#ff00ff',clAqua:'#00ffff',clWhite:'#ffffff'};
