@@ -2,7 +2,7 @@
 <!-- Presentació pública del programa (16/12/2026, l'usuari: «cuando alguien entrase en ese dominio por equivocación tendríamos que tener una página que
      hablase del programa, pero no entrase»). La serveix index.php quan s'escriu el domini sol; al programa s'hi entra per /gestion. -->
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<script>if (window.__f360fin) location.replace('/index.php');   // el programa de Windows (fleca360.exe) obre el domini sol: directe a l'entrada</script>
+<script>(function () { var n = 0; (function mira() { if (window.__f360fin || window.pywebview) { location.replace('/index.php'); return; } if (++n < 60) setTimeout(mira, 150); })(); })();   // el programa de Windows (fleca360.exe) obre el domini sol: directe a l'entrada (la marca la posa una mica després de carregar la pàgina)</script>
 <title>fleca360 · Programa de gestión para panaderías</title>
 <meta name="description" content="fleca360 es un programa ERP para panaderías y pastelerías: caja, obrador y oficina en un solo sistema.">
 <meta name="theme-color" content="#f6f4ef">
