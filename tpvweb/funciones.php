@@ -60,17 +60,18 @@ $verClau = $msg !== '' || isset($_GET['clau']); ?>
 // només en té dues»): amb 1 a 9 icones en verd (5.03, l'usuari: «si són més de 9 icones, s'obre tot») al seu semàfor (Accés Caixa), només surten aquestes, grosses. Les que no tenen permís propi
 // (MOVIMENTS, CASHDRO...) no compten, com a l'Oficina. Amb la llave maestra (tot S) surt la pantalla de sempre.
 $pocs = [];
-if (str_contains((string)($_SESSION['perm'] ?? ''), 'N')) foreach ($tiles as $tl) if (is_array($tl) && $tl[2] !== null && $tl[3] > 0 && puede($tl[3])) $pocs[] = $tl;
+if (str_contains((string)($_SESSION['perm'] ?? ''), 'N')) foreach ($tiles as $tl) if (is_array($tl) && ($tl[2] !== null || isset($tl[4])) && $tl[3] > 0 && puede($tl[3])) $pocs[] = $tl;
+// 5.58.4 (16/12/2026, l'usuari: «la Susana té permís per tancar caixa, per què no surt»): amb permís però amb el terminal que no pot (1 Z), surt en gris i, en tocar-la, diu el motiu
 if ($pocs && count($pocs) <= 9):
     $n = count($pocs); $cols = $n === 1 ? 1 : ($n <= 4 ? 2 : 3);   // 1 · 2 · 2×2 · 3×2 · 3×3
     $files = (int)ceil($n / $cols); ?>
 <style>
 .fpocs{flex:1;display:grid;grid-template-columns:repeat(<?= $cols ?>,1fr);grid-template-rows:repeat(<?= $files ?>,1fr);gap:14px;padding:10px;min-height:0}
 .fpocs a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:linear-gradient(#fff,#ececec);border:2px solid #b9b9b9;border-radius:22px;box-shadow:0 3px 8px #0003;color:#000;font-weight:800;font-size:clamp(20px,4.5vh,44px);text-align:center;text-decoration:none;padding:8px}
-.fpocs a:active{background:#ffe08a}.fpocs .ic{font-size:clamp(40px,12vh,120px);line-height:1}
+.fpocs .off{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#ddd;border:2px dashed #999;border-radius:22px;color:#000;font-weight:800;font-size:clamp(20px,4.5vh,44px);text-align:center;padding:8px;cursor:pointer}.fpocs .off .ic{opacity:.45}.fpocs a:active{background:#ffe08a}.fpocs .ic{font-size:clamp(40px,12vh,120px);line-height:1}
 .fpsal{display:flex;justify-content:center;padding:0 10px 8px}.fpsal a{font-size:22px;padding:10px 30px;border-radius:14px;background:linear-gradient(#fff,#ececec);border:2px solid #b9b9b9;color:#000;font-weight:700;text-decoration:none}
 </style>
-<div class="fpocs"><?php foreach ($pocs as [$t, $ic, $u]) echo '<a href="' . h($u) . '">' . ($ic !== '' ? '<span class="ic">' . $ic . '</span>' : '') . '<span>' . $t . '</span></a>'; ?></div>
+<div class="fpocs"><?php foreach ($pocs as $tl) { [$t, $ic, $u] = $tl; echo ($u !== null ? '<a href="' . h($u) . '">' : '<div class="off" role="button" title="' . h($tl[4]) . '" onclick="alert(this.title)">') . ($ic !== '' ? '<span class="ic">' . $ic . '</span>' : '') . '<span>' . $t . '</span>' . ($u !== null ? '</a>' : '</div>'); } ?></div>
 <div class="fpsal"><a class="bsurt" href="funciones.php?fin=1">🚪 SORTIR</a></div>
 <?php else: menu_tiles($tiles, 'funciones.php?fin=1'); endif; ?>
 <p style="text-align:center;color:#555;margin:6px 0"><?= h(term_txt()) ?><?= term_es_mare() ? ' · terminal mare' : '' ?></p>
