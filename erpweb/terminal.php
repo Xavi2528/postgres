@@ -58,6 +58,9 @@ function term_validar_tpv(int $c): void {
     $tieTxt = trim((string)($_POST['em_tie'] ?? '')); $tie = (int)$tieTxt; $tn = (int)($_POST['em_tnum'] ?? 0);
     // 2.283 (01/12/2026, captura de l'usuari: «Caixa de botiga: el número de terminal a la botiga ha de ser de 1 a 99» amb la casella buida):
     // «Terminal a la botiga» buit = el primer número lliure d'aquella botiga (com en autoritzar un aparell)
+    // 2.789.6 (16/12/2026, l'usuari: «no queda grabado cuando cambio de tienda uno a todas las tiendas»): el número que tenia a la seva botiga (p. ex. l'1) gairebé
+    // sempre el té també una caixa d'una altra botiga, i no es desava res. En passar a «Totes les botigues», si xoca, se li dona un número lliure (90-99)
+    if ($tieTxt !== '' && $tie === 0 && $tn > 0 && q1('SELECT 1 x FROM terminal WHERE em_tpv = 1 AND em_tnum = ? AND em_ter <> ?', [$tn, $c])) { $tn = 0; $_POST['em_tnum'] = ''; }
     if ($tn < 1 && $tieTxt !== '') {
         for ($n = $tie === 0 ? 90 : 1; $n <= 99; $n++) {
             $usat = $tie === 0 ? q1('SELECT 1 x FROM terminal WHERE em_tpv = 1 AND em_tnum = ? AND em_ter <> ?', [$n, $c])
