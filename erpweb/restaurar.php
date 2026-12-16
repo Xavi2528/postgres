@@ -206,6 +206,7 @@ if ($a === 'mira' || $a === 'fer') {
 // 2.789.3 (16/12/2026, l'usuari: «esto es un traslado de empresa, no un restaurar… una cosa es restaurar y la otra es copiar. Se ha de tener claro»):
 // la còpia és d'aquesta mateixa base → RESTAURAR; és d'una altra → COPIAR UNA EMPRESA EN UNA ALTRA, i es diu de quina a quina.
 $altra = $res && (string)($res['cap']['base'] ?? '') !== (string)cfg('base');
+$deQui = $altra ? (implode(' · ', (array)($res['noms'] ?? [])) ?: (string)($res['cap']['base'] ?? '')) : ''; $aQui = (string)($_SERVER['HTTP_HOST'] ?? '');   // 2.789.4 (l'usuari: «tendría que poner copiando de quién estás copiando, más resaltado»)
 head($altra ? 'Copiar una empresa en una altra' : 'Restaurar còpia');
 finestra($altra ? 'Copiar una empresa en una altra' : 'Restaurar una còpia de l\'empresa', 'refrescar', [['sortir', 'Sortir', 'href:inici.php']], $err ? '<span class="err" role="alert">' . h($err) . '</span>' : '');
 echo '<form method="post" id="fitxa" class="fitxa" data-no-pregunta style="font-size:18px"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><div id="resCos">';
@@ -226,14 +227,14 @@ if (!$ok) {
     if (!empty($res['sencera'])) {
         $host = h((string)($_SERVER['HTTP_HOST'] ?? '')); $ara = ''; try { $ara = trim((string)(q1('SELECT MAX(em_nom) n FROM empresa WHERE em_cod = ?', [empresa_actual()])['n'] ?? '')); } catch (Throwable $e) {}
         echo '<div style="border:3px solid #c62828;border-radius:10px;padding:12px 16px;background:#fff3f1;max-width:760px">';
-        if ($altra) echo '<p style="margin-top:0">' . h(t('Es copia')) . ': <b style="font-size:22px">' . h(implode(' · ', (array)($res['noms'] ?? [])) ?: (string)($cap['base'] ?? '')) . '</b> <span class="mut">(' . h(t('base')) . ' ' . h((string)($cap['base'] ?? '')) . ')</span></p>'
-               . '<p>⬇ ' . h(t('a la web')) . ': <b style="font-size:22px">' . $host . '</b>' . ($ara !== '' ? ' · ' . h(t('ara hi ha')) . ' <b>' . h($ara) . '</b>' : '') . ' <span class="mut">(' . h(t('base')) . ' ' . h((string)cfg('base')) . ')</span></p>'
+        if ($altra) echo '<div style="background:#fff;border:2px solid #000;border-radius:10px;padding:10px 14px;color:#000"><div style="font-size:18px">' . h(t('COPIANT DE')) . '</div><div style="font-size:28px;font-weight:900;line-height:1.2">' . h($deQui) . '</div><div class="mut">' . h(t('base')) . ' ' . h((string)($cap['base'] ?? '')) . '</div>'
+               . '<div style="font-size:30px;line-height:1.1">⬇</div><div style="font-size:18px">' . h(t('A LA WEB')) . '</div><div style="font-size:28px;font-weight:900;line-height:1.2">' . $host . '</div><div class="mut">' . h(t('base')) . ' ' . h((string)cfg('base')) . ($ara !== '' ? ' · ' . h(t('ara hi ha')) . ' ' . h($ara) : '') . '</div></div>'
                . '<p><b>⚠ ' . h(t('S\'esborra tot el que hi ha en aquesta web i queda l\'empresa de la còpia.')) . '</b> ' . h(t('La web d\'on surt la còpia no es toca. Els terminals es queden els d\'aquesta web.')) . '</p>'
-               . '<p><a href="copia.php" target="_blank" style="color:#000;font-weight:700">💾 ' . h(t('Fer abans una còpia del que hi ha ara')) . '</a></p>';
+               . '<p class="mut">' . h(t('Si vols guardar abans el que hi ha ara en aquesta web:')) . ' <a href="copia.php" target="_blank" style="color:#000">' . h(t('guardar-ho en un fitxer')) . '</a></p>';
         else echo '<p style="margin-top:0">' . h(t('Web')) . ': <b style="font-size:22px">' . $host . '</b></p>'
                . '<p><b>⚠ ' . h(t('Tot el que s\'ha fet després d\'aquesta data es perdrà')) . '</b> ' . h(t('(vendes, albarans, apunts...). Abans, fes una còpia de com està ara:')) . ' <a href="copia.php" target="_blank" style="color:#000;font-weight:700">💾 ' . h(t('Fer còpia ara')) . '</a></p>';
         echo '<label class="c"><span>' . h(t($altra ? 'Escriu COPIAR per confirmar' : 'Escriu RESTAURAR per confirmar')) . '</span><input id="resConf" autocomplete="off" autocapitalize="characters" style="width:14ch;font-size:20px"></label>'
-           . '<p><button type="button" id="resFer" style="color:#000;font-size:20px;font-weight:800;padding:12px 24px;background:#ffd2cc;border:2px solid #c62828;border-radius:10px">' . ($altra ? '⧉ ' . h(t('Copiar aquesta empresa aquí')) : '↺ ' . h(t('Restaurar aquesta còpia'))) . '</button></p></div>';
+           . '<p><button type="button" id="resFer" style="color:#000;font-size:20px;font-weight:800;padding:12px 24px;background:#ffd2cc;border:2px solid #c62828;border-radius:10px">' . ($altra ? '⧉ ' . h(t('Copiar aquesta empresa a')) . ' ' . $host : '↺ ' . h(t('Restaurar aquesta còpia'))) . '</button></p></div>';
     }
 }
 echo '</div>';
@@ -241,7 +242,7 @@ echo '</div>';
 $tx = []; foreach (['tria' => 'Tria primer el fitxer de la còpia.', 'puja' => 'Pujant el fitxer... no tanquis aquesta pantalla.', 'mira' => 'Mirant què porta la còpia...', 'files' => 'files', 'taula' => 'taula', 'fent' => 'Restaurant...',
     'pots' => 'Es fa al servidor: si es talla la connexió, continua.', 'lent' => 'Fa una estona que no avança. Espera una mica més.', 'acabant' => 'Acabant de guardar-ho tot...', 'fet' => 'Còpia restaurada. L\'empresa torna a estar com el', 'taules' => 'taules',
     'menu' => 'Tornar al menú', 'rep' => 'Files repetides a la còpia que s\'han posat una sola vegada', 'talla' => 'Sense connexió amb el servidor: ho torno a provar...', 'no' => 'No s\'ha pogut pujar el fitxer.', 'conf' => 'Per restaurar, escriu RESTAURAR a la casella.', 'cap' => 'Torna a obrir aquesta pantalla.'] as $k => $v) $tx[$k] = t($v);
-if ($altra) $tx = ['fent' => t('Copiant l\'empresa...'), 'fet' => t('Empresa copiada, amb les dades del'), 'conf' => t('Per copiar-la, escriu COPIAR a la casella.')] + $tx;
+if ($altra) $tx = ['fent' => t('Copiant de') . ' ' . $deQui . ' → ' . $aQui . ':', 'fet' => t('Empresa copiada, amb les dades del'), 'conf' => t('Per copiar-la, escriu COPIAR a la casella.')] + $tx;
 $tx['par'] = $altra ? 'COPIAR' : 'RESTAURAR';
 echo '<div id="resBar" hidden style="max-width:760px;margin:14px 0"><div style="height:38px;border:2px solid #2e9d3a;border-radius:10px;background:#fff;overflow:hidden;position:relative"><div id="resPle" style="height:100%;width:0;background:#a5dca9;transition:width .6s"></div>'
    . '<b id="resPct" role="status" style="position:absolute;inset:0;display:grid;place-items:center;font-size:22px;color:#000"></b></div></div><p id="resTxt" role="alert" style="font-size:18px;margin:8px 0 0"></p>';
