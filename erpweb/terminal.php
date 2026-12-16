@@ -61,6 +61,13 @@ function term_validar_tpv(int $c): void {
     // 2.789.6 (16/12/2026, l'usuari: «no queda grabado cuando cambio de tienda uno a todas las tiendas»): el número que tenia a la seva botiga (p. ex. l'1) gairebé
     // sempre el té també una caixa d'una altra botiga, i no es desava res. En passar a «Totes les botigues», si xoca, se li dona un número lliure (90-99)
     if ($tieTxt !== '' && $tie === 0 && $tn > 0 && q1('SELECT 1 x FROM terminal WHERE em_tpv = 1 AND em_tnum = ? AND em_ter <> ?', [$tn, $c])) { $tn = 0; $_POST['em_tnum'] = ''; }
+    // 2.789.8 (16/12/2026, l'usuari, terminal 2 de Fígaro a la botiga 5: «se me ha puesto la tienda en rojo… no cambia»): en canviar de botiga, el número i la
+    // marca de «mare» que duia eren de l'altra botiga: si el número ja hi és, se li dona el primer lliure; i si aquella botiga ja té mare, entra com a segon terminal
+    $vell = $c > 0 && $tieTxt !== '' && $tie > 0 ? q1('SELECT em_tpv, em_tie, em_tnum FROM terminal WHERE em_ter = ?', [$c]) : null;
+    if ($vell && ((int)$vell['em_tpv'] !== 1 || (int)$vell['em_tie'] !== $tie)) {
+        if ($tn > 0 && $tn === (int)$vell['em_tnum'] && q1('SELECT 1 x FROM terminal WHERE em_tpv = 1 AND em_tie IN (?, 0) AND em_tnum = ? AND em_ter <> ?', [$tie, $tn, $c])) { $tn = 0; $_POST['em_tnum'] = ''; }
+        if (!empty($_POST['em_tser']) && q1('SELECT 1 x FROM terminal WHERE em_tpv = 1 AND em_tie = ? AND em_tser = 1 AND em_ter <> ?', [$tie, $c])) { $_POST['em_tser'] = ''; $_POST['em_rcie'] = '1'; }
+    }
     if ($tn < 1 && $tieTxt !== '') {
         for ($n = $tie === 0 ? 90 : 1; $n <= 99; $n++) {
             $usat = $tie === 0 ? q1('SELECT 1 x FROM terminal WHERE em_tpv = 1 AND em_tnum = ? AND em_ter <> ?', [$n, $c])
