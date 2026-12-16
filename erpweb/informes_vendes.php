@@ -33,6 +33,7 @@ if ($inf === 'cre') {
         csrf_check(); @set_time_limit(120); $a = (string)($_POST['a'] ?? '');
         try {
             if ($a === 'esborrar_rep') json_out(['ok' => 1, 'n' => cre_arregla()]);
+            if ($a === 'cre_compta' || $a === 'esborrar_tot') { $tie = (int)($_POST['botiga'] ?? 0); if ($tie < 1) throw new RuntimeException(t('Tria la botiga.')); json_out(['ok' => 1] + ($a === 'cre_compta' ? cre_compta($tie) : ['n' => cre_buida($tie)])); }   // 2.789.9
             if ($a !== 'cre_mirar' && $a !== 'esborrar_cre') throw new RuntimeException(t('Acció desconeguda.'));
             $tie = (int)($_POST['botiga'] ?? 0); if ($tie < 1) throw new RuntimeException(t('Tria la botiga.'));
             $f = $_FILES['dades'] ?? null; if (!$f || !is_uploaded_file((string)$f['tmp_name'])) throw new RuntimeException(t('Tria el fitxer T44CRE.DB.'));
@@ -105,7 +106,8 @@ finestra($titol, 'llistat', llistat_botons());
     <?php if ($te('detall')): ?><label class="k"><input type="checkbox" name="det" value="1"> <?= h(t('Amb el detall de la comanda del forn')) ?></label><br><?php endif; ?>
     <?php if ($te('credit')): ?><label class="c"><span><?= h(t('Crèdits')) ?></span><select name="est"><option value=""><?= h(t('Pendents de cobrar')) ?></option><option value="C"><?= h(t('Cobrats')) ?></option><option value="T"><?= h(t('Tots')) ?></option></select></label><br>
       <label class="c"><span><?= h(t('Nom del client')) ?></span><input name="nom" style="width:22ch"></label><br>
-      <label class="k"><input type="checkbox" name="res" value="1"> <?= h(t('Només el total de cada client')) ?></label><br><span class="mut"><?= h(t('Data inicial en blanc: des del principi.')) ?></span><?php endif; ?>
+      <label class="k"><input type="checkbox" name="res" value="1"> <?= h(t('Només el total de cada client')) ?></label><br>
+      <label class="k"><input type="checkbox" name="det" value="1"> <?= h(t('Veure què porta cada tiquet')) ?></label><br><span class="mut"><?= h(t('Data inicial en blanc: des del principi.')) ?></span><?php endif; ?>
     <?php if (!$te('credit') && !$te('sep') && !$te('interval') && !$te('perdia') && !$te('quant') && !$te('tipmov') && !$te('tiq') && !$te('treb') && !$te('zero') && !$te('tipalb') && !$te('detall')) echo '<span class="mut">' . h(t('Cap opció')) . '</span>'; ?>
   </fieldset>
  </div>

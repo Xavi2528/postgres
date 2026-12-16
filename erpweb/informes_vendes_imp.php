@@ -378,21 +378,32 @@ try {
             $c = cre_cobrat($r); if (!$c && isset($jaC[(int)$r['tienda'] . '#' . cre_clau($r)])) continue;
             $n = trim((string)$r['g_nomc']); if ($n === '') $n = $fich[(int)$r['tienda'] . '|' . (int)$r['g_cli']] ?? '#' . (int)$r['g_cli'];
             if ($busca !== '' && !str_contains($net($n), $busca)) continue;
-            $rs[] = [(int)$r['tienda'], $n, $net($n), (string)$r['g_fec'], (int)$r['g_doc'], $r['g_numz'], (float)$r['g_tot'], $c ? 0.0 : (float)$r['g_sal'], $c];
+            $rs[] = [(int)$r['tienda'], $n, $net($n), (string)$r['g_fec'], (int)$r['g_doc'], $r['g_numz'], (float)$r['g_tot'], $c ? 0.0 : (float)$r['g_sal'], $c, trim((string)$r['g_any']) === 'E' ? 0 : (int)substr((string)$r['g_fec'], 0, 4)];
         }
         if (!$res && count($rs) > 6000) { $sub .= ' · ' . t('Massa crèdits: només el total de cada client'); $res = true; }
         usort($rs, fn($x, $y) => ($x[0] <=> $y[0]) ?: strcmp($x[2], $y[2]) ?: strcmp($x[3], $y[3]) ?: ($x[4] <=> $y[4]));
         if ($des === '1990-01-01') $sub = t('Fins al') . ' ' . $dm($fin) . ($tdas ? ' · ' . t('Botigues') . ' ' . implode(', ', $tdas) : ' · ' . t('Totes les botigues')) . ($res && count($rs) > 6000 ? ' · ' . t('Massa crèdits: només el total de cada client') : '');
         $sub .= ' · ' . t($est === '' ? 'Pendents de cobrar' : ($est === 'C' ? 'Cobrats' : 'Tots')) . ($busca !== '' ? ' · «' . trim((string)$g['nom']) . '»' : '');
-        $hd = ['CLIENT' => 0, 'DATA' => 24, 'TIQUET' => 20, 'Z' => 16, 'IMPORT' => 24, 'PENDENT' => 24, 'ESTAT' => 24];
-        $T = [0, 0.0, 0.0]; $tanca = fn(string $txt, array $a, string $cls) => $fila([$td($txt), $td(''), $td($a[0], true), $td(''), $td($e2($a[1]), true), $td($e2($a[2]), true), $td('')], $cls);
-        $bot = null; $cli = null; $B = $C = $T;
+        // 2.789.9 (16/12/2026, l'usuari: «estos tickets ¿se pueden ver de lo que están hechos?»): què porta cada tiquet (t21lin; n'hi ha des del 2022)
+        $que = [];
+        if (!$res && !empty($g['det'])) {
+            $per = []; foreach ($rs as $r) if ($r[9] > 0) $per[$r[0] . '|' . $r[9]][(int)$r[5] . '|' . $r[4]] = '(tpv_z = ' . (int)$r[5] . ' AND tpv_doc = ' . $r[4] . ')';
+            foreach ($per as $k => $l) { [$t, $y] = array_map('intval', explode('|', (string)$k));
+                foreach (array_chunk($l, 150) as $tros) foreach (q('SELECT tpv_z, tpv_doc, tpv_fec, tpv_des, tpv_can FROM t21lin WHERE tienda = ? AND `any` = ? AND (' . implode(' OR ', $tros) . ') ORDER BY tpv_z, tpv_doc, tpv_num', [$t, $y]) as $x)
+                    $que[$t . '|' . (int)$x['tpv_z'] . '|' . (int)$x['tpv_doc'] . '|' . substr((string)$x['tpv_fec'], 0, 10)][] = $q3($x['tpv_can']) . ' ' . trim((string)$x['tpv_des']); }
+        }
+        $hd = ['TDA.' => 11, 'CLIENT' => 0, 'DATA' => 24, 'TIQUET' => 20, 'Z' => 16, 'IMPORT' => 24, 'PENDENT' => 24, 'ESTAT' => 24];
+        $T = [0, 0.0, 0.0]; $bot = null; $tanca = function (string $txt, array $a, string $cls) use (&$bot, $fila, $td, $e2) { return $fila([$td($cls === 'ltot' ? '' : $bot), $td($txt), $td(''), $td($a[0], true), $td(''), $td($e2($a[1]), true), $td($e2($a[2]), true), $td('')], $cls); };   // 2.789.9 (l'usuari: «han de tener el número delante de la tienda»)
+        $cli = null; $B = $C = $T;
         $fiC = function () use (&$files, &$C, &$cli, $res, $tanca) { if ($cli !== null && ($res || $C[0] > 1)) $files[] = $tanca($res ? $cli : t('Total') . ' ' . $cli, $C, $res ? '' : 'lsub'); };
-        foreach ($rs as [$t, $n, $nn, $f, $d, $z, $imp, $pen, $c]) {
+        foreach ($rs as [$t, $n, $nn, $f, $d, $z, $imp, $pen, $c, $y]) {
             if ($bot !== $t || $cli === null || $net($cli) !== $nn) { $fiC(); $C = [0, 0.0, 0.0]; $cli = $n; }
-            if ($bot !== $t) { if ($bot !== null) $files[] = $tanca(t('Subtotal') . ' ' . $nomB($bot), $B, 'lsub'); $bot = $t; $B = [0, 0.0, 0.0]; $files[] = $fila(['<td colspan="7">' . h($nomB($t)) . '</td>'], 'lgrup'); }
+            if ($bot !== $t) { if ($bot !== null) $files[] = $tanca(t('Subtotal') . ' ' . $nomB($bot), $B, 'lsub'); $bot = $t; $B = [0, 0.0, 0.0]; $files[] = $fila(['<td colspan="8">' . h($nomB($t)) . '</td>'], 'lgrup'); }
             foreach ([&$C, &$B, &$T] as &$a) { $a[0]++; $a[1] += $imp; $a[2] += $pen; } unset($a);
-            if (!$res) $files[] = $fila([$td($n), $td($dm($f)), $td($d, true), $td($q3($z), true), $td($e2($imp), true), $td($c ? '' : $e2($pen), true), $td(t($c ? 'Cobrat' : 'Pendent'))]);
+            if (!$res) $files[] = $fila([$td($t), $td($n), $td($dm($f)), $td($d, true), $td($q3($z), true), $td($e2($imp), true), $td($c ? '' : $e2($pen), true), $td(t($c ? 'Cobrat' : 'Pendent'))]);
+            if (!$res && !empty($g['det'])) { $ls = ['']; $i = 0;   // diverses files si no hi cap
+                foreach ($que[$t . '|' . (int)$z . '|' . $d . '|' . substr($f, 0, 10)] ?? [t('(el detall no està guardat)')] as $x) { if ($ls[$i] !== '' && mb_strlen($ls[$i] . ' · ' . $x) > 75) $ls[++$i] = ''; $ls[$i] .= ($ls[$i] !== '' ? ' · ' : '') . $x; }
+                foreach ($ls as $x) $files[] = $fila([$td(''), '<td colspan="7" style="padding-left:6mm">' . h($x) . '</td>']); }
         }
         $fiC(); if ($bot !== null) { $files[] = $tanca(t('Subtotal') . ' ' . $nomB($bot), $B, 'lsub'); $files[] = $tanca(t('TOTAL'), $T, 'ltot'); }
         break;
@@ -402,7 +413,7 @@ try {
 // ---- pàgines (com els altres llistats de FACWIN) ----
 $ncol = count($hd); $i0 = 0;
 $cols = '<colgroup>' . implode('', array_map(fn($w) => $w ? '<col style="width:' . $w . 'mm">' : '<col>', $hd)) . '</colgroup><thead><tr>'
-      . implode('', array_map(function ($x) use (&$i0) { $c = $i0++; return '<th' . ($c >= 1 && !in_array($x, ['DESCRIPCIÓ', 'BOTIGA', 'CAIXER/A', 'CONCEPTE', 'TIPUS', 'HORA', '', 'TREBALLADOR/A', 'DATA', 'ENTRADA', 'SORTIDA', 'REFERÈNCIA', 'DIA', 'ESTAT'], true) ? ' class="n"' : '') . '>' . h(t($x)) . '</th>'; }, array_keys($hd))) . '</tr></thead>';
+      . implode('', array_map(function ($x) use (&$i0) { $c = $i0++; return '<th' . ($c >= 1 && !in_array($x, ['DESCRIPCIÓ', 'BOTIGA', 'CLIENT', 'CAIXER/A', 'CONCEPTE', 'TIPUS', 'HORA', '', 'TREBALLADOR/A', 'DATA', 'ENTRADA', 'SORTIDA', 'REFERÈNCIA', 'DIA', 'ESTAT'], true) ? ' class="n"' : '') . '>' . h(t($x)) . '</th>'; }, array_keys($hd))) . '</tr></thead>';
 $ara = date('d/m/Y') . '   ' . date('H:i');
 $empN = (string)(ficha_empresa()['em_nom'] ?? '');
 $cap = fn(int $n) => '<div class="lcap"><h1>' . h($titol) . '</h1></div><div class="lemp"><span>' . h($empN) . '</span><span>' . h($ara) . '</span></div><div class="lsub">' . h($sub) . '</div>'

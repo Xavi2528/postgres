@@ -2134,6 +2134,9 @@ return [
     'Files repetides a la còpia que s\'han posat una sola vegada' => 'Filas repetidas en la copia que se han puesto una sola vez',
     'versió' => 'versión',
     // 2.789.7: Botigues › Crèdits de les botigues
+    'TDA.' => 'TDA.', 'Veure què porta cada tiquet' => 'Ver qué lleva cada ticket', '(el detall no està guardat)' => '(el detalle no está guardado)', 'Treure tots els crèdits d\'una botiga' => 'Quitar todos los créditos de una tienda', 'Treure els crèdits' => 'Quitar los créditos', 'Crèdits trets' => 'Créditos quitados',
+    'Per a una botiga que no en té i hi són per error. Primer diu quants n\'hi ha.' => 'Para una tienda que no tiene y están por error. Primero dice cuántos hay.', 'Aquesta botiga no té cap crèdit pendent.' => 'Esta tienda no tiene ningún crédito pendiente.',
+    'Es trauran TOTS els crèdits pendents de la botiga %b: %n crèdits, %s €, del %d al %a. Continuar?' => 'Se quitarán TODOS los créditos pendientes de la tienda %b: %n créditos, %s €, del %d al %a. ¿Continuar?',
     'Crèdits de les botigues' => 'Créditos de las tiendas', 'Crèdits' => 'Créditos', 'Pendents de cobrar' => 'Pendientes de cobrar', 'Cobrats' => 'Cobrados', 'Nom del client' => 'Nombre del cliente',
     'Només el total de cada client' => 'Solo el total de cada cliente', 'Data inicial en blanc: des del principi.' => 'Fecha inicial en blanco: desde el principio.', 'Fins al' => 'Hasta el', 'PENDENT' => 'PENDIENTE', 'ESTAT' => 'ESTADO',
     'Massa crèdits: només el total de cada client' => 'Demasiados créditos: solo el total de cada cliente', 'Hi ha %s crèdits que ja consten pagats i encara surten pendents a la Caixa.' => 'Hay %s créditos que ya constan pagados y todavía salen pendientes en la Caja.',
