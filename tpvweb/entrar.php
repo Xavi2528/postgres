@@ -549,8 +549,19 @@ body.login.teclat .entdreta input[name=codigo],body.login.teclat .entdreta input
 <?php if (!$emp || in_array($gate, ['nom', 'espera'], true)): // 4.44 (l'usuari): Salir a totes les entrades (les altres ja el porten al teclat numèric) ?>
 <button type="button" onclick="window.tpvSortir()" style="position:fixed;top:8px;right:8px;z-index:60;font:700 18px system-ui;padding:8px 16px;background:#ffd6d1;color:#000;border:2px solid #b3261e;border-radius:10px">🚪 Salir</button>
 <?php else: // 4.47 (09/12/2026, l'usuari: «al salir se queda en usuarios y además no hay botón de salir»): també a la pantalla de les dependentes, a dalt a l'esquerra ?>
-<button type="button" onclick="window.tpvSortir()" style="position:fixed;top:8px;left:8px;z-index:60;font:700 18px system-ui;padding:8px 16px;background:#ffd6d1;color:#000;border:2px solid #b3261e;border-radius:10px">🚪 Salir</button>
+<button type="button" id="bSalirDalt" onclick="window.tpvSortir()" style="position:fixed;top:8px;left:8px;z-index:60;font:700 18px system-ui;padding:8px 16px;background:#ffd6d1;color:#000;border:2px solid #b3261e;border-radius:10px">🚪 Salir</button>
 <?php endif; ?>
+<script>
+// 5.57.7 (16/12/2026, l'usuari: «el botón escondido está en el botón de salir»): amb la pantalla estreta, Salir tapava la clau de dalt a l'esquerra; el quadre baixa
+(function () {
+  function mira() {
+    var s = document.getElementById('bSalirDalt'), k = document.querySelector('.zclau'), b = document.body; if (!s || !k || b.classList.contains('teclat')) return;
+    b.style.paddingTop = ''; b.style.justifyContent = ''; var a = s.getBoundingClientRect(), c = k.getBoundingClientRect();
+    if (a.right > c.left && c.right > a.left && a.bottom > c.top && c.bottom > a.top) { b.style.justifyContent = 'flex-start'; b.style.paddingTop = Math.ceil(a.bottom + 8) + 'px'; }
+  }
+  document.addEventListener('DOMContentLoaded', mira); window.addEventListener('load', mira); window.addEventListener('resize', mira);
+})();
+</script>
 <?php if (!$emp): ?>
 <form method="get" action="entrar.php" class="card" data-enter-envia><h1>tpvweb</h1>
 <?php if ($err) echo '<p class="aviso" role="alert">⚠️ ' . h($err) . '</p>'; ?>
@@ -576,6 +587,9 @@ body.login.teclat .entdreta input[name=codigo],body.login.teclat .entdreta input
 <div class="lrow" style="align-items:center"><label>Código de tienda<input name="botiga_cod" inputmode="numeric" autocomplete="off" required autofocus maxlength="5" style="width:6ch;text-align:center;font-size:22px" value="<?= h((string)($_POST['botiga_cod'] ?? '')) ?>"></label>
 <b id="nomTie" class="nomusu" aria-live="polite" style="font-size:20px;min-width:12ch"></b>
 <button name="pas" value="botiga">Siguiente ›</button></div>
+<?php if (str_starts_with($gErr, 'Este terminal no es caja')): // 5.57.7: la clau d'amagat no es trobava: amb aquest avís, un botó que es veu ?>
+<p style="margin:10px 0 0"><button type="button" onclick="document.getElementById('clauBox').hidden=false;document.querySelector('input[name=clau]').focus()" style="color:#000;background:#fff4cc;border:2px solid #e0b400;border-radius:8px;font-size:18px;padding:10px 16px">🔑 Usar este terminal en esta tienda (llave maestra)</button></p>
+<?php endif; ?>
 <script>
 // 2.70: en escribir el código sale el nombre de la tienda al lado
 (function () {
