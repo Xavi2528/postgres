@@ -6,8 +6,6 @@
 // MariaDB i PostgreSQL (a PostgreSQL, després es posen bé els comptadors automàtics).
 // 2.789.1 (16/12/2026, l'usuari: «puja y mira qué porta… no haces nada»: la còpia feia 143 MB i el servidor n'accepta 26 per enviament): el fitxer es
 // puja a trossos amb percentatge; mirar-lo i restaurar-lo es fan al servidor encara que es talli la connexió (com copia.php) i la pantalla pregunta per on va.
-require __DIR__ . '/inc/app.php';
-
 const RES_MAX = 4294967296;   // 4 GB
 // Fitxers de cada restauració ($jo = número a l'atzar fet pel navegador): .gz la còpia · .res què porta · .est per on va
 function res_fit(string $jo, string $ext): string { return sys_get_temp_dir() . '/f360rs_' . $jo . '.' . $ext; }
@@ -16,12 +14,13 @@ function res_llegeix(string $jo, string $ext): ?array {
     if ($jo === '' || !is_file(res_fit($jo, $ext))) return null;
     $e = json_decode((string)@file_get_contents(res_fit($jo, $ext)), true); return is_array($e) ? $e : null;
 }
-// Per on va: ABANS de require_login, perquè no miri la base (mentre es restaura hi ha taules ocupades). Només diu comptes, i cal saber el número.
+// Per on va: ABANS de carregar el programa (inc/app.php mira la base, i mentre es restaura hi ha taules ocupades: el percentatge es quedava quiet al 15 %). Només diu comptes, i cal saber el número.
 if (isset($_GET['estat'])) {
-    session_write_close(); $e = res_llegeix(res_jo($_GET['estat']), 'est');
-    if ($e) $e['fa'] = time() - (int)($e['ara'] ?? 0);
-    json_out($e ?: ['cap' => 1]);
+    $e = res_llegeix(res_jo($_GET['estat']), 'est'); if ($e) $e['fa'] = time() - (int)($e['ara'] ?? 0);
+    header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); header('X-Content-Type-Options: nosniff');
+    echo json_encode($e ?: ['cap' => 1], JSON_UNESCAPED_UNICODE); exit;
 }
+require __DIR__ . '/inc/app.php';
 require_login();
 @set_time_limit(0); @ini_set('memory_limit', '512M');
 
@@ -183,6 +182,8 @@ if ($a === 'mira' || $a === 'fer') {
         }
         $buida(); gzclose($g); $diu(['f' => $vist, 't' => ''], true);
         $pdo->commit();
+        // empresa copiada d'una altra web: la llista de servidors que hi posen contrasenyes (seg_servidor) és de l'altra; si no es treu, aquí no es xifrarien durant 30 dies
+        if (isset($salta['terminal'])) { try { ex('DELETE FROM seg_servidor WHERE kid <> ?', [seg_kid()]); } catch (Throwable $e) { error_log('erpweb restaurar seg: ' . $e->getMessage()); } }
         // c) PostgreSQL: els comptadors automàtics continuen després del número més alt
         if ($pg) {
             try { foreach (q("SELECT table_name t, column_name c FROM information_schema.columns WHERE table_schema = DATABASE() AND (COALESCE(column_default, '') LIKE 'nextval(%' OR is_identity = 'YES')") as $x) {
