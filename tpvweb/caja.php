@@ -1240,6 +1240,26 @@ async function miraEncPrep() {
   };
 }
 setTimeout(miraEncPrep, 20000); setInterval(miraEncPrep, 300000);
+// 5.57.7 (16/12/2026, l'usuari: «a la mañana, cuando entre la encargada, hacer la pregunta de imprimir los créditos de los últimos tres meses»):
+// abans de les 14 h, un cop al dia per botiga. No surt a mig tiquet ni amb una altra finestra oberta: s'espera a la propera volta.
+const credMati = {vist: {}, w: false};   // «dia|treballadora» ja consultat
+async function miraCredMati() {
+  const d = new Date(); if (d.getHours() >= 14 || credMati.w || senseXarxa || !D || !window.cajero) return;
+  const lliure = () => !lines.length && !document.querySelector('.modal.on');
+  const avui = isoD(d), t = cajero.c, k = avui + '|' + t; let f = ''; try { f = localStorage.getItem('tpv_credmati') || ''; } catch (e) {}
+  if (f === avui || credMati.vist[k] || !lliure()) return;
+  credMati.w = true;
+  try {
+    const j = await api('cred_mati', '&t=' + encodeURIComponent(t)); if (!j || j.error) return;
+    if (!j.enc || j.fet || !j.n) { credMati.vist[k] = 1; return; }
+    if (!lliure() || !window.cajero || cajero.c !== t) return;
+    const si = await dlg('Bon dia, ' + cajero.n + '.\n\n' + j.n + (+j.n === 1 ? ' persona deu ' : ' persones deuen ') + es(j.s) + ' € de tiquets dels últims 3 mesos.\n\nVols imprimir la llista de crèdits?', {ok: '🖨 SÍ, IMPRIMIR', no: 'NO'});
+    if (si) window.open('credits_mati.php?print=1', '_blank');
+    try { localStorage.setItem('tpv_credmati', avui); } catch (e) {}
+    credMati.vist[k] = 1; await apiPost('cred_mati_fet', {t, imp: si ? 1 : 0});
+  } catch (e) {} finally { credMati.w = false; }
+}
+setTimeout(miraCredMati, 6000); setInterval(miraCredMati, 15000);
 async function abreEnc() {
   if (!cajero) { abreCajeros(true); return; }
   encFil = 0; encV(1);
