@@ -16,7 +16,9 @@ $prHost = strtolower((string)preg_replace('/^www\.|:\d+$/i', '', (string)($_SERV
 $prTerm = (bool)preg_grep('/^(f360_term|erp_term|tpv_term(_\d+)?)$/', array_map('strval', array_keys($_COOKIE)));
 if (($prHost === 'fleca360.com' || (in_array($prHost, ['cangirabent.es', 'riera.fleca360.com'], true) && !$prTerm))
     && strtok((string)($_SERVER['REQUEST_URI'] ?? ''), '?') === '/' && !isset($_GET['menu']) && is_file(__DIR__ . '/presentacio.html')) {
-    header('Content-Type: text/html; charset=utf-8'); header('Cache-Control: no-cache'); readfile(__DIR__ . '/presentacio.html'); exit;
+    header('Content-Type: text/html; charset=utf-8'); header('Cache-Control: no-cache'); // 2.790.3 (l'usuari: «un letrero que será empresa Riera gestionado por fleca360.com»): rètol amb el nom de l'empresa d'aquesta web
+    $prEmp = ['riera.fleca360.com' => 'Riera'][$prHost] ?? ''; $prH = (string)file_get_contents(__DIR__ . '/presentacio.html');
+    echo $prEmp === '' ? $prH : str_replace('<main>', '<main><p class="empresa"><b>Empresa ' . htmlspecialchars($prEmp, ENT_QUOTES, 'UTF-8') . '</b> gestionada por fleca360.com</p>', $prH); exit;
 }
 require __DIR__ . '/tpvweb/inc/seguretat.php';
 $ent = seg_pas();   // 2.548: el pas va signat (abans es podia escriure a mà)
