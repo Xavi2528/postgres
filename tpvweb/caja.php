@@ -452,7 +452,7 @@ tr.wnou td{background:#c8f7d0!important;font-weight:800}
     <p style="font-size:18px;margin:4px 0"><b>Toca els dies que vols generar</b></p>
     <div class="gnf"><button type="button" data-gp="1">DEMÀ</button><button type="button" data-gp="3">PROPERS 3 DIES</button><button type="button" data-gp="5">PROPERS 5 DIES</button><button type="button" data-gp="0">TREURE-HO TOT</button></div>
     <div class="gncal" id="gnCal"></div>
-    <p class="gnlleg"><span><b class="gnM">M</b> Encàrrecs fets a mà</span><span><b class="gnP">P</b> Plantilla ja generada</span><button type="button" id="gnMes">+ 4 setmanes</button></p>
+    <p class="gnlleg"><span><b class="gnM">M</b> Encàrrecs fets a mà</span><span><b class="gnW">W</b> Encàrrecs de la web</span><span><b class="gnP">P</b> Plantilla ja generada</span><button type="button" id="gnMes">+ 4 setmanes</button></p>
     <div id="gnSel"></div>
     <label class="chk" style="font-size:17px"><input type="checkbox" id="gnRep"> Crear-lo també als clients que ja tenen encàrrec aquell dia</label>
     <p class="gnpeu"><button type="button" id="gnOk">⚙ GENERAR</button> <button type="button" class="sec" id="gnNo">Tornar</button></p>
@@ -526,17 +526,17 @@ tr.wnou td{background:#c8f7d0!important;font-weight:800}
 #mEnc .gnf{display:flex;flex-wrap:wrap;gap:8px;align-items:center}#mEnc .gnf button,#mEnc #gnMes{font:700 16px system-ui,sans-serif;padding:10px 14px;color:#000;background:linear-gradient(#fff,#e6e6e6);border:1px solid #999}
 #mEnc .gncal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;max-width:860px;margin:10px 0 4px}
 #mEnc .gncal span{text-align:center;font-weight:700;font-size:15px;color:#000}
-#mEnc .gncal button{position:relative;min-width:0;height:58px;margin:0;padding:8px 0 2px;font:700 22px/1 system-ui,sans-serif;color:#000;background:#fff;border:1px solid #999;border-radius:6px}
+#mEnc .gncal button{position:relative;min-width:0;height:66px;margin:0;padding:22px 0 2px;font:700 22px/1 system-ui,sans-serif;color:#000;background:#fff;border:1px solid #999;border-radius:6px}
 #mEnc .gncal button small{display:block;font-size:12px;font-weight:400;margin-top:3px;color:#000}
 #mEnc .gncal button.on{background:#b9efbf;border:3px solid #1b7f2a}
 #mEnc .gncal button:disabled{background:#e9e4d6;color:#8a8577;border-color:#cfc9b8}#mEnc .gncal button:disabled small{color:#8a8577}
 #mEnc .gncal i,#mEnc .gnlleg b{font:700 14px/20px system-ui,sans-serif;min-width:20px;height:20px;text-align:center;color:#000;border-radius:4px;display:inline-block}
-#mEnc .gncal i{position:absolute;top:2px}#mEnc .gncal i.gnM{left:2px}#mEnc .gncal i.gnP{right:2px}
-#mEnc .gnM{background:#ffd27a}#mEnc .gnP{background:#d9b8f0}
+#mEnc .gncal i{position:absolute;top:2px}#mEnc .gncal i.gnM{left:2px}#mEnc .gncal i.gnP{right:2px}#mEnc .gncal i.gnW{left:50%;margin-left:-10px}
+#mEnc .gnM{background:#ffd27a}#mEnc .gnP{background:#d9b8f0}#mEnc .gnW{background:#a8d4ff}
 #mEnc .gnlleg{display:flex;flex-wrap:wrap;gap:16px;align-items:center;margin:4px 0 8px;font-size:15px}#mEnc .gnlleg #gnMes{font-size:14px;padding:6px 10px}
 #mEnc .gnpeu{position:sticky;bottom:-10px;margin:0;padding:8px 0;background:#fde9b4;z-index:2}
 #mEnc #gnOk,#mEnc .gnveu{font:700 20px system-ui,sans-serif;padding:12px 26px;color:#000;background:#b9efbf;border:2px solid #1b7f2a;border-radius:8px}#mEnc .gnveu{font-size:16px;padding:8px 12px}
-@media (max-width:640px){#mEnc .gncal{gap:3px}#mEnc .gncal span{font-size:11px;overflow:hidden;font-family:system-ui,sans-serif}#mEnc .gncal button{padding-top:18px;font-size:18px}#mEnc .gncal i{font-size:11px;line-height:15px;height:15px;min-width:15px}}
+@media (max-width:640px){#mEnc .gncal{gap:3px}#mEnc .gncal span{font-size:11px;overflow:hidden;font-family:system-ui,sans-serif}#mEnc .gncal button{padding-top:18px;font-size:18px}#mEnc .gncal i{font-size:11px;line-height:15px;height:15px;min-width:15px}#mEnc .gncal i.gnW{margin-left:-7.5px}}
 #mEnc .gnfila{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#fff;border:1px solid #999;padding:6px 10px;margin:4px 0;max-width:860px}
 #mEnc .gnfila>b{min-width:170px;font-size:18px}#mEnc .gnfila .pfcop button{padding:9px 8px;color:#000}#mEnc .gnfila small{flex:1 1 220px;font-size:15px}
 @media (max-width:820px){#mEnc .plmid{flex-direction:column}#mEnc .pllst{width:auto;max-height:24vh}}
@@ -1825,8 +1825,8 @@ $('pfOk').onclick = async () => {
 // ---------- GENERAR ENCARRECS (com TpvEnc.GeneraEnc): de la plantilla als encàrrecs del dia ----------
 // 5.52 (15/12/2026, l'usuari: «si estamos a martes, quiere generar miércoles, jueves y viernes… un calendario y marcar los días»): es toquen els dies
 // al calendari i cadascun va amb la plantilla del seu dia de la setmana, o FESTIU 1 / 2 si és festa. A cada dia, a la dreta una P si la plantilla ja
-// s'ha generat i a l'esquerra una M si ja hi ha encàrrecs fets a mà.
-let gnD = {}, gnT = new Map(), gnSem = 4, gnAvui = '', gnN = 0;   // gnD: encàrrecs de cada dia {data: [plantilla, a mà]} · gnT: dies marcats (data → 0 la del dia, 8, 9)
+// s'ha generat, a l'esquerra una M si ja hi ha encàrrecs fets a mà i al mig una W si n'hi ha de la web (5.57.4).
+let gnD = {}, gnT = new Map(), gnSem = 4, gnAvui = '', gnN = 0;   // gnD: encàrrecs de cada dia {data: [plantilla, a mà, web]} · gnT: dies marcats (data → 0 la del dia, 8, 9)
 const gnDt = f => new Date(f + 'T12:00'), gnDia = f => gnDt(f).getDay() || 7;   // 1 = dilluns ... 7 = diumenge
 const gnMes = (f, n) => { const d = gnDt(f); d.setDate(d.getDate() + n); return isoD(d); };
 const gnNom = f => DIES[gnDt(f).getDay()] + ' ' + fDM(f);
@@ -1839,13 +1839,13 @@ async function gnCarrega() {
 function gnPinta() {
   const f0 = gnMes(gnAvui, 1 - gnDia(gnAvui));
   let h = [1, 2, 3, 4, 5, 6, 0].map(i => `<span>${DIES[i]}</span>`).join('');
-  for (let i = 0; i < gnSem * 7; i++) { const f = gnMes(f0, i), [p, m] = gnD[f] || [0, 0];
-    h += `<button type="button" data-f="${f}" class="${gnT.has(f) ? 'on' : ''}" aria-pressed="${gnT.has(f)}"${f < gnAvui ? ' disabled' : ''}>${m ? '<i class="gnM">M</i>' : ''}${p ? '<i class="gnP">P</i>' : ''}${+f.slice(8)}<small>${f === gnAvui ? 'AVUI' : fDM(f)}</small></button>`; }
+  for (let i = 0; i < gnSem * 7; i++) { const f = gnMes(f0, i), [p, m, w] = gnD[f] || [0, 0, 0];
+    h += `<button type="button" data-f="${f}" class="${gnT.has(f) ? 'on' : ''}" aria-pressed="${gnT.has(f)}"${f < gnAvui ? ' disabled' : ''}>${m ? '<i class="gnM">M</i>' : ''}${w ? '<i class="gnW">W</i>' : ''}${p ? '<i class="gnP">P</i>' : ''}${+f.slice(8)}<small>${f === gnAvui ? 'AVUI' : fDM(f)}</small></button>`; }
   $('gnCal').innerHTML = h; $('gnMes').style.display = gnSem >= 16 ? 'none' : '';
   const fs = [...gnT.keys()].sort();
-  $('gnSel').innerHTML = fs.map(f => { const [p, m] = gnD[f] || [0, 0], v = gnT.get(f);
+  $('gnSel').innerHTML = fs.map(f => { const [p, m, w] = gnD[f] || [0, 0, 0], v = gnT.get(f);
     return `<div class="gnfila" data-f="${f}"><b>${gnNom(f)}</b><div class="pfcop">${[[0, 'DEL ' + PDIES[gnDia(f)]], [8, 'FESTIU 1'], [9, 'FESTIU 2']].map(([k, t]) => `<button type="button" data-pl="${k}" class="${v === k ? 'on' : ''}">${t}</button>`).join('')}</div>`
-      + `<small>${p ? '<b class="gnP">&nbsp;P&nbsp;</b> ' + p + ' ' + 'de plantilla' : ''}${p && m ? ' · ' : ''}${m ? '<b class="gnM">&nbsp;M&nbsp;</b> ' + m + ' ' + 'fets a mà' : ''}</small></div>`; }).join('');
+      + `<small>${[m ? '<b class="gnM">&nbsp;M&nbsp;</b> ' + m + ' ' + 'fets a mà' : '', w ? '<b class="gnW">&nbsp;W&nbsp;</b> ' + w + ' ' + 'de la web' : '', p ? '<b class="gnP">&nbsp;P&nbsp;</b> ' + p + ' ' + 'de plantilla' : ''].filter(Boolean).join(' · ')}</small></div>`; }).join('');
   $('gnOk').textContent = '⚙ GENERAR' + (fs.length ? ' (' + fs.length + ')' : '');
 }
 $('encGen').onclick = () => { gnT = new Map(); gnSem = 4; gnD = {}; gnAvui = isoD(new Date()); $('gnRep').checked = false; $('gnRes').innerHTML = ''; encV(6); gnPinta(); gnCarrega(); };
@@ -2024,13 +2024,22 @@ function encLlegit(t) {
   if (t && /^(INPUT|TEXTAREA)$/.test(t.tagName) && t.value.toUpperCase().endsWith(m[0].toUpperCase())) { t.value = t.value.slice(0, -m[0].length); t.dispatchEvent(new Event('input', {bubbles: true})); }
   encObreDoc(+m[1]); return true;
 }
+// 5.57.4 (16/12/2026, l'usuari: «el código de barras de los encargos no lo coge»): també els lectors lents (sense fil: fins a 400 ms entre tecles), amb el
+// cursor a qualsevol casella (la de la lupa filtrava per «ENC57» i sortia buida), i els que escriuen cada lletra amb Alt + números (només fan keypress)
+let encAlt = false;
+function encTecla(k, t, ts) {
+  if (ts - encLT > 400) encLB = ''; encLT = ts; clearTimeout(encLto);
+  if (!/^[0-9A-Za-z]$/.test(k)) { encLB = ''; return; }
+  encLB = (encLB + k).slice(-20); if (/ENC\d+$/i.test(encLB)) encLto = setTimeout(() => encLlegit(t), 450);   // lector que no envia l'Intro
+}
 document.addEventListener('keydown', e => {
-  if (e.ctrlKey || e.altKey || e.metaKey || e.key === 'Shift' || e.key === 'CapsLock') return;
-  if (e.timeStamp - encLT > 120) encLB = ''; encLT = e.timeStamp; clearTimeout(encLto);
+  if (e.key === 'Alt' || (e.altKey && !e.ctrlKey)) { encAlt = true; return; }
+  if (e.ctrlKey || e.metaKey || e.key === 'Shift' || e.key === 'CapsLock') return;
+  encAlt = false;
   if (e.key === 'Enter' || e.key === 'Tab') { if (encLlegit(e.target)) { e.preventDefault(); e.stopImmediatePropagation(); } return; }
-  if (!/^[0-9A-Za-z]$/.test(e.key)) { encLB = ''; return; }
-  encLB = (encLB + e.key).slice(-20); const t = e.target; if (/ENC\d+$/i.test(encLB)) encLto = setTimeout(() => encLlegit(t), 250);   // lector que no envia l'Intro
+  encTecla(e.key, e.target, e.timeStamp);
 }, true);
+document.addEventListener('keypress', e => { if (encAlt && e.key.length === 1) encTecla(e.key, e.target, e.timeStamp); }, true);
 
 // ---------- 4.22 ETIQUETA DE PES DE L'OBRADOR (QR de diverses línies; erpweb/inc/etiq_pes.php) ----------
 // L'usuari: «del TPV solo cogeremos la primera línea y lo demás servirá para poner caducidad, alérgenos, de todo».
