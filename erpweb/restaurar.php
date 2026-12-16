@@ -39,17 +39,17 @@ function res_resum(string $fit, callable $diu): array {
     $g = @gzopen($fit, 'rb'); if (!$g) throw new RuntimeException(t('No es pot obrir el fitxer.'));
     $cap = json_decode((string)gzgets($g), true);
     if (!is_array($cap) || (int)($cap['f360copia'] ?? 0) !== 1) { gzclose($g); throw new RuntimeException(t('Aquest fitxer no és una còpia de fleca360 (Utilitats › Fer còpia de l\'empresa).')); }
-    $taules = []; $cur = null; $fi = false; $errs = []; $n = 0;
+    $taules = []; $cur = null; $fi = false; $errs = []; $n = 0; $noms = []; $iN = -1;
     while (($l = gzgets($g)) !== false) {
         if (++$n % 20000 === 0) $diu(['f' => $n]);
-        if (str_starts_with($l, '{"r":')) { if ($cur !== null) $taules[$cur]++; continue; }
+        if (str_starts_with($l, '{"r":')) { if ($cur !== null) $taules[$cur]++; if ($iN >= 0 && ($x = trim((string)(json_decode($l, true)['r'][$iN] ?? ''))) !== '') $noms[$x] = 1; continue; }
         $j = json_decode($l, true); if (!is_array($j)) continue;
-        if (isset($j['t'])) { $cur = (string)$j['t']; $taules[$cur] = 0; }
+        if (isset($j['t'])) { $cur = (string)$j['t']; $taules[$cur] = 0; $k = strtolower($cur) === 'empresa' ? array_search('em_nom', array_map(fn($c) => strtolower((string)$c['n']), (array)$j['cols']), true) : false; $iN = $k === false ? -1 : $k; }   // noms de les empreses que porta
         elseif (isset($j['fi'])) $fi = true;
         elseif (isset($j['err'])) $errs[] = (string)$j['err'];
     }
     gzclose($g);
-    return ['cap' => $cap, 'taules' => $taules, 'sencera' => $fi, 'errs' => $errs];
+    return ['cap' => $cap, 'taules' => $taules, 'sencera' => $fi, 'errs' => $errs, 'noms' => array_map('strval', array_keys($noms))];
 }
 /** Tipus per crear una taula que ja no hi és (portable: pg.php ho tradueix a PostgreSQL). */
 function res_tipus(array $c): string {
@@ -203,11 +203,14 @@ if ($a === 'mira' || $a === 'fer') {
     json_out(['ok' => 1]);
 }
 
-head('Restaurar còpia');
-finestra('Restaurar una còpia de l\'empresa', 'refrescar', [['sortir', 'Sortir', 'href:inici.php']], $err ? '<span class="err" role="alert">' . h($err) . '</span>' : '');
+// 2.789.3 (16/12/2026, l'usuari: «esto es un traslado de empresa, no un restaurar… una cosa es restaurar y la otra es copiar. Se ha de tener claro»):
+// la còpia és d'aquesta mateixa base → RESTAURAR; és d'una altra → COPIAR UNA EMPRESA EN UNA ALTRA, i es diu de quina a quina.
+$altra = $res && (string)($res['cap']['base'] ?? '') !== (string)cfg('base');
+head($altra ? 'Copiar una empresa en una altra' : 'Restaurar còpia');
+finestra($altra ? 'Copiar una empresa en una altra' : 'Restaurar una còpia de l\'empresa', 'refrescar', [['sortir', 'Sortir', 'href:inici.php']], $err ? '<span class="err" role="alert">' . h($err) . '</span>' : '');
 echo '<form method="post" id="fitxa" class="fitxa" data-no-pregunta style="font-size:18px"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><div id="resCos">';
 if (!$ok) {
-    echo '<p>' . h(t('Torna a posar l\'empresa tal com era el dia d\'una còpia feta amb Utilitats › Fer còpia de l\'empresa.')) . '</p>'
+    echo '<p>' . h(t('Torna a posar l\'empresa tal com era el dia d\'una còpia feta amb Utilitats › Fer còpia de l\'empresa.')) . '</p><p>' . h(t('També serveix per copiar una empresa en una altra: amb una còpia feta en una altra web.')) . '</p>'
        . '<label class="c"><span>' . h(t('Llave maestra')) . '</span><input type="text" class="pwd" name="clau_mestra" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore autofocus style="width:20ch"></label>'
        . '<p><button type="submit" style="color:#000;font-size:18px">' . h(t('Entrar')) . '</button></p>';
 } elseif (!$res) {
@@ -215,18 +218,22 @@ if (!$ok) {
        . '<p><button type="button" id="resPuja" style="color:#000;font-size:20px;font-weight:800;padding:12px 24px;background:#c8efc9;border:2px solid #2e9d3a;border-radius:10px">⬆ ' . h(t('Pujar i mirar què porta')) . '</button></p>'
        . '<p class="mut">' . h(t('Encara no es canvia res: primer es veu de quan és la còpia i què porta.')) . '</p>';
 } else {
-    $cap = $res['cap']; $nF = array_sum($res['taules']); $altra = (string)($cap['base'] ?? '') !== (string)cfg('base');
+    $cap = $res['cap']; $nF = array_sum($res['taules']);
     echo '<p>' . h(t('Fitxer')) . ': <b>' . h((string)($_SESSION['res_nom'] ?? '')) . '</b> · <a href="restaurar.php?treure=1">' . h(t('triar-ne un altre')) . '</a></p>'
        . '<p>' . h(t('Còpia feta el')) . ' <b style="font-size:22px">' . h((string)($cap['data'] ?? '?')) . '</b> · ' . count($res['taules']) . ' ' . h(t('taules')) . ', ' . number_format($nF, 0, ',', '.') . ' ' . h(t('files')) . ' · ' . h(t('versió')) . ' ' . h((string)($cap['versio'] ?? '')) . '</p>';
     if (empty($res['sencera'])) echo '<p class="err">✖ ' . h(t('La còpia no és sencera (el fitxer està tallat): no es pot restaurar.')) . '</p>';
-    if ($altra) echo '<p class="err">⚠ ' . h(t('Aquesta còpia és d\'una altra base')) . ' (' . h((string)($cap['base'] ?? '')) . '), ' . h(t('no d\'aquesta')) . ' (' . h((string)cfg('base')) . '). ' . h(t('Els terminals es quedaran els d\'aquesta web.')) . '</p>';
     if ($res['errs']) echo '<p class="err">⚠ ' . h(t('Taules que no van entrar a la còpia')) . ': ' . h(implode(', ', $res['errs'])) . '</p>';
     if (!empty($res['sencera'])) {
-        echo '<div style="border:3px solid #c62828;border-radius:10px;padding:12px 16px;background:#fff3f1;max-width:760px">'
-           . '<p style="margin-top:0">' . h(t('Web')) . ': <b style="font-size:22px">' . h((string)($_SERVER['HTTP_HOST'] ?? '')) . '</b></p>'
-           . '<p><b>⚠ ' . h(t('Tot el que s\'ha fet després d\'aquesta data es perdrà')) . '</b> ' . h(t('(vendes, albarans, apunts...). Abans, fes una còpia de com està ara:')) . ' <a href="copia.php" target="_blank" style="color:#000;font-weight:700">💾 ' . h(t('Fer còpia ara')) . '</a></p>'
-           . '<label class="c"><span>' . h(t('Escriu RESTAURAR per confirmar')) . '</span><input id="resConf" autocomplete="off" autocapitalize="characters" style="width:14ch;font-size:20px"></label>'
-           . '<p><button type="button" id="resFer" style="color:#000;font-size:20px;font-weight:800;padding:12px 24px;background:#ffd2cc;border:2px solid #c62828;border-radius:10px">↺ ' . h(t('Restaurar aquesta còpia')) . '</button></p></div>';
+        $host = h((string)($_SERVER['HTTP_HOST'] ?? '')); $ara = ''; try { $ara = trim((string)(q1('SELECT MAX(em_nom) n FROM empresa WHERE em_cod = ?', [empresa_actual()])['n'] ?? '')); } catch (Throwable $e) {}
+        echo '<div style="border:3px solid #c62828;border-radius:10px;padding:12px 16px;background:#fff3f1;max-width:760px">';
+        if ($altra) echo '<p style="margin-top:0">' . h(t('Es copia')) . ': <b style="font-size:22px">' . h(implode(' · ', (array)($res['noms'] ?? [])) ?: (string)($cap['base'] ?? '')) . '</b> <span class="mut">(' . h(t('base')) . ' ' . h((string)($cap['base'] ?? '')) . ')</span></p>'
+               . '<p>⬇ ' . h(t('a la web')) . ': <b style="font-size:22px">' . $host . '</b>' . ($ara !== '' ? ' · ' . h(t('ara hi ha')) . ' <b>' . h($ara) . '</b>' : '') . ' <span class="mut">(' . h(t('base')) . ' ' . h((string)cfg('base')) . ')</span></p>'
+               . '<p><b>⚠ ' . h(t('S\'esborra tot el que hi ha en aquesta web i queda l\'empresa de la còpia.')) . '</b> ' . h(t('La web d\'on surt la còpia no es toca. Els terminals es queden els d\'aquesta web.')) . '</p>'
+               . '<p><a href="copia.php" target="_blank" style="color:#000;font-weight:700">💾 ' . h(t('Fer abans una còpia del que hi ha ara')) . '</a></p>';
+        else echo '<p style="margin-top:0">' . h(t('Web')) . ': <b style="font-size:22px">' . $host . '</b></p>'
+               . '<p><b>⚠ ' . h(t('Tot el que s\'ha fet després d\'aquesta data es perdrà')) . '</b> ' . h(t('(vendes, albarans, apunts...). Abans, fes una còpia de com està ara:')) . ' <a href="copia.php" target="_blank" style="color:#000;font-weight:700">💾 ' . h(t('Fer còpia ara')) . '</a></p>';
+        echo '<label class="c"><span>' . h(t($altra ? 'Escriu COPIAR per confirmar' : 'Escriu RESTAURAR per confirmar')) . '</span><input id="resConf" autocomplete="off" autocapitalize="characters" style="width:14ch;font-size:20px"></label>'
+           . '<p><button type="button" id="resFer" style="color:#000;font-size:20px;font-weight:800;padding:12px 24px;background:#ffd2cc;border:2px solid #c62828;border-radius:10px">' . ($altra ? '⧉ ' . h(t('Copiar aquesta empresa aquí')) : '↺ ' . h(t('Restaurar aquesta còpia'))) . '</button></p></div>';
     }
 }
 echo '</div>';
@@ -234,6 +241,8 @@ echo '</div>';
 $tx = []; foreach (['tria' => 'Tria primer el fitxer de la còpia.', 'puja' => 'Pujant el fitxer... no tanquis aquesta pantalla.', 'mira' => 'Mirant què porta la còpia...', 'files' => 'files', 'taula' => 'taula', 'fent' => 'Restaurant...',
     'pots' => 'Es fa al servidor: si es talla la connexió, continua.', 'lent' => 'Fa una estona que no avança. Espera una mica més.', 'acabant' => 'Acabant de guardar-ho tot...', 'fet' => 'Còpia restaurada. L\'empresa torna a estar com el', 'taules' => 'taules',
     'menu' => 'Tornar al menú', 'rep' => 'Files repetides a la còpia que s\'han posat una sola vegada', 'talla' => 'Sense connexió amb el servidor: ho torno a provar...', 'no' => 'No s\'ha pogut pujar el fitxer.', 'conf' => 'Per restaurar, escriu RESTAURAR a la casella.', 'cap' => 'Torna a obrir aquesta pantalla.'] as $k => $v) $tx[$k] = t($v);
+if ($altra) $tx = ['fent' => t('Copiant l\'empresa...'), 'fet' => t('Empresa copiada, amb les dades del'), 'conf' => t('Per copiar-la, escriu COPIAR a la casella.')] + $tx;
+$tx['par'] = $altra ? 'COPIAR' : 'RESTAURAR';
 echo '<div id="resBar" hidden style="max-width:760px;margin:14px 0"><div style="height:38px;border:2px solid #2e9d3a;border-radius:10px;background:#fff;overflow:hidden;position:relative"><div id="resPle" style="height:100%;width:0;background:#a5dca9;transition:width .6s"></div>'
    . '<b id="resPct" role="status" style="position:absolute;inset:0;display:grid;place-items:center;font-size:22px;color:#000"></b></div></div><p id="resTxt" role="alert" style="font-size:18px;margin:8px 0 0"></p>';
 ?><script>(function () {
@@ -279,7 +288,7 @@ echo '<div id="resBar" hidden style="max-width:760px;margin:14px 0"><div style="
   });
   window.addEventListener('beforeunload', function (e) { if (pujant) { e.preventDefault(); e.returnValue = ''; } });
   if ($('resFer')) $('resFer').addEventListener('click', function () {
-    if (rel) return; if ($('resConf').value.trim().toUpperCase() !== 'RESTAURAR') { $('resTxt').textContent = T.conf; $('resConf').focus(); return; }
+    if (rel) return; if ($('resConf').value.trim().toUpperCase() !== T.par) { $('resTxt').textContent = T.conf; $('resConf').focus(); return; }
     jo = <?= json_encode($jo) ?>; feina({ a: 'fer', conf: 'RESTAURAR' }, T.fent);
   });
   document.getElementById('fitxa').addEventListener('submit', function (e) { if (!document.querySelector('[name=clau_mestra]')) e.preventDefault(); });
