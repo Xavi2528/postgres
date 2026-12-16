@@ -25,7 +25,7 @@ if [[ "${1:-}" == "motor" ]]; then MODE=motor; DOMINI="${2:-}"; else DOMINI="${1
 
 # ---- quina carpeta serveix la web de debò: s'hi deixa un fitxer i es demana per internet ----
 CANDS=$(find /var/www/vhosts -maxdepth 4 -path '*/tpvweb/config.local.php' 2>/dev/null | grep -v '\.BORRAR' || true)
-CFG=""; MARCA="f360marca_$(date +%s)_$RANDOM.txt"
+CFG=""; MARCA="f360marca_$(date +%s)_$RANDOM.css"   # 16/12/2026 (riera): .css i no .txt, que tpvweb/.htaccess el prohibeix (403) i no trobava mai la carpeta
 for c in $CANDS; do
   d=$(dirname "$c"); echo "$MARCA" > "$d/$MARCA" 2>/dev/null || continue; chmod 644 "$d/$MARCA"
   r=$(curl -ks --max-time 10 "https://$DOMINI/tpvweb/$MARCA" || true); rm -f "$d/$MARCA"
