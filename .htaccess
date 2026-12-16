@@ -20,6 +20,8 @@ DirectoryIndex index.php
     RewriteRule ^(install|nuevo)(/|$) - [R=404,L,NC]
     # 2.579: /recoger/xavi/install i /recoger/xavi/conexion; /recoger i /recoger/xavi soles, com si no existissin
     RewriteRule ^recoger(/xavi)?/?$ - [R=404,L,NC]
+    # Entrada al programa (16/12/2026): /gestion o /programa; el domini sol ensenya la presentacio (index.php)
+    RewriteRule ^(gestion|programa)/?$ /index.php [R=302,L,NC]
     # Pantalles a adreça fixa (ERP 2.303, 02/12/2026): /pantalla/oficina → erpweb/pantalla.php?v=oficina
     RewriteRule ^pantalla/([A-Za-z0-9_-]+)/?$ erpweb/pantalla.php?v=$1 [L,QSA]
     # Botiga web d'encàrrecs per als clients (ERP 2.397, 04/12/2026): /encarrecs → erpweb/encarrec_web.php
