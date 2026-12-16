@@ -667,6 +667,40 @@ if ($a === 'aparcar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 }
+// 5.57.1 (16/12/2026, l'usuari: «iluminamos tres parkings y los pasamos a ticket: juntar varios parkings en un solo ticket»): els aparcats marcats passen tots
+// a un número NOU, en una sola transacció (una altra caixa que en tingués un d'obert no pot cobrar el junt com si fos el seu: li diu que ja no hi és).
+// La Caixa obre després aquest, com qualsevol altre. Si algun ja s'ha cobrat, no es toca res.
+if ($a === 'parking_junta' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_check(); $in = json_decode(file_get_contents('php://input'), true) ?: [];
+    $ts = []; foreach (array_slice(is_array($in['t'] ?? null) ? $in['t'] : [], 0, 60) as $x) if (is_array($x) && (int)($x['doc'] ?? 0) > 0) $ts[(int)($x['z'] ?? 0) . '|' . (int)$x['doc']] = [(int)($x['z'] ?? 0), (int)$x['doc']];
+    if (count($ts) < 2) json_out(['error' => 'Marca al menos dos tickets.'], 400);
+    ksort($ts, SORT_NATURAL); $ts = array_values($ts); $z = $ts[0][0]; $d = 0; $pdo = db(); $pdo->beginTransaction();
+    try {
+        $cli = [];
+        foreach ($ts as [$tz, $td]) {
+            $c = q1('SELECT tpv_cli FROM t22pcab WHERE tpv_z = ? AND tpv_doc = ? FOR UPDATE', [$tz, $td]);
+            if (!$c) throw new RuntimeException('El ticket aparcado nº ' . $td . ' ya se cobró o se eliminó. No se ha juntado ninguno.');
+            if ((int)$c['tpv_cli'] > 0) $cli[(int)$c['tpv_cli']] = 1;
+        }
+        if (count($cli) > 1) throw new RuntimeException('Son de clientes diferentes: no se pueden juntar.');
+        $cli = $cli ? (int)array_key_first($cli) : null; $n = 0; $d = (int)(q1('SELECT MAX(tpv_doc) m FROM t22pcab WHERE tpv_z = ?', [$z])['m'] ?? 0) + 1;
+        foreach ($ts as $i => [$tz, $td]) {
+            foreach (q('SELECT tpv_num FROM t22plin WHERE tpv_z = ? AND tpv_doc = ? ORDER BY tpv_num', [$tz, $td]) as $l) ex('UPDATE t22plin SET tpv_z = ?, tpv_doc = ?, tpv_num = ? WHERE tpv_z = ? AND tpv_doc = ? AND tpv_num = ?', [$z, $d, ++$n, $tz, $td, (int)$l['tpv_num']]);
+            if ($i) ex('DELETE FROM t22pcab WHERE tpv_z = ? AND tpv_doc = ?', [$tz, $td]); else ex('UPDATE t22pcab SET tpv_doc = ? WHERE tpv_z = ? AND tpv_doc = ?', [$d, $tz, $td]);
+        }
+        ex('UPDATE t22plin SET tpv_cli = ? WHERE tpv_z = ? AND tpv_doc = ?', [$cli, $z, $d]);
+        ex('UPDATE t22pcab SET tpv_cli = ?, tpv_tot = ? WHERE tpv_z = ? AND tpv_doc = ?', [$cli, round((float)(q1('SELECT SUM(tpv_imp) t FROM t22plin WHERE tpv_z = ? AND tpv_doc = ?', [$z, $d])['t'] ?? 0), 2), $z, $d]);
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        if ($e instanceof RuntimeException && !$e instanceof PDOException) json_out(['error' => $e->getMessage()], 409);
+        error_log('tpvweb parking_junta: ' . $e->getMessage()); json_out(['error' => 'No se han podido juntar: ' . err_msg($e)], 500);
+    }
+    $feErr = 0;   // el que s'està preparant (cafeteria, cuina) segueix el tiquet junt
+    try { if (($B = feina_base()) !== '') { $tie = (int)($_SESSION['tienda_cod'] ?? 0); tb_taules($B); ex("UPDATE {$B}treball_com SET viu = 0, z = 0, doc = 0 WHERE tie = ? AND z = ? AND doc = ? AND viu = 1", [$tie, $z, $d]); foreach ($ts as [$tz, $td]) ex("UPDATE {$B}treball_com SET z = ?, doc = ? WHERE tie = ? AND z = ? AND doc = ? AND viu = 1", [$z, $d, $tie, $tz, $td]); } }
+    catch (Throwable $e) { $feErr = 1; error_log('tpvweb parking_junta feina: ' . $e->getMessage()); }
+    json_out(['ok' => true, 'z' => $z, 'doc' => $d, 'n' => count($ts), 'feErr' => $feErr]);
+}
 if ($a === 'parking_borrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check(); $in = json_decode(file_get_contents('php://input'), true) ?: [];
     ex('DELETE FROM t22plin WHERE tpv_z = ? AND tpv_doc = ?', [(int)($in['z'] ?? 0), (int)($in['doc'] ?? 0)]);
