@@ -519,7 +519,7 @@ body.login.teclat .lrow label{flex:1 1 0;min-width:0;margin:0}
 body.login.teclat .lrow > button{flex:0 0 auto;margin:0}
 body.login.teclat .entdreta input[name=codigo],body.login.teclat .entdreta input[name=clave]{width:100%!important}
 </style>
-</head><body class="login<?= in_array($gate, ['nom', 'espera'], true) ? ' dalt' : '' ?>">
+<script src="assets/avis.js?v=<?= h(rawurlencode(VERSION)) ?>" defer></script></head><body class="login<?= in_array($gate, ['nom', 'espera'], true) ? ' dalt' : '' ?>">
 <script>
 // 2.72: quan surt el teclat del sistema (la pantalla es fa més baixa), la casella on s'escriu puja perquè es vegi
 (function () {
@@ -813,7 +813,7 @@ if ($tTit && ($deps || $altresDeps)) echo '<p class="tit-tie" style="margin:2px 
 <p class="mut" style="text-align:center;font-size:13px;margin:12px 0 0"><?php if ($entTie): ?><a href="entrar.php?e=<?= h(rawurlencode($slug)) ?>&amp;tornar=1">← Atrás</a> · <a href="entrar.php?e=<?= h(rawurlencode($slug)) ?>&amp;tornar=1">Cambiar tienda</a> ·<?php elseif (!empty($tFixa) && count($tiendas) > 1): ?><a href="#" data-adm="botiga">Cambiar tienda</a> · <?php endif; ?><a href="#" data-adm="otra">Otra empresa</a> · <?= $visorOk ? '<a href="#" id="visLink">🖥 Visor</a>' : '<span title="Solo con alguna caja abierta en esta tienda">🖥 Visor (ninguna caja abierta)</span>' ?> · <a href="#" id="oblidarLink" title="Quita la marca de este aparato: la próxima vez tendrá que pedir permiso para entrar">Olvidar este aparato</a> · Versión <?= h(VERSION) ?></p></form>
 <form method="post" action="entrar.php?e=<?= h(rawurlencode($slug)) ?>" id="oblidarF" hidden><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="e" value="<?= h($slug) ?>"><input type="hidden" name="oblidar" value="1"></form>
 <script>document.getElementById('oblidarLink').addEventListener('click', function (e) { e.preventDefault();
-  if (confirm('¿Olvidar este aparato?\n\nSe quita la marca de este terminal. Para volver a entrar tendrá que pedir permiso a la Oficina o usar la llave maestra.')) document.getElementById('oblidarF').submit(); });</script>
+  f360Pregunta('¿Olvidar este aparato?\n\nSe quita la marca de este terminal. Para volver a entrar tendrá que pedir permiso a la Oficina o usar la llave maestra.').then(function (si) { if (si) document.getElementById('oblidarF').submit(); }); });</script>
 <?php // 2.58: «Cambiar tienda» / «Otra empresa» → codi i contrasenya d'un ADMINISTRADOR (responsable de l'empresa) o la llave maestra ?>
 <form method="post" action="entrar.php?e=<?= h(rawurlencode($slug)) ?>" class="card admbox" id="admBox"<?= isset($_POST['adm']) ? '' : ' hidden' ?> style="width:min(820px,96vw);border:2px solid #b3261e">
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="e" value="<?= h($slug) ?>"><input type="hidden" name="adm" id="admT" value="<?= h((string)($_POST['adm'] ?? 'otra')) ?>">

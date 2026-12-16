@@ -1911,7 +1911,7 @@ async function abreSortir() {
   if (cuaLlegeix().some(x => x.botiga === (D.botiga || ''))) {
     await enviaCua();
     const n = cuaLlegeix().filter(x => x.botiga === (D.botiga || '')).length;   // els que no s'han pogut enviar (amb error)
-    if (n && !confirm('Hay ' + n + (n === 1 ? ' ticket hecho' : ' tickets hechos') + ' SIN CONEXIÓN que no se ' + (n === 1 ? 'ha' : 'han') + ' podido enviar (toca el aviso naranja para ver el motivo).\n\nSe quedan guardados en ESTE aparato y se volverán a enviar cuando se entre en él. La caja no se puede cerrar hasta entonces.\n\n¿Salir igualmente?')) return;
+    if (n && !await f360Pregunta('Hay ' + n + (n === 1 ? ' ticket hecho' : ' tickets hechos') + ' SIN CONEXIÓN que no se ' + (n === 1 ? 'ha' : 'han') + ' podido enviar (toca el aviso naranja para ver el motivo).\n\nSe quedan guardados en ESTE aparato y se volverán a enviar cuando se entre en él. La caja no se puede cerrar hasta entonces.\n\n¿Salir igualmente?')) return;
   }
   // 3.80 (01/12/2026, l'usuari: «he salido de un terminal y había trabajadores activos; falta poner cerrar terminal, siempre que no sea terminal madre»)
   if (!sorTermVist) {

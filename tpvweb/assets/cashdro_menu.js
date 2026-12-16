@@ -130,7 +130,7 @@
     $('mOk').onclick = async () => {
       const imp = Math.round(parseFloat(($('mImp').value || '').replace(',', '.')) * 100) / 100, txt = $('mTxt').value.trim();
       if (!(imp > 0)) { $('mRes').innerHTML = err('Posa l\'import.'); return; }
-      if (!confirm('El CashDro donarà ' + es(imp) + ' €. Continuar?')) return;
+      if (!await f360Pregunta('El CashDro donarà ' + es(imp) + ' €. Continuar?')) return;
       const tip = $('mTip').value; botons(false); $('mOk').disabled = true;
       try {
         $('mRes').innerHTML = '<p><b>Començant...</b></p>';
@@ -193,7 +193,7 @@
     $('mRes0').onclick = () => { q.fill(0); total(); };
     $('mOk').onclick = async () => {
       const ll = llista(), t = total(); if (!ll.length) { $('mRes').innerHTML = err('Posa quantes peces vols retirar.'); return; }
-      if (!confirm('El CashDro donarà ' + es(t) + ' €:\n' + ll.map(x => x.nivell + ' × ' + den(x.valor)).join('\n') + '\n\nContinuar?')) return;
+      if (!await f360Pregunta('El CashDro donarà ' + es(t) + ' €:\n' + ll.map(x => x.nivell + ' × ' + den(x.valor)).join('\n') + '\n\nContinuar?')) return;
       const tip = $('mTip').value, txt = $('mTxt').value.trim(); botons(false); $('mOk').disabled = true;
       try {
         $('mRes').innerHTML = '<p><b>Començant...</b></p>';
