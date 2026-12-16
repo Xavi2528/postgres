@@ -114,7 +114,7 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
   <label>Motiu<input id="devTxt" maxlength="20" style="width:100%;font-size:20px" placeholder="p. ex. pa en mal estat"></label>
   <p id="devErr" class="err"></p>
   <p><button type="button" id="devOk" style="font-size:20px;padding:12px 24px">💶 TORNAR</button> <button type="button" id="devImpB" style="font-size:20px;padding:12px 24px">🖨 TORNAR I IMPRIMIR</button> <button type="button" id="devDf" style="font-size:20px;padding:12px 24px;display:none">💳 TORNAR A LA TARGETA</button> <button class="sec" type="button" data-close style="font-size:20px;padding:12px 24px">CANCEL·LAR</button></p></div></div>
-<div class="modal" id="mPark"><div class="box"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div><h2>Tickets aparcados</h2><div id="parkList"></div><p id="parkMsg"></p></div></div>
+<div class="modal" id="mPark"><div class="box"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div><h2>Tickets aparcados</h2><p class="mut" id="parkAjuda" style="margin:0 0 6px">Toca un ticket para cobrarlo. Para juntar varios, marca la casilla de cada uno.</p><div id="parkList"></div><button type="button" id="parkJunta" style="display:none;width:100%;margin-top:10px;padding:16px;font-size:21px;font-weight:800;color:#000;background:#c8e9cb;border:2px solid #2e7d32;border-radius:10px"></button><p id="parkMsg"></p></div></div>
 <?php // 4.33: condicions del que es prepara a la tauleta, PDA o mòbil de Treballs a fer · 4.37: s'obre tocant la línia del tiquet ?>
 <style>#mFe .box{width:min(1220px,98vw);max-width:none;max-height:97vh;overflow:auto;color:#000}#mFe button{color:#000}.fecos{display:flex;gap:14px;flex-wrap:wrap}.fee{flex:3 1 380px;min-width:0}/* 5.54 (l'usuari: «10 letras… leche en primera línea, caliente en la segunda» · «la mesa no, de momento nada»): mesa i teclat amagats */.fet{flex:1 1 100%;display:flex;align-items:center;gap:8px}.fet label[for=feTaula],.fet #feTaula,.fet #feTec{display:none}.fet #feNomL{flex:1;margin:0!important}#feNotes button.llg{font-size:12px}
 #feLs{max-height:32vh;overflow:auto;border:1px solid #bbb;border-radius:8px;background:#fff}.fel{display:flex;align-items:center;gap:8px;padding:5px 8px;border-bottom:1px solid #ddd;font-size:20px;cursor:pointer}.fel.on{background:#fff3c4}.fel.no .fed{color:#666}.fel .fep{font-size:16px;font-weight:700;border:1px solid #2e7d32;background:#dff3e0;border-radius:6px;padding:3px 8px}.fel.no .fep{border-color:#aaa;background:#eee}.fel button{font-size:17px;padding:6px 10px;background:#f3efe4;border:1px solid #aaa;border-radius:6px}.fed{flex:1}.fed small{display:block;font-weight:700;background:#fff2a8;border-radius:4px;padding:1px 6px}
@@ -2236,7 +2236,7 @@ $('btnPark').onclick = async () => {
     } finally { parkOc = false; }
     return;
   }
-  await listaParking();                                  // sin líneas: muestra los aparcados
+  parkSel.clear(); await listaParking();                 // sin líneas: muestra los aparcados
 };
 async function aparca(mes) {
   const j = await apiPost('aparcar', Object.assign({cajero: cajero.c, cliente: cli ? cli.c : null, tarifa, reemplaza: parkRef, lineas: lines.map(l => ({art: l.art, can: l.can, pre: l.pre, tar: l.tar}))}, mes));
@@ -2364,18 +2364,40 @@ $('feTaula').oninput = () => { FL.taula = $('feTaula').value.trim(); };
 $('feEnv').onclick = () => { shut('mFe'); FE = null; pintaTicket(); feAra(); };
 async function listaParking(msg) {
   const l = await refrescaParking(); $('parkMsg').textContent = msg || '';
-  $('parkList').innerHTML = l.length ? l.map(t => `<div class="mrow" style="display:flex;gap:8px;align-items:center"><button type="button" data-z="${t.z}" data-d="${t.doc}" class="sec" style="flex:1;text-align:left">${t.taula ? '<b>🍽 Mesa ' + esc(t.taula) + '</b> · ' : ''}#${t.doc} · ${esc(t.h)} · ${esc(t.n || '')}<br><small>${t.nl} líneas${t.cli ? ' · cliente ' + t.cli : ''}${(t.prep || []).map(p => ' · ' + (p.f ? '⏳ ' + esc(p.n || 'Preparar') + ': falta ' + p.f : '✔ ' + esc(p.n || 'Preparado'))).join('')}</small> <b style="float:right">${es(t.t)} €</b></button><button type="button" class="bad" data-del="1" data-z="${t.z}" data-d="${t.doc}" title="Eliminar">🗑</button></div>`).join('') : '<p>No hay tickets aparcados.</p>';
+  $('parkList').innerHTML = l.length ? l.map(t => `<div class="mrow" style="display:flex;gap:8px;align-items:center"><button type="button" data-marca="1" data-z="${t.z}" data-d="${t.doc}" data-t="${t.t}" aria-pressed="false" title="Marcar para juntar" style="flex:none;width:56px;min-height:56px;font-size:30px;line-height:1;color:#000;background:#fff;border:2px solid #2e7d32"></button><button type="button" data-z="${t.z}" data-d="${t.doc}" class="sec" style="flex:1;text-align:left">${t.taula ? '<b>🍽 Mesa ' + esc(t.taula) + '</b> · ' : ''}#${t.doc} · ${esc(t.h)} · ${esc(t.n || '')}<br><small>${t.nl} líneas${t.cli ? ' · cliente ' + t.cli : ''}${(t.prep || []).map(p => ' · ' + (p.f ? '⏳ ' + esc(p.n || 'Preparar') + ': falta ' + p.f : '✔ ' + esc(p.n || 'Preparado'))).join('')}</small> <b style="float:right">${es(t.t)} €</b></button><button type="button" class="bad" data-del="1" data-z="${t.z}" data-d="${t.doc}" title="Eliminar">🗑</button></div>`).join('') : '<p>No hay tickets aparcados.</p>';
+  $('parkAjuda').style.display = l.length < 2 ? 'none' : ''; const hi = new Set(l.map(t => t.z + '|' + t.doc)); parkSel.forEach(k => { if (!hi.has(k)) parkSel.delete(k); }); pintaParkSel();
   open('mPark');
 }
-$('parkList').onclick = async e => {
-  const b = e.target.closest('[data-z]'); if (!b) return;
-  if (b.dataset.del) { if (!await siNo('¿Eliminar el ticket aparcado nº ' + b.dataset.d + '?')) return; await apiPost('parking_borrar', {z: +b.dataset.z, doc: +b.dataset.d}); listaParking('Eliminado.'); return; }
-  const j = await (await fetch('api.php?a=parking_ver&z=' + b.dataset.z + '&doc=' + b.dataset.d)).json();
-  if (j.error) { listaParking(j.error); return; }
-  setCli(j.cli ? {c: +j.cli.c, n: j.cli.n, t: j.cli.t ? +j.cli.t : 1} : null); tarifa = j.tar; pintaTarifa();
-  lines = j.lineas.map(l => ({art: +l.art, d: l.d, can: +l.can, pre: +l.pre, tar: +l.tar || tarifa, man: 1})); sel = lines.length - 1; buf = ''; parkRef = {z: +b.dataset.z, doc: +b.dataset.d}; parkEnv = {taula: j.taula || '', env: j.env || {}, qt: {}}; lines.forEach(l => { parkEnv.qt[l.art] = (parkEnv.qt[l.art] || 0) + l.can; }); FL.taula = parkEnv.taula; FL.nom = j.nom || ''; FL.nomD = !!FL.nom;
-  pintaTicket(); shut('mPark'); toast('Ticket recuperado. Cóbralo o vuelve a aparcarlo.');
+// 5.57.1 (l'usuari: «iluminamos tres parkings y los pasamos a un solo ticket»): els marcats queden en verd; amb dos o més surt el botó de juntar-los
+const parkSel = new Set(); let parkJoc = false;
+function pintaParkSel() {
+  let s = 0; $('parkList').querySelectorAll('[data-marca]').forEach(b => { const on = parkSel.has(b.dataset.z + '|' + b.dataset.d); if (on) s = r2(s + +b.dataset.t); b.textContent = on ? '✔' : ''; b.setAttribute('aria-pressed', on); b.style.background = on ? '#8fd694' : '#fff'; b.parentNode.style.background = on ? '#c8e9cb' : ''; });
+  $('parkJunta').style.display = parkSel.size < 2 ? 'none' : ''; $('parkJunta').textContent = '🧾 JUNTAR ' + parkSel.size + ' EN UN TICKET · ' + es(s) + ' €';
+}
+$('parkJunta').onclick = async () => {
+  if (parkJoc || parkSel.size < 2) return; parkJoc = true; $('parkJunta').disabled = true;
+  try {
+    const n = parkSel.size, j = await apiPost('parking_junta', {t: [...parkSel].map(k => { const [z, doc] = k.split('|'); return {z: +z, doc: +doc}; })});
+    if (j.error) { await listaParking(j.error); return; }
+    parkSel.clear();
+    if (await parkObre(j.z, j.doc, true)) { refrescaParking(); if (j.feErr) avis('Los tickets están juntos, pero lo que se está preparando puede salir con el número de antes. Avisa de palabra.'); else toast(n + ' tickets juntados en uno. Cóbralo o vuelve a aparcarlo.'); }
+  } finally { parkJoc = false; $('parkJunta').disabled = false; }
 };
+$('parkList').onclick = async e => {
+  const b = e.target.closest('[data-z]'); if (!b || parkJoc) return;
+  if (b.dataset.marca || (parkSel.size && !b.dataset.del)) { const k = b.dataset.z + '|' + b.dataset.d; if (!parkSel.delete(k)) parkSel.add(k); pintaParkSel(); return; }   // amb algun de marcat, tocar el tiquet també el marca
+  if (b.dataset.del) { if (!await siNo('¿Eliminar el ticket aparcado nº ' + b.dataset.d + '?')) return; await apiPost('parking_borrar', {z: +b.dataset.z, doc: +b.dataset.d}); listaParking('Eliminado.'); return; }
+  if (await parkObre(+b.dataset.z, +b.dataset.d)) toast('Ticket recuperado. Cóbralo o vuelve a aparcarlo.');
+};
+async function parkObre(z, doc, junts) {
+  let j; try { j = await (await fetch('api.php?a=parking_ver&z=' + z + '&doc=' + doc)).json(); } catch (e) { j = {error: 'Sin conexión con el servidor.'}; }
+  if (j.error) { listaParking(j.error); return false; }
+  setCli(j.cli ? {c: +j.cli.c, n: j.cli.n, t: j.cli.t ? +j.cli.t : 1} : null); tarifa = j.tar; pintaTarifa();
+  lines = j.lineas.map(l => ({art: +l.art, d: l.d, can: +l.can, pre: +l.pre, tar: +l.tar || tarifa, man: 1}));
+  if (junts) { const m = new Map(); lines = lines.filter(l => { if (!Number.isInteger(l.can)) return true; const k = [l.art, l.d, l.pre, l.tar, l.can > 0].join('|'), x = m.get(k); if (x) { x.can += l.can; return false; } m.set(k, l); return true; }); }   // el mateix article i preu, en una sola línia (els de pes, no)
+  sel = lines.length - 1; buf = ''; parkRef = {z, doc}; parkEnv = {taula: j.taula || '', env: j.env || {}, qt: {}}; lines.forEach(l => { parkEnv.qt[l.art] = (parkEnv.qt[l.art] || 0) + l.can; }); FL.taula = parkEnv.taula; FL.nom = j.nom || ''; FL.nomD = !!FL.nom;
+  pintaTicket(); shut('mPark'); return true;
+}
 
 // ---------- 2.99 (l'usuari): COBROS (abans Crèdit), com Cobraments i Pagaments de l'Oficina ----------
 // TIQUETS = el que els clients de la botiga tenen fiat (T44CRE, cred_cobrar) · ALBARANS / FACTURES = el que té pendent el client de
