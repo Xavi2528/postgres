@@ -69,8 +69,8 @@ function incid_files(array $c, int $id = 0): array {
     }
     return array_merge($no, $si);
 }
-/** Quantes en té sense llegir. */
-function incid_pendents(array $c): int { return count(array_filter(incid_files($c), fn($x) => $x['no'])); }
+/** Quantes en té sense llegir i obertes (les que fan parpellejar l'avís). 16/12/2026, l'usuari: «incidencias que no hay ninguna, está en intermitente»: les ja resoltes surten a la finestra, però no parpellegen. */
+function incid_pendents(array $c): int { return count(array_filter(incid_files($c), fn($x) => $x['no'] && (string)($x['estat'] ?? '') === '')); }
 /** On és: «Oficina · Terminal 3», «BOTIGA CENTRE · Terminal 1». */
 function incid_on(array $c): string { return mb_substr((string)$c['lloc'], 0, 60) . (!empty($c['ter']) ? ' · Terminal ' . (int)$c['ter'] : ''); }
 /** Apunta a la traçabilitat què ha fet $c amb la incidència. */
@@ -137,7 +137,7 @@ function incid_peticio(array $c, string $f, array $in, ?callable $fotos = null):
                 'per' => array_values(array_map(fn($k) => $tb[(int)$k] ?? (string)$k, array_filter(explode(',', (string)$r['per']), 'strlen'))), 'txt' => (string)$r['descr'], 'no' => $r['no'], 'ur' => (int)$r['ut'],
                 'res' => (string)($r['estat'] ?? '') !== '', 'fotos' => $fotos ? (int)$fotos($id) : 0, 'rs' => $x['rs'][$id] ?? [], 'qui' => $x['qui'][$id] ?? []]; }
         $g = []; foreach (incid_grup($c) as $k => $n) $g[] = ['c' => $k, 'n' => $n];
-        return ['ok' => 1, 'jo' => (string)$c['nom'], 'l' => $l, 'grup' => $g, 'n' => count(array_filter($l, fn($z) => $z['no']))];
+        return ['ok' => 1, 'jo' => (string)$c['nom'], 'l' => $l, 'grup' => $g, 'n' => count(array_filter($l, fn($z) => $z['no'] && !$z['res']))];
     }
     if ($f === 'nova') {
         $txt = trim((string)($in['txt'] ?? '')); $conc = (string)($in['conc'] ?? ''); $per = incid_per((string)($in['per'] ?? ''), $B);
