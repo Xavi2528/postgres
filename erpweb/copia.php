@@ -76,8 +76,14 @@ if ($ok && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['fer'])
             $lin(['t' => $t, 'cols' => array_map(fn($c) => ['n' => (string)$c['c'], 'ty' => (string)$c['ty'], 'nul' => strtoupper((string)$c['nul']) === 'YES', 'ln' => $c['ln'] === null ? null : (int)$c['ln'], 'np' => $c['np'] === null ? null : (int)$c['np'], 'ns' => $c['ns'] === null ? null : (int)$c['ns']], $cols), 'pk' => $pk]);
             $ord = $pk ? ' ORDER BY ' . implode(', ', array_map(fn($c) => '`' . $c . '`', $pk)) : '';
             $pas = array_filter($cols, fn($c) => str_contains(strtolower((string)$c['ty']), 'blob') || strtolower((string)$c['ty']) === 'bytea') ? 20 : 10000;   // documents i fotos: de 20 en 20 (memòria); la resta, trossos grans (menys salts)
+            // 16/12/2026: amb clau, cada tros comença DESPRÉS de l'última fila del tros d'abans (no per OFFSET): si mentre es fa la còpia entren o s'esborren tiquets,
+            // amb OFFSET la llista es movia i una fila sortia dues vegades (la còpia no es podia restaurar) o se'n saltava una. Sense clau, per l'ordre del disc.
+            $claus = $pk && !array_diff($pk, array_map(fn($c) => (string)$c['c'], $cols)) ? $pk : []; $des = null;
+            if (!$claus && motor_bd() === 'pgsql') $ord = ' ORDER BY ctid';
+            $mes = ' WHERE (' . implode(', ', array_map(fn($c) => '`' . $c . '`', $claus)) . ') > (' . implode(', ', array_fill(0, max(1, count($claus)), '?')) . ')';
             for ($off = 0; ; $off += $pas) {
-                $files = q("SELECT * FROM `$t`$ord LIMIT $pas OFFSET $off");
+                $files = $claus ? q("SELECT * FROM `$t`" . ($des ? $mes : '') . "$ord LIMIT $pas", $des ?? []) : q("SELECT * FROM `$t`$ord LIMIT $pas OFFSET $off");
+                if ($claus && $files) { $f = end($files); $des = array_map(fn($c) => $f[$c], $claus); }
                 foreach ($files as $f) { $lin(['r' => array_map('cop_val', array_values($f))]); $nF++; }
                 $diu(['f' => $nF, 't' => $t]);
                 if (count($files) < $pas) break;

@@ -2109,5 +2109,6 @@ return [
     'Tot el que s\'ha fet després d\'aquesta data es perdrà' => 'Todo lo que se ha hecho después de esta fecha se perderá',
     'Tria primer el fitxer de la còpia.' => 'Elige primero el archivo de la copia.',
     'triar-ne un altre' => 'elegir otro',
+    'Files repetides a la còpia que s\'han posat una sola vegada' => 'Filas repetidas en la copia que se han puesto una sola vez',
     'versió' => 'versión',
 ];

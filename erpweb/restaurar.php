@@ -138,17 +138,26 @@ if ($a === 'mira' || $a === 'fer') {
         gzclose($g);
         // b) buidar i omplir, tot en una transacció. La instrucció d'una tanda sencera es prepara un sol cop per taula (milions de files)
         $pdo = db(); $pdo->beginTransaction();
-        $nT = 0; $nF = 0; $vist = 0; $t = null; $map = []; $cols = []; $lot = []; $maxLot = 200; $mida = 0; $prep = null; $bin = [];
-        $buida = function () use (&$lot, &$t, &$cols, &$nF, &$maxLot, &$prep, &$bin, $pdo) {
+        $nT = 0; $nF = 0; $vist = 0; $t = null; $map = []; $cols = []; $lot = []; $maxLot = 200; $mida = 0; $prep = null; $bin = []; $rep = [];
+        $buida = function () use (&$lot, &$t, &$cols, &$nF, &$maxLot, &$prep, &$bin, &$rep, $pdo) {
             if (!$lot || $t === null || !$cols) { $lot = []; return; }
             $n = count($lot); $st = $n === $maxLot ? $prep : null;
-            if (!$st) {
+            $fes = function (int $n) use (&$t, &$cols, &$bin, $pdo) {
                 $ph = '(' . implode(', ', array_map(fn($b) => $b ? 'FROM_BASE64(?)' : '?', $bin)) . ')';   // documents i fotos: en base64 (com pdf.php); PostgreSQL no els accepta com a text
-                $st = $pdo->prepare('INSERT INTO `' . $t . '` (' . implode(', ', array_map(fn($c) => '`' . $c . '`', $cols)) . ') VALUES ' . implode(', ', array_fill(0, $n, $ph)));
-                if ($n === $maxLot) $prep = $st;
-            }
+                return $pdo->prepare('INSERT INTO `' . $t . '` (' . implode(', ', array_map(fn($c) => '`' . $c . '`', $cols)) . ') VALUES ' . implode(', ', array_fill(0, $n, $ph)));
+            };
+            if (!$st) { $st = $fes($n); if ($n === $maxLot) $prep = $st; }
             $vals = []; foreach ($lot as $f) foreach ($f as $v) $vals[] = $v;
-            $st->execute($vals); $nF += $n; $lot = [];
+            try { $st->execute($vals); $nF += $n; }
+            catch (PDOException $e) {   // fila repetida (còpies fetes amb les botigues venent, abans de 2.789.2): la tanda es posa fila a fila i la repetida se salta
+                if ((int)($e->errorInfo[1] ?? 0) !== 1062) throw $e;
+                $un = $fes(1);
+                foreach ($lot as $f) {
+                    try { $un->execute($f); $nF++; }
+                    catch (PDOException $e2) { if ((int)($e2->errorInfo[1] ?? 0) !== 1062) throw $e2; $rep[$t] = ($rep[$t] ?? 0) + 1; if (array_sum($rep) > 5000) throw $e2; }
+                }
+            }
+            $lot = [];
         };
         $g = gzopen($fit, 'rb'); gzgets($g);
         while (($l = gzgets($g)) !== false) {
@@ -182,13 +191,14 @@ if ($a === 'mira' || $a === 'fer') {
             } } catch (Throwable $e) { error_log('erpweb restaurar seq: ' . $e->getMessage()); }
         }
         $data = (string)($res['cap']['data'] ?? '?');
-        $diu(['fi' => 1, 'f' => $nF, 'nt' => $nT, 'data' => $data], true);
-        registre('restaurar_copia', 'còpia del ' . $data . ' (' . $nomF . '): ' . $nT . ' taules, ' . $nF . ' files' . ($creades ? ', creades: ' . implode(',', $creades) : '') . ', ' . round(microtime(true) - $ini) . ' s');
+        $txRep = implode(', ', array_map(fn($k, $v) => $k . ': ' . $v, array_keys($rep), $rep));
+        $diu(['fi' => 1, 'f' => $nF, 'nt' => $nT, 'data' => $data, 'rep' => $txRep], true);
+        registre('restaurar_copia', 'còpia del ' . $data . ' (' . $nomF . '): ' . $nT . ' taules, ' . $nF . ' files' . ($rep ? ', repetides ' . $txRep : '') . ($creades ? ', creades: ' . implode(',', $creades) : '') . ', ' . round(microtime(true) - $ini) . ' s');
         @unlink($fit); @unlink(res_fit($jo, 'res'));
     } catch (Throwable $e) {
         try { if (db()->inTransaction()) db()->rollBack(); } catch (Throwable $e2) {}
         error_log('erpweb restaurar: ' . $e->getMessage());
-        $diu(['err' => t('No s\'ha restaurat: no ha canviat res.') . ' (' . mb_substr($e->getMessage(), 0, 200) . ')'], true);
+        $diu(['err' => t('No s\'ha restaurat: no ha canviat res.') . ' (' . (!empty($t) ? t('taula') . ' ' . $t . ': ' : '') . mb_substr($e->getMessage(), 0, 300) . ')'], true);
     }
     json_out(['ok' => 1]);
 }
@@ -223,7 +233,7 @@ echo '</div>';
 // la barra surt també si es torna a obrir la pantalla amb la feina a mig fer
 $tx = []; foreach (['tria' => 'Tria primer el fitxer de la còpia.', 'puja' => 'Pujant el fitxer... no tanquis aquesta pantalla.', 'mira' => 'Mirant què porta la còpia...', 'files' => 'files', 'taula' => 'taula', 'fent' => 'Restaurant...',
     'pots' => 'Es fa al servidor: si es talla la connexió, continua.', 'lent' => 'Fa una estona que no avança. Espera una mica més.', 'acabant' => 'Acabant de guardar-ho tot...', 'fet' => 'Còpia restaurada. L\'empresa torna a estar com el', 'taules' => 'taules',
-    'menu' => 'Tornar al menú', 'talla' => 'Sense connexió amb el servidor: ho torno a provar...', 'no' => 'No s\'ha pogut pujar el fitxer.', 'conf' => 'Per restaurar, escriu RESTAURAR a la casella.', 'cap' => 'Torna a obrir aquesta pantalla.'] as $k => $v) $tx[$k] = t($v);
+    'menu' => 'Tornar al menú', 'rep' => 'Files repetides a la còpia que s\'han posat una sola vegada', 'talla' => 'Sense connexió amb el servidor: ho torno a provar...', 'no' => 'No s\'ha pogut pujar el fitxer.', 'conf' => 'Per restaurar, escriu RESTAURAR a la casella.', 'cap' => 'Torna a obrir aquesta pantalla.'] as $k => $v) $tx[$k] = t($v);
 echo '<div id="resBar" hidden style="max-width:760px;margin:14px 0"><div style="height:38px;border:2px solid #2e9d3a;border-radius:10px;background:#fff;overflow:hidden;position:relative"><div id="resPle" style="height:100%;width:0;background:#a5dca9;transition:width .6s"></div>'
    . '<b id="resPct" role="status" style="position:absolute;inset:0;display:grid;place-items:center;font-size:22px;color:#000"></b></div></div><p id="resTxt" role="alert" style="font-size:18px;margin:8px 0 0"></p>';
 ?><script>(function () {
@@ -242,7 +252,7 @@ echo '<div id="resBar" hidden style="max-width:760px;margin:14px 0"><div style="
       if (e.err) { falla(e.err); return; }
       if (e.que === 'mira') { if (e.fi) { clearInterval(rel); rel = 0; desa(''); location.href = 'restaurar.php'; return; } pinta(null, '⏳ ' + T.mira + ' ' + nf(e.f) + ' ' + T.files + (e.fa > 120 ? ' ⚠ ' + T.lent : '')); return; }
       if (e.fi) {
-        clearInterval(rel); rel = 0; desa(''); $('resCos').hidden = true; pinta(100, '✔ ' + T.fet + ' ' + e.data + ': ' + nf(e.nt) + ' ' + T.taules + ', ' + nf(e.f) + ' ' + T.files + '. ');
+        clearInterval(rel); rel = 0; desa(''); $('resCos').hidden = true; pinta(100, '✔ ' + T.fet + ' ' + e.data + ': ' + nf(e.nt) + ' ' + T.taules + ', ' + nf(e.f) + ' ' + T.files + '. ' + (e.rep ? T.rep + ' (' + e.rep + '). ' : ''));
         var l = document.createElement('a'); l.href = 'inici.php'; l.className = 'bt'; l.style.color = '#000'; l.textContent = T.menu; $('resTxt').appendChild(l); return;
       }
       pinta(Math.min(99, Math.floor(e.f * 100 / e.tot)), '⏳ ' + (e.f >= e.tot ? T.acabant : T.fent + ' ' + nf(e.f) + ' / ' + nf(e.tot) + ' ' + T.files + (e.t ? ' · ' + T.taula + ' ' + e.t : '') + '.') + ' ' + (e.fa > 300 ? '⚠ ' + T.lent : T.pots));
