@@ -11,13 +11,13 @@ header('X-Frame-Options: SAMEORIGIN'); header('X-Content-Type-Options: nosniff')
 // que porta a /index.php (.htaccess). Els enllaços de dins ja van a index.php. A fleca360.com (la web de proves) sempre.
 // 16/12/2026 (l'usuari: «lo puedes cambiar… no afecta a los que están trabajando»): també a cangirabent.es, però l'aparell que ja hi ha entrat com a terminal
 // (galeta f360_term, erp_term o tpv_term_*) va directe a l'entrada, com sempre: les botigues hi entren pel domini sol. La presentació només la veu qui ve de fora.
-// 16/12/2026 (l'usuari, en posar Riera en marxa): riera.fleca360.com, igual que cangirabent.es
+// 16/12/2026 (l'usuari: «todas han de tener la misma entrada, han de entrar con gestión»): riera, seva i cancoll, sempre, també els terminals (2.790.4)
 $prHost = strtolower((string)preg_replace('/^www\.|:\d+$/i', '', (string)($_SERVER['HTTP_HOST'] ?? '')));
 $prTerm = (bool)preg_grep('/^(f360_term|erp_term|tpv_term(_\d+)?)$/', array_map('strval', array_keys($_COOKIE)));
-if (($prHost === 'fleca360.com' || (in_array($prHost, ['cangirabent.es', 'riera.fleca360.com'], true) && !$prTerm))
+if ((in_array($prHost, ['fleca360.com', 'riera.fleca360.com', 'seva.fleca360.com', 'cancoll.fleca360.com'], true) || ($prHost === 'cangirabent.es' && !$prTerm))
     && strtok((string)($_SERVER['REQUEST_URI'] ?? ''), '?') === '/' && !isset($_GET['menu']) && is_file(__DIR__ . '/presentacio.html')) {
     header('Content-Type: text/html; charset=utf-8'); header('Cache-Control: no-cache'); // 2.790.3 (l'usuari: «un letrero que será empresa Riera gestionado por fleca360.com»): rètol amb el nom de l'empresa d'aquesta web
-    $prEmp = ['riera.fleca360.com' => 'Riera'][$prHost] ?? ''; $prH = (string)file_get_contents(__DIR__ . '/presentacio.html');
+    $prEmp = ['riera.fleca360.com' => 'Riera', 'seva.fleca360.com' => 'Seva'][$prHost] ?? ''; $prH = (string)file_get_contents(__DIR__ . '/presentacio.html');
     echo $prEmp === '' ? $prH : str_replace('<main>', '<main><p class="empresa"><b>Empresa ' . htmlspecialchars($prEmp, ENT_QUOTES, 'UTF-8') . '</b> gestionada por fleca360.com</p>', $prH); exit;
 }
 require __DIR__ . '/tpvweb/inc/seguretat.php';
