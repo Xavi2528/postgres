@@ -1304,7 +1304,8 @@ if ($a === 'cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($uuid !== '' && $try > 0) tic_uuid_ja($uuid);   // dues peticions del mateix tiquet alhora: l'altra ja l'ha gravat
         $pdo->beginTransaction();
         try {
-            $doc = (int)(q1('SELECT MAX(tpv_doc) m FROM t21cab WHERE tpv_z = ?', [$z])['m'] ?? 0) + 1;
+            // 5.58.3 (16/12/2026, fleca360.com: 1062 en cobrar): també les línies; una còpia feta amb les botigues venent portava línies de tiquets sense capçalera
+            $doc = max((int)(q1('SELECT MAX(tpv_doc) m FROM t21cab WHERE tpv_z = ?', [$z])['m'] ?? 0), (int)(q1('SELECT MAX(tpv_doc) m FROM t21lin WHERE tpv_z = ?', [$z])['m'] ?? 0)) + 1;
             if ($uuid !== '') ex('INSERT INTO tpw_tic_uuid (uuid, tienda, tpv_z, tpv_doc, total, pagar, cambio, tornat, creat, ref, fec_off) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
                 [$uuid, !empty($_SESSION['en_empresa']) ? (int)($_SESSION['tienda_cod'] ?? 0) : 0, $z, $doc, $tot, $deb, $camb, $dev || $devT ? round(-$tot, 2) : 0, date('Y-m-d H:i:s'),
                  $off ? $off['ref'] : null, $off ? date('Y-m-d H:i:s', $off['ts']) : null]);

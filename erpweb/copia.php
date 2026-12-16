@@ -60,9 +60,23 @@ if ($ok && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['fer'])
     @chmod($tmp, 0600);
     $lin = fn(array $a) => gzwrite($gz, json_encode($a, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE) . "\n");
     $lin(['f360copia' => 1, 'versio' => ERP_VERSION, 'motor' => motor_bd(), 'base' => $base, 'empresa' => empresa_actual(), 'data' => date('Y-m-d H:i:s')]);
+    // 2.790.1 (16/12/2026): tota la còpia del MATEIX INSTANT. Abans cada taula es llegia quan tocava: amb les botigues venent hi havia línies de tiquets (t21lin)
+    // sense la capçalera (t21cab) i, restaurada, la Caixa no podia cobrar (1062). Cada lectura va dins d'un SAVEPOINT que es desfà: així no queda cap taula
+    // bloquejada per a les caixes mentre dura. Si no es pot obrir, la còpia es fa com abans.
+    $pdo = db(); $pgC = motor_bd() === 'pgsql'; $dir = fn(string $x) => $pgC ? $pdo->directe($x) : $pdo->exec($x); $foto = false;
+    try {
+        if ($pgC) { $pdo->beginTransaction(); $dir('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY'); }
+        else { $dir('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ'); $dir('START TRANSACTION WITH CONSISTENT SNAPSHOT'); }
+        $foto = true;
+    } catch (Throwable $e) { error_log('erpweb copia instant: ' . $e->getMessage()); try { if ($pdo->inTransaction()) $pdo->rollBack(); } catch (Throwable $x) {} }
+    $lleg = function (string $x, array $p = []) use (&$foto, $dir): array {
+        if (!$foto) return q($x, $p);
+        $dir('SAVEPOINT cop');
+        try { return q($x, $p); } finally { $dir('ROLLBACK TO SAVEPOINT cop'); $dir('RELEASE SAVEPOINT cop'); }
+    };
     $nT = 0; $nF = 0; $errs = [];
     $taules = q("SELECT table_name t FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE' ORDER BY table_name");
-    $tot = 0; foreach ($taules as $r) { if (!preg_match('/^\w+$/', (string)$r['t'])) continue; try { $tot += (int)(q1('SELECT COUNT(*) n FROM `' . $r['t'] . '`')['n'] ?? 0); } catch (Throwable $e) {} $diu([]); }
+    $tot = 0; foreach ($taules as $r) { if (!preg_match('/^\w+$/', (string)$r['t'])) continue; try { $tot += (int)($lleg('SELECT COUNT(*) n FROM `' . $r['t'] . '`')[0]['n'] ?? 0); } catch (Throwable $e) {} $diu([]); }
     $diu(['tot' => max(1, $tot)], true);
     foreach ($taules as $r) {
         $t = (string)$r['t']; if (!preg_match('/^\w+$/', $t)) continue;
@@ -82,7 +96,7 @@ if ($ok && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['fer'])
             if (!$claus && motor_bd() === 'pgsql') $ord = ' ORDER BY ctid';
             $mes = ' WHERE (' . implode(', ', array_map(fn($c) => '`' . $c . '`', $claus)) . ') > (' . implode(', ', array_fill(0, max(1, count($claus)), '?')) . ')';
             for ($off = 0; ; $off += $pas) {
-                $files = $claus ? q("SELECT * FROM `$t`" . ($des ? $mes : '') . "$ord LIMIT $pas", $des ?? []) : q("SELECT * FROM `$t`$ord LIMIT $pas OFFSET $off");
+                $files = $claus ? $lleg("SELECT * FROM `$t`" . ($des ? $mes : '') . "$ord LIMIT $pas", $des ?? []) : $lleg("SELECT * FROM `$t`$ord LIMIT $pas OFFSET $off");
                 if ($claus && $files) { $f = end($files); $des = array_map(fn($c) => $f[$c], $claus); }
                 foreach ($files as $f) { $lin(['r' => array_map('cop_val', array_values($f))]); $nF++; }
                 $diu(['f' => $nF, 't' => $t]);
@@ -92,6 +106,7 @@ if ($ok && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['fer'])
             $nT++;
         } catch (Throwable $e) { $errs[] = $t; error_log('erpweb copia ' . $t . ': ' . $e->getMessage()); $lin(['err' => $t]); }
     }
+    if ($foto) { try { $dir('ROLLBACK'); } catch (Throwable $e) {} $foto = false; }   // només s'ha llegit; després, el registre ja es desa normal
     $lin(['fi' => 1, 'taules' => $nT, 'files' => $nF, 'errors' => $errs]);
     if (!gzclose($gz)) { $diu(['err' => t('No s\'ha pogut escriure el fitxer de la còpia (disc ple?).')], true); @unlink($tmp); json_out(['error' => 1], 500); }
     clearstatcache(); $mida = filesize($tmp);
