@@ -10,16 +10,18 @@ $nRep = 0; try { $nRep = count(cre_repetits()); } catch (Throwable $e) { error_l
  <p><label><b><?= h(t('Botiga')) ?></b> <select id="crebot"><option value=""></option><?php foreach ($bots as $k => $v) echo '<option value="' . (int)$k . '">' . (int)$k . ' - ' . h($v) . '</option>'; ?></select></label>
   <button type="button" id="crefb">📂 <?= h(t('Triar el fitxer T44CRE.DB')) ?></button><input type="file" id="cref" accept=".db,.DB" hidden> <span id="creest" aria-live="polite"></span></p>
  <div id="crel"></div>
+ <p style="border-top:1px solid #9c9583;padding-top:12px"><b><?= h(t('Treure tots els crèdits d\'una botiga')) ?></b><br><?= h(t('Per a una botiga que no en té i hi són per error. Primer diu quants n\'hi ha.')) ?></p>
+ <p><label><b><?= h(t('Botiga')) ?></b> <select id="crebt"><option value=""></option><?php foreach ($bots as $k => $v) echo '<option value="' . (int)$k . '">' . (int)$k . ' - ' . h($v) . '</option>'; ?></select></label> <button type="button" id="crebu"><?= h(t('Treure els crèdits')) ?></button> <span id="crebe" aria-live="polite"></span></p>
 </div>
 <script>
 (function () {
-  var T = <?= json_encode(['mira' => t('Mirant'), 'err' => t('Error'), 'bot' => t('Tria la botiga.'), 'P' => t('Ja estan pagats al programa vell i aquí surten pendents'), 'S' => t('N\'han pagat una part: aquí surt més del que deuen'), 'F' => t('Es deuen al programa vell i aquí no hi són'),
+  var T = <?= json_encode(['mira' => t('Mirant'), 'bcap' => t('Aquesta botiga no té cap crèdit pendent.'), 'bseg' => t('Es trauran TOTS els crèdits pendents de la botiga %b: %n crèdits, %s €, del %d al %a. Continuar?'), 'bfet' => t('Crèdits trets'), 'err' => t('Error'), 'bot' => t('Tria la botiga.'), 'P' => t('Ja estan pagats al programa vell i aquí surten pendents'), 'S' => t('N\'han pagat una part: aquí surt més del que deuen'), 'F' => t('Es deuen al programa vell i aquí no hi són'),
       'data' => t('Data'), 'tiq' => t('Tiquet'), 'cli' => t('Client'), 'tot' => t('Import'), 'ara' => t('Ara'), 'nou' => t('Quedarà'), 'res' => t('Els crèdits ja són iguals que els del programa vell: no hi ha res per canviar.'), 'apl' => t('Deixar com al programa vell'),
       'segur' => t('Es canviaran %s crèdits. Continuar?'), 'fet' => t('Crèdits arreglats'), 'cap' => t('Cap crèdit coincideix: segur que és el fitxer d\'aquesta botiga?'), 'pen' => t('Crèdits pendents'), 'aq' => t('aquí'), 'al' => t('al programa vell'), 'segrep' => t('Es trauran de pendents els crèdits que ja consten pagats. Continuar?')], JSON_UNESCAPED_UNICODE) ?>;
   var $ = function (i) { return document.getElementById(i); }, L = $('crel'), est = $('creest'), inp = $('cref'), cs = <?= json_encode(csrf()) ?>, any = '<?= date('Y') ?>', fit = null, D = null, ocupat = false;
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var eu = function (n) { return Number(n).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
-  function post(a, tria) { var fd = new FormData(); fd.append('csrf', cs); fd.append('a', a); fd.append('botiga', $('crebot').value); if (tria) fd.append('tria', JSON.stringify(tria)); if (fit && a !== 'esborrar_rep') fd.append('dades', fit, 'T44CRE.DB');
+  function post(a, tria, bot) { var fd = new FormData(); fd.append('csrf', cs); fd.append('a', a); fd.append('botiga', bot || $('crebot').value); if (tria) fd.append('tria', JSON.stringify(tria)); if (fit && !bot && a !== 'esborrar_rep') fd.append('dades', fit, 'T44CRE.DB');
     return fetch('informes_vendes.php?inf=cre', { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json().catch(function () { return { error: 'HTTP ' + r.status }; }); }).then(function (j) { if (j.error) throw new Error(j.error); return j; }); }
   var demana = function (q) { return window.erpPregunta ? window.erpPregunta(q) : Promise.resolve(confirm(q)); };
   var marcats = function () { return [].filter.call(L.querySelectorAll('.crx'), function (c) { return c.checked; }).map(function (c) { return c.value; }); };
@@ -43,6 +45,13 @@ $nRep = 0; try { $nRep = count(cre_repetits()); } catch (Throwable $e) { error_l
   L.addEventListener('change', function (e) { if (e.target.classList.contains('crt')) L.querySelectorAll('.crx[data-t="' + e.target.dataset.t + '"]').forEach(function (c) { c.checked = e.target.checked; }); compta(); });
   L.addEventListener('click', function (e) { if (!e.target.closest('#creok')) return; var tria = marcats(); if (!tria.length) return;
     demana(T.segur.replace('%s', tria.length)).then(function (si) { if (si) fes(async function () { est.textContent = '…'; D = await post('esborrar_cre', tria); est.textContent = ''; pinta(T.fet + ': ' + D.n); }); }); });
+  $('crebu').addEventListener('click', function () { var s = $('crebt'), b = s.value, e = $('crebe'); if (!b) { e.textContent = T.bot; s.focus(); return; }
+    fes(async function () { e.textContent = T.mira + '…';
+      try { var c = await post('cre_compta', null, b); e.textContent = ''; if (!c.n) { e.textContent = T.bcap; return; }
+        var dt = function (x) { return x.split('-').reverse().join('/'); };
+        if (!await demana(T.bseg.replace('%b', s.options[s.selectedIndex].text).replace('%n', c.n).replace('%s', eu(c.s)).replace('%d', dt(c.de)).replace('%a', dt(c.a)))) return;
+        var j = await post('esborrar_tot', null, b); e.textContent = '✔ ' + T.bfet + ': ' + j.n;
+      } catch (x) { e.textContent = '✗ ' + T.err + ': ' + x.message; } }); });
   var r = $('crerep'); if (r) r.addEventListener('click', function () { demana(T.segrep).then(function (si) { if (si) fes(async function () { var j = await post('esborrar_rep'); var d = r.parentNode; d.className = 'be'; d.textContent = '✔ ' + T.fet + ': ' + j.n; }); }); });
 })();
 </script>

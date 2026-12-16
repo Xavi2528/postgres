@@ -82,6 +82,22 @@ function cre_arregla(): int {
     return $n;
 }
 
+/** Quants crèdits pendents té una botiga i quant sumen. */
+function cre_compta(int $tie): array {
+    $r = q1('SELECT COUNT(*) n, COALESCE(SUM(g_sal), 0) s, MIN(g_fec) a, MAX(g_fec) b FROM t44cre WHERE tienda = ? AND COALESCE(g_sal, 0) > 0 AND ' . CRE_PEND, [$tie]);
+    return ['n' => (int)($r['n'] ?? 0), 's' => round((float)($r['s'] ?? 0), 2), 'de' => substr((string)($r['a'] ?? ''), 0, 10), 'a' => substr((string)($r['b'] ?? ''), 0, 10)];
+}
+/** 2.789.9 (16/12/2026, l'usuari: «Hostalets no tiene créditos, es un error»): treu tots els crèdits pendents d'una botiga (còpia prèvia a t44cre_copia; els cobrats es queden). */
+function cre_buida(int $tie): int {
+    cre_copia_taula(); db()->beginTransaction();
+    try {
+        cre_copia($tie, q('SELECT * FROM t44cre WHERE tienda = ? AND ' . CRE_PEND, [$tie]));
+        $n = ex('DELETE FROM t44cre WHERE tienda = ? AND ' . CRE_PEND, [$tie]); db()->commit();
+    } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); throw $e; }
+    if ($n) registre('credits_buidar', "botiga $tie: $n crèdits pendents trets");
+    return $n;
+}
+
 /** Compara el T44CRE.DB d'una caixa amb la base. No canvia res. files: clau => [tipus P cobrat allà | S saldo més petit allà | F pendent allà i aquí no hi és, data, z, tiquet, codi client, nom, total, saldo aquí, saldo allà, fila]. */
 function cre_compara(int $tie, string $ruta): array {
     $cap = fw_px_cap($ruta); $mal = t('Aquest fitxer no és el dels crèdits. Ha de ser T44CRE.DB.');
