@@ -11,9 +11,10 @@ header('X-Frame-Options: SAMEORIGIN'); header('X-Content-Type-Options: nosniff')
 // que porta a /index.php (.htaccess). Els enllaços de dins ja van a index.php. A fleca360.com (la web de proves) sempre.
 // 16/12/2026 (l'usuari: «lo puedes cambiar… no afecta a los que están trabajando»): també a cangirabent.es, però l'aparell que ja hi ha entrat com a terminal
 // (galeta f360_term, erp_term o tpv_term_*) va directe a l'entrada, com sempre: les botigues hi entren pel domini sol. La presentació només la veu qui ve de fora.
+// 16/12/2026 (l'usuari, en posar Riera en marxa): riera.fleca360.com, igual que cangirabent.es
 $prHost = strtolower((string)preg_replace('/^www\.|:\d+$/i', '', (string)($_SERVER['HTTP_HOST'] ?? '')));
 $prTerm = (bool)preg_grep('/^(f360_term|erp_term|tpv_term(_\d+)?)$/', array_map('strval', array_keys($_COOKIE)));
-if (($prHost === 'fleca360.com' || ($prHost === 'cangirabent.es' && !$prTerm))
+if (($prHost === 'fleca360.com' || (in_array($prHost, ['cangirabent.es', 'riera.fleca360.com'], true) && !$prTerm))
     && strtok((string)($_SERVER['REQUEST_URI'] ?? ''), '?') === '/' && !isset($_GET['menu']) && is_file(__DIR__ . '/presentacio.html')) {
     header('Content-Type: text/html; charset=utf-8'); header('Cache-Control: no-cache'); readfile(__DIR__ . '/presentacio.html'); exit;
 }
