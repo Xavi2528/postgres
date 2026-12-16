@@ -25,6 +25,8 @@
       + '#tecFlot[hidden]{display:none}#tecFlot .tf{display:flex;gap:5px;margin:4px auto;max-width:1100px}'
       + '#tecFlot button{flex:1;min-height:54px;font:700 22px system-ui,sans-serif;color:#000;background:linear-gradient(#fff,#ece6d7);border:1px solid #9c9583;border-radius:9px;padding:0;cursor:pointer}'
       + '#tecFlot button:active{background:#c8e9cb}#tecFlot button[data-c=ent]{background:linear-gradient(#e9f7ea,#c8e9cb);border-color:#2e7d32}#tecFlot button[data-c=tanca]{background:#ffd6d1;border-color:#b3261e}';
+    // 5.57.3 (l'usuari: «has de abrirlo más para arriba y abajo poner el teclado entero»): amb el teclat de lletres, la finestra puja i queda sencera a sobre
+    s.textContent += 'body.tecObert .modal.on{bottom:var(--tecH);align-items:start}body.tecObert .modal.on>.box{max-height:calc(100vh - var(--tecH) - 8px)!important;margin-top:4px}';
     document.head.appendChild(s);
   }
   function fes(num) {
@@ -52,6 +54,7 @@
   function escriu(t) {
     if (!camp) return;
     var i = camp.selectionStart != null ? camp.selectionStart : camp.value.length, j = camp.selectionEnd != null ? camp.selectionEnd : camp.value.length;
+    if (camp.maxLength > 0 && camp.value.length - (j - i) + t.length > camp.maxLength) return;   // 5.57.3: com el teclat de debò, no passa del màxim
     try { camp.setRangeText(t, i, j, 'end'); } catch (e) { camp.value += t; }
     camp.dispatchEvent(new Event('input', { bubbles: true }));
   }
@@ -70,12 +73,13 @@
     try { camp.focus({ preventScroll: true }); } catch (e) {}
   }
   var K = null;   // el teclat que es veu (T lletres o N números)
-  function amaga() { if (T) T.hidden = true; if (N) N.hidden = true; K = null; document.body.style.paddingBottom = ''; camp = null; }
+  function amaga() { if (T) T.hidden = true; if (N) N.hidden = true; K = null; document.body.style.paddingBottom = ''; document.body.classList.remove('tecObert'); camp = null; }
   function mostra(el) {
     var num = esNum(el), k = fes(num);
     if (K && K !== k) K.hidden = true;
     camp = el; K = k; k.hidden = false;
     document.body.style.paddingBottom = num ? '' : k.offsetHeight + 'px';
+    document.body.style.setProperty('--tecH', k.offsetHeight + 'px'); document.body.classList.toggle('tecObert', !num);
     try { el.scrollIntoView({ block: 'nearest' }); } catch (e) {}
   }
   function imOrig(el) { return (el.hasAttribute('data-im') ? el.getAttribute('data-im') : el.getAttribute('inputmode')) || ''; }   // android.js guarda l'original a data-im
@@ -84,8 +88,12 @@
   function teclatPropi(el) {   // 5.49: la pantalla ja té el seu teclat per a aquesta casella
     if (imOrig(el).toLowerCase() === 'none') return true;
     var tq = document.querySelectorAll('[data-teclado]');
-    for (var i = 0; i < tq.length; i++) if (tq[i].offsetParent !== null && tq[i].childElementCount) return true;
+    var fin = el.closest('.modal');   // 5.57.3: només el teclat de la MATEIXA finestra (el d'una de sota queda tapat)
+    for (var i = 0; i < tq.length; i++) if (tq[i].offsetParent !== null && tq[i].childElementCount && tq[i].closest('.modal') === fin) return true;
     // la mateixa finestra ja té tecles de números (p. ex. COBRAR: EFECTIU amb el teclat 7 8 9…)
+    // 5.57.3 (16/12/2026, l'usuari: «en movimientos falta el teclado para la descripción» · «en todos los campos ha de haber un teclado»):
+    // aquestes tecles només serveixen per a xifres i contrasenyes; a les caselles de lletres (descripció, motiu…) surt el teclat sencer
+    if (!esNum(el) && !el.classList.contains('pwd')) return false;
     var box = el.closest('.box, .modal, form') || null, t7 = box && box.querySelector('button[data-k="7"], button[data-t="7"], button[data-n="7"]');
     return !!(t7 && t7.offsetParent !== null);
   }

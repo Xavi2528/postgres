@@ -98,7 +98,7 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
     <div id="movDocs" style="max-height:30vh;overflow:auto"></div>
     <div style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap">
       <div style="flex:1;min-width:240px"><label>Importe (€)<input id="movImp" inputmode="none" autocomplete="off" style="width:100%;font-size:30px;text-align:right"></label>
-        <label id="movEncL">Nº encàrrec (només per tornar diners a compte)<input id="movEnc" inputmode="numeric" style="width:100%;font-size:20px"></label>
+        <label id="movEncL">Nº encàrrec (només per tornar diners a compte)<input id="movEnc" inputmode="numeric" data-tecflot style="width:100%;font-size:20px"></label>
         <label>Descripción<input id="movTxt" maxlength="30" style="width:100%;font-size:18px"></label></div>
       <div class="movnum" id="movKeys"><button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k=",">,</button><button type="button" data-k="0">0</button><button type="button" data-k="bs" class="sec">⌫</button></div>
     </div>
