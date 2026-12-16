@@ -237,7 +237,11 @@ if ($emp && $tiendas && nombre_base_ok($bdG) && array_filter($tiendas, fn($t) =>
                         header('Location: entrar.php?e=' . rawurlencode($slug)); exit;
                     }
                 }
-                elseif ($pas === 'botiga') { $gErr = 'Este terminal no es caja de la tienda ' . (int)$gTie['codigo'] . '. Escribe la tienda de este terminal.'; }   // 3.82: ja no es demana l'alta
+                elseif ($pas === 'botiga') {
+                    // 5.57.7 (16/12/2026, l'usuari, terminal 12 de totes les botigues a l'altre navegador): es diu quin terminal és AQUEST navegador
+                    $s = $pdG->prepare("SELECT em_ter, em_des, em_tie FROM `$bdG`.terminal WHERE em_disp = ? AND em_tpv = 1 ORDER BY em_ter LIMIT 1"); $s->execute([$dispG]); $jo = $s->fetch();
+                    $gErr = 'Este terminal no es caja de la tienda ' . (int)$gTie['codigo'] . '.' . ($jo ? ' Este navegador es el terminal ' . (int)$jo['em_ter'] . ' (' . trim((string)$jo['em_des']) . '), de la tienda ' . (int)$jo['em_tie'] . '. Cada navegador es un terminal distinto.' : ' Escribe la tienda de este terminal.');
+                }   // 3.82: ja no es demana l'alta
                 elseif ($pas === 'demanar') {
                     $pc = mb_substr(trim((string)($_POST['ter_pc'] ?? '')), 0, 40);
                     if ($pc === '') { $gate = 'nom'; $gErr = 'Escribe el nombre del terminal.'; }
