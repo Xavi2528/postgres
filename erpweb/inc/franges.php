@@ -83,7 +83,8 @@ function franges(): array {
     foreach (FRANGES as $franja => $carpetes) foreach ($carpetes as $carpeta => $ops) foreach ($ops as $o) {
         [$p, $txt] = explode('|', $o, 2) + [1 => ''];
         if (!isset($pg[$p]) && !($txt !== '' && str_contains($p, '?') && isset($pg[strtok($p, '?')]))) continue;   // 2.711: 'pàgina?x|text' si la pàgina és al menú
-        $vistes[$p] = 1; $m[$franja][$carpeta][] = [$txt !== '' ? $txt : $pg[$p], $p];
+        $vistes[$p] = 1;
+        if ($carpeta === 'Utilitats' && empty($_SESSION['mestra'])) continue;   // 2.790.5 (l'usuari): la carpeta Utilitats, només amb la llave maestra (i no va a «Altres») $m[$franja][$carpeta][] = [$txt !== '' ? $txt : $pg[$p], $p];
     }
     foreach (array_diff_key($pg, $vistes) as $p => $txt) $m['General']['Altres'][] = [$txt, $p];
     return $m;
@@ -121,7 +122,7 @@ function franges_menu(): void {
     if ($jo > 0 && empty($_SESSION['mestra'])) {
         if (count($verd) <= MENU_POCS * 2) {   // amb moltes en verd no cal mirar-ho (és el menú de sempre)
             $ops = franges_ops();
-            foreach ($verd as $p => $tsem) { $raj = franges_rajola($p, $ops); $pocs[$raj] ??= $ops[$raj] ?? [$tsem, 7]; }   // 2.655: $raj (amb $k es trepitjava la funció dels números i la pantalla no sortia)
+            foreach ($verd as $p => $tsem) { if (nomes_mestra((string)$p)) continue; $raj = franges_rajola($p, $ops); $pocs[$raj] ??= $ops[$raj] ?? [$tsem, 7]; }   // 2.655: $raj (amb $k es trepitjava la funció dels números i la pantalla no sortia)
         }
         $diag .= ' → ' . count($pocs) . ' ' . t('botons') . ' · v' . ERP_VERSION;
     }

@@ -336,7 +336,11 @@ function sem_nodes(): array {
 }
 /** El treballador que ha entrat pot obrir aquesta pàgina? (semàfor) */
 /** 2.600: Incidències (abans només una icona de Treballadors) surt al menú de qui pot entrar a Treballadors. 2.608: i Treballs a fer. */
-function pot_entrar(?string $pagina): bool { if ($pagina && in_array(strtok($pagina, '?'), ['avisos_inc.php', 'treballs.php'], true)) $pagina = 'treballadors.php'; $pagina = ['holding_ops.php' => 'apunts.php', 'holding_grup.php' => 'comptes.php', 'holding_fiscal.php' => 'llibreiva.php'][(string)$pagina] ?? $pagina; return !$pagina || !in_array((string)strtok($pagina, '?'), (array)($_SESSION['nega'] ?? []), true); }
+// 2.790.5 (17/12/2026, l'usuari: «el icono de Utilitats en Oficina solo lo puedo ver yo con la llave maestra»): les pantalles d'Utilitats,
+// només amb la sessió de la llave maestra (entrada.php posa $_SESSION['mestra']); per a la resta ni surten al menú ni s'obren
+const PAGINES_MESTRA = ['facwin.php', 'tpvwin.php', 'pdfs.php', 'espai.php', 'menus_imp.php', 'copia.php', 'restaurar.php', 'fitxer_facwin.php'];
+function nomes_mestra(?string $pagina): bool { return $pagina !== null && $pagina !== '' && empty($_SESSION['mestra']) && in_array(basename((string)strtok($pagina, '?')), PAGINES_MESTRA, true); }
+function pot_entrar(?string $pagina): bool { if (nomes_mestra($pagina)) return false; if ($pagina && in_array(strtok($pagina, '?'), ['avisos_inc.php', 'treballs.php'], true)) $pagina = 'treballadors.php'; $pagina = ['holding_ops.php' => 'apunts.php', 'holding_grup.php' => 'comptes.php', 'holding_fiscal.php' => 'llibreiva.php'][(string)$pagina] ?? $pagina; return !$pagina || !in_array((string)strtok($pagina, '?'), (array)($_SESSION['nega'] ?? []), true); }
 /** Botons dels llistats: Impressora, Pantalla, E-mail i Sortir (el formulari #fitxa porta data-llistat="pagina_imp.php"). */
 function llistat_botons(): array {
     return [['imprimir', 'Impressora', 'id:bimp'], ['pantalla', 'Pantalla', 'id:bpant'], ['email', 'E-mail', 'id:bmail'], ['guardar', 'Guardar com', 'id:bgua'], ['sortir', 'Sortir', 'href:inici.php']];

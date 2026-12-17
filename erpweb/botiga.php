@@ -348,7 +348,7 @@ $dis = $buida ? ' disabled' : '';
              . '<b>' . h($tx) . '</b> · ' . h(trim((string)$a['pc']) ?: '—') . ($a['codi'] ? ' · ' . h(t('codi')) . ' <b>' . h((string)$a['codi']) . '</b>' : '') . ' · ' . (int)$a['entrades'] . ' ' . h(t('files'))
              . (!empty($a['error']) ? ' · <span style="color:#b00000">⚠ ' . h((string)$a['error']) . '</span>' : '') . '</span>';
       }
-      echo ' <a class="bt" style="color:#000;border:1px solid #777;border-radius:6px;padding:2px 10px;text-decoration:none;background:#fff" href="tpvwin.php?botiga=' . (int)$cod . '">➕ ' . h(t('Donar el codi')) . '</a></div>';
+      echo (pot_entrar('tpvwin.php') ? ' <a class="bt" style="color:#000;border:1px solid #777;border-radius:6px;padding:2px 10px;text-decoration:none;background:#fff" href="tpvwin.php?botiga=' . (int)$cod . '">➕ ' . h(t('Donar el codi')) . '</a>' : '') . '</div>';   // 2.790.5: tpvwin.php, només llave maestra
       // 2.726 (l'usuari: «un instalador para cada tienda y poner qué terminal» → «b»: en instal·lar demana la llave maestra): el programa
       // fleca360 amb la botiga, el terminal i on entra al nom (recoger/xavi/install/baixa.php). Sense name: no es desa amb la fitxa.
       require_once __DIR__ . '/inc/entrada.php';
