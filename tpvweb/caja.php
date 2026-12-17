@@ -3342,10 +3342,11 @@ function triaCobDf(imp, ops, tics) {
     Object.keys(srv).forEach(p => { fet[p] = Math.max(fet[p] || 0, srv[p]); });   // la mateixa devolució pot ser a tots dos llocs
     const m = document.createElement('div'); m.className = 'modal on'; m.style.zIndex = '60';
     const fila = (o, i) => {
-      const v = parseFloat(o.import) || 0, curt = v < imp - 0.004, ja = fet[o.pedido];
+      // 5.63 (17/12/2026, Redsys TPV-PC0009 «no se puede crear una devolución de importe mayor a la operación original»): el que ja s'ha tornat d'aquell cobrament també compta
+      const ja = fet[o.pedido], v = parseFloat(o.import) || 0, curt = v - (ja || 0) < imp - 0.004;
       return `<button type="button" class="mrow" data-i="${i}" style="font-size:19px;padding:10px 12px;margin:4px 0;width:100%;text-align:left;color:#000${curt ? ';opacity:.45' : ''}"${curt ? ' disabled' : ''}>💳 <b>${esc(es(v))} €</b> · ${esc(String(o.data || '').replace(/^(\d{4})-(\d\d)-(\d\d)/, '$3/$2/$1'))} · ${esc(String(o.targeta || '').replace(/^\*+/, '****'))}`
         + (tq[o.pedido] ? ` · <b>tiquet nº ${esc(tq[o.pedido].doc)}</b> <small>(Z${esc(tq[o.pedido].z)})</small>` : '')
-        + ` <small>(pedido ${esc(o.pedido)})</small>${ja ? ` <b style="color:#b00020">· ja tornat ${esc(es(ja))} €</b>` : ''}${curt ? ' <small>· menys que la devolució</small>' : ''}</button>`;
+        + ` <small>(pedido ${esc(o.pedido)})</small>${ja ? ` <b style="color:#b00020">· ja tornat ${esc(es(ja))} €</b>` : ''}${curt ? ' <small>· ' + (ja ? 'ja no queda prou per tornar' : 'menys que la devolució') + '</small>' : ''}</button>`;
     };
     m.innerHTML = '<div class="box" style="max-width:640px;color:#000"><h2 style="margin-top:0">💳 TORNAR ' + esc(es(imp)) + ' € A LA TARGETA</h2><p>Toca el cobrament que es torna (el de la targeta del client):</p>'
       + '<input id="dfCerca" placeholder="Busca: import o últimes xifres de la targeta" style="width:100%;font-size:19px;padding:8px;box-sizing:border-box">'
