@@ -85,7 +85,7 @@
     /** Hi ha un datàfon configurat a fleca360.exe d'aquest ordinador? */
     async detecta() {
       if (!dinsExe() || !(await esperaExe())) return false;
-      try { const j = await crida('estat', {}, 5000); DF.actiu = !!(j && j.conf); DF.prova = !!(j && j.prova); DF.v2 = !!(j && j.v >= 2); } catch (e) { DF.actiu = false; }
+      try { const j = await crida('estat', {}, 5000); DF.actiu = !!(j && j.conf); DF.prova = !!(j && j.prova); DF.v2 = !!(j && j.v >= 2); DF.terminal = String((j && j.terminal) || ''); } catch (e) { DF.actiu = false; }
       return DF.actiu;
     },
     /** La forma de cobrament és la targeta? (pel nom: Targeta, Tarjeta, Visa, Datàfon...) */
