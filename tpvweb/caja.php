@@ -3246,7 +3246,6 @@ async function dfqPosa(fo, efe, imp) {
   if (efe > 0 && !calaixFet) obreCalaix(false); calaixFet = false;   // la part en efectiu va al calaix ara
   DFQ.push(x); dfqDesa();
   ticUuid = null; shut('mPay'); shut('mForma'); visorFi(tot, 0, null); feDeixa(); netejaTicket();
-  toast('💳 ' + es(x.imp) + ' € al datàfon: el client paga amb la targeta. Ja pots seguir cobrant.', 4000);
   seguentDependenta(); dfqTreballa();
 }
 async function dfqTreballa() {
@@ -3283,9 +3282,9 @@ async function dfqGrava(x) {   // la targeta està cobrada: es grava el tiquet (
   }
   const w = cdqW[x.k]; if (w) { try { w.location = 'ticket.php?z=' + r.z + '&doc=' + r.doc + '&print=1&nocal=1'; } catch (e) {} delete cdqW[x.k]; }
   last = r; x.estat = 'fet'; x.doc = r.doc; delete x.body; delete x.snap; dfqDesa();
-  toast('💳 Z' + r.z + ' · tiquet nº ' + r.doc + ' · cobrat amb la targeta ' + es(x.imp) + ' €', 4000);
+  // 5.64 (17/12/2026, l'usuari: «los letreros, el ticket grabat y todo es muy lento»): sense el toast repetit i l'avís «gravat» només 2,5 s
   if (r.feErr) cdqAvis('El tiquet nº ' + r.doc + " està cobrat, però NO s'ha pogut enviar a preparar. Avisa de paraula.");
-  setTimeout(() => { DFQ = DFQ.filter(y => y !== x); dfqDesa(); }, 6000);
+  setTimeout(() => { DFQ = DFQ.filter(y => y !== x); dfqDesa(); }, 2500);
 }
 async function dfqClic(b) {
   const [acc, k] = String(b.dataset.dq).split('|'), x = DFQ.find(y => y.k === k); if (!x) return;
