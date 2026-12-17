@@ -15,7 +15,7 @@ import ctypes
 import os
 import sys
 
-VERSIO = '1.41'   # 1.41: datàfon, també s'amaga la finestra del banc si és d'un altre programa seu o .NET; al registre, les finestres noves durant el cobrament   # 1.40: datàfon, la finestra del programa del banc s'amaga mentre la Caixa cobra i el seu text i botons surten a la Caixa i al visor   # 1.39: tocar dues vegades la icona no l'obre dues vegades (UNIC)   # 1.38: datàfon, llista de cobraments (fnDllOperConsulta) per a les devolucions a la targeta des de la Caixa   # 1.37: datàfon, l'inici des de la carpeta del banc, registre del que s'envia (clau tapada) i reintent amb el terminal a 3 xifres   # 1.36: 1.36: Ctrl+B, ull per veure la clau de firma mentre s'escriu   # 1.35: 1.35: Ctrl+B accepta el terminal 001 i espais; caselles del número de sèrie del datàfon i del número d'ingrés del banc; diu quina casella està malament   # 1.34: 1.34: finestra Ctrl+B: si el programa no contesta ho diu, versió a baix, registre a datafon.log   # 1.33: 1.33: datàfon Redsys (TPV-PC Implantado Slim Pack): la Caixa cobra la targeta amb el datàfon d'aquest ordinador, Ctrl+B per configurar-lo   # 1.32: Comprovar dades també des del marc de tpv.html · 1.31: Comprovar dades: el programa llegeix la taula Paradox i passa només les columnes · 1.30: Funcions › Gestió › Comprovar dades: dona les taules de C:\tpvwin a la pàgina comprova.php   # 1.29: l'instal·lador de botiga es diu instalarcaixa_<web>_b5_t5.exe (l'usuari: «se puede llamar instalarcaixa»)   # 1.28: instal·lador de botiga: va directe a la pantalla del terminal (número, clau del terminal, llave maestra), sense preguntar   # 1.27: l'instal·lador es diu instalador_acces_fleca360_<web>.exe (l'usuari: «el programa se puede decir instalador_acces_fleca360»)   # 1.26: l'instal·lador de botiga diu a la web l'últim terminal que recorda l'ordinador (el reaprofita)   # 1.25: instal·lador d'una botiga i un terminal (fleca360_<web>_b2_t3_tpv.exe): només demana la llave maestra   # 1.24: guarda el terminal a C:\ProgramData\fleca360 i el recupera sol en tornar a instal·lar   # 1.23: fa també de «fleca360 Impressió» (cua del servidor): un sol programa per ordinador   # 1.22: «@@CALAIX» només obre el calaix, sense imprimir   # 1.21: CashDro, el menú de Funcions › CASHDRO: comptar (nivells), avisos, pagar, carregar canvi i retirar   # 1.20: pont del CashDro dins del programa (com el de fleca360 Impressió) i Ctrl+D per configurar-lo   # 1.19: un accés directe per cada empresa (entrades separades, cada una amb la seva web, terminal, llave i galetes)   # 1.18: imprimir a doble cara (el document ho diu: doble=1; ERP 2.466)   # 1.17: si no sap quin terminal és, ho pregunta a la web (i demana la llave a l'Oficina); la pàgina d'instal·lar espera el programa   # 1.16: SEGURETAT: llave pròpia de l'ordinador (xifrada amb el Windows), huella de l'ordinador i pase del dia per entrar sol (erpweb/term_pase.php)   # 1.15: les descàrregues de la web (imatge del QR...) van a la carpeta Descàrregues (abans el pywebview les cancel·lava)   # 1.14: en instal·lar, fora les còpies descarregades (i el descarregat en tancar-se)   # 1.13: «Volver al inicio» i «Salir» a totes les pantalles d'instal·lar   # 1.12: en instal·lar, fora els accessos directes d'abans (només queda el nou)   # 1.11: en eliminar, també els fleca360_<web>.exe descarregats   # 1.10: «Eliminar el programa» esborra també el terminal (web, llau mestra) i sense finestra negra   # 1.9: en instal·lar-se, demana el codi de l'Oficina (o la llau mestra) i la botiga: crea el terminal i l'ordinador hi entra sol   # 1.8: s'instal·la sol (web + TPV/Obrador/Oficina, accés directe a l'escriptori) i dona d'alta les impressores de l'ordinador   # 1.7: 1.7: imprimeix ell mateix a les impressores d'aquest ordinador (més de pressa) i sap on treballa (Ctrl+I)   # 1.6: visor de client a la pantalla HDMI (api.visor), a pantalla completa al 2n monitor   # 1.5: la pantalla de sortida es veu 3 s abans de tancar   # 1.4: arreglat l'error «no s'ha pogut engegar el WebView2» de la 1.3   # 1.3: en sortir (adeu.php) el programa es tanca sol; F11 també dins del marc del TPV   # 1.2: la finestra ja no és dins de l'Api (es penjava a l'entrada)   # 1.1: les peticions de la pàgina ja no passen pel Python (anava lent i es penjava)
+VERSIO = '1.42'   # 1.42: datàfon, el letrero «Revise pantalla pinpad» es tapa (DWM) encara que el fil del banc estigui bloquejat; el text es llegeix sense missatges   # 1.41: 1.41: datàfon, també s'amaga la finestra del banc si és d'un altre programa seu o .NET; al registre, les finestres noves durant el cobrament   # 1.40: datàfon, la finestra del programa del banc s'amaga mentre la Caixa cobra i el seu text i botons surten a la Caixa i al visor   # 1.39: tocar dues vegades la icona no l'obre dues vegades (UNIC)   # 1.38: datàfon, llista de cobraments (fnDllOperConsulta) per a les devolucions a la targeta des de la Caixa   # 1.37: datàfon, l'inici des de la carpeta del banc, registre del que s'envia (clau tapada) i reintent amb el terminal a 3 xifres   # 1.36: 1.36: Ctrl+B, ull per veure la clau de firma mentre s'escriu   # 1.35: 1.35: Ctrl+B accepta el terminal 001 i espais; caselles del número de sèrie del datàfon i del número d'ingrés del banc; diu quina casella està malament   # 1.34: 1.34: finestra Ctrl+B: si el programa no contesta ho diu, versió a baix, registre a datafon.log   # 1.33: 1.33: datàfon Redsys (TPV-PC Implantado Slim Pack): la Caixa cobra la targeta amb el datàfon d'aquest ordinador, Ctrl+B per configurar-lo   # 1.32: Comprovar dades també des del marc de tpv.html · 1.31: Comprovar dades: el programa llegeix la taula Paradox i passa només les columnes · 1.30: Funcions › Gestió › Comprovar dades: dona les taules de C:\tpvwin a la pàgina comprova.php   # 1.29: l'instal·lador de botiga es diu instalarcaixa_<web>_b5_t5.exe (l'usuari: «se puede llamar instalarcaixa»)   # 1.28: instal·lador de botiga: va directe a la pantalla del terminal (número, clau del terminal, llave maestra), sense preguntar   # 1.27: l'instal·lador es diu instalador_acces_fleca360_<web>.exe (l'usuari: «el programa se puede decir instalador_acces_fleca360»)   # 1.26: l'instal·lador de botiga diu a la web l'últim terminal que recorda l'ordinador (el reaprofita)   # 1.25: instal·lador d'una botiga i un terminal (fleca360_<web>_b2_t3_tpv.exe): només demana la llave maestra   # 1.24: guarda el terminal a C:\ProgramData\fleca360 i el recupera sol en tornar a instal·lar   # 1.23: fa també de «fleca360 Impressió» (cua del servidor): un sol programa per ordinador   # 1.22: «@@CALAIX» només obre el calaix, sense imprimir   # 1.21: CashDro, el menú de Funcions › CASHDRO: comptar (nivells), avisos, pagar, carregar canvi i retirar   # 1.20: pont del CashDro dins del programa (com el de fleca360 Impressió) i Ctrl+D per configurar-lo   # 1.19: un accés directe per cada empresa (entrades separades, cada una amb la seva web, terminal, llave i galetes)   # 1.18: imprimir a doble cara (el document ho diu: doble=1; ERP 2.466)   # 1.17: si no sap quin terminal és, ho pregunta a la web (i demana la llave a l'Oficina); la pàgina d'instal·lar espera el programa   # 1.16: SEGURETAT: llave pròpia de l'ordinador (xifrada amb el Windows), huella de l'ordinador i pase del dia per entrar sol (erpweb/term_pase.php)   # 1.15: les descàrregues de la web (imatge del QR...) van a la carpeta Descàrregues (abans el pywebview les cancel·lava)   # 1.14: en instal·lar, fora les còpies descarregades (i el descarregat en tancar-se)   # 1.13: «Volver al inicio» i «Salir» a totes les pantalles d'instal·lar   # 1.12: en instal·lar, fora els accessos directes d'abans (només queda el nou)   # 1.11: en eliminar, també els fleca360_<web>.exe descarregats   # 1.10: «Eliminar el programa» esborra també el terminal (web, llau mestra) i sense finestra negra   # 1.9: en instal·lar-se, demana el codi de l'Oficina (o la llau mestra) i la botiga: crea el terminal i l'ordinador hi entra sol   # 1.8: s'instal·la sol (web + TPV/Obrador/Oficina, accés directe a l'escriptori) i dona d'alta les impressores de l'ordinador   # 1.7: 1.7: imprimeix ell mateix a les impressores d'aquest ordinador (més de pressa) i sap on treballa (Ctrl+I)   # 1.6: visor de client a la pantalla HDMI (api.visor), a pantalla completa al 2n monitor   # 1.5: la pantalla de sortida es veu 3 s abans de tancar   # 1.4: arreglat l'error «no s'ha pogut engegar el WebView2» de la 1.3   # 1.3: en sortir (adeu.php) el programa es tanca sol; F11 també dins del marc del TPV   # 1.2: la finestra ja no és dins de l'Api (es penjava a l'entrada)   # 1.1: les peticions de la pàgina ja no passen pel Python (anava lent i es penjava)
 WEB = 'https://fleca360.com/'
 BASE = os.path.join(os.environ.get('LOCALAPPDATA') or os.path.expanduser('~'), 'fleca360-finestra')
 # 1.19 (06/12/2026, l'usuari: «¿no puede haber un acceso directo por cada empresa?»): la primera entrada és a BASE, com sempre (id ''); les
@@ -1360,7 +1360,33 @@ _u32.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, win
 _u32.SendMessageTimeoutW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, ctypes.c_void_p, wintypes.UINT, wintypes.UINT, ctypes.POINTER(ctypes.c_size_t)]
 DF_NO_CLASSES = ('tooltips_class32', 'IME', 'MSCTFIME UI', 'GDI+ Hook Window Class', 'OleMainThreadWndClass', 'CicMarshalWndClass',
                  'Shell_TrayWnd', 'ConsoleWindowClass', 'PseudoConsoleWindow')
-DF_VIG = {'hb': 0.0, 'mostra': False, 'amagades': {}, 'vistes': set(), 'msg': {}, 'fil': None}
+DF_VIG = {'hb': 0.0, 'mostra': False, 'amagades': {}, 'vistes': set(), 'msg': {}, 'fil': None, 'tapades': set()}
+_u32.InternalGetWindowText.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+try:
+    _dwm = ctypes.windll.dwmapi
+    _dwm.DwmSetWindowAttribute.argtypes = [wintypes.HWND, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD]
+except Exception:
+    _dwm = None
+
+
+def _w_tapa(h, si):
+    """1.42 (17/12/2026, l'usuari a Centelles: el letrero «Revise pantalla pinpad» encara sortia): aquella finestra és del fil del banc,
+    que està bloquejat parlant amb el datàfon i no atén ShowWindowAsync. DWMWA_CLOAK (13) la fa invisible sense que el banc hagi de fer res."""
+    if _dwm is None:
+        return
+    try:
+        v = ctypes.c_int(1 if si else 0)
+        hr = _dwm.DwmSetWindowAttribute(h, 13, ctypes.byref(v), 4)
+        if hr == 0:
+            (DF_VIG['tapades'].add if si else DF_VIG['tapades'].discard)(h)
+        elif si and h not in DF_VIG['vistes_err']:
+            DF_VIG['vistes_err'].add(h)
+            df_registre('no es pot tapar la finestra %s · hr %s' % (h, hr))
+    except Exception as e:
+        df_registre('tapar finestra · ' + str(e))
+
+
+DF_VIG['vistes_err'] = set()
 
 
 def _w_classe(h):
@@ -1372,6 +1398,8 @@ def _w_classe(h):
 def _w_text(h):
     """El text d'una finestra sense penjar-se si el fil del banc està ocupat (WM_GETTEXT amb temps màxim)."""
     b = ctypes.create_unicode_buffer(1024)
+    if _u32.InternalGetWindowText(h, b, 1024) and b.value.strip():   # 1.42: sense missatges (el fil del banc pot estar bloquejat)
+        return b.value.replace('&', '').strip()
     res = ctypes.c_size_t()
     if not _u32.SendMessageTimeoutW(h, 0x000D, 1024, ctypes.cast(b, ctypes.c_void_p), 0x0002, 300, ctypes.byref(res)):
         return ''
@@ -1511,13 +1539,21 @@ def _df_vigila():
                 msg['txt'] += t
                 msg['botons'] += d['botons']
                 if viu and _u32.IsWindowVisible(h):
+                    if h not in DF_VIG['tapades']:
+                        _w_tapa(h, True)   # 1.42: invisible al moment, encara que el fil del banc estigui bloquejat
                     _u32.ShowWindowAsync(h, 0)   # SW_HIDE
                     am[h] = bool(d['botons'])
                 elif not viu and h in am and (DF_VIG['mostra'] or (am[h] and DF_ST.get('ocupat'))):   # «veure la finestra del banc»
+                    _w_tapa(h, False)
                     _u32.ShowWindowAsync(h, 4)   # SW_SHOWNOACTIVATE: cobrant, té botons i ningú no els ensenya → que es vegi
                     am.pop(h, None)
             for h in [h for h in am if not _u32.IsWindow(h)]:
                 am.pop(h, None)
+            for h in list(DF_VIG['tapades']):   # 1.42: tapada i ja amagada o tancada pel banc → es destapa (si el banc la torna a fer servir)
+                if not _u32.IsWindow(h):
+                    DF_VIG['tapades'].discard(h)
+                elif not _u32.IsWindowVisible(h) or (not viu and h not in am):
+                    _w_tapa(h, False)
             msg['txt'] = list(dict.fromkeys(x for x in msg['txt'] if x))[:6]
             DF_VIG['msg'] = msg
         except Exception as e:
