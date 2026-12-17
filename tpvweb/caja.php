@@ -323,6 +323,19 @@ tr.wnou td{background:#c8f7d0!important;font-weight:800}
 .deuG .deuF .dn{font-size:19px;line-height:1.15;color:#000;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}.deuG .deuF small{font-size:14px;color:#000}.deuG .deuF .ds{font-size:22px;color:#000;text-align:right}
 @media (max-width:640px){.deuG{grid-template-columns:repeat(2,minmax(0,1fr))}}
 #mCli.cobk h2{margin:0 0 6px}#mCli.cobk .clires .mrow{font-size:21px;padding:12px}
+/* 5.58.6 (17/12/2026, l'usuari: «cuando busquemos clientes, el teclado ha de quedar abajo de la pantalla inamovible y los clientes irán saliendo en iconos, sin mover el teclado»):
+   la cerca de clients amb el teclat sencer, com Cobros: teclat fix a baix; a sobre, la casella i els clients en icones (4 per fila) ocupant l'espai que queda */
+#mCli.tec:not(.vis) #cliTec{display:block!important;position:fixed;left:0;right:0;bottom:0;height:40vh;background:#e4e4e4;padding:6px;box-sizing:border-box;z-index:60}
+#mCli.tec:not(.vis) #cliTec .tq{height:100%;margin:0}
+#mCli.tec:not(.vis) .clibox{position:fixed;top:0;left:0;right:0;bottom:40vh;width:auto;max-width:none;max-height:none;margin:0;border-radius:0;padding:8px 12px;box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden}
+#mCli.tec:not(.vis) .climid{flex:1;min-height:0;display:flex}#mCli.tec:not(.vis) .clires{flex:1;max-height:none;min-height:0;height:100%;overflow:auto}
+#mCli.tec:not(.vis) h2{margin:0 0 6px}#mCli.tec #cliTecB{display:none}#mCli.tec:not(.vis) .clivis{margin:0 0 6px}#mCli.tec:not(.vis) .clivis button{padding:8px}
+#mCli.tec:not(.vis) .clibox>p:last-child{margin:6px 0 0}
+.cliG{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.cliG .cliT{display:flex;flex-direction:column;justify-content:space-between;gap:4px;min-height:78px;margin:0;padding:8px 10px;text-align:left;color:#000;background:#eef5ff;border:2px solid #9db6dc;border-radius:10px;cursor:pointer}
+.cliG .cliT b{font-size:19px;line-height:1.15;color:#000;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}.cliG .cliT small{font-size:14px;color:#000}
+.cliG .cliT:active{background:#ffe08a}
+@media (max-width:640px){.cliG{grid-template-columns:repeat(2,minmax(0,1fr))}}
 #mCaj .sortir{gap:10px}#mCaj .sortir .bext{background:linear-gradient(#fff8e6,#ffe3b0);border:2px solid #e09a00;color:#000}
 #mExt .box{width:min(820px,96vw)}#mExt .sortir{gap:10px}
 #extEmp .extG{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}@media (max-width:640px){#extEmp .extG{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -499,6 +512,12 @@ tr.wnou td{background:#c8f7d0!important;font-weight:800}
 #mEnc .enckbbox{background:#fde9b4;border:2px solid #1d2fd0;border-radius:6px;padding:12px;width:min(1000px,100%);max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:8px;box-shadow:0 8px 30px rgba(0,0,0,.35)}
 #mEnc .enckbbox #encKbQ{font-size:28px;padding:6px 10px}
 #mEnc .enckbbox .tq{min-height:240px;max-height:42vh}
+/* 5.58.6 (l'usuari: «el teclado ha de quedar abajo inamovible y los clientes irán saliendo en iconos»): la caixa del teclat ocupa tota l'alçada,
+   la llista agafa l'espai del mig i el teclat queda sempre al mateix lloc, a baix */
+#mEnc .enckbbox{height:100%;box-sizing:border-box}#mEnc .enckbbox>[data-teclado]{margin-top:auto;flex:none}
+#mEnc #encKbR{flex:1;min-height:0;max-height:none}
+#mEnc .plcres .cliG{padding:6px}#mEnc .plcres .cliG .cliT{display:flex;flex-direction:column;align-items:stretch;width:auto;gap:4px;padding:8px 10px;border:2px solid #9db6dc;background:#eef5ff;color:#000}
+#mEnc .plcres .cliG .cliT:hover{background:#cfe3ff}
 @media (max-width:820px){#mEnc #encV2{flex-direction:column!important}#mEnc .encnum{width:auto;grid-template-columns:repeat(7,1fr);grid-auto-rows:48px}#mEnc .encnumq{display:none}#mEnc .encnum .encnok{grid-column:span 2}}
 #mEnc .encbox{position:relative}#mEnc .encf{display:flex;gap:10px;flex-wrap:wrap}#mEnc .encc{display:flex;flex-direction:column;gap:6px;background:#fde3a7;border:1px solid #c9a;padding:6px 10px;flex-wrap:wrap}
 #mEnc .encc label{font-weight:700;color:#1d2fd0;display:flex;gap:8px;align-items:center;justify-content:space-between}#mEnc .encc input{font-size:18px}
@@ -1455,7 +1474,7 @@ async function encKbBusca() {
     return;
   }
   const r = await api('clientes', '&q=' + encodeURIComponent(q)); if (!r || t !== encKbN || encKbM !== 'nom') return;
-  $('encKbR').innerHTML = r.length ? r.map(c => `<button type="button" data-cf="${esc(JSON.stringify(c))}">${esc(c.n)} <small>#${c.c}${c.tel ? ' · ' + esc(c.tel) : ''}</small></button>`).join('')
+  $('encKbR').innerHTML = r.length ? '<div class="cliG">' + r.map(c => `<button type="button" class="cliT" data-cf="${esc(JSON.stringify(c))}"><b>${esc(c.n)}</b><small>#${c.c}${c.tel ? ' · ' + esc(c.tel) : ''}</small></button>`).join('') + '</div>'   // 5.58.6: en icones
     : '<p class="mut">Cap client: prem VARIS per posar aquest nom sense fitxa.</p>';
 }
 // TPV 4.03 (l'usuari: «si hi ha alguna modificació, passa per qualsevol botiga nostra per pagar o modificar amb el número d'encàrrec»):
@@ -2752,7 +2771,8 @@ async function cliBusca() {
     diu = ex ? `<p style="font-size:20px;color:#1b7f2a;margin:4px 0">✔ <b>${esc(ex.n)}</b> <small>(${esc(cliRef(ex))})</small> · prem ENTER</p>`
              : `<p style="font-size:18px;color:#b00020;margin:4px 0">✖ No existeix cap client amb ${esc(q)} · ENTER: buscar pel nom (teclat sencer)</p>`;
   }
-  $('cliRes').innerHTML = diu + (r.map(c => `<button type="button" class="mrow" data-c="${esc(JSON.stringify(c))}">${esc(c.n)} <small>(${esc(cliRef(c))})</small></button>`).join('') || (diu ? '' : '<p class="mut">Sin resultados</p>'));
+  // 5.58.6 (l'usuari): els clients en icones, 4 per fila
+  $('cliRes').innerHTML = diu + (r.length ? '<div class="cliG">' + r.map(c => `<button type="button" class="cliT" data-c="${esc(JSON.stringify(c))}"><b>${esc(c.n)}</b><small>(${esc(cliRef(c))})${c.tel ? ' · ' + esc(c.tel) : ''}</small></button>`).join('') + '</div>' : (diu ? '' : '<p class="mut">Sin resultados</p>'));
 }
 $('cliOrig').onclick = e => { const b = e.target.closest('[data-o]'); if (!b) return; cliOrig = b.dataset.o;
   $('cliOrig').querySelectorAll('[data-o]').forEach(x => x.classList.toggle('on', x === b)); cliBusca(); $('cliQ').focus(); };
