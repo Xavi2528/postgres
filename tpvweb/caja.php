@@ -3105,10 +3105,11 @@ let CDQ = (() => { try { return (JSON.parse(localStorage.getItem(CDQ_LS) || '[]'
 function cdqDesa() { try { localStorage.setItem(CDQ_LS, JSON.stringify(CDQ)); } catch (e) {} cdqPinta(); }
 (function () {
   const st = document.createElement('style');
-  st.textContent = '#cdq{position:fixed;left:8px;bottom:8px;z-index:900;display:flex;flex-direction:column;gap:6px;max-width:min(520px,60vw)}'
-    + '#cdq .q{background:#fff;color:#000;border:3px solid #2e7d32;border-radius:10px;padding:8px 10px;font:600 17px system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.25);display:flex;gap:8px;align-items:center;flex-wrap:wrap}'
-    + '#cdq .q.p{border-color:#c00;background:#ffecec}#cdq .q.f{border-color:#999;opacity:.8}#cdq .q b{font-size:20px}#cdq .q .t{flex:1;min-width:160px}'
-    + '#cdq .q button{font:700 15px system-ui,sans-serif;padding:8px 12px;border-radius:8px;border:2px solid #999;background:linear-gradient(#fff,#e6e6e6);color:#000;cursor:pointer}'
+  // 5.61 (17/12/2026, l'usuari: «tendría que ser la mitad y más pequeñito, que no tape el 1, 2 y el 3; en la parte derecha»): a baix, damunt de les icones AL·LÈRGENS · COMENTARI · SORTIR · PRESÈNCIA · FUNCIONS («si tapa eso mientras lo está intentando, no pasa nada»)
+  st.textContent = '#cdq{position:fixed;left:51vw;bottom:6px;z-index:900;display:flex;flex-direction:column;gap:4px;width:min(420px,34vw)}'
+    + '#cdq .q{background:#fff;color:#000;border:3px solid #2e7d32;border-radius:9px;padding:5px 8px;font:600 13px system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.25);display:flex;gap:6px;align-items:center;flex-wrap:wrap}'
+    + '#cdq .q.p{border-color:#c00;background:#ffecec}#cdq .q.f{border-color:#999;opacity:.8}#cdq .q b{font-size:16px}#cdq .q .t{flex:1;min-width:120px}'
+    + '#cdq .q button{font:700 13px system-ui,sans-serif;padding:7px 10px;border-radius:8px;border:2px solid #999;background:linear-gradient(#fff,#e6e6e6);color:#000;cursor:pointer}'
     + '#cdqAv{position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:9700;display:flex;flex-direction:column;gap:8px;width:min(760px,94vw)}'
     + '#cdqAv .a{background:#c00;color:#fff;border-radius:12px;padding:14px 18px;font:700 24px system-ui,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.45);display:flex;gap:12px;align-items:center;animation:cdqPa 1s ease-in-out 4}'
     + '#cdqAv .a span{flex:1;white-space:pre-line}#cdqAv .a button{font:700 20px system-ui,sans-serif;padding:10px 18px;border-radius:10px;border:0;background:#fff;color:#000;cursor:pointer}'
