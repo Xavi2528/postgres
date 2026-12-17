@@ -3340,6 +3340,8 @@ function triaCobDf(imp, ops, tics) {
     const fet = Datafon.tornats(), tq = {}, srv = {};
     (tics || []).forEach(t => { if (t.t === 'P' && !tq[t.p]) tq[t.p] = t; else if (t.t === 'D') srv[t.p] = (srv[t.p] || 0) + Math.abs(t.imp); });   // 5.60: del servidor (totes les caixes)
     Object.keys(srv).forEach(p => { fet[p] = Math.max(fet[p] || 0, srv[p]); });   // la mateixa devolució pot ser a tots dos llocs
+    // 5.64 (17/12/2026, l'usuari: «salen todos los que se han tornado, solo tendrían de salir los que faltan devolver»): els ja tornats no surten
+    ops = ops.filter(o => !(fet[o.pedido] && (parseFloat(o.import) || 0) - fet[o.pedido] < imp - 0.004));
     const m = document.createElement('div'); m.className = 'modal on'; m.style.zIndex = '60';
     const fila = (o, i) => {
       // 5.63 (17/12/2026, Redsys TPV-PC0009 «no se puede crear una devolución de importe mayor a la operación original»): el que ja s'ha tornat d'aquell cobrament també compta
