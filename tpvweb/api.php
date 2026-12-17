@@ -1082,6 +1082,30 @@ function tic_cliext_tabla(): bool {
         catch (Throwable $e2) { error_log('tpvweb tpw_tic_cliext: ' . $e2->getMessage()); return $ok = false; }
     }
 }
+// 5.60 (17/12/2026, l'usuari: «en el ticket no guardas el papel del banco» → «eso es lo correcto»): les dades del cobrament o la devolució
+// amb el DATÀFON (Redsys) es guarden amb el tiquet: pedido, RTS, targeta tapada, autorització, hora i la resposta del banc (per tornar a fer el rebut).
+function tic_df_tabla(): bool {
+    static $ok = null; if ($ok !== null) return $ok;
+    try { db()->query('SELECT 1 FROM tpw_tic_targeta LIMIT 1'); return $ok = true; }
+    catch (Throwable $e) {
+        try { db()->exec("CREATE TABLE tpw_tic_targeta (tienda SMALLINT NOT NULL DEFAULT 0, tpv_z INT NOT NULL, tpv_doc INT NOT NULL, tipus CHAR(1) NOT NULL,
+            imp DECIMAL(10,2) NOT NULL DEFAULT 0, pedido VARCHAR(20) NULL, rts VARCHAR(40) NULL, targeta VARCHAR(30) NULL, marca VARCHAR(10) NULL,
+            autor VARCHAR(20) NULL, fec_op VARCHAR(25) NULL, factura VARCHAR(24) NULL, manual SMALLINT NOT NULL DEFAULT 0, terminal VARCHAR(10) NULL,
+            resposta TEXT NULL, creat DATETIME NOT NULL, PRIMARY KEY (tienda, tpv_z, tpv_doc))" . (cfg('driver') === 'mysql' ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4' : '')); return $ok = true; }
+        catch (Throwable $e2) { error_log('tpvweb tpw_tic_targeta: ' . $e2->getMessage()); return $ok = false; }
+    }
+}
+/** Desa el cobrament del datàfon d'un tiquet ja gravat. Mai fa fallar la venda (el tiquet ja és a la base de dades). */
+function tic_df_desa($df, int $z, int $doc, string $tipus, float $imp): void {
+    if (!is_array($df) || !tic_df_tabla()) return;
+    $s = fn($k, $n, $re = '/[^A-Za-z0-9*:. -]/') => ($v = mb_substr(preg_replace($re, '', (string)($df[$k] ?? '')), 0, $n)) === '' ? null : $v;
+    try {
+        ex('INSERT INTO tpw_tic_targeta (tienda, tpv_z, tpv_doc, tipus, imp, pedido, rts, targeta, marca, autor, fec_op, factura, manual, terminal, resposta, creat) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+           [!empty($_SESSION['en_empresa']) ? (int)($_SESSION['tienda_cod'] ?? 0) : 0, z_clau($z), $doc, $tipus, round($imp, 2), $s('ped', 20), $s('rts', 40), $s('tar', 30), $s('marca', 10),
+            $s('aut', 20), $s('data', 25), $s('fac', 24, '/[^A-Za-z0-9-]/'), !empty($df['manual']) ? 1 : 0, $s('ter', 10),
+            is_string($df['xml'] ?? null) ? mb_substr($df['xml'], 0, 6000) : null, date('Y-m-d H:i:s')]);
+    } catch (Throwable $e) { error_log('tpvweb tpw_tic_targeta: ' . $e->getMessage()); }
+}
 /** Valida el client extern que envia la caixa ({o: A|F, c, tie}) i en torna el nom (null si no és vàlid). */
 function cliext_valida($x): ?array {
     if (is_array($x) && ($x['o'] ?? '') === 'T') {   // 5.50: un TREBALLADOR (tarifa amb «Demanar Trab.»)
@@ -1147,6 +1171,18 @@ if ($a === 'off_descartar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     registre_tpv('off_descartat', mb_substr($ref . ' ' . (string)($in['fec'] ?? '') . ' ' . (string)($in['hor'] ?? '') . ' total=' . number_format((float)($in['total'] ?? 0), 2, '.', '')
         . ($qui === null ? ' (llave maestra)' : '') . ' · ' . (string)($in['lin'] ?? '') . ' · error: ' . (string)($in['err'] ?? ''), 0, 255), $qui);
     json_out(['ok' => true]);
+}
+// 5.60: l'últim tiquet d'aquest terminal (botó Imprimir després de tornar a carregar la pantalla)
+if ($a === 'ultim_tiquet') {
+    $r = q1('SELECT tpv_z, tpv_doc FROM t21cab WHERE tpv_win = ? ORDER BY tpv_z DESC, tpv_doc DESC LIMIT 1', [term_nom()]);
+    json_out($r ? ['ok' => true, 'z' => (int)$r['tpv_z'], 'doc' => (int)$r['tpv_doc']] : ['ok' => true]);
+}
+// 5.60: els cobraments i devolucions amb el datàfon dels últims 40 dies (pedido → tiquet), per a la llista de TORNAR A LA TARGETA
+if ($a === 'df_tiquets') {
+    if (!tic_df_tabla()) json_out(['ok' => true, 'l' => []]);
+    $l = q('SELECT pedido, tpv_z, tpv_doc, tipus, imp FROM tpw_tic_targeta WHERE tienda = ? AND creat >= ? AND pedido IS NOT NULL ORDER BY creat DESC',
+           [!empty($_SESSION['en_empresa']) ? (int)($_SESSION['tienda_cod'] ?? 0) : 0, date('Y-m-d H:i:s', time() - 40 * 86400)]);
+    json_out(['ok' => true, 'l' => array_map(fn($r) => ['p' => (string)$r['pedido'], 'z' => (int)$r['tpv_z'] % 100000, 'doc' => (int)$r['tpv_doc'], 't' => (string)$r['tipus'], 'imp' => (float)$r['imp']], $l)]);
 }
 if ($a === 'cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
@@ -1342,6 +1378,7 @@ if ($a === 'cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($park) { ex('DELETE FROM t22plin WHERE tpv_z = ? AND tpv_doc = ?', [$park['z'], $park['doc']]); ex('DELETE FROM t22pcab WHERE tpv_z = ? AND tpv_doc = ?', [$park['z'], $park['doc']]); }
             vfc_registra($vfT, $z, $doc, $fec, $lineas, $sinImp ? 0.0 : $tot);
             $pdo->commit();
+            if (!empty($in['df']) && ($devT || ($cob && $resto > 0))) tic_df_desa($in['df'], $z, $doc, $devT ? 'D' : 'P', $devT ? $tot : $resto);   // 5.60: fora de la transacció (mai atura la venda)
             // 4.36: el que es cobra i s'ha de preparar (cafeteria, cuina...) surt a l'aparell. Ni encàrrecs, ni devolucions, ni tiquets fets sense connexió. Mai no para la venda
             $feErr = 0;
             $vivC = !$enc && !$off && is_array($in['viva'] ?? null) ? $in['viva'] : null;   // 4.37: ja ha anat sortint a la tauleta mentre es feia el tiquet; ara se li posa el número

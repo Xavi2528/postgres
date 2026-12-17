@@ -577,7 +577,7 @@ tr.wnou td{background:#c8f7d0!important;font-weight:800}
 </style>
 <script src="assets/teclado.js"></script>
 <script src="assets/cashdro.js?v=4.51"></script>
-<script src="assets/datafon.js?v=5.59"></script>
+<script src="assets/datafon.js?v=5.60"></script>
 <script src="assets/balanza.js?v=2"></script>
 <script src="assets/incid.js?v=<?= rawurlencode(VERSION) ?>"></script>
 <div class="modal" id="mSor"><div class="box"><h2>Sortir</h2><div id="sorBody"></div><p id="sorFin" style="display:none"></p><p><button class="sec" type="button" data-close>Volver a la caja</button></p></div></div>
@@ -3037,6 +3037,12 @@ $('formSi').onclick = async () => {
 // La forma de cobrament que es diu Targeta (Tarjeta, Visa...) cobra al datàfon el que falta. Si el tiquet no es pot gravar després,
 // el cobrament de la targeta queda guardat (dfJa) i no es torna a passar.
 let dfJa = null;
+// 5.60 (l'usuari: «en el ticket no guardas el papel del banco»): el que ha dit el banc va amb el tiquet (api cobrar → tpw_tic_targeta)
+function dfInfo(r, imp) {
+  r = r || {};
+  return {imp, ped: r.pedido || '', rts: r.rts || '', tar: r.targeta || '', marca: r.marca || '', aut: r.codi || '', data: r.data || '', fac: r.factura || '',
+          manual: r.manual ? 1 : 0, ter: (window.Datafon && Datafon.terminal) || '', xml: r.xml || ''};
+}
 function dfUsa(f) { return !!(window.Datafon && Datafon.actiu && Datafon.esTargeta(f)); }
 function dfForma() { return cob ? (cob.formes || D.cobros).find(c => dfUsa(c) && !(cob.acompte && +c.val === 1)) || null : null; }
 // 5.30 (l'usuari: «cuando tecleamos total ha de salir el icono caixa o al lado datàfon»): DATÀFON a la pantalla de cobrament, sense passar per 0 + CAIXA.
@@ -3267,6 +3273,7 @@ function dfqProblema(x, motiu, dubte) {
 }
 async function dfqGrava(x) {   // la targeta està cobrada: es grava el tiquet (si el servidor falla, es torna a provar sol cada 15 s: el uuid evita dos tiquets)
   let r = null;
+  if (x.res && x.body && !x.body.df) x.body.df = dfInfo(x.res, x.imp);   // 5.60
   try { const resp = await fetchT('api.php?a=cobrar', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF': CSRF}, body: JSON.stringify(x.body)}, 20000); r = await resp.json().catch(() => ({error: 'Error del servidor (' + resp.status + ')'})); }
   catch (e) { x.err = 'sense connexió, es torna a provar'; dfqDesa(); return; }
   if (!r.ok) {
@@ -3327,13 +3334,16 @@ $('devOk').onclick = () => devFes(false); $('devImpB').onclick = () => devFes(tr
 // Si el tiquet no es pot gravar, la devolució feta es guarda (dfDevJa) i no es torna a fer.
 let dfDevJa = null;
 function devDfForma() { return (window.Datafon && Datafon.actiu) ? (D.cobros || []).find(c => dfUsa(c) && +c.val !== 1 && +c.c !== 1) || null : null; }
-function triaCobDf(imp, ops) {
+function triaCobDf(imp, ops, tics) {
   return new Promise(res => {
-    const fet = Datafon.tornats();
+    const fet = Datafon.tornats(), tq = {}, srv = {};
+    (tics || []).forEach(t => { if (t.t === 'P' && !tq[t.p]) tq[t.p] = t; else if (t.t === 'D') srv[t.p] = (srv[t.p] || 0) + Math.abs(t.imp); });   // 5.60: del servidor (totes les caixes)
+    Object.keys(srv).forEach(p => { fet[p] = Math.max(fet[p] || 0, srv[p]); });   // la mateixa devolució pot ser a tots dos llocs
     const m = document.createElement('div'); m.className = 'modal on'; m.style.zIndex = '60';
     const fila = (o, i) => {
       const v = parseFloat(o.import) || 0, curt = v < imp - 0.004, ja = fet[o.pedido];
       return `<button type="button" class="mrow" data-i="${i}" style="font-size:19px;padding:10px 12px;margin:4px 0;width:100%;text-align:left;color:#000${curt ? ';opacity:.45' : ''}"${curt ? ' disabled' : ''}>💳 <b>${esc(es(v))} €</b> · ${esc(String(o.data || '').replace(/^(\d{4})-(\d\d)-(\d\d)/, '$3/$2/$1'))} · ${esc(String(o.targeta || '').replace(/^\*+/, '****'))}`
+        + (tq[o.pedido] ? ` · <b>tiquet nº ${esc(tq[o.pedido].doc)}</b> <small>(Z${esc(tq[o.pedido].z)})</small>` : '')
         + ` <small>(pedido ${esc(o.pedido)})</small>${ja ? ` <b style="color:#b00020">· ja tornat ${esc(es(ja))} €</b>` : ''}${curt ? ' <small>· menys que la devolució</small>' : ''}</button>`;
     };
     m.innerHTML = '<div class="box" style="max-width:640px;color:#000"><h2 style="margin-top:0">💳 TORNAR ' + esc(es(imp)) + ' € A LA TARGETA</h2><p>Toca el cobrament que es torna (el de la targeta del client):</p>'
@@ -3358,16 +3368,17 @@ $('devDf').onclick = async () => {
     cobrant = true; const l = await Datafon.ops(31); cobrant = false;
     $('devErr').textContent = '';
     if (!l || !l.ok) { $('devErr').textContent = '💳 ' + ((l && l.error) || 'No es poden llegir els cobraments del datàfon.'); return; }
-    const o = await triaCobDf(imp, l.ops || []); if (!o) return;
+    let tics = []; try { const j = await fetchT('api.php?a=df_tiquets', {}, 6000).then(x => x.json()); tics = (j && j.l) || []; } catch (e) {}   // 5.60
+    const o = await triaCobDf(imp, l.ops || [], tics); if (!o) return;
     if (!await siNo('Tornar ' + es(imp) + ' € a la targeta ' + String(o.targeta || '').replace(/^\*+/, '****') + '\n(cobrament de ' + es(parseFloat(o.import) || 0) + ' € del ' + String(o.data || '').replace(/^(\d{4})-(\d\d)-(\d\d)/, '$3/$2/$1') + ')?')) return;
     cobrant = true; const r = await Datafon.torna(imp, o.pedido, o.rts, 'D' + (D.term || 0) + '-' + Date.now().toString(36).toUpperCase()); cobrant = false;
-    if (r.ok) ja = {imp, ped: r.pedido || o.pedido};
+    if (r.ok) ja = {imp, ped: r.pedido || o.pedido, ped0: o.pedido, r: Object.assign({targeta: o.targeta}, r)};
     else if (r.denegada) { await avisGran('DEVOLUCIÓ DENEGADA\n' + (r.motiu || '')); $('devErr').textContent = '💳 Devolució denegada: ' + (r.motiu || ''); return; }
-    else if (r.dubte && await siNo('💳 ' + (r.error || 'El datàfon no ha contestat.') + '\n\nMira el datàfon i el rebut: la devolució diu AUTORITZADA?')) ja = {imp, ped: o.pedido};
+    else if (r.dubte && await siNo('💳 ' + (r.error || 'El datàfon no ha contestat.') + '\n\nMira el datàfon i el rebut: la devolució diu AUTORITZADA?')) ja = {imp, ped: o.pedido, r: {manual: 1, pedido: o.pedido, targeta: o.targeta}};
     else { $('devErr').textContent = '💳 ' + (r.error || 'El datàfon no ha fet la devolució.'); return; }
     dfDevJa = ja;
   }
-  cobrant = true; const err = await cobraTicket(+fo.c, 0, false, {devol: {targeta: ja.ped, texto: $('devTxt').value}}); cobrant = false;
+  cobrant = true; const err = await cobraTicket(+fo.c, 0, false, {devol: {targeta: ja.ped, texto: $('devTxt').value}, df: dfInfo(Object.assign({}, ja.r || {}, {pedido: ja.ped0 || ja.ped}), -imp)}); cobrant = false;   // 5.60: el pedido del cobrament ORIGINAL
   if (err) { $('devErr').textContent = err + ' · LA TARGETA JA ESTÀ TORNADA: torna a tocar 💳 TORNAR A LA TARGETA (no es tornarà a fer).'; return; }
   dfDevJa = null; shut('mDev');
 };
@@ -3389,6 +3400,7 @@ async function cobraTicket(cobro, efectivo, imp, extra, w0) {
   const sig = JSON.stringify([body.cliente, body.tarifa, body.cobro, body.parking, body.enc, body.lineas, body.devol || null]);   // l'efectiu entregat no compta: és el mateix tiquet
   if (!ticUuid || ticUuid.sig !== sig) ticUuid = {sig, id: nouUuid()};
   body.uuid = ticUuid.id;
+  if (!body.df && dfJa && dfJa.r && cobro !== null && dfUsa((D.cobros || []).find(c => +c.c === +cobro))) body.df = dfInfo(dfJa.r, dfJa.imp);   // 5.60: fora de sig
   body.prep = lines.map(l => ({n: l.nota || '', ja: l.ja || 0}));   // 4.36: per a la tauleta de cafeteria o cuina (fora de sig: no canvia el tiquet)
   const viva = await feTanca(); if (viva) body.viva = viva;   // 4.37
   // ja sense connexió: s'espera poc (si el servidor no contesta en 4 s, es guarda a la caixa)
@@ -3789,9 +3801,15 @@ async function seguentDependenta() {
   if (lista.length === 1) { cajero = lista[0]; sessionStorage.setItem('tpv_cajero', cajero.c); $('cajNom').textContent = cajero.n; miraMissatges(true); return; }
   if (lista.length > 1) { await abreCajeros(false); $('cajTit').textContent = 'Qui fa el següent tiquet?'; }
 }
-$('btnImp').onclick = () => { if (!last) { toast('Todavía no hay ningún ticket para imprimir'); return; }
-  if (last.off) { const w = window.open('', '_blank'); if (w) imprimeOffline(w, last.off); return; }   // l'últim es va fer sense connexió
-  window.open('ticket.php?z=' + last.z + '&doc=' + last.doc + '&print=1', '_blank'); };
+// 5.60 (l'usuari: «en el momento de imprimir, tendría de imprimir siempre el último ticket hecho»): si la pantalla s'ha tornat a carregar
+// (Ctrl+F5, tornar a entrar) i ja no sap quin era, el demana al servidor: l'últim tiquet d'AQUEST terminal
+$('btnImp').onclick = async () => {
+  const w = window.open('', '_blank');   // s'obre amb el clic (després el navegador la bloquejaria)
+  if (!last) { try { const j = await fetchT('api.php?a=ultim_tiquet', {}, 6000).then(x => x.json()); if (j && j.ok && j.doc) last = {z: j.z, doc: j.doc}; } catch (e) {} }
+  if (!last) { if (w) w.close(); toast('Todavía no hay ningún ticket para imprimir'); return; }
+  if (last.off) { if (w) imprimeOffline(w, last.off); return; }   // l'últim es va fer sense connexió
+  const u = 'ticket.php?z=' + last.z + '&doc=' + last.doc + '&print=1';
+  if (w) w.location = u; else window.open(u, '_blank'); };
 
 
 init();
