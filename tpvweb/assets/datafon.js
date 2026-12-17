@@ -43,6 +43,10 @@
   function vigPinta(m, def) {
     const txt = (m && m.txt || []).join(' · '), bot = (m && m.botons) || [], k = txt + '|' + JSON.stringify(bot);
     if (k === vigUlt) return; vigUlt = k;
+    // 5.62 (17/12/2026, l'usuari: «imprimir copia al cliente, hemos quedado que no se tenía que hacer; lo haríamos después en el ticket»):
+    // a «¿Desea imprimir copia al cliente?» la Caixa contesta Cancelar sola (les dades de la targeta surten al tiquet de fleca360)
+    const no = /imprimir/i.test(txt) && bot.find(x => /^(cancelar|no)$/i.test(String(x.t).trim()));
+    if (no) { crida('clic', {id: no.id}, 5000).catch(() => {}); avisa({imp: vigImp, txt}); return; }
     finestra();
     if (bot.length || !vigFons) { el.classList.add('on'); document.getElementById('dfImp').textContent = (vigImp < 0 ? '− ' : '') + es(Math.abs(vigImp)) + ' €'; }
     document.getElementById('dfQ').textContent = txt || def;

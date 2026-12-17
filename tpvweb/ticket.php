@@ -6,6 +6,21 @@ if (!$c) { http_response_code(404); exit('Ticket no encontrado'); }
 // 2.79: client d'una altra botiga o de facturació (no és al fitxer de la botiga)
 if (empty($c['cli_nom'])) { try { $x = q1('SELECT origen, cli_cod, cli_tie, cli_nom FROM tpw_tic_cliext WHERE tienda = ? AND tpv_z = ? AND tpv_doc = ?', [!empty($_SESSION['en_empresa']) ? (int)($_SESSION['tienda_cod'] ?? 0) : 0, z_clau($z), $doc]);
     if ($x) $c['cli_nom'] = $x['cli_nom'] . ' (' . ($x['origen'] === 'T' ? 'treb. ' : ($x['origen'] === 'F' ? 'fact. ' : 'tda. ' . (int)$x['cli_tie'] . ' · ')) . '#' . (int)$x['cli_cod'] . ')'; } catch (Throwable $e) {} }
+// 5.62 (17/12/2026, l'usuari: «ese papel no ha de salir» · «lo haríamos después de imprimir el ticket»): les dades de la targeta
+// (tpw_tic_targeta, Caixa 5.60) surten al tiquet de fleca360 i el banc ja no imprimeix la còpia del client
+$dfT = null; try { $dfT = q1('SELECT tipus, imp, pedido, targeta, autor, fec_op, terminal FROM tpw_tic_targeta WHERE tienda = ? AND tpv_z = ? AND tpv_doc = ?', [!empty($_SESSION['en_empresa']) ? (int)($_SESSION['tienda_cod'] ?? 0) : 0, z_clau($z), $doc]); } catch (Throwable $e) {}
+$dfL = [];
+if ($dfT) {
+    $dfL[] = ($dfT['tipus'] === 'D' ? 'DEVOLUCION' : 'PAGO') . ' CON TARJETA ' . number_format(abs((float)$dfT['imp']), 2, ',', '') . ' €';
+    if ($dfT['tipus'] === 'D' && $dfT['pedido']) {   // l'usuari: «ha de salir que se ha hecho la devolución, pero el número igual»: de quin tiquet era el cobrament
+        try { $o = q1("SELECT tpv_z, tpv_doc FROM tpw_tic_targeta WHERE tienda = ? AND pedido = ? AND tipus = 'P' ORDER BY tpv_z DESC, tpv_doc DESC", [!empty($_SESSION['en_empresa']) ? (int)($_SESSION['tienda_cod'] ?? 0) : 0, $dfT['pedido']]);
+              if ($o) $dfL[] = 'Devolución del ticket ' . ((int)$o['tpv_z'] % 100000) . '/' . (int)$o['tpv_doc']; } catch (Throwable $e) {}
+    }
+    if ($dfT['targeta']) $dfL[] = 'Tarjeta: ' . preg_replace('/^\*+/', '****', (string)$dfT['targeta']);
+    if ($dfT['autor']) $dfL[] = 'Autorización: ' . $dfT['autor'];
+    if ($dfT['pedido']) $dfL[] = 'Pedido: ' . $dfT['pedido'] . ($dfT['terminal'] ? ' · Terminal: ' . $dfT['terminal'] : '');
+    if ($dfT['fec_op']) $dfL[] = 'Fecha operación: ' . $dfT['fec_op'];
+}
 $lin = q('SELECT * FROM t21lin WHERE tpv_z = ? AND tpv_doc = ? ORDER BY tpv_num', [$z, $doc]);
 $emp = tiquet_fila();   // botiga directa: la Configuració Tiquet de la fitxa Botiga de l'Oficina (t49emp)
 require_once __DIR__ . '/inc/vf_caixa.php'; $vf = vfc_de($z, $doc);   // 4.19: VeriFactu (apagat): null
@@ -33,6 +48,7 @@ $n = fn($v) => rtrim(rtrim(number_format((float)$v, 3, ',', ''), '0'), ',');
 if ($conEnc): ?><tr><td>A cuenta</td><td class="r"><?= number_format((float)$c['tpv_tot'] - (float)$c['tpv_efe'], 2, ',', '') ?></td></tr><?php endif;
 if (!$c['tpv_cob']): ?><tr><td>Entregado</td><td class="r"><?= number_format((float)$c['tpv_efe'] + ($conEnc ? (float)$c['tpv_can'] : 0), 2, ',', '') ?></td></tr><tr><td>Cambio</td><td class="r"><?= number_format((float)$c['tpv_can'], 2, ',', '') ?></td></tr>
 <?php else: ?><tr><td>Cobro</td><td class="r"><?= h($c['cobro']) ?></td></tr><?php endif; ?></table><hr>
+<?php if ($dfL) echo '<div>' . implode('<br>', array_map('h', $dfL)) . '</div><hr>'; ?>
 <?php if ($vfIva): ?><table><tr><td></td><td class="r">Base</td><td class="r">Cuota</td></tr><?php foreach ($vfIva as $x) echo '<tr><td>IVA ' . h($n($x['tipus'])) . '%</td><td class="r">' . number_format((float)$x['base'], 2, ',', '') . '</td><td class="r">' . number_format((float)$x['quota'], 2, ',', '') . '</td></tr>'; ?></table><hr><?php endif; ?>
 <div class="c"><?php $pie = array_filter(array_map(fn($f) => trim((string)($emp['em_' . $f] ?? '')), ['lin1' => 'lin1', 'lin2' => 'lin2', 'lin3' => 'lin3'])); if ($pie) foreach ($pie as $k => $s) echo $llH($k, $s); else echo 'IVA incluido · Gracias por su visita'; ?></div>
 <p class="np c"><button onclick="window.print()">Imprimir</button></p>
@@ -69,6 +85,7 @@ $tx[] = "TOTAL\t" . $eu($c['tpv_tot']) . ' €';
 if ($conEnc) $tx[] = "A cuenta\t" . $eu((float)$c['tpv_tot'] - (float)$c['tpv_efe']);
 if (!$c['tpv_cob']) { $tx[] = "Entregado\t" . $eu((float)$c['tpv_efe'] + ($conEnc ? (float)$c['tpv_can'] : 0)); $tx[] = "Cambio\t" . $eu($c['tpv_can']); }
 else $tx[] = "Cobro\t" . $c['cobro'];
+if ($dfL) { $tx[] = str_repeat('-', $A); foreach ($dfL as $s) $tx[] = '@@N ' . $tall($s, $A); }   // 5.62: dades de la targeta
 $tx[] = '';
 if ($pie) foreach ($pie as $k => $p) $tx[] = $llT($k, $p); else $tx[] = '@@N ' . $cen('IVA incluido · Gracias por su visita');   // 3.36 (l'usuari): el peu també en LLETRA NORMAL
 ?>
