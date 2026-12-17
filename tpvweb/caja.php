@@ -7,7 +7,7 @@ echo idioma_js();   // 5.34 (l'usuari): amb l'empresa en Castellano, la pantalla
 $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 'real') : ''; ?>
 <style>/* 2.48: la barra de dalt no salta de línia i amaga el que no hi cap: el text llarg (botiga · base) s'escurça amb «…» i els botons es veuen sempre */
 .hdr>span:first-child{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}.hdr>span:not(:first-child),.hdr>button{flex:none}
-#btnVisor{margin-left:4px;font-weight:700}
+#btnVisor{margin-left:4px;font-weight:700}.hdr button[hidden]{display:none!important}
 .band b.modeb{font-size:15px;font-weight:800;letter-spacing:.08em;padding:1px 10px;border-radius:4px;color:#fff}.band b.modeb.proves{background:#c00}.band b.modeb.real{background:#1b7a1b}</style>
 <div class="pos" id="pos">
   <section class="L">
@@ -815,7 +815,7 @@ setInterval(() => miraMissatges(false), 120000);
 // la marca .modal.on (invisible) fa que el lector de codis no entri articles mentre la finestra és oberta
 function incEngega() {
   if (INC.w || !window.F360Incid) return;
-  INC.w = F360Incid({btn: $('btnInc'), cada: 60000, nomesAmb: true,   // 5.66 (l'usuari: «si están vacíos, no hace falta que se vean») qui: () => window.cajero && !senseXarxa ? cajero.c : null, csrf: () => CSRF, url: (f, t) => 'api.php?a=incid&f=' + f + '&t=' + encodeURIComponent(t),
+  INC.w = F360Incid({btn: $('btnInc'), cada: 60000, nomesAmb: true, qui: () => window.cajero && !senseXarxa ? cajero.c : null, csrf: () => CSRF, url: (f, t) => 'api.php?a=incid&f=' + f + '&t=' + encodeURIComponent(t),
     rebut: j => { if (j.pend) { INC.pend = j.pend; pintaPendents(); } },
     obert: on => { let m = $('incMarca'); if (on && !m) { m = document.createElement('span'); m.id = 'incMarca'; m.className = 'modal on'; m.style.cssText = 'display:none!important'; document.body.appendChild(m); } else if (!on && m) m.remove(); }});
 }
