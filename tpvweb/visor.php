@@ -86,8 +86,8 @@ const qn = v => String(+(+v).toFixed(3)).replace('.', ',');
 const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
 let ult = '', st = {};
 // 3.91 (l'usuari): els textos en l'idioma de l'empresa (st.idi el diu la caixa: 'ca' / 'es')
-const TX = {ca: {des: 'DESCRIPCIÓ', can: 'QUANT', pag: 'A PAGAR', ent: 'Entregat', camb: 'Canvi', gr: 'Gràcies!', cdP: 'Pagui al CashDro', cdF: 'Falta', cdC: 'Reculli el canvi', cdG: 'Pagat. Gràcies!', cdX: 'Pagament cancel·lat'},
-            es: {des: 'DESCRIPCIÓN', can: 'CANT', pag: 'A PAGAR', ent: 'Entregado', camb: 'Cambio', gr: '¡Gracias!', cdP: 'Pague en el CashDro', cdF: 'Falta', cdC: 'Recoja el cambio', cdG: 'Pagado. ¡Gracias!', cdX: 'Pago cancelado'}};
+const TX = {ca: {des: 'DESCRIPCIÓ', can: 'QUANT', pag: 'A PAGAR', ent: 'Entregat', camb: 'Canvi', gr: 'Gràcies!', cdP: 'Pagui al CashDro', cdF: 'Falta', cdC: 'Reculli el canvi', cdG: 'Pagat. Gràcies!', cdX: 'Pagament cancel·lat', dfP: 'Passi la targeta pel datàfon', dfD: 'Devolució a la targeta', dfX: 'Targeta: no s\'ha cobrat'},
+            es: {des: 'DESCRIPCIÓN', can: 'CANT', pag: 'A PAGAR', ent: 'Entregado', camb: 'Cambio', gr: '¡Gracias!', cdP: 'Pague en el CashDro', cdF: 'Falta', cdC: 'Recoja el cambio', cdG: 'Pagado. ¡Gracias!', cdX: 'Pago cancelado', dfP: 'Pase la tarjeta por el datáfono', dfD: 'Devolución a la tarjeta', dfX: 'Tarjeta: no se ha cobrado'}};
 // 4.52: franja del CashDro (la caixa la posa a st.cd mentre el client paga a la màquina)
 function pintaCd(cd) {
   let b = document.getElementById('cdb');
@@ -95,6 +95,13 @@ function pintaCd(cd) {
   const k = JSON.stringify(cd || null); if (b.dataset.k === k) return; b.dataset.k = k;
   b.className = cd ? (cd.can ? 'on x' : cd.fi ? 'on f' : 'on') : ''; b.textContent = '';
   if (!cd) return;
+  if (cd.df) {   // 5.59: datàfon (la caixa hi posa el que diu el programa del banc)
+    if (cd.fi) { b.append(el('div', 'g', '✔ ' + T('cdG'))); return; }
+    if (cd.can) { b.append(el('div', 'g', '✖ ' + T('dfX'))); return; }
+    b.append(el('div', 'g', '💳 ' + T(cd.dev ? 'dfD' : 'dfP')), el('div', 'n', (cd.dev ? '− ' : '') + eu(cd.imp) + ' €'));
+    if (cd.txt) b.append(el('div', 's', cd.txt));
+    return;
+  }
   if (cd.can) { b.append(el('div', 'g', '✖ ' + T('cdX'))); return; }
   if (cd.fi) { b.append(el('div', 'g', +cd.canvi > 0 ? T('cdC') : T('cdG'))); if (+cd.canvi > 0) b.append(el('div', 'n', eu(cd.canvi) + ' €')); return; }
   b.append(el('div', 'g', '💶 ' + T('cdP')), el('div', 'n', eu(cd.imp) + ' €'));
@@ -183,7 +190,13 @@ async function carregaMedia() {
 function pintaPub(m) {
   const tots = (mediaSrv || st.media || []).filter(x => x && typeof x.u === 'string' && /^media\/visor\/[a-f0-9]{20}\/[^/]+$/.test(x.u));
   // 4.81 (l'usuari): C = CASHDRO, a la dreta del tiquet només mentre el client paga al CashDro (st.cd); després, les LATERALS de sempre
-  const cdI = tots.filter(x => x.us === 'C'), enCd = m !== 'apagat' && !!(st.cd && !st.cd.can && !st.cd.fi) && cdI.length > 0;   // 4.82: pagat al CashDro (cd.fi) → ja surt GRÀCIES
+  // 5.59 (l'usuari: «me haces una imagen para poner que han de pasar la tarjeta»): mentre es cobra amb el datàfon, a la dreta la imatge de passar la targeta
+  if (m !== 'apagat' && st.cd && st.cd.df && !st.cd.can && !st.cd.fi) {
+    $esp.classList.remove('on'); carEsp.atura();
+    if (modePub !== 'df') { modePub = 'df'; carLat.atura(); $pub.textContent = ''; const d = el('div', 'buit'), im = el('img'); im.src = 'assets/visor_targeta.svg?v=1'; im.alt = ''; im.style.width = '86%'; d.append(im); $pub.append(d); }
+    return;
+  }
+  const cdI = tots.filter(x => x.us === 'C'), enCd = m !== 'apagat' && !!(st.cd && !st.cd.df && !st.cd.can && !st.cd.fi) && cdI.length > 0;   // 4.82: pagat al CashDro (cd.fi) → ja surt GRÀCIES
   // 4.82 (l'usuari: «este tiene que salir cuando acabamos el ticket»): G = GRÀCIES, a la dreta en acabar de cobrar (m = 'fi'); el canvi es veu a l'esquerra
   const grI = tots.filter(x => x.us === 'G'), enGr = !enCd && (m === 'fi' || !!(st.cd && st.cd.fi)) && grI.length > 0;
   const lat = enCd ? cdI : enGr ? grI : tots.filter(x => x.us === 'L' || x.us === 'A'), esp = tots.filter(x => x.us === 'E' || x.us === 'A');
