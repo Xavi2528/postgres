@@ -13,8 +13,8 @@ $dfL = [];
 if ($dfT) {
     $dfL[] = ($dfT['tipus'] === 'D' ? 'DEVOLUCION' : 'PAGO') . ' CON TARJETA ' . number_format(abs((float)$dfT['imp']), 2, ',', '') . ' €';
     if ($dfT['tipus'] === 'D' && $dfT['pedido']) {   // l'usuari: «ha de salir que se ha hecho la devolución, pero el número igual»: de quin tiquet era el cobrament
-        try { $o = q1("SELECT tpv_z, tpv_doc FROM tpw_tic_targeta WHERE tienda = ? AND pedido = ? AND tipus = 'P' ORDER BY tpv_z DESC, tpv_doc DESC", [!empty($_SESSION['en_empresa']) ? (int)($_SESSION['tienda_cod'] ?? 0) : 0, $dfT['pedido']]);
-              if ($o) $dfL[] = 'Devolución del ticket ' . ((int)$o['tpv_z'] % 100000) . '/' . (int)$o['tpv_doc']; } catch (Throwable $e) {}
+        try { $o = q1("SELECT tpv_z, tpv_doc, targeta FROM tpw_tic_targeta WHERE tienda = ? AND pedido = ? AND tipus = 'P' ORDER BY tpv_z DESC, tpv_doc DESC", [!empty($_SESSION['en_empresa']) ? (int)($_SESSION['tienda_cod'] ?? 0) : 0, $dfT['pedido']]);
+              if ($o) { $dfL[] = 'Devolución del ticket ' . ((int)$o['tpv_z'] % 100000) . '/' . (int)$o['tpv_doc']; if (!$dfT['targeta']) $dfT['targeta'] = $o['targeta']; } } catch (Throwable $e) {}
     }
     if ($dfT['targeta']) $dfL[] = 'Tarjeta: ' . preg_replace('/^\*+/', '****', (string)$dfT['targeta']);
     if ($dfT['autor']) $dfL[] = 'Autorización: ' . $dfT['autor'];
