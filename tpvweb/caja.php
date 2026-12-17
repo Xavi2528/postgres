@@ -50,7 +50,7 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
   </section>
   <section class="R">
     <?php // 4.33 (l'usuari: «arriba solo ha de quedar Visor, Mensajes e Incidencias, y Sin cliente · Tarifa general»): la resta queda amagada; buscar un article, amb F2 ?>
-    <div class="hdr"><span><span hidden><span id="hdrEmp"></span> <b id="hdrAny"></b> <span id="hdrHora"></span></span></span><button type="button" id="btnVisor" title="Visor de cliente: USB o pantalla / tableta">🖥 Visor</button><button type="button" id="btnMsg" style="color:#000;font-weight:700;margin-left:4px;background:#fff3c4" title="Missatges de l'Oficina d'avui (també els ja llegits: s'hi pot canviar el vot de l'enquesta)" hidden>📩 Missatges</button><button type="button" id="btnInc" hidden></button><button type="button" id="btnTnou" hidden style="color:#000;font-weight:800;margin-left:4px;background:#ffb4a8;border:2px solid #c62828;animation:tnouP 1s step-end infinite">⚠ Ordenador nuevo</button>
+    <div class="hdr"><span><span hidden><span id="hdrEmp"></span> <b id="hdrAny"></b> <span id="hdrHora"></span></span></span><?php // 5.66 (17/12/2026, l'usuari: «el número de versión se tendría de ver»; visor → Gestió › COMUNICACIONS; missatges/incidències només si n'hi ha; «un poco más a la izquierda») ?><button type="button" id="btnVisor" hidden>🖥 Visor</button><button type="button" id="btnMsg" style="color:#000;font-weight:700;margin-left:4px;background:#fff3c4" title="Missatges de l'Oficina d'avui (també els ja llegits: s'hi pot canviar el vot de l'enquesta)" hidden>📩 Missatges</button><button type="button" id="btnInc" hidden></button><button type="button" id="btnTnou" hidden style="color:#000;font-weight:800;margin-left:4px;background:#ffb4a8;border:2px solid #c62828;animation:tnouP 1s step-end infinite">⚠ Ordenador nuevo</button><span title="Versió de la Caixa" style="color:#000;font-weight:700;margin:0 9vw 0 8px">v<?= h(explode(' ', VERSION)[0]) ?></span>
     <b class="hdrBase" hidden title="Botiga i base de dades amb què treballa aquesta Caixa (per vigilar-ho)"><?php
       // 2.71 (l'usuari): a la dreta de la primera fila, la botiga i la base de dades on treballa (la de l'empresa, si la botiga hi és; si no, la seva)
       if (es_multi()) { $bE = !empty($_SESSION['en_empresa']) ? base_empresa() : ''; echo h('Botiga ' . (int)($_SESSION['tienda_cod'] ?? 0) . ' · base ' . ($bE !== '' ? $bE : ($_SESSION['tienda_db'] ?? '?')) . (cfg('real') ? '' : ' · PROVES')); }
@@ -712,6 +712,7 @@ function pintaPendents() {
   $('btnCaj').classList.toggle('msgparpa', !!jo); $('btnMsg').classList.toggle('msgparpa', !!jo);
   $('btnMsg').classList.toggle('msgverd', !jo);   // tot llegit o tancat: verd, sense pampallugues
   $('btnMsg').textContent = '📩 Missatges' + (jo ? ' (' + jo + ' sense llegir)' : '');
+  $('btnMsg').hidden = !jo;   // 5.66 (l'usuari: «que saliesen en el momento que existiese algún mensaje; si están vacíos, no hace falta que se vean»)
   document.querySelectorAll('#cajList [data-c]').forEach(b => b.classList.toggle('msgparpa', !!n(b.dataset.c) || !!(INC.pend || {})[b.dataset.c]));   // 4.30: o amb incidències sense llegir
 }
 async function miraMissatges(forca) {
@@ -814,7 +815,7 @@ setInterval(() => miraMissatges(false), 120000);
 // la marca .modal.on (invisible) fa que el lector de codis no entri articles mentre la finestra és oberta
 function incEngega() {
   if (INC.w || !window.F360Incid) return;
-  INC.w = F360Incid({btn: $('btnInc'), cada: 60000, qui: () => window.cajero && !senseXarxa ? cajero.c : null, csrf: () => CSRF, url: (f, t) => 'api.php?a=incid&f=' + f + '&t=' + encodeURIComponent(t),
+  INC.w = F360Incid({btn: $('btnInc'), cada: 60000, nomesAmb: true,   // 5.66 (l'usuari: «si están vacíos, no hace falta que se vean») qui: () => window.cajero && !senseXarxa ? cajero.c : null, csrf: () => CSRF, url: (f, t) => 'api.php?a=incid&f=' + f + '&t=' + encodeURIComponent(t),
     rebut: j => { if (j.pend) { INC.pend = j.pend; pintaPendents(); } },
     obert: on => { let m = $('incMarca'); if (on && !m) { m = document.createElement('span'); m.id = 'incMarca'; m.className = 'modal on'; m.style.cssText = 'display:none!important'; document.body.appendChild(m); } else if (!on && m) m.remove(); }});
 }
@@ -3714,6 +3715,8 @@ function visorFi(tot, camb, ent) {
   clearTimeout(VIS.fiT); VIS.fiT = setTimeout(() => { VIS.fiFins = 0; if (!lines.length) visorEstat({m: 'idle'}); }, 5000);
 }
 function visorUrl() { return new URL('visor.php?k=' + encodeURIComponent(D.visor.clau), location.href).href; }
+// 5.66: el Visor s'obre des de Gestió › COMUNICACIONS (caja.php?visor=1)
+if (new URLSearchParams(location.search).get('visor')) { try { history.replaceState(null, '', 'caja.php'); } catch (e) {} setTimeout(() => $('btnVisor').onclick(), 600); }
 $('btnVisor').onclick = () => {
   let m = $('mVis');
   if (!m) {
