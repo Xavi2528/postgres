@@ -33,7 +33,7 @@ window.F360Incid = function (o) {
     return fetch(o.url(f, D ? Q : o.qui()), op).then(function (r) { return r.json(); }).catch(function () { return { error: T('Sense connexió amb el servidor.') }; });
   }
   function pinta() {
-    B.hidden = o.qui() === null; B.classList.toggle('on', n > 0);
+    B.hidden = o.qui() === null || (!!o.nomesAmb && !(n > 0)); B.classList.toggle('on', n > 0);   // Caixa 5.66: nomesAmb = només si n'hi ha sense llegir
     B.textContent = n > 0 ? '⚠ ' + T('Incidències sense llegir') + ': ' + n : '⚠ ' + T('Incidències');
   }
   function mira() {
