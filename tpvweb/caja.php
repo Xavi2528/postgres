@@ -577,7 +577,7 @@ tr.wnou td{background:#c8f7d0!important;font-weight:800}
 </style>
 <script src="assets/teclado.js"></script>
 <script src="assets/cashdro.js?v=4.51"></script>
-<script src="assets/datafon.js?v=5.40"></script>
+<script src="assets/datafon.js?v=5.59"></script>
 <script src="assets/balanza.js?v=2"></script>
 <script src="assets/incid.js?v=<?= rawurlencode(VERSION) ?>"></script>
 <div class="modal" id="mSor"><div class="box"><h2>Sortir</h2><div id="sorBody"></div><p id="sorFin" style="display:none"></p><p><button class="sec" type="button" data-close>Volver a la caja</button></p></div></div>
@@ -3631,6 +3631,8 @@ async function visorConnecta(demanar) {
 if ('serial' in navigator) navigator.serial.addEventListener('disconnect', e => { if (e.target === VIS.port) { VIS.port = null; VIS.w = null; VIS.txt = ''; } });
 // Les dues línies del visor USB, a partir de l'estat
 function visorLinies(s) {
+  if (s.cd && s.cd.df && !s.cd.fi && !s.cd.can) return [s.cd.dev ? 'DEVOLUCION TARJETA' : 'PASE LA TARJETA', (s.cd.dev ? '- ' : 'TOTAL : ') + es(s.cd.imp)];   // 5.59: datàfon
+  if (s.cd && s.cd.df) return [s.cd.fi ? 'GRACIAS' : 'TARJETA', s.cd.fi ? '' : 'NO COBRADO'];
   if (s.cd && (!s.m || s.m === 'idle')) return s.cd.can ? ['PAGO CANCELADO', ''] : s.cd.fi ? ['CASHDRO', s.cd.canvi > 0 ? 'CAMBIO : ' + es(s.cd.canvi) : 'GRACIAS'] : ['PAGUE EN CASHDRO', 'FALTA : ' + es(s.cd.falta)];   // 4.52
   if (s.m === 'lin' && s.l) return [s.l.d, visNum(s.l.can) + ' * ' + es(s.l.pre) + '= ' + es(s.l.imp)];
   if (s.m === 'tot') return ['TOTAL : ' + es(s.tot), ''];
@@ -3654,6 +3656,9 @@ function visorEstat(s) {
 }
 // 4.52 (l'usuari: «enviar un missatge al CashDro mentre espera»: la màquina no en deixa posar cap): al visor de client, una franja amb el
 // cobrament que fa el CashDro (pagui a la màquina · entrat · falta / reculli el canvi / cancel·lat). cd = {imp, ent, falta, canvi, fi, can} o null
+// 5.59 (17/12/2026, l'usuari: «hacer lo que hace la pantalla, ponerla en el visor» · «como estás haciendo con la CashDro» · «una imagen
+// que han de pasar la tarjeta»): mentre es cobra amb el datàfon, al visor la mateixa franja que el CashDro (cd.df) amb el que diu el banc
+window.addEventListener('datafon-msg', e => { const d = e.detail || {}; visorCd(Object.assign({df: 1, imp: Math.abs(+d.imp || 0), dev: +d.imp < 0}, d.fi ? {fi: 1} : d.can ? {can: 1} : {txt: d.txt || ''})); });
 function visorCd(cd) {
   if (!D || !VIS) return;
   clearTimeout(VIS.cdT); VIS.cd = cd;

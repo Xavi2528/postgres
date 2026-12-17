@@ -29,9 +29,49 @@
     document.head.appendChild(st);
     el = document.createElement('div'); el.id = 'dfOv';
     el.innerHTML = '<div id="dfBox"><h2>💳 DATÀFON</h2><div class="dfi" id="dfImp"></div><div class="dfq" id="dfQ">El client ha de passar la targeta pel datàfon</div>'
-      + '<div class="dfp">Per cancel·lar: tecla vermella del datàfon</div></div>';
+      + '<div class="dfp">Per cancel·lar: tecla vermella del datàfon</div>'
+      + '<button type="button" id="dfVeu" style="display:none;margin-top:10px;font-size:15px;padding:8px 14px;border-radius:8px;border:1px solid #888;background:#fff;color:#000">🪟 Veure la finestra del banc</button></div>';
     document.body.appendChild(el);
+    document.getElementById('dfVeu').onclick = () => { crida('msg', {mostra: 1}, 3000).catch(() => {}); };   // 1.40: per si la del banc demana alguna cosa que aquí no surt
     return el;
+  }
+  // 5.59 + fleca360.exe 1.40 (17/12/2026, l'usuari: «me has de sacar este letrero que queda encima de las teclas» · «en la caja lo has de
+  // esconder» · «ponerla en el visor»): mentre es cobra, es pregunta cada mig segon què diu la finestra del banc. El programa l'amaga
+  // mentre la Caixa pregunta; el text surt aquí (dfQ) i al visor del client (event «datafon-msg»), i els botons (Imprimir, Cancelar...) aquí.
+  let vigT = null, vigUlt = '', vigImp = 0, vigFons = false;
+  const avisa = d => { try { window.dispatchEvent(new CustomEvent('datafon-msg', {detail: d})); } catch (e) {} };
+  function vigPinta(m, def) {
+    const txt = (m && m.txt || []).join(' · '), bot = (m && m.botons) || [], k = txt + '|' + JSON.stringify(bot);
+    if (k === vigUlt) return; vigUlt = k;
+    finestra();
+    if (bot.length || !vigFons) { el.classList.add('on'); document.getElementById('dfImp').textContent = (vigImp < 0 ? '− ' : '') + es(Math.abs(vigImp)) + ' €'; }
+    document.getElementById('dfQ').textContent = txt || def;
+    let b = document.getElementById('dfBot');
+    if (!b) { b = document.createElement('div'); b.id = 'dfBot'; b.style.cssText = 'display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin:14px 0 4px';
+              document.getElementById('dfBox').insertBefore(b, document.querySelector('#dfBox .dfp')); }
+    b.textContent = '';
+    bot.forEach(x => { const t = document.createElement('button'); t.type = 'button'; t.textContent = x.t;
+      t.style.cssText = 'font-size:24px;font-weight:700;padding:14px 26px;border-radius:12px;border:2px solid #555;background:#f1f1f1;color:#000;min-width:150px';
+      t.onclick = () => { t.disabled = true; crida('clic', {id: x.id}, 5000).catch(() => {}); }; b.appendChild(t); });
+    if (vigFons && !bot.length && el) el.classList.remove('on');
+    avisa({imp: vigImp, txt});
+  }
+  function vigInicia(imp, fons, def) {
+    vigImp = imp; vigFons = !!fons; vigUlt = ''; clearTimeout(vigT);
+    avisa({imp, txt: ''});
+    if (!DF.v2) return;
+    let primer = true;
+    const t = async () => {
+      try { const m = await crida('msg', primer ? {inici: 1} : {}, 3000); primer = false; if (vigT !== null) vigPinta(m, def); } catch (e) {}
+      if (vigT !== null) vigT = setTimeout(t, 500);
+    };
+    vigT = setTimeout(t, 0);
+  }
+  function vigAcaba(r) {
+    clearTimeout(vigT); vigT = null;
+    const b = document.getElementById('dfBot'); if (b) b.textContent = '';
+    if (DF.v2) crida('msg', {fi: 1}, 3000).catch(() => {});
+    avisa({imp: vigImp, fi: !!(r && r.ok), can: !(r && r.ok)});
   }
   function apunta(r, imp) {   // les últimes 200 operacions, a l'aparell (per si cal buscar-ne una)
     try {
@@ -45,7 +85,7 @@
     /** Hi ha un datàfon configurat a fleca360.exe d'aquest ordinador? */
     async detecta() {
       if (!dinsExe() || !(await esperaExe())) return false;
-      try { const j = await crida('estat', {}, 5000); DF.actiu = !!(j && j.conf); DF.prova = !!(j && j.prova); } catch (e) { DF.actiu = false; }
+      try { const j = await crida('estat', {}, 5000); DF.actiu = !!(j && j.conf); DF.prova = !!(j && j.prova); DF.v2 = !!(j && j.v >= 2); } catch (e) { DF.actiu = false; }
       return DF.actiu;
     },
     /** La forma de cobrament és la targeta? (pel nom: Targeta, Tarjeta, Visa, Datàfon...) */
@@ -53,14 +93,19 @@
     /** Cobra «imp» euros amb el datàfon. */
     /** 5.40: fons = sense la finestra «passi la targeta» (el tiquet espera a la llista de baix; la caixa segueix). */
     async cobra(imp, factura, fons) {
+      const def = 'El client ha de passar la targeta pel datàfon' + (DF.prova ? ' (PROVA)' : '');
       if (!fons) {
         finestra(); el.classList.add('on'); document.getElementById('dfImp').textContent = es(imp) + ' €';
-        document.getElementById('dfQ').textContent = 'El client ha de passar la targeta pel datàfon' + (DF.prova ? ' (PROVA)' : '');
+        document.getElementById('dfQ').textContent = def;
+        document.getElementById('dfVeu').style.display = DF.v2 && !DF.prova ? '' : 'none';
       }
+      vigInicia(imp, fons, def);
       let r;
       try { r = await crida('cobra', {import: (Math.round(imp * 100) / 100).toFixed(2), factura: factura || ''}); }
       catch (e) { r = {error: 'Datàfon: ' + e.message, dubte: 1}; }
-      if (el) el.classList.remove('on'); r = r || {error: 'Sense resposta del datàfon.', dubte: 1};
+      r = r || {error: 'Sense resposta del datàfon.', dubte: 1};
+      vigAcaba(r);
+      if (el) el.classList.remove('on');
       apunta(r, imp);
       return r;
     },
@@ -68,9 +113,12 @@
     async torna(imp, pedido, rts, factura) {
       finestra(); el.classList.add('on'); document.getElementById('dfImp').textContent = '− ' + es(imp) + ' €';
       document.getElementById('dfQ').textContent = 'Devolució a la targeta';
+      document.getElementById('dfVeu').style.display = DF.v2 && !DF.prova ? '' : 'none';
+      vigInicia(-imp, false, 'Devolució a la targeta');
       let r; try { r = await crida('torna', {import: (Math.round(imp * 100) / 100).toFixed(2), pedido: pedido || '', rts: rts || '', factura: factura || ''}); }
       catch (e) { r = {error: 'Datàfon: ' + e.message}; }
-      el.classList.remove('on'); r = r || {error: 'Sense resposta del datàfon.'}; apunta(Object.assign({}, r, {ped0: pedido}), -imp); return r;
+      r = r || {error: 'Sense resposta del datàfon.'}; vigAcaba(r);
+      el.classList.remove('on'); apunta(Object.assign({}, r, {ped0: pedido}), -imp); return r;
     },
     /** Caixa 5.35: cobraments autoritzats dels últims «dies» (per triar quin es torna). Cal fleca360.exe 1.38. */
     async ops(dies) {

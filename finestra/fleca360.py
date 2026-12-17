@@ -15,7 +15,7 @@ import ctypes
 import os
 import sys
 
-VERSIO = '1.39'   # 1.39: tocar dues vegades la icona no l'obre dues vegades (UNIC)   # 1.38: datàfon, llista de cobraments (fnDllOperConsulta) per a les devolucions a la targeta des de la Caixa   # 1.37: datàfon, l'inici des de la carpeta del banc, registre del que s'envia (clau tapada) i reintent amb el terminal a 3 xifres   # 1.36: 1.36: Ctrl+B, ull per veure la clau de firma mentre s'escriu   # 1.35: 1.35: Ctrl+B accepta el terminal 001 i espais; caselles del número de sèrie del datàfon i del número d'ingrés del banc; diu quina casella està malament   # 1.34: 1.34: finestra Ctrl+B: si el programa no contesta ho diu, versió a baix, registre a datafon.log   # 1.33: 1.33: datàfon Redsys (TPV-PC Implantado Slim Pack): la Caixa cobra la targeta amb el datàfon d'aquest ordinador, Ctrl+B per configurar-lo   # 1.32: Comprovar dades també des del marc de tpv.html · 1.31: Comprovar dades: el programa llegeix la taula Paradox i passa només les columnes · 1.30: Funcions › Gestió › Comprovar dades: dona les taules de C:\tpvwin a la pàgina comprova.php   # 1.29: l'instal·lador de botiga es diu instalarcaixa_<web>_b5_t5.exe (l'usuari: «se puede llamar instalarcaixa»)   # 1.28: instal·lador de botiga: va directe a la pantalla del terminal (número, clau del terminal, llave maestra), sense preguntar   # 1.27: l'instal·lador es diu instalador_acces_fleca360_<web>.exe (l'usuari: «el programa se puede decir instalador_acces_fleca360»)   # 1.26: l'instal·lador de botiga diu a la web l'últim terminal que recorda l'ordinador (el reaprofita)   # 1.25: instal·lador d'una botiga i un terminal (fleca360_<web>_b2_t3_tpv.exe): només demana la llave maestra   # 1.24: guarda el terminal a C:\ProgramData\fleca360 i el recupera sol en tornar a instal·lar   # 1.23: fa també de «fleca360 Impressió» (cua del servidor): un sol programa per ordinador   # 1.22: «@@CALAIX» només obre el calaix, sense imprimir   # 1.21: CashDro, el menú de Funcions › CASHDRO: comptar (nivells), avisos, pagar, carregar canvi i retirar   # 1.20: pont del CashDro dins del programa (com el de fleca360 Impressió) i Ctrl+D per configurar-lo   # 1.19: un accés directe per cada empresa (entrades separades, cada una amb la seva web, terminal, llave i galetes)   # 1.18: imprimir a doble cara (el document ho diu: doble=1; ERP 2.466)   # 1.17: si no sap quin terminal és, ho pregunta a la web (i demana la llave a l'Oficina); la pàgina d'instal·lar espera el programa   # 1.16: SEGURETAT: llave pròpia de l'ordinador (xifrada amb el Windows), huella de l'ordinador i pase del dia per entrar sol (erpweb/term_pase.php)   # 1.15: les descàrregues de la web (imatge del QR...) van a la carpeta Descàrregues (abans el pywebview les cancel·lava)   # 1.14: en instal·lar, fora les còpies descarregades (i el descarregat en tancar-se)   # 1.13: «Volver al inicio» i «Salir» a totes les pantalles d'instal·lar   # 1.12: en instal·lar, fora els accessos directes d'abans (només queda el nou)   # 1.11: en eliminar, també els fleca360_<web>.exe descarregats   # 1.10: «Eliminar el programa» esborra també el terminal (web, llau mestra) i sense finestra negra   # 1.9: en instal·lar-se, demana el codi de l'Oficina (o la llau mestra) i la botiga: crea el terminal i l'ordinador hi entra sol   # 1.8: s'instal·la sol (web + TPV/Obrador/Oficina, accés directe a l'escriptori) i dona d'alta les impressores de l'ordinador   # 1.7: 1.7: imprimeix ell mateix a les impressores d'aquest ordinador (més de pressa) i sap on treballa (Ctrl+I)   # 1.6: visor de client a la pantalla HDMI (api.visor), a pantalla completa al 2n monitor   # 1.5: la pantalla de sortida es veu 3 s abans de tancar   # 1.4: arreglat l'error «no s'ha pogut engegar el WebView2» de la 1.3   # 1.3: en sortir (adeu.php) el programa es tanca sol; F11 també dins del marc del TPV   # 1.2: la finestra ja no és dins de l'Api (es penjava a l'entrada)   # 1.1: les peticions de la pàgina ja no passen pel Python (anava lent i es penjava)
+VERSIO = '1.40'   # 1.40: datàfon, la finestra del programa del banc s'amaga mentre la Caixa cobra i el seu text i botons surten a la Caixa i al visor   # 1.39: tocar dues vegades la icona no l'obre dues vegades (UNIC)   # 1.38: datàfon, llista de cobraments (fnDllOperConsulta) per a les devolucions a la targeta des de la Caixa   # 1.37: datàfon, l'inici des de la carpeta del banc, registre del que s'envia (clau tapada) i reintent amb el terminal a 3 xifres   # 1.36: 1.36: Ctrl+B, ull per veure la clau de firma mentre s'escriu   # 1.35: 1.35: Ctrl+B accepta el terminal 001 i espais; caselles del número de sèrie del datàfon i del número d'ingrés del banc; diu quina casella està malament   # 1.34: 1.34: finestra Ctrl+B: si el programa no contesta ho diu, versió a baix, registre a datafon.log   # 1.33: 1.33: datàfon Redsys (TPV-PC Implantado Slim Pack): la Caixa cobra la targeta amb el datàfon d'aquest ordinador, Ctrl+B per configurar-lo   # 1.32: Comprovar dades també des del marc de tpv.html · 1.31: Comprovar dades: el programa llegeix la taula Paradox i passa només les columnes · 1.30: Funcions › Gestió › Comprovar dades: dona les taules de C:\tpvwin a la pàgina comprova.php   # 1.29: l'instal·lador de botiga es diu instalarcaixa_<web>_b5_t5.exe (l'usuari: «se puede llamar instalarcaixa»)   # 1.28: instal·lador de botiga: va directe a la pantalla del terminal (número, clau del terminal, llave maestra), sense preguntar   # 1.27: l'instal·lador es diu instalador_acces_fleca360_<web>.exe (l'usuari: «el programa se puede decir instalador_acces_fleca360»)   # 1.26: l'instal·lador de botiga diu a la web l'últim terminal que recorda l'ordinador (el reaprofita)   # 1.25: instal·lador d'una botiga i un terminal (fleca360_<web>_b2_t3_tpv.exe): només demana la llave maestra   # 1.24: guarda el terminal a C:\ProgramData\fleca360 i el recupera sol en tornar a instal·lar   # 1.23: fa també de «fleca360 Impressió» (cua del servidor): un sol programa per ordinador   # 1.22: «@@CALAIX» només obre el calaix, sense imprimir   # 1.21: CashDro, el menú de Funcions › CASHDRO: comptar (nivells), avisos, pagar, carregar canvi i retirar   # 1.20: pont del CashDro dins del programa (com el de fleca360 Impressió) i Ctrl+D per configurar-lo   # 1.19: un accés directe per cada empresa (entrades separades, cada una amb la seva web, terminal, llave i galetes)   # 1.18: imprimir a doble cara (el document ho diu: doble=1; ERP 2.466)   # 1.17: si no sap quin terminal és, ho pregunta a la web (i demana la llave a l'Oficina); la pàgina d'instal·lar espera el programa   # 1.16: SEGURETAT: llave pròpia de l'ordinador (xifrada amb el Windows), huella de l'ordinador i pase del dia per entrar sol (erpweb/term_pase.php)   # 1.15: les descàrregues de la web (imatge del QR...) van a la carpeta Descàrregues (abans el pywebview les cancel·lava)   # 1.14: en instal·lar, fora les còpies descarregades (i el descarregat en tancar-se)   # 1.13: «Volver al inicio» i «Salir» a totes les pantalles d'instal·lar   # 1.12: en instal·lar, fora els accessos directes d'abans (només queda el nou)   # 1.11: en eliminar, també els fleca360_<web>.exe descarregats   # 1.10: «Eliminar el programa» esborra també el terminal (web, llau mestra) i sense finestra negra   # 1.9: en instal·lar-se, demana el codi de l'Oficina (o la llau mestra) i la botiga: crea el terminal i l'ordinador hi entra sol   # 1.8: s'instal·la sol (web + TPV/Obrador/Oficina, accés directe a l'escriptori) i dona d'alta les impressores de l'ordinador   # 1.7: 1.7: imprimeix ell mateix a les impressores d'aquest ordinador (més de pressa) i sap on treballa (Ctrl+I)   # 1.6: visor de client a la pantalla HDMI (api.visor), a pantalla completa al 2n monitor   # 1.5: la pantalla de sortida es veu 3 s abans de tancar   # 1.4: arreglat l'error «no s'ha pogut engegar el WebView2» de la 1.3   # 1.3: en sortir (adeu.php) el programa es tanca sol; F11 també dins del marc del TPV   # 1.2: la finestra ja no és dins de l'Api (es penjava a l'entrada)   # 1.1: les peticions de la pàgina ja no passen pel Python (anava lent i es penjava)
 WEB = 'https://fleca360.com/'
 BASE = os.path.join(os.environ.get('LOCALAPPDATA') or os.path.expanduser('~'), 'fleca360-finestra')
 # 1.19 (06/12/2026, l'usuari: «¿no puede haber un acceso directo por cada empresa?»): la primera entrada és a BASE, com sempre (id ''); les
@@ -1253,7 +1253,11 @@ def _df_prova(ordre, q):
                                              {'pedido': '12290', 'rts': 'PROVA12290', 'import': '3.20', 'targeta': '************4421', 'data': avui + ' 09:02', 'factura': 'PROVA'}]}
     if ordre == 'totals':
         return {'ok': 1, 'prova': 1, 'xml': '<total_neto>0.00</total_neto>'}
-    time.sleep(3)
+    DF_VIG['msg'] = {'txt': ['PROVA · Inserte o acerque la tarjeta'], 'botons': []}   # 1.40: com si ho digués la finestra del banc
+    time.sleep(1.5)
+    DF_VIG['msg'] = {'txt': ['PROVA · Procesando operación...'], 'botons': []}
+    time.sleep(1.5)
+    DF_VIG['msg'] = {}
     if ordre == 'cobra' and imp.endswith('.66'):
         return {'error': 'Datàfon (PROVA): sense resposta (temps esgotat)', 'dubte': 1}
     if ordre == 'cobra' and imp.endswith('.13'):
@@ -1322,12 +1326,147 @@ def _df_fes(ordre, q):
 def _df_fil():
     while True:
         ordre, q, fet, sortida = DF_ST['cua'].get()
+        DF_ST['ocupat'] = True
         try:
             sortida['r'] = _df_fes(ordre, q)
         except Exception as e:
             sortida['r'] = {'error': str(e) or e.__class__.__name__}
             df_registre('error · ' + ordre + ' · ' + str(e))
+        finally:
+            DF_ST['ocupat'] = False
         fet.set()
+
+
+# ---- 1.40 (17/12/2026, l'usuari: «me has de sacar este letrero que queda encima de las teclas» · «en la caja lo has de esconder»):
+# la finestreta del programa del banc («Revise pantalla pinpad», «Operación aceptada · Imprimir / Cancelar»...) la fa la mateixa DLL i
+# el manual no permet treure-la. Mentre la Caixa cobra i pregunta (ordre «msg», cada mig segon), aquest fil la AMAGA, en llegeix el text
+# i els botons i els passa a la Caixa (que els ensenya i també al visor del client). Un botó tocat a la Caixa = WM_COMMAND a la finestra.
+# Si la Caixa deixa de preguntar (Caixa vella, pàgina penjada), les finestres amb botons es tornen a ensenyar: el cobrament mai es queda encallat.
+# Al registre (datafon.log) queda com és cada finestra nova (classe, textos), per si cal afinar-ho.
+_u32 = ctypes.windll.user32
+_WNDENUM = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+_u32.EnumWindows.argtypes = [_WNDENUM, wintypes.LPARAM]
+_u32.EnumChildWindows.argtypes = [wintypes.HWND, _WNDENUM, wintypes.LPARAM]
+_u32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+_u32.GetClassNameW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+_u32.IsWindowVisible.argtypes = [wintypes.HWND]
+_u32.IsWindow.argtypes = [wintypes.HWND]
+_u32.ShowWindowAsync.argtypes = [wintypes.HWND, ctypes.c_int]
+_u32.GetWindowLongW.argtypes = [wintypes.HWND, ctypes.c_int]
+_u32.GetParent.argtypes = [wintypes.HWND]
+_u32.GetParent.restype = wintypes.HWND
+_u32.GetDlgCtrlID.argtypes = [wintypes.HWND]
+_u32.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+_u32.SendMessageTimeoutW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, ctypes.c_void_p, wintypes.UINT, wintypes.UINT, ctypes.POINTER(ctypes.c_size_t)]
+DF_NO_CLASSES = ('tooltips_class32', 'IME', 'MSCTFIME UI', 'GDI+ Hook Window Class', 'OleMainThreadWndClass', 'CicMarshalWndClass',
+                 'Shell_TrayWnd', 'ConsoleWindowClass', 'PseudoConsoleWindow')
+DF_VIG = {'hb': 0.0, 'mostra': False, 'amagades': {}, 'vistes': set(), 'msg': {}, 'fil': None}
+
+
+def _w_classe(h):
+    b = ctypes.create_unicode_buffer(256)
+    _u32.GetClassNameW(h, b, 256)
+    return b.value
+
+
+def _w_text(h):
+    """El text d'una finestra sense penjar-se si el fil del banc està ocupat (WM_GETTEXT amb temps màxim)."""
+    b = ctypes.create_unicode_buffer(1024)
+    res = ctypes.c_size_t()
+    if not _u32.SendMessageTimeoutW(h, 0x000D, 1024, ctypes.cast(b, ctypes.c_void_p), 0x0002, 300, ctypes.byref(res)):
+        return ''
+    return b.value.replace('&', '').strip()
+
+
+def _w_propies():
+    """Les finestres de primer nivell d'aquest programa que no són del pywebview (WindowsForms) ni del sistema: les del banc."""
+    jo, l = os.getpid(), []
+
+    def cb(h, _):
+        pid = wintypes.DWORD()
+        _u32.GetWindowThreadProcessId(h, ctypes.byref(pid))
+        if pid.value == jo:
+            c = _w_classe(h)
+            if not c.startswith('WindowsForms') and c not in DF_NO_CLASSES and not c.startswith('Chrome_'):
+                l.append(h)
+        return True
+    _u32.EnumWindows(_WNDENUM(cb), 0)
+    return l
+
+
+def _w_llegeix(h):
+    """Títol, textos i botons (fills) d'una finestra del banc."""
+    txt, bot, fills = [], [], []
+
+    def cb(f, _):
+        if _u32.GetWindowLongW(f, -16) & 0x10000000:   # WS_VISIBLE del fill (IsWindowVisible diria que no, amb la finestra amagada)
+            c, t = _w_classe(f), _w_text(f)
+            fills.append('%s«%s»' % (c, t[:40]))
+            if t:
+                if 'button' in c.lower() and len(t) < 40:
+                    bot.append({'id': int(f), 't': t})
+                elif 'edit' not in c.lower():
+                    txt.append(t)
+        return True
+    _u32.EnumChildWindows(h, _WNDENUM(cb), 0)
+    titol = _w_text(h)
+    return {'titol': titol, 'txt': [x for x in txt if x != titol], 'botons': bot, 'fills': fills, 'classe': _w_classe(h)}
+
+
+def _df_vigila():
+    while True:
+        time.sleep(0.3)
+        try:
+            if DF_ST.get('lib') is None:
+                continue
+            viu = time.time() - DF_VIG['hb'] < 4 and not DF_VIG['mostra']   # la Caixa pregunta: ella ensenya els missatges
+            am = DF_VIG['amagades']
+            hs = [h for h in _w_propies() if _u32.IsWindowVisible(h)] + [h for h in list(am) if _u32.IsWindow(h)]
+            msg = {'txt': [], 'botons': []}
+            for h in dict.fromkeys(hs):
+                d = _w_llegeix(h)
+                if h not in DF_VIG['vistes']:
+                    DF_VIG['vistes'].add(h)
+                    df_registre('finestra del banc %s · classe %s · títol «%s» · %s' % (h, d['classe'], d['titol'], ' · '.join(d['fills'])[:600]))
+                t = d['txt'] or ([d['titol']] if d['titol'] else [])
+                msg['txt'] += t
+                msg['botons'] += d['botons']
+                if viu and _u32.IsWindowVisible(h):
+                    _u32.ShowWindowAsync(h, 0)   # SW_HIDE
+                    am[h] = bool(d['botons'])
+                elif not viu and h in am and (DF_VIG['mostra'] or (am[h] and DF_ST.get('ocupat'))):   # «veure la finestra del banc»
+                    _u32.ShowWindowAsync(h, 4)   # SW_SHOWNOACTIVATE: cobrant, té botons i ningú no els ensenya → que es vegi
+                    am.pop(h, None)
+            for h in [h for h in am if not _u32.IsWindow(h)]:
+                am.pop(h, None)
+            msg['txt'] = list(dict.fromkeys(x for x in msg['txt'] if x))[:6]
+            DF_VIG['msg'] = msg
+        except Exception as e:
+            df_registre('vigilant de finestres · ' + str(e))
+            time.sleep(2)
+
+
+def _df_vig_engega():
+    if DF_VIG['fil'] is None:
+        DF_VIG['fil'] = threading.Thread(target=_df_vigila, name='datafon-finestres', daemon=True)
+        DF_VIG['fil'].start()
+
+
+def _df_clic(q):
+    """La Caixa ha tocat un botó de la finestra del banc."""
+    try:
+        h = int(q.get('id') or 0)
+    except Exception:
+        h = 0
+    if not h or h not in [b['id'] for b in (DF_VIG['msg'].get('botons') or [])] or not _u32.IsWindow(h):
+        return {'error': 'Aquest botó ja no hi és.'}
+    pare = _u32.GetParent(h)
+    df_registre('botó tocat a la Caixa · «%s»' % _w_text(h))
+    if pare:
+        _u32.PostMessageW(pare, 0x0111, (_u32.GetDlgCtrlID(h) & 0xFFFF), h)   # WM_COMMAND, BN_CLICKED (0)
+    else:
+        _u32.PostMessageW(h, 0x00F5, 0, 0)   # BM_CLICK
+    return {'ok': 1}
 
 
 def df_atendre(ordre, q, espera=300):
@@ -1335,7 +1474,22 @@ def df_atendre(ordre, q, espera=300):
     if ordre == 'estat' and '_cfg' not in q:
         c = df_llegeix()
         return {'conf': bool(c), 'prova': bool(c and str(c.get('dll')).strip().upper() == 'PROVA'),
-                'comercio': (c or {}).get('comercio', ''), 'terminal': (c or {}).get('terminal', '')}
+                'comercio': (c or {}).get('comercio', ''), 'terminal': (c or {}).get('terminal', ''), 'v': 2}
+    if ordre == 'msg':   # 1.40: la Caixa pregunta què diu la finestra del banc (i, mentre pregunta, es pot amagar)
+        _df_vig_engega()
+        DF_VIG['hb'] = time.time()
+        if q.get('inici'):
+            DF_VIG['mostra'] = False
+        if q.get('fi'):   # acabat: les amagades es queden com estan (el banc ja les ha tancat o amagat)
+            DF_VIG['hb'], DF_VIG['mostra'], DF_VIG['msg'] = 0.0, False, {}
+            DF_VIG['amagades'].clear()
+            return {'ok': 1}
+        if q.get('mostra'):
+            DF_VIG['mostra'] = True
+        return dict(DF_VIG['msg'] or {}, ok=1)
+    if ordre == 'clic':
+        return _df_clic(q)
+    _df_vig_engega()
     if DF_ST['cua'] is None:
         DF_ST['cua'] = queue.Queue()
         threading.Thread(target=_df_fil, name='datafon', daemon=True).start()
