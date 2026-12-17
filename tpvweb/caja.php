@@ -3374,7 +3374,7 @@ $('devDf').onclick = async () => {
     const o = await triaCobDf(imp, l.ops || [], tics); if (!o) return;
     // 5.62 (17/12/2026, l'usuari: «cuando haces la devolución ya no ha de preguntar sí o no»): tocar el cobrament de la llista ja torna
     cobrant = true; const r = await Datafon.torna(imp, o.pedido, o.rts, 'D' + (D.term || 0) + '-' + Date.now().toString(36).toUpperCase()); cobrant = false;
-    if (r.ok) ja = {imp, ped: r.pedido || o.pedido, ped0: o.pedido, r: Object.assign({targeta: o.targeta}, r)};
+    if (r.ok) ja = {imp, ped: r.pedido || o.pedido, ped0: o.pedido, r: Object.assign({}, r, {targeta: r.targeta || o.targeta})};   // 5.63: la resposta de la devolució no porta la targeta (venia buida)
     else if (r.denegada) { await avisGran('DEVOLUCIÓ DENEGADA\n' + (r.motiu || '')); $('devErr').textContent = '💳 Devolució denegada: ' + (r.motiu || ''); return; }
     else if (r.dubte && await siNo('💳 ' + (r.error || 'El datàfon no ha contestat.') + '\n\nMira el datàfon i el rebut: la devolució diu AUTORITZADA?')) ja = {imp, ped: o.pedido, r: {manual: 1, pedido: o.pedido, targeta: o.targeta}};
     else { $('devErr').textContent = '💳 ' + (r.error || 'El datàfon no ha fet la devolució.'); return; }
