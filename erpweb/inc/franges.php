@@ -141,6 +141,9 @@ function franges_menu(): void {
         $i++; $j = 0; $caps = ''; $cos = '';
         foreach ($carpetes as $carpeta => $ops) {
             $j++; $n = 0;
+            // 2.790.8 (17/12/2026, l'usuari: «si una persona tiene la contabilidad en rojo, ese menú no se ha de ver»): una carpeta sense cap opció permesa
+            // no surt (abans sortia amb les icones en gris); si no en queda cap, tampoc la franja. Els números (Ctrl) no canvien.
+            if (!array_filter($ops, fn($o) => pot_entrar($o[1]))) continue;
             $caps .= '<button type="button" class="frc' . (in_array($carpeta, FRANGES_VERMELLES, true) ? ' frvermell' : '') . '" data-c="' . $j . '" aria-expanded="false">' . $k($j) . $q(2) . $carp . '<span>' . h(t($carpeta)) . '</span></button>';
             $cos .= '<div class="frops" data-c="' . $j . '" hidden>';
             foreach ($ops as [$txt, $p]) {
@@ -150,6 +153,7 @@ function franges_menu(): void {
             }
             $cos .= '</div>';
         }
+        if ($caps === '') continue;   // 2.790.8: franja sense cap carpeta permesa
         echo '<section class="fr" data-f="' . $i . '"><button type="button" class="frnom">' . $k($i) . '<b class="frtor" title="' . h(t('Tornar')) . '">←</b><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" class="ico">' . (ICONES_MENU[$franja === 'Botigues' ? 'Botigues Caixa' : $franja] ?? ICONOS[['Compres' => 'compra', 'Estadística' => 'estadistica'][$franja] ?? ''] ?? '') . '</svg><span>' . h(t($franja)) . '</span><span class="frruta"></span></button><div class="frcar">' . $caps . '</div>' . $cos . '</section>';
     }
     echo '<div class="fr buida" aria-hidden="true"></div></nav>'   // 2.595 (l'usuari): una franja buida de reserva, i fora la línia de tecles de sota
