@@ -577,7 +577,7 @@ tr.wnou td{background:#c8f7d0!important;font-weight:800}
 </style>
 <script src="assets/teclado.js"></script>
 <script src="assets/cashdro.js?v=4.51"></script>
-<script src="assets/datafon.js?v=5.60"></script>
+<script src="assets/datafon.js?v=5.62"></script>
 <script src="assets/balanza.js?v=2"></script>
 <script src="assets/incid.js?v=<?= rawurlencode(VERSION) ?>"></script>
 <div class="modal" id="mSor"><div class="box"><h2>Sortir</h2><div id="sorBody"></div><p id="sorFin" style="display:none"></p><p><button class="sec" type="button" data-close>Volver a la caja</button></p></div></div>
@@ -3371,7 +3371,7 @@ $('devDf').onclick = async () => {
     if (!l || !l.ok) { $('devErr').textContent = '💳 ' + ((l && l.error) || 'No es poden llegir els cobraments del datàfon.'); return; }
     let tics = []; try { const j = await fetchT('api.php?a=df_tiquets', {}, 6000).then(x => x.json()); tics = (j && j.l) || []; } catch (e) {}   // 5.60
     const o = await triaCobDf(imp, l.ops || [], tics); if (!o) return;
-    if (!await siNo('Tornar ' + es(imp) + ' € a la targeta ' + String(o.targeta || '').replace(/^\*+/, '****') + '\n(cobrament de ' + es(parseFloat(o.import) || 0) + ' € del ' + String(o.data || '').replace(/^(\d{4})-(\d\d)-(\d\d)/, '$3/$2/$1') + ')?')) return;
+    // 5.62 (17/12/2026, l'usuari: «cuando haces la devolución ya no ha de preguntar sí o no»): tocar el cobrament de la llista ja torna
     cobrant = true; const r = await Datafon.torna(imp, o.pedido, o.rts, 'D' + (D.term || 0) + '-' + Date.now().toString(36).toUpperCase()); cobrant = false;
     if (r.ok) ja = {imp, ped: r.pedido || o.pedido, ped0: o.pedido, r: Object.assign({targeta: o.targeta}, r)};
     else if (r.denegada) { await avisGran('DEVOLUCIÓ DENEGADA\n' + (r.motiu || '')); $('devErr').textContent = '💳 Devolució denegada: ' + (r.motiu || ''); return; }
