@@ -84,7 +84,7 @@ function franges(): array {
         [$p, $txt] = explode('|', $o, 2) + [1 => ''];
         if (!isset($pg[$p]) && !($txt !== '' && str_contains($p, '?') && isset($pg[strtok($p, '?')]))) continue;   // 2.711: 'pàgina?x|text' si la pàgina és al menú
         $vistes[$p] = 1;
-        if ($carpeta === 'Utilitats' && empty($_SESSION['mestra'])) continue;   // 2.790.5 (l'usuari): la carpeta Utilitats, només amb la llave maestra (i no va a «Altres») $m[$franja][$carpeta][] = [$txt !== '' ? $txt : $pg[$p], $p];
+        if (($carpeta === 'Utilitats' && empty($_SESSION['mestra'])) || nomes_mestra($p)) continue;   // 2.790.5 (l'usuari): la carpeta Utilitats, només amb la llave maestra (i no va a «Altres») $m[$franja][$carpeta][] = [$txt !== '' ? $txt : $pg[$p], $p];
     }
     foreach (array_diff_key($pg, $vistes) as $p => $txt) $m['General']['Altres'][] = [$txt, $p];
     return $m;
