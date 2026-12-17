@@ -237,7 +237,11 @@ if ($emp && $tiendas && nombre_base_ok($bdG) && array_filter($tiendas, fn($t) =>
                         header('Location: entrar.php?e=' . rawurlencode($slug)); exit;
                     }
                 }
-                elseif ($pas === 'botiga') { $gErr = 'Este terminal no es caja de la tienda ' . (int)$gTie['codigo'] . '. Escribe la tienda de este terminal.'; }   // 3.82: ja no es demana l'alta
+                elseif ($pas === 'botiga') {
+                    // 5.57.7 (16/12/2026, l'usuari, terminal 12 de totes les botigues a l'altre navegador): es diu quin terminal és AQUEST navegador
+                    $s = $pdG->prepare("SELECT em_ter, em_des, em_tie FROM `$bdG`.terminal WHERE em_disp = ? AND em_tpv = 1 ORDER BY em_ter LIMIT 1"); $s->execute([$dispG]); $jo = $s->fetch();
+                    $gErr = 'Este terminal no es caja de la tienda ' . (int)$gTie['codigo'] . '.' . ($jo ? ' Este navegador es el terminal ' . (int)$jo['em_ter'] . ' (' . trim((string)$jo['em_des']) . '), de la tienda ' . (int)$jo['em_tie'] . '. Cada navegador es un terminal distinto.' : ' Escribe la tienda de este terminal.');
+                }   // 3.82: ja no es demana l'alta
                 elseif ($pas === 'demanar') {
                     $pc = mb_substr(trim((string)($_POST['ter_pc'] ?? '')), 0, 40);
                     if ($pc === '') { $gate = 'nom'; $gErr = 'Escribe el nombre del terminal.'; }
@@ -515,7 +519,7 @@ body.login.teclat .lrow label{flex:1 1 0;min-width:0;margin:0}
 body.login.teclat .lrow > button{flex:0 0 auto;margin:0}
 body.login.teclat .entdreta input[name=codigo],body.login.teclat .entdreta input[name=clave]{width:100%!important}
 </style>
-</head><body class="login<?= in_array($gate, ['nom', 'espera'], true) ? ' dalt' : '' ?>">
+<script src="assets/avis.js?v=<?= h(rawurlencode(VERSION)) ?>" defer></script></head><body class="login<?= in_array($gate, ['nom', 'espera'], true) ? ' dalt' : '' ?>">
 <script>
 // 2.72: quan surt el teclat del sistema (la pantalla es fa més baixa), la casella on s'escriu puja perquè es vegi
 (function () {
@@ -549,8 +553,19 @@ body.login.teclat .entdreta input[name=codigo],body.login.teclat .entdreta input
 <?php if (!$emp || in_array($gate, ['nom', 'espera'], true)): // 4.44 (l'usuari): Salir a totes les entrades (les altres ja el porten al teclat numèric) ?>
 <button type="button" onclick="window.tpvSortir()" style="position:fixed;top:8px;right:8px;z-index:60;font:700 18px system-ui;padding:8px 16px;background:#ffd6d1;color:#000;border:2px solid #b3261e;border-radius:10px">🚪 Salir</button>
 <?php else: // 4.47 (09/12/2026, l'usuari: «al salir se queda en usuarios y además no hay botón de salir»): també a la pantalla de les dependentes, a dalt a l'esquerra ?>
-<button type="button" onclick="window.tpvSortir()" style="position:fixed;top:8px;left:8px;z-index:60;font:700 18px system-ui;padding:8px 16px;background:#ffd6d1;color:#000;border:2px solid #b3261e;border-radius:10px">🚪 Salir</button>
+<button type="button" id="bSalirDalt" onclick="window.tpvSortir()" style="position:fixed;top:8px;left:8px;z-index:60;font:700 18px system-ui;padding:8px 16px;background:#ffd6d1;color:#000;border:2px solid #b3261e;border-radius:10px">🚪 Salir</button>
 <?php endif; ?>
+<script>
+// 5.57.7 (16/12/2026, l'usuari: «el botón escondido está en el botón de salir»): amb la pantalla estreta, Salir tapava la clau de dalt a l'esquerra; el quadre baixa
+(function () {
+  function mira() {
+    var s = document.getElementById('bSalirDalt'), k = document.querySelector('.zclau'), b = document.body; if (!s || !k || b.classList.contains('teclat')) return;
+    b.style.paddingTop = ''; b.style.justifyContent = ''; var a = s.getBoundingClientRect(), c = k.getBoundingClientRect();
+    if (a.right > c.left && c.right > a.left && a.bottom > c.top && c.bottom > a.top) { b.style.justifyContent = 'flex-start'; b.style.paddingTop = Math.ceil(a.bottom + 8) + 'px'; }
+  }
+  document.addEventListener('DOMContentLoaded', mira); window.addEventListener('load', mira); window.addEventListener('resize', mira);
+})();
+</script>
 <?php if (!$emp): ?>
 <form method="get" action="entrar.php" class="card" data-enter-envia><h1>tpvweb</h1>
 <?php if ($err) echo '<p class="aviso" role="alert">⚠️ ' . h($err) . '</p>'; ?>
@@ -576,6 +591,9 @@ body.login.teclat .entdreta input[name=codigo],body.login.teclat .entdreta input
 <div class="lrow" style="align-items:center"><label>Código de tienda<input name="botiga_cod" inputmode="numeric" autocomplete="off" required autofocus maxlength="5" style="width:6ch;text-align:center;font-size:22px" value="<?= h((string)($_POST['botiga_cod'] ?? '')) ?>"></label>
 <b id="nomTie" class="nomusu" aria-live="polite" style="font-size:20px;min-width:12ch"></b>
 <button name="pas" value="botiga">Siguiente ›</button></div>
+<?php if (str_starts_with($gErr, 'Este terminal no es caja')): // 5.57.7: la clau d'amagat no es trobava: amb aquest avís, un botó que es veu ?>
+<p style="margin:10px 0 0"><button type="button" onclick="document.getElementById('clauBox').hidden=false;document.querySelector('input[name=clau]').focus()" style="color:#000;background:#fff4cc;border:2px solid #e0b400;border-radius:8px;font-size:18px;padding:10px 16px">🔑 Usar este terminal en esta tienda (llave maestra)</button></p>
+<?php endif; ?>
 <script>
 // 2.70: en escribir el código sale el nombre de la tienda al lado
 (function () {
@@ -795,7 +813,7 @@ if ($tTit && ($deps || $altresDeps)) echo '<p class="tit-tie" style="margin:2px 
 <p class="mut" style="text-align:center;font-size:13px;margin:12px 0 0"><?php if ($entTie): ?><a href="entrar.php?e=<?= h(rawurlencode($slug)) ?>&amp;tornar=1">← Atrás</a> · <a href="entrar.php?e=<?= h(rawurlencode($slug)) ?>&amp;tornar=1">Cambiar tienda</a> ·<?php elseif (!empty($tFixa) && count($tiendas) > 1): ?><a href="#" data-adm="botiga">Cambiar tienda</a> · <?php endif; ?><a href="#" data-adm="otra">Otra empresa</a> · <?= $visorOk ? '<a href="#" id="visLink">🖥 Visor</a>' : '<span title="Solo con alguna caja abierta en esta tienda">🖥 Visor (ninguna caja abierta)</span>' ?> · <a href="#" id="oblidarLink" title="Quita la marca de este aparato: la próxima vez tendrá que pedir permiso para entrar">Olvidar este aparato</a> · Versión <?= h(VERSION) ?></p></form>
 <form method="post" action="entrar.php?e=<?= h(rawurlencode($slug)) ?>" id="oblidarF" hidden><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="e" value="<?= h($slug) ?>"><input type="hidden" name="oblidar" value="1"></form>
 <script>document.getElementById('oblidarLink').addEventListener('click', function (e) { e.preventDefault();
-  if (confirm('¿Olvidar este aparato?\n\nSe quita la marca de este terminal. Para volver a entrar tendrá que pedir permiso a la Oficina o usar la llave maestra.')) document.getElementById('oblidarF').submit(); });</script>
+  f360Pregunta('¿Olvidar este aparato?\n\nSe quita la marca de este terminal. Para volver a entrar tendrá que pedir permiso a la Oficina o usar la llave maestra.').then(function (si) { if (si) document.getElementById('oblidarF').submit(); }); });</script>
 <?php // 2.58: «Cambiar tienda» / «Otra empresa» → codi i contrasenya d'un ADMINISTRADOR (responsable de l'empresa) o la llave maestra ?>
 <form method="post" action="entrar.php?e=<?= h(rawurlencode($slug)) ?>" class="card admbox" id="admBox"<?= isset($_POST['adm']) ? '' : ' hidden' ?> style="width:min(820px,96vw);border:2px solid #b3261e">
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="e" value="<?= h($slug) ?>"><input type="hidden" name="adm" id="admT" value="<?= h((string)($_POST['adm'] ?? 'otra')) ?>">

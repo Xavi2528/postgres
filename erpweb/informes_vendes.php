@@ -23,9 +23,27 @@ const INF_VENDES = [
     'stock' => ['Informe Stock Actual', ['nodata', 'artr', 'zero']],
     'albmag' => ['Llistat Albarans Magatzem', ['artr', 'tipalb']],
     'locz' => ['Localitzar Z i Comanda forn', ['detall']],
+    'cre' => ['Crèdits de les botigues', ['credit']],   // 2.789.7 (16/12/2026, l'usuari: «un listado de créditos de una tienda o de todas»)
 ];
 $inf = isset(INF_VENDES[$_GET['inf'] ?? '']) ? (string)$_GET['inf'] : 'art';
 [$titol, $camps] = INF_VENDES[$inf];
+if ($inf === 'cre') {
+    require_once __DIR__ . '/inc/facwin_mmm.php'; require_once __DIR__ . '/inc/facwin_taules.php'; require_once __DIR__ . '/inc/credits.php';
+    if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {   // «esborrar_…»: csrf_check demana la contrasenya
+        csrf_check(); @set_time_limit(120); $a = (string)($_POST['a'] ?? '');
+        try {
+            if ($a === 'esborrar_rep') json_out(['ok' => 1, 'n' => cre_arregla()]);
+            if ($a === 'cre_compta' || $a === 'esborrar_tot') { $tie = (int)($_POST['botiga'] ?? 0); if ($tie < 1) throw new RuntimeException(t('Tria la botiga.')); json_out(['ok' => 1] + ($a === 'cre_compta' ? cre_compta($tie) : ['n' => cre_buida($tie)])); }   // 2.789.9
+            if ($a !== 'cre_mirar' && $a !== 'esborrar_cre') throw new RuntimeException(t('Acció desconeguda.'));
+            $tie = (int)($_POST['botiga'] ?? 0); if ($tie < 1) throw new RuntimeException(t('Tria la botiga.'));
+            $f = $_FILES['dades'] ?? null; if (!$f || !is_uploaded_file((string)$f['tmp_name'])) throw new RuntimeException(t('Tria el fitxer T44CRE.DB.'));
+            $n = null;
+            if ($a === 'esborrar_cre') { $tria = json_decode((string)($_POST['tria'] ?? ''), true); if (!is_array($tria) || !$tria) throw new RuntimeException(t('No has marcat res.')); $n = cre_aplica($tie, (string)$f['tmp_name'], $tria); }
+            $c = cre_compara($tie, (string)$f['tmp_name']); $l = []; foreach ($c['files'] as $k => $x) $l[] = array_merge([(string)$k], array_slice($x, 0, 9));
+            json_out(['ok' => 1, 'n' => $n, 'files' => $l, 'comuns' => $c['comuns'], 'aqui' => $c['aqui'], 'alla' => $c['alla']]);
+        } catch (Throwable $e) { error_log('erpweb credits: ' . $e->getMessage()); json_out(['error' => $e instanceof PDOException ? motivo_bd($e) : $e->getMessage()], 400); }
+    }
+}
 $te = fn(string $c) => in_array($c, $camps, true);
 $avui = date('Y-m-d');
 $bots = [];
@@ -50,7 +68,7 @@ finestra($titol, 'llistat', llistat_botons());
   <p class="mut"><?= h(t('El stock que té ara cada botiga (el que envien les botigues).')) ?></p>
   <?php else: ?>
   <fieldset class="caixeta"><legend><?= h(t('Data')) ?></legend>
-    <label class="c"><span><?= h(t('Inicial')) ?></span><input type="date" name="des" value="<?= $avui ?>" autofocus></label>
+    <label class="c"><span><?= h(t('Inicial')) ?></span><input type="date" name="des" value="<?= $te('credit') ? '' : $avui ?>" autofocus></label>
     <label class="c"><span><?= h(t('Final')) ?></span><input type="date" name="fin" value="<?= $avui ?>"></label></fieldset>
   <?php endif; ?>
   <?php if ($te('art')): ?>
@@ -86,7 +104,11 @@ finestra($titol, 'llistat', llistat_botons());
     <?php if ($te('tipalb')): ?><label class="c"><span><?= h(t('Tipus')) ?></span><select name="ta"><option value=""><?= h(t('Tots')) ?></option><option value="E"><?= h(t('Entrades')) ?></option><option value="S"><?= h(t('Regularització')) ?></option><option value="D"><?= h(t('Devolucions')) ?></option></select></label><br>
       <label class="k"><input type="checkbox" name="det" value="1" checked> <?= h(t('Amb les línies')) ?></label><br><?php endif; ?>
     <?php if ($te('detall')): ?><label class="k"><input type="checkbox" name="det" value="1"> <?= h(t('Amb el detall de la comanda del forn')) ?></label><br><?php endif; ?>
-    <?php if (!$te('sep') && !$te('interval') && !$te('perdia') && !$te('quant') && !$te('tipmov') && !$te('tiq') && !$te('treb') && !$te('zero') && !$te('tipalb') && !$te('detall')) echo '<span class="mut">' . h(t('Cap opció')) . '</span>'; ?>
+    <?php if ($te('credit')): ?><label class="c"><span><?= h(t('Crèdits')) ?></span><select name="est"><option value=""><?= h(t('Pendents de cobrar')) ?></option><option value="C"><?= h(t('Cobrats')) ?></option><option value="T"><?= h(t('Tots')) ?></option></select></label><br>
+      <label class="c"><span><?= h(t('Nom del client')) ?></span><input name="nom" style="width:22ch"></label><br>
+      <label class="k"><input type="checkbox" name="res" value="1"> <?= h(t('Només el total de cada client')) ?></label><br>
+      <label class="k"><input type="checkbox" name="det" value="1"> <?= h(t('Veure què porta cada tiquet')) ?></label><br><span class="mut"><?= h(t('Data inicial en blanc: des del principi.')) ?></span><?php endif; ?>
+    <?php if (!$te('credit') && !$te('sep') && !$te('interval') && !$te('perdia') && !$te('quant') && !$te('tipmov') && !$te('tiq') && !$te('treb') && !$te('zero') && !$te('tipalb') && !$te('detall')) echo '<span class="mut">' . h(t('Cap opció')) . '</span>'; ?>
   </fieldset>
  </div>
  <div class="col">
@@ -106,4 +128,4 @@ finestra($titol, 'llistat', llistat_botons());
   a.addEventListener('change', function () { bs.forEach(function (b) { b.checked = a.checked; }); desa(); });
 })();
 </script>
-<?php finestra_fi(); foot();
+<?php if ($inf === 'cre') require __DIR__ . '/inc/credits_pantalla.php'; finestra_fi(); foot();

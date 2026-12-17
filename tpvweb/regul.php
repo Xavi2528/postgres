@@ -52,6 +52,8 @@ main.wide{flex:1;display:flex;flex-direction:column;min-height:0;margin:2px 6px}
 .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 18px;border-radius:6px;display:none;z-index:60;font:600 16px system-ui}
 @media print{.R,.keys,.disp,.bot,.av{display:none}.pv{display:block}.ls{border:0}}
 .grid5 .bt.anul{background:#6b6b6b !important;border-color:#444}.grid5 .bt.anul img{opacity:.5}
+/* 5.58.1 (16/12/2026, l'usuari, botiga 5: «se corta un poco la pantalla por abajo»): l'última fila del teclat (⬇ 0 C 🗑️) sortia de la pantalla; ara tot cap a l'alçada que hi ha */
+@media screen and (min-width:901px){.keys{height:auto;flex:none;grid-auto-rows:min(62px,9vh)}.disp{flex:none;height:min(58px,8.5vh)}.av{flex:none}.ls{min-height:0}.grid5{grid-auto-rows:minmax(0,1fr)}.groups,.bot{flex:none}.bot button{height:min(70px,11vh)}}
 </style>
 <div class="top" style="color:#1d2fd0"><span><?= $dev ? 'DEVOLUCIONS' : 'REGULARITZAR MAGATZEM' ?></span><span style="margin-left:auto;margin-right:auto"><?= date('d/m/Y') ?></span></div>
 <div class="pv">

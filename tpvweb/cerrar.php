@@ -394,8 +394,8 @@ function pendentsOff() { try { const l = JSON.parse(localStorage.getItem('tpv_cu
 function tancar() {
   // 2.92 (l'usuari): sense diners de canvi, es pregunta abans de tancar
   if ((parseFloat(document.getElementById('tcan').textContent) || 0) === 0 && !tancar.siCanvi) {
-    if (!confirm('NO DEIXES DINERS DE CANVI.\n\nTancar la caixa igualment?')) { panel('can'); return; }
-    tancar.siCanvi = true;
+    f360Pregunta('NO DEIXES DINERS DE CANVI.\n\nTancar la caixa igualment?').then(si => { if (si) { tancar.siCanvi = true; tancar(); } else panel('can'); });
+    return;
   }
   const n = pendentsOff();
   if (n) { alert('NO SE PUEDE CERRAR LA CAJA: hay ' + n + (n === 1 ? ' ticket hecho' : ' tickets hechos') + ' sin conexión pendiente' + (n === 1 ? '' : 's') + ' de enviar.\n\nVuelve a la caja: se envían solos cuando hay conexión (el aviso naranja desaparece).'); return; }

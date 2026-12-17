@@ -1,0 +1,83 @@
+<!doctype html>
+<!-- Presentació pública del programa (16/12/2026, l'usuari: «cuando alguien entrase en ese dominio por equivocación tendríamos que tener una página que
+     hablase del programa, pero no entrase»). La serveix index.php quan s'escriu el domini sol; al programa s'hi entra per /gestion. -->
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<script>(function () { var n = 0; (function mira() { if (window.__f360fin || window.pywebview) { location.replace('/index.php'); return; } if (++n < 60) setTimeout(mira, 150); })(); })();   // el programa de Windows (fleca360.exe) obre el domini sol: directe a l'entrada (la marca la posa una mica després de carregar la pàgina)</script>
+<title>fleca360 · Programa de gestión para panaderías</title>
+<meta name="description" content="fleca360 es un programa ERP para panaderías y pastelerías: caja, obrador y oficina en un solo sistema.">
+<meta name="theme-color" content="#f6f4ef">
+<link rel="icon" href="tpvweb/assets/fleca360.ico?v=2" sizes="any">
+<style>
+:root{--fons:#f6f4ef;--tinta:#2a2118;--suau:#65574a;--taronja:#b84304;--blau:#0b3f99;--linia:#ddd3c4}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fons);color:var(--tinta);font:18px/1.6 system-ui,"Segoe UI",Arial,sans-serif}
+main,footer{width:min(1040px,100%);margin:0 auto;padding:0 24px}
+h1,h2,h3,p{margin:0}
+.empresa{margin-top:24px;padding:16px 24px;background:#fde9c8;border:2px solid var(--taronja);border-radius:14px;font-size:clamp(20px,3vw,28px);line-height:1.3;text-align:center;color:#000}   /* rètol «Empresa Riera gestionada por fleca360.com» (index.php) */
+.cap{display:grid;grid-template-columns:1fr auto;gap:56px;align-items:center;padding:72px 0 64px}
+.marca{font-weight:800;color:var(--taronja);font-size:22px}
+h1{font-size:clamp(34px,5.4vw,58px);line-height:1.08;font-weight:800;letter-spacing:-.02em;margin:10px 0 20px;text-wrap:balance}
+.cap p:not(.marca){font-size:20px;color:var(--suau);max-width:34em}
+.cap img{width:220px;height:220px;border-radius:40px;display:block}
+h2{font-size:clamp(26px,3.4vw,36px);line-height:1.2;font-weight:800;letter-spacing:-.01em;text-wrap:balance}
+section{border-top:2px solid var(--linia);padding:52px 0}
+.parts{display:grid;grid-template-columns:repeat(3,1fr);gap:40px;margin-top:32px}
+.parts svg{width:44px;height:44px;fill:none;stroke:var(--blau);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+h3{font-size:24px;font-weight:800;margin:8px 0 6px}
+.parts p,dd{color:var(--suau)}
+dl{margin:28px 0 0;display:grid;grid-template-columns:1fr 1fr;gap:26px 48px}
+dt{font-weight:800}
+dd{margin:2px 0 0}
+.erp p{font-size:20px;max-width:38em;margin-top:14px;color:var(--suau)}
+footer{border-top:2px solid var(--linia);padding-top:26px;padding-bottom:44px;font-size:16px;color:var(--suau)}
+@media (max-width:760px){
+  body{font-size:17px}
+  .cap{grid-template-columns:1fr;gap:24px;padding:32px 0 40px}
+  .cap img{width:112px;height:112px;border-radius:22px;order:-1}
+  .cap p:not(.marca),.erp p{font-size:18px}
+  section{padding:38px 0}
+  .parts,dl{grid-template-columns:1fr;gap:26px}
+}
+</style></head>
+<body>
+<main>
+  <header class="cap">
+    <div>
+      <p class="marca">fleca360</p>
+      <h1>El programa que lleva toda la panadería</h1>
+      <p>De la masa al tique y del tique a la contabilidad. Tiendas, obrador y oficina trabajan con los mismos datos, al momento.</p>
+    </div>
+    <img src="tpvweb/assets/icon-192.png?v=2" width="220" height="220" alt="Logotipo de fleca360">
+  </header>
+
+  <section class="erp">
+    <h2>¿Qué es un programa ERP?</h2>
+    <p>Es un programa que reúne en un solo sitio toda la gestión de una empresa. Lo que se vende en la tienda, lo que se fabrica en el obrador y lo que se factura en la oficina quedan conectados, sin tener que apuntarlo dos veces.</p>
+  </section>
+
+  <section>
+    <h2>Tres partes, un solo programa</h2>
+    <div class="parts">
+      <div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9l1.5-5h15L21 9"/><path d="M3 9h18v2a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0z"/><path d="M5 13v7h14v-7"/><path d="M10 20v-5h4v5"/></svg>
+        <h3>Caja</h3><p>La venta en la tienda: tiques, encargos, cobros y cierre de caja, en una pantalla pensada para ir rápido.</p></div>
+      <div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18"/><path d="M5 20V10h14v10"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><path d="M9 15h6"/></svg>
+        <h3>Obrador</h3><p>Qué hay que fabricar cada día, con los pedidos de las tiendas y de los clientes ya sumados.</p></div>
+      <div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v16"/><path d="M15 10h4a1 1 0 0 1 1 1v10"/><path d="M3 21h18"/><path d="M8 8h3M8 12h3M8 16h3"/></svg>
+        <h3>Oficina</h3><p>Artículos, clientes, proveedores, albaranes, facturas, tesorería y contabilidad.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Pensado para el oficio</h2>
+    <dl>
+      <div><dt>Varias tiendas</dt><dd>Cada tienda trabaja con su caja y la oficina ve las ventas de todas.</dd></div>
+      <div><dt>Encargos</dt><dd>Se toman en la tienda o por internet y llegan al obrador con su día y su hora.</dd></div>
+      <div><dt>Fórmulas y costes</dt><dd>Las recetas del obrador, con lo que cuesta fabricar cada artículo.</dd></div>
+      <div><dt>Almacén</dt><dd>Entradas de mercancía e inventario con el móvil, leyendo el código de barras.</dd></div>
+      <div><dt>Equipo</dt><dd>Registro de jornada y permisos de cada trabajador.</dd></div>
+      <div><dt>Sin complicaciones</dt><dd>Funciona en el ordenador, la tableta y el móvil.</dd></div>
+    </dl>
+  </section>
+</main>
+<footer>fleca360. Programa de gestión para panaderías y pastelerías.</footer>
+</body></html>

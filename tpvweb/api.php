@@ -668,6 +668,40 @@ if ($a === 'aparcar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 }
+// 5.57.1 (16/12/2026, l'usuari: «iluminamos tres parkings y los pasamos a ticket: juntar varios parkings en un solo ticket»): els aparcats marcats passen tots
+// a un número NOU, en una sola transacció (una altra caixa que en tingués un d'obert no pot cobrar el junt com si fos el seu: li diu que ja no hi és).
+// La Caixa obre després aquest, com qualsevol altre. Si algun ja s'ha cobrat, no es toca res.
+if ($a === 'parking_junta' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_check(); $in = json_decode(file_get_contents('php://input'), true) ?: [];
+    $ts = []; foreach (array_slice(is_array($in['t'] ?? null) ? $in['t'] : [], 0, 60) as $x) if (is_array($x) && (int)($x['doc'] ?? 0) > 0) $ts[(int)($x['z'] ?? 0) . '|' . (int)$x['doc']] = [(int)($x['z'] ?? 0), (int)$x['doc']];
+    if (count($ts) < 2) json_out(['error' => 'Marca al menos dos tickets.'], 400);
+    ksort($ts, SORT_NATURAL); $ts = array_values($ts); $z = $ts[0][0]; $d = 0; $pdo = db(); $pdo->beginTransaction();
+    try {
+        $cli = [];
+        foreach ($ts as [$tz, $td]) {
+            $c = q1('SELECT tpv_cli FROM t22pcab WHERE tpv_z = ? AND tpv_doc = ? FOR UPDATE', [$tz, $td]);
+            if (!$c) throw new RuntimeException('El ticket aparcado nº ' . $td . ' ya se cobró o se eliminó. No se ha juntado ninguno.');
+            if ((int)$c['tpv_cli'] > 0) $cli[(int)$c['tpv_cli']] = 1;
+        }
+        if (count($cli) > 1) throw new RuntimeException('Son de clientes diferentes: no se pueden juntar.');
+        $cli = $cli ? (int)array_key_first($cli) : null; $n = 0; $d = (int)(q1('SELECT MAX(tpv_doc) m FROM t22pcab WHERE tpv_z = ?', [$z])['m'] ?? 0) + 1;
+        foreach ($ts as $i => [$tz, $td]) {
+            foreach (q('SELECT tpv_num FROM t22plin WHERE tpv_z = ? AND tpv_doc = ? ORDER BY tpv_num', [$tz, $td]) as $l) ex('UPDATE t22plin SET tpv_z = ?, tpv_doc = ?, tpv_num = ? WHERE tpv_z = ? AND tpv_doc = ? AND tpv_num = ?', [$z, $d, ++$n, $tz, $td, (int)$l['tpv_num']]);
+            if ($i) ex('DELETE FROM t22pcab WHERE tpv_z = ? AND tpv_doc = ?', [$tz, $td]); else ex('UPDATE t22pcab SET tpv_doc = ? WHERE tpv_z = ? AND tpv_doc = ?', [$d, $tz, $td]);
+        }
+        ex('UPDATE t22plin SET tpv_cli = ? WHERE tpv_z = ? AND tpv_doc = ?', [$cli, $z, $d]);
+        ex('UPDATE t22pcab SET tpv_cli = ?, tpv_tot = ? WHERE tpv_z = ? AND tpv_doc = ?', [$cli, round((float)(q1('SELECT SUM(tpv_imp) t FROM t22plin WHERE tpv_z = ? AND tpv_doc = ?', [$z, $d])['t'] ?? 0), 2), $z, $d]);
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        if ($e instanceof RuntimeException && !$e instanceof PDOException) json_out(['error' => $e->getMessage()], 409);
+        error_log('tpvweb parking_junta: ' . $e->getMessage()); json_out(['error' => 'No se han podido juntar: ' . err_msg($e)], 500);
+    }
+    $feErr = 0;   // el que s'està preparant (cafeteria, cuina) segueix el tiquet junt
+    try { if (($B = feina_base()) !== '') { $tie = (int)($_SESSION['tienda_cod'] ?? 0); tb_taules($B); ex("UPDATE {$B}treball_com SET viu = 0, z = 0, doc = 0 WHERE tie = ? AND z = ? AND doc = ? AND viu = 1", [$tie, $z, $d]); foreach ($ts as [$tz, $td]) ex("UPDATE {$B}treball_com SET z = ?, doc = ? WHERE tie = ? AND z = ? AND doc = ? AND viu = 1", [$z, $d, $tie, $tz, $td]); } }
+    catch (Throwable $e) { $feErr = 1; error_log('tpvweb parking_junta feina: ' . $e->getMessage()); }
+    json_out(['ok' => true, 'z' => $z, 'doc' => $d, 'n' => count($ts), 'feErr' => $feErr]);
+}
 if ($a === 'parking_borrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check(); $in = json_decode(file_get_contents('php://input'), true) ?: [];
     ex('DELETE FROM t22plin WHERE tpv_z = ? AND tpv_doc = ?', [(int)($in['z'] ?? 0), (int)($in['doc'] ?? 0)]);
@@ -737,6 +771,18 @@ if ($a === 'cred_cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 // FACTURES del client de facturació de l'Oficina (els pendents de mov_pendents). Es cobren amb les formes dels albarans (albara_formes):
 // EFECTIU → moviment FACTURACIÓ i subcompta de caixa de la botiga; les altres → el seu moviment i la seva subcompta de la fitxa de la botiga.
 // 3.01 (l'usuari): en obrir la cerca de client de Cobros › TIQUETS surten ja els clients de la botiga que DEUEN (amb el saldo), per tocar-los.
+if ($a === 'cred_mati' || $a === 'cred_mati_fet') {   // 5.57.7: pregunta del matí a l'encarregada (inc/credits_mati.php)
+    require_once __DIR__ . '/inc/credits_mati.php';
+    if ($a === 'cred_mati_fet') {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') json_out(['error' => 'Método no válido.'], 405);
+        csrf_check(); $in = json_decode(file_get_contents('php://input'), true) ?: [];
+        registre_tpv('credits_mati', !empty($in['imp']) ? 'impresos' : 'ha dit que no', (int)($in['t'] ?? 0) ?: null);
+        json_out(['ok' => true]);
+    }
+    if (!cm_encarregada((int)($_GET['t'] ?? 0))) json_out(['enc' => 0]);
+    if (cm_fet()) json_out(['enc' => 1, 'fet' => 1]);
+    $l = cm_llista(); json_out(['enc' => 1, 'fet' => 0, 'n' => count($l), 's' => round(array_sum(array_column($l, 's')), 2)]);
+}
 if ($a === 'cob_deutors') {
     // 5.20 (l'usuari: «si ponemos un número, ¿lo buscará por teléfono?»): també els telèfons, per trobar-los a l'instant a Cobros
     // 5.23 (l'usuari: «en la búsqueda de clientes en tickets para cobrar no salen los nombres varios»): un client (p. ex. VARIOS) amb
@@ -845,6 +891,43 @@ if ($a === 'cli_varis' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             $cod = (int)(q1('SELECT MAX(cli_cod) m FROM t12cli')['m'] ?? 0) + 1;
             ex('INSERT INTO t12cli (cli_cod, cli_nom, cli_te1, cli_alta, cli_tarf, cli_rdif) VALUES (?,?,?,?,?,?)', [$cod, $nom, $tel, date('Y-m-d'), 1, CLI_VARIS]);
             json_out(['ok' => true, 'existia' => false, 'cli' => ['c' => $cod, 'n' => $nom, 't' => 1, 'tel' => $tel]]);
+        } catch (PDOException $e) {
+            if ((string)($e->errorInfo[0] ?? $e->getCode()) !== '23000' || $try === 4) json_out(['error' => 'No se pudo crear el cliente: ' . err_msg($e)], 500);
+        }
+    }
+}
+// 5.57.2 (16/12/2026, l'usuari: «generar un cliente de la tienda para hacer sus plantillas de trabajo» · «la encargada tendría que tener el permiso»):
+// client nou de la botiga des de PLANTILLA ENCARRECS. Permís «MODIFICAR CLIENTES» (nº 12) de qui atén; si no el té, la contrasenya d'algú que el tingui.
+if ($a === 'plan_cli_nou' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_check(); $in = json_decode(file_get_contents('php://input'), true) ?: [];
+    caixers_oficina();   // botiga directa: contrasenyes i permisos de l'Oficina
+    $caj = q1('SELECT g_acc FROM t13tra WHERE g_cod = ? AND g_baja IS NULL', [(int)($in['cajero'] ?? 0)]); if (!$caj) json_out(['error' => 'Tria qui atén (caixer/a).'], 400);
+    if (substr(perm_acc($caj['g_acc'] ?? ''), 11, 1) !== 'S') {
+        $cla = trim((string)($in['clave'] ?? '')); if ($cla === '') json_out(['clau' => 1]);
+        if (freno_bloqueado('cod') && !desbloquear_maestra($cla)) json_out(['error' => 'Demasiados intentos. Espera 15 minutos o escribe la llave maestra.'], 429);
+        if (!es_maestra($cla)) {
+            $si = false;
+            foreach (q('SELECT g_cla, g_acc FROM t13tra WHERE g_baja IS NULL AND g_cla IS NOT NULL AND g_cla <> ?', ['']) as $t)
+                if (seg_clau_igual((string)$t['g_cla'], $cla) && substr(perm_acc($t['g_acc']), 11, 1) === 'S') { $si = true; break; }
+            if (!$si) { freno_fallo('cod'); usleep(700000); json_out(['error' => 'Contraseña incorrecta o sin el permiso «Modificar clientes».'], 403); }
+        }
+    }
+    if (!empty($in['mira'])) json_out(['ok' => true]);   // només el permís, abans de demanar les dades
+    $nom = mb_substr(trim(preg_replace('/\s+/u', ' ', (string)($in['nom'] ?? ''))), 0, 30); $tel = preg_replace('/\D/', '', (string)($in['tel'] ?? ''));
+    if (mb_strlen($nom) < 2) json_out(['error' => 'Escribe el nombre.'], 400);
+    if (strlen($tel) !== 9) json_out(['error' => 'El teléfono ha de tener 9 cifras.'], 400);
+    $tar = max(1, (int)($in['tarifa'] ?? 1)); if ($tar > 1 && !q1('SELECT 1 x FROM t11artn WHERE g_cod = ?', [$tar])) json_out(['error' => 'Tarifa no válida.'], 400);
+    $num = fn($c) => "REPLACE(REPLACE(REPLACE(COALESCE($c, ''), ' ', ''), '.', ''), '-', '') = ?";
+    $ex = q1('SELECT cli_cod, cli_nom, cli_rdif FROM t12cli WHERE (' . $num('cli_te1') . ' OR ' . $num('cli_te2') . ') AND (cli_fecb IS NULL OR cli_rdif = ?) ORDER BY cli_fecb IS NOT NULL, cli_cod LIMIT 1', [$tel, $tel, CLI_VARIS]);
+    if ($ex) {   // ja hi és: s'obre la seva fitxa. Un VARIS (només per fiar) passa a client normal: si no, en pagar es donaria de baixa i la plantilla no es generaria
+        if ((string)$ex['cli_rdif'] === CLI_VARIS) ex('UPDATE t12cli SET cli_rdif = NULL, cli_fecb = NULL WHERE cli_cod = ?', [(int)$ex['cli_cod']]);
+        json_out(['ok' => true, 'existia' => true, 'cli' => ['c' => (int)$ex['cli_cod'], 'n' => trim((string)$ex['cli_nom'])]]);
+    }
+    for ($try = 0; $try < 5; $try++) {
+        try {
+            $cod = (int)(q1('SELECT MAX(cli_cod) m FROM t12cli')['m'] ?? 0) + 1;
+            ex('INSERT INTO t12cli (cli_cod, cli_nom, cli_te1, cli_alta, cli_tarf) VALUES (?,?,?,?,?)', [$cod, $nom, $tel, date('Y-m-d'), $tar]);
+            json_out(['ok' => true, 'existia' => false, 'cli' => ['c' => $cod, 'n' => $nom]]);
         } catch (PDOException $e) {
             if ((string)($e->errorInfo[0] ?? $e->getCode()) !== '23000' || $try === 4) json_out(['error' => 'No se pudo crear el cliente: ' . err_msg($e)], 500);
         }
@@ -1221,7 +1304,8 @@ if ($a === 'cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($uuid !== '' && $try > 0) tic_uuid_ja($uuid);   // dues peticions del mateix tiquet alhora: l'altra ja l'ha gravat
         $pdo->beginTransaction();
         try {
-            $doc = (int)(q1('SELECT MAX(tpv_doc) m FROM t21cab WHERE tpv_z = ?', [$z])['m'] ?? 0) + 1;
+            // 5.58.3 (16/12/2026, fleca360.com: 1062 en cobrar): també les línies; una còpia feta amb les botigues venent portava línies de tiquets sense capçalera
+            $doc = max((int)(q1('SELECT MAX(tpv_doc) m FROM t21cab WHERE tpv_z = ?', [$z])['m'] ?? 0), (int)(q1('SELECT MAX(tpv_doc) m FROM t21lin WHERE tpv_z = ?', [$z])['m'] ?? 0)) + 1;
             if ($uuid !== '') ex('INSERT INTO tpw_tic_uuid (uuid, tienda, tpv_z, tpv_doc, total, pagar, cambio, tornat, creat, ref, fec_off) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
                 [$uuid, !empty($_SESSION['en_empresa']) ? (int)($_SESSION['tienda_cod'] ?? 0) : 0, $z, $doc, $tot, $deb, $camb, $dev || $devT ? round(-$tot, 2) : 0, date('Y-m-d H:i:s'),
                  $off ? $off['ref'] : null, $off ? date('Y-m-d H:i:s', $off['ts']) : null]);
@@ -1965,13 +2049,13 @@ if ($a === 'plan_previ') {                                                    //
     json_out(['f' => $f, 'dia' => $dia, 'sem' => $sem, 'clients' => count($cl), 'ja' => $ja]);
 }
 // 5.52 (15/12/2026, l'usuari: «marcar en un calendario los días»; «una P conforme ya se han hecho las plantillas y una M si ya hay encargos manuales»):
-// per a cada dia del calendari, quants encàrrecs hi ha de plantilla (tpv_dia = 'SI') i quants fets a mà (els altres, també els d'internet)
+// per a cada dia del calendari, quants encàrrecs hi ha de plantilla (tpv_dia = 'SI') i quants fets a mà. 5.57.4 (16/12/2026, l'usuari: «una W en medio de la M y la P, para tener controlados los encargos de web»): els d'internet (tpv_win = 'WEB') a part
 if ($a === 'plan_cal') {
     $f1 = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_GET['f'] ?? '')) ? (string)$_GET['f'] : date('Y-m-d');
     $n = max(1, min(120, (int)($_GET['n'] ?? 28))); $f2 = date('Y-m-d', strtotime($f1 . ' +' . ($n - 1) . ' days'));
     $d = [];
-    foreach (enc_anys(fn() => q("SELECT tpv_fec f, SUM(CASE WHEN tpv_dia = 'SI' THEN 1 ELSE 0 END) p, SUM(CASE WHEN tpv_dia = 'SI' THEN 0 ELSE 1 END) m FROM t71enc WHERE tpv_fec BETWEEN ? AND ? GROUP BY tpv_fec", [$f1, $f2])) as $r) {
-        $k = substr((string)$r['f'], 0, 10); $d[$k] = [($d[$k][0] ?? 0) + (int)$r['p'], ($d[$k][1] ?? 0) + (int)$r['m']];
+    foreach (enc_anys(fn() => q("SELECT tpv_fec f, SUM(CASE WHEN tpv_dia = 'SI' AND COALESCE(tpv_win, '') <> 'WEB' THEN 1 ELSE 0 END) p, SUM(CASE WHEN tpv_dia = 'SI' OR tpv_win = 'WEB' THEN 0 ELSE 1 END) m, SUM(CASE WHEN tpv_win = 'WEB' THEN 1 ELSE 0 END) w FROM t71enc WHERE tpv_fec BETWEEN ? AND ? GROUP BY tpv_fec", [$f1, $f2])) as $r) {
+        $k = substr((string)$r['f'], 0, 10); $d[$k] = [($d[$k][0] ?? 0) + (int)$r['p'], ($d[$k][1] ?? 0) + (int)$r['m'], ($d[$k][2] ?? 0) + (int)$r['w']];
     }
     json_out(['avui' => date('Y-m-d'), 'd' => (object)$d]);
 }

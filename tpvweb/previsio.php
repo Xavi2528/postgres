@@ -50,6 +50,8 @@ main.wide{flex:1;display:flex;flex-direction:column;min-height:0;margin:2px 6px}
 .bot .tot{width:190px;background:linear-gradient(#efffef,#a8e8a8);border:2px solid #2a2;font-size:24px;color:#000}
 #mTot .box{text-align:center;color:#000}#mTot .g{display:block;width:100%;margin-top:12px;padding:18px 24px;font:700 22px system-ui;cursor:pointer;color:#000;border:1px solid #999;background:#fff}#mTot .g.si{background:linear-gradient(#efffef,#a8e8a8);border:2px solid #2a2}
 @media print{.R,.keys,.disp,.bot,.av,.tips{display:none}.pv{display:block}.ls{border:0}}
+/* 5.58.1 (16/12/2026, l'usuari, botiga 5: «se corta un poco la pantalla por abajo»): l'última fila del teclat (⬇ 0 C 🗑️) sortia de la pantalla; ara tot cap a l'alçada que hi ha */
+@media screen and (min-width:901px){.keys{height:auto;flex:none;grid-auto-rows:min(62px,9vh)}.disp{flex:none;height:min(58px,8.5vh)}.av{flex:none}.ls{min-height:0}.grid5{grid-auto-rows:minmax(0,1fr)}.groups,.bot{flex:none}.bot button{height:min(70px,11vh)}.pv.com .keys{grid-auto-rows:min(54px,8vh)}.disp.val{height:min(76px,11vh)}.tips{flex:none}}
 </style>
 <div class="top"><span><?= $val ? 'VALORACIO' : ($com ? 'PREVISIÓ' : 'PREVISIO FORN') ?></span><span><?= h(envio_tienda()) ?> - <?= h($emp) ?></span><span id="tit"></span><small><?= date('d/m/Y') ?></small></div>
 <div class="pv<?= $com ? ' com' : '' ?>">

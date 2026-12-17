@@ -56,7 +56,7 @@ function incid_jo(): ?array {
 function incid_files(array $c, int $id = 0): array {
     $B = $c['B']; $t = (int)$c['treb']; incid_taules($B);
     $r = q("SELECT i.*, l.inc li, l.ures, (SELECT MAX(x.id) FROM {$B}incid_resp x WHERE x.inc = i.id) ut, (SELECT MAX(y.id) FROM {$B}incid_resp y WHERE y.inc = i.id AND y.treb <> ? AND (COALESCE(y.per, '') = '' OR FIND_IN_SET(?, y.per))) ua
-            FROM {$B}incid_treb i LEFT JOIN {$B}incid_llegit l ON l.inc = i.id AND l.treb = ?
+            FROM {$B}incid_treb i LEFT JOIN (SELECT inc, MAX(ures) ures FROM {$B}incid_llegit WHERE treb = ? GROUP BY inc) l ON l.inc = i.id
             WHERE (i.data_ini IS NULL OR i.data_ini <= CURDATE())
               AND (((i.data_fi IS NULL OR i.data_fi >= CURDATE()) AND COALESCE(i.estat, '') = '') OR (i.de = ? AND i.estat = 'R' AND i.tancat > DATE_SUB(NOW(), INTERVAL 15 DAY)))
               AND ((COALESCE(i.per, '') = '' AND 1 = ?) OR FIND_IN_SET(?, i.per) OR i.de = ? OR EXISTS (SELECT 1 FROM {$B}incid_resp z WHERE z.inc = i.id AND FIND_IN_SET(?, z.per)))" . ($id ? ' AND i.id = ' . $id : '') . "
@@ -69,8 +69,11 @@ function incid_files(array $c, int $id = 0): array {
     }
     return array_merge($no, $si);
 }
-/** Quantes en té sense llegir. */
-function incid_pendents(array $c): int { return count(array_filter(incid_files($c), fn($x) => $x['no'])); }
+/** Fa parpellejar l'avís? Sense llegir, oberta i escrita per algú. 16/12/2026 (l'usuari: «todas leídas, ¿por qué se me ilumina?»): els informes automàtics de
+ *  qui ha llegit els missatges (inc/missatges.php: un cada dia per missatge i botiga) es poden mirar, però no avisen. */
+function incid_avisa(array $x): bool { return $x['no'] && (string)($x['estat'] ?? '') === '' && !((string)($x['usuari'] ?? '') === 'Missatges' && $x['de'] === null); }
+/** Quantes en té sense llegir i obertes (les que fan parpellejar l'avís). 16/12/2026, l'usuari: «incidencias que no hay ninguna, está en intermitente»: les ja resoltes surten a la finestra, però no parpellegen. */
+function incid_pendents(array $c): int { return count(array_filter(incid_files($c), 'incid_avisa')); }
 /** On és: «Oficina · Terminal 3», «BOTIGA CENTRE · Terminal 1». */
 function incid_on(array $c): string { return mb_substr((string)$c['lloc'], 0, 60) . (!empty($c['ter']) ? ' · Terminal ' . (int)$c['ter'] : ''); }
 /** Apunta a la traçabilitat què ha fet $c amb la incidència. */
@@ -137,7 +140,7 @@ function incid_peticio(array $c, string $f, array $in, ?callable $fotos = null):
                 'per' => array_values(array_map(fn($k) => $tb[(int)$k] ?? (string)$k, array_filter(explode(',', (string)$r['per']), 'strlen'))), 'txt' => (string)$r['descr'], 'no' => $r['no'], 'ur' => (int)$r['ut'],
                 'res' => (string)($r['estat'] ?? '') !== '', 'fotos' => $fotos ? (int)$fotos($id) : 0, 'rs' => $x['rs'][$id] ?? [], 'qui' => $x['qui'][$id] ?? []]; }
         $g = []; foreach (incid_grup($c) as $k => $n) $g[] = ['c' => $k, 'n' => $n];
-        return ['ok' => 1, 'jo' => (string)$c['nom'], 'l' => $l, 'grup' => $g, 'n' => count(array_filter($l, fn($z) => $z['no']))];
+        return ['ok' => 1, 'jo' => (string)$c['nom'], 'l' => $l, 'grup' => $g, 'n' => count(array_filter($fs, 'incid_avisa'))];
     }
     if ($f === 'nova') {
         $txt = trim((string)($in['txt'] ?? '')); $conc = (string)($in['conc'] ?? ''); $per = incid_per((string)($in['per'] ?? ''), $B);

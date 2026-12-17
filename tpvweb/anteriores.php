@@ -249,13 +249,14 @@ head('Tiquets anteriors', 'funciones.php', true, true);
   $('creOk').onclick = function () {
     var t = T[sel], efe = parseFloat(String($('creEfe').value).replace(',', '.')) || 0;
     if (!creCli) { alert('Tria el client que ho deu.'); $('cliQ').focus(); return; }
-    if (!confirm('Passar a crèdit el tiquet ' + t.d + ': ' + creCli.n + ' deu ' + eu(t.tot - efe) + ' €. És correcte?')) return;
+    f360Pregunta('Passar a crèdit el tiquet ' + t.d + ': ' + creCli.n + ' deu ' + eu(t.tot - efe) + ' €. És correcte?').then(function (si) { if (!si) return;
     fetch('anteriores.php?f=cre&z=<?= $z ?>&doc=' + t.d, {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF': CSRF}, body: JSON.stringify({cli: creCli.c, efe: efe})})
       .then(function (r) { return r.json(); }).then(function (j) {
         if (j.error) { alert(j.error); return; }
         t.cli = j.cli; t.clin = j.n; t.cob = j.cob; $('mCli').style.display = 'none'; $('cap').innerHTML = cap(t);
         var tr = document.querySelector('#tics tr[data-i="' + sel + '"] td:nth-child(4)'); if (tr) tr.textContent = j.cob;
       }).catch(function () { alert('Sense connexió amb el servidor.'); });
+    });
   };
   $('cliX').onclick = function () { $('mCli').style.display = 'none'; };
   $('cliQ').oninput = function () { clearTimeout(tm); tm = setTimeout(function () {

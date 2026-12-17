@@ -98,7 +98,7 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
     <div id="movDocs" style="max-height:30vh;overflow:auto"></div>
     <div style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap">
       <div style="flex:1;min-width:240px"><label>Importe (€)<input id="movImp" inputmode="none" autocomplete="off" style="width:100%;font-size:30px;text-align:right"></label>
-        <label id="movEncL">Nº encàrrec (només per tornar diners a compte)<input id="movEnc" inputmode="numeric" style="width:100%;font-size:20px"></label>
+        <label id="movEncL">Nº encàrrec (només per tornar diners a compte)<input id="movEnc" inputmode="numeric" data-tecflot style="width:100%;font-size:20px"></label>
         <label>Descripción<input id="movTxt" maxlength="30" style="width:100%;font-size:18px"></label></div>
       <div class="movnum" id="movKeys"><button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k=",">,</button><button type="button" data-k="0">0</button><button type="button" data-k="bs" class="sec">⌫</button></div>
     </div>
@@ -114,7 +114,7 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
   <label>Motiu<input id="devTxt" maxlength="20" style="width:100%;font-size:20px" placeholder="p. ex. pa en mal estat"></label>
   <p id="devErr" class="err"></p>
   <p><button type="button" id="devOk" style="font-size:20px;padding:12px 24px">💶 TORNAR</button> <button type="button" id="devImpB" style="font-size:20px;padding:12px 24px">🖨 TORNAR I IMPRIMIR</button> <button type="button" id="devDf" style="font-size:20px;padding:12px 24px;display:none">💳 TORNAR A LA TARGETA</button> <button class="sec" type="button" data-close style="font-size:20px;padding:12px 24px">CANCEL·LAR</button></p></div></div>
-<div class="modal" id="mPark"><div class="box"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div><h2>Tickets aparcados</h2><div id="parkList"></div><p id="parkMsg"></p></div></div>
+<div class="modal" id="mPark"><div class="box"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div><h2>Tickets aparcados</h2><p class="mut" id="parkAjuda" style="margin:0 0 6px">Toca un ticket para cobrarlo. Para juntar varios, marca la casilla de cada uno.</p><div id="parkList"></div><button type="button" id="parkJunta" style="display:none;width:100%;margin-top:10px;padding:16px;font-size:21px;font-weight:800;color:#000;background:#c8e9cb;border:2px solid #2e7d32;border-radius:10px"></button><p id="parkMsg"></p></div></div>
 <?php // 4.33: condicions del que es prepara a la tauleta, PDA o mòbil de Treballs a fer · 4.37: s'obre tocant la línia del tiquet ?>
 <style>#mFe .box{width:min(1220px,98vw);max-width:none;max-height:97vh;overflow:auto;color:#000}#mFe button{color:#000}.fecos{display:flex;gap:14px;flex-wrap:wrap}.fee{flex:3 1 380px;min-width:0}/* 5.54 (l'usuari: «10 letras… leche en primera línea, caliente en la segunda» · «la mesa no, de momento nada»): mesa i teclat amagats */.fet{flex:1 1 100%;display:flex;align-items:center;gap:8px}.fet label[for=feTaula],.fet #feTaula,.fet #feTec{display:none}.fet #feNomL{flex:1;margin:0!important}#feNotes button.llg{font-size:12px}
 #feLs{max-height:32vh;overflow:auto;border:1px solid #bbb;border-radius:8px;background:#fff}.fel{display:flex;align-items:center;gap:8px;padding:5px 8px;border-bottom:1px solid #ddd;font-size:20px;cursor:pointer}.fel.on{background:#fff3c4}.fel.no .fed{color:#666}.fel .fep{font-size:16px;font-weight:700;border:1px solid #2e7d32;background:#dff3e0;border-radius:6px;padding:3px 8px}.fel.no .fep{border-color:#aaa;background:#eee}.fel button{font-size:17px;padding:6px 10px;background:#f3efe4;border:1px solid #aaa;border-radius:6px}.fed{flex:1}.fed small{display:block;font-weight:700;background:#fff2a8;border-radius:4px;padding:1px 6px}
@@ -323,6 +323,19 @@ tr.wnou td{background:#c8f7d0!important;font-weight:800}
 .deuG .deuF .dn{font-size:19px;line-height:1.15;color:#000;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}.deuG .deuF small{font-size:14px;color:#000}.deuG .deuF .ds{font-size:22px;color:#000;text-align:right}
 @media (max-width:640px){.deuG{grid-template-columns:repeat(2,minmax(0,1fr))}}
 #mCli.cobk h2{margin:0 0 6px}#mCli.cobk .clires .mrow{font-size:21px;padding:12px}
+/* 5.58.6 (17/12/2026, l'usuari: «cuando busquemos clientes, el teclado ha de quedar abajo de la pantalla inamovible y los clientes irán saliendo en iconos, sin mover el teclado»):
+   la cerca de clients amb el teclat sencer, com Cobros: teclat fix a baix; a sobre, la casella i els clients en icones (4 per fila) ocupant l'espai que queda */
+#mCli.tec:not(.vis) #cliTec{display:block!important;position:fixed;left:0;right:0;bottom:0;height:40vh;background:#e4e4e4;padding:6px;box-sizing:border-box;z-index:60}
+#mCli.tec:not(.vis) #cliTec .tq{height:100%;margin:0}
+#mCli.tec:not(.vis) .clibox{position:fixed;top:0;left:0;right:0;bottom:40vh;width:auto;max-width:none;max-height:none;margin:0;border-radius:0;padding:8px 12px;box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden}
+#mCli.tec:not(.vis) .climid{flex:1;min-height:0;display:flex}#mCli.tec:not(.vis) .clires{flex:1;max-height:none;min-height:0;height:100%;overflow:auto}
+#mCli.tec:not(.vis) h2{margin:0 0 6px}#mCli.tec #cliTecB{display:none}#mCli.tec:not(.vis) .clivis{margin:0 0 6px}#mCli.tec:not(.vis) .clivis button{padding:8px}
+#mCli.tec:not(.vis) .clibox>p:last-child{margin:6px 0 0}
+.cliG{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.cliG .cliT{display:flex;flex-direction:column;justify-content:space-between;gap:4px;min-height:78px;margin:0;padding:8px 10px;text-align:left;color:#000;background:#eef5ff;border:2px solid #9db6dc;border-radius:10px;cursor:pointer}
+.cliG .cliT b{font-size:19px;line-height:1.15;color:#000;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}.cliG .cliT small{font-size:14px;color:#000}
+.cliG .cliT:active{background:#ffe08a}
+@media (max-width:640px){.cliG{grid-template-columns:repeat(2,minmax(0,1fr))}}
 #mCaj .sortir{gap:10px}#mCaj .sortir .bext{background:linear-gradient(#fff8e6,#ffe3b0);border:2px solid #e09a00;color:#000}
 #mExt .box{width:min(820px,96vw)}#mExt .sortir{gap:10px}
 #extEmp .extG{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}@media (max-width:640px){#extEmp .extG{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -422,7 +435,7 @@ tr.wnou td{background:#c8f7d0!important;font-weight:800}
       <input id="plCq" placeholder="Nom o telèfon del client" autocomplete="off" autocapitalize="characters" spellcheck="false">
       <div id="plCres" class="plcres"><p class="mut">Escriu el nom o el telèfon (o el codi).</p></div>
       <div data-teclado></div>
-      <p style="margin:0;text-align:center"><button type="button" class="sec" id="plCx">✖ TANCAR</button></p>
+      <p style="margin:0;text-align:center"><button type="button" id="plCnou" style="color:#000;background:#c8e9cb;border:2px solid #2e7d32;font-size:18px;font-weight:700;padding:10px 18px">➕ CLIENT NOU</button> <button type="button" class="sec" id="plCx">✖ TANCAR</button></p>
     </div></div>
     <div class="plmid">
       <div class="pllst"><table class="encl"><thead><tr><th>CLIENT</th><th>DIES</th></tr></thead><tbody id="plClis"></tbody></table></div>
@@ -452,7 +465,7 @@ tr.wnou td{background:#c8f7d0!important;font-weight:800}
     <p style="font-size:18px;margin:4px 0"><b>Toca els dies que vols generar</b></p>
     <div class="gnf"><button type="button" data-gp="1">DEMÀ</button><button type="button" data-gp="3">PROPERS 3 DIES</button><button type="button" data-gp="5">PROPERS 5 DIES</button><button type="button" data-gp="0">TREURE-HO TOT</button></div>
     <div class="gncal" id="gnCal"></div>
-    <p class="gnlleg"><span><b class="gnM">M</b> Encàrrecs fets a mà</span><span><b class="gnP">P</b> Plantilla ja generada</span><button type="button" id="gnMes">+ 4 setmanes</button></p>
+    <p class="gnlleg"><span><b class="gnM">M</b> Encàrrecs fets a mà</span><span><b class="gnW">W</b> Encàrrecs de la web</span><span><b class="gnP">P</b> Plantilla ja generada</span><button type="button" id="gnMes">+ 4 setmanes</button></p>
     <div id="gnSel"></div>
     <label class="chk" style="font-size:17px"><input type="checkbox" id="gnRep"> Crear-lo també als clients que ja tenen encàrrec aquell dia</label>
     <p class="gnpeu"><button type="button" id="gnOk">⚙ GENERAR</button> <button type="button" class="sec" id="gnNo">Tornar</button></p>
@@ -499,6 +512,12 @@ tr.wnou td{background:#c8f7d0!important;font-weight:800}
 #mEnc .enckbbox{background:#fde9b4;border:2px solid #1d2fd0;border-radius:6px;padding:12px;width:min(1000px,100%);max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:8px;box-shadow:0 8px 30px rgba(0,0,0,.35)}
 #mEnc .enckbbox #encKbQ{font-size:28px;padding:6px 10px}
 #mEnc .enckbbox .tq{min-height:240px;max-height:42vh}
+/* 5.58.6 (l'usuari: «el teclado ha de quedar abajo inamovible y los clientes irán saliendo en iconos»): la caixa del teclat ocupa tota l'alçada,
+   la llista agafa l'espai del mig i el teclat queda sempre al mateix lloc, a baix */
+#mEnc .enckbbox{height:100%;box-sizing:border-box}#mEnc .enckbbox>[data-teclado]{margin-top:auto;flex:none}
+#mEnc #encKbR{flex:1;min-height:0;max-height:none}
+#mEnc .plcres .cliG{padding:6px}#mEnc .plcres .cliG .cliT{display:flex;flex-direction:column;align-items:stretch;width:auto;gap:4px;padding:8px 10px;border:2px solid #9db6dc;background:#eef5ff;color:#000}
+#mEnc .plcres .cliG .cliT:hover{background:#cfe3ff}
 @media (max-width:820px){#mEnc #encV2{flex-direction:column!important}#mEnc .encnum{width:auto;grid-template-columns:repeat(7,1fr);grid-auto-rows:48px}#mEnc .encnumq{display:none}#mEnc .encnum .encnok{grid-column:span 2}}
 #mEnc .encbox{position:relative}#mEnc .encf{display:flex;gap:10px;flex-wrap:wrap}#mEnc .encc{display:flex;flex-direction:column;gap:6px;background:#fde3a7;border:1px solid #c9a;padding:6px 10px;flex-wrap:wrap}
 #mEnc .encc label{font-weight:700;color:#1d2fd0;display:flex;gap:8px;align-items:center;justify-content:space-between}#mEnc .encc input{font-size:18px}
@@ -526,17 +545,17 @@ tr.wnou td{background:#c8f7d0!important;font-weight:800}
 #mEnc .gnf{display:flex;flex-wrap:wrap;gap:8px;align-items:center}#mEnc .gnf button,#mEnc #gnMes{font:700 16px system-ui,sans-serif;padding:10px 14px;color:#000;background:linear-gradient(#fff,#e6e6e6);border:1px solid #999}
 #mEnc .gncal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;max-width:860px;margin:10px 0 4px}
 #mEnc .gncal span{text-align:center;font-weight:700;font-size:15px;color:#000}
-#mEnc .gncal button{position:relative;min-width:0;height:58px;margin:0;padding:8px 0 2px;font:700 22px/1 system-ui,sans-serif;color:#000;background:#fff;border:1px solid #999;border-radius:6px}
+#mEnc .gncal button{position:relative;min-width:0;height:66px;margin:0;padding:22px 0 2px;font:700 22px/1 system-ui,sans-serif;color:#000;background:#fff;border:1px solid #999;border-radius:6px}
 #mEnc .gncal button small{display:block;font-size:12px;font-weight:400;margin-top:3px;color:#000}
 #mEnc .gncal button.on{background:#b9efbf;border:3px solid #1b7f2a}
 #mEnc .gncal button:disabled{background:#e9e4d6;color:#8a8577;border-color:#cfc9b8}#mEnc .gncal button:disabled small{color:#8a8577}
 #mEnc .gncal i,#mEnc .gnlleg b{font:700 14px/20px system-ui,sans-serif;min-width:20px;height:20px;text-align:center;color:#000;border-radius:4px;display:inline-block}
-#mEnc .gncal i{position:absolute;top:2px}#mEnc .gncal i.gnM{left:2px}#mEnc .gncal i.gnP{right:2px}
-#mEnc .gnM{background:#ffd27a}#mEnc .gnP{background:#d9b8f0}
+#mEnc .gncal i{position:absolute;top:2px}#mEnc .gncal i.gnM{left:2px}#mEnc .gncal i.gnP{right:2px}#mEnc .gncal i.gnW{left:50%;margin-left:-10px}
+#mEnc .gnM{background:#ffd27a}#mEnc .gnP{background:#d9b8f0}#mEnc .gnW{background:#a8d4ff}
 #mEnc .gnlleg{display:flex;flex-wrap:wrap;gap:16px;align-items:center;margin:4px 0 8px;font-size:15px}#mEnc .gnlleg #gnMes{font-size:14px;padding:6px 10px}
 #mEnc .gnpeu{position:sticky;bottom:-10px;margin:0;padding:8px 0;background:#fde9b4;z-index:2}
 #mEnc #gnOk,#mEnc .gnveu{font:700 20px system-ui,sans-serif;padding:12px 26px;color:#000;background:#b9efbf;border:2px solid #1b7f2a;border-radius:8px}#mEnc .gnveu{font-size:16px;padding:8px 12px}
-@media (max-width:640px){#mEnc .gncal{gap:3px}#mEnc .gncal span{font-size:11px;overflow:hidden;font-family:system-ui,sans-serif}#mEnc .gncal button{padding-top:18px;font-size:18px}#mEnc .gncal i{font-size:11px;line-height:15px;height:15px;min-width:15px}}
+@media (max-width:640px){#mEnc .gncal{gap:3px}#mEnc .gncal span{font-size:11px;overflow:hidden;font-family:system-ui,sans-serif}#mEnc .gncal button{padding-top:18px;font-size:18px}#mEnc .gncal i{font-size:11px;line-height:15px;height:15px;min-width:15px}#mEnc .gncal i.gnW{margin-left:-7.5px}}
 #mEnc .gnfila{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#fff;border:1px solid #999;padding:6px 10px;margin:4px 0;max-width:860px}
 #mEnc .gnfila>b{min-width:170px;font-size:18px}#mEnc .gnfila .pfcop button{padding:9px 8px;color:#000}#mEnc .gnfila small{flex:1 1 220px;font-size:15px}
 @media (max-width:820px){#mEnc .plmid{flex-direction:column}#mEnc .pllst{width:auto;max-height:24vh}}
@@ -566,7 +585,7 @@ tr.wnou td{background:#c8f7d0!important;font-weight:800}
 
 <script>
 const $ = id => document.getElementById(id);
-const r2 = v => Math.round((v + Number.EPSILON) * 100) / 100;
+const r2 = v => Math.round((+v + Number.EPSILON) * 100) / 100;   // 5.57.6: PostgreSQL torna els decimals com a text (sortia «NaN €» a Cobros)
 const es = v => r2(v).toLocaleString('es-ES', {minimumFractionDigits: 2, maximumFractionDigits: 2});
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const COL = {clRed:'#ff0000',clBlack:'#000000',clGreen:'#008000',clBlue:'#0000ff',clPurple:'#800080',clMaroon:'#800000',clTeal:'#008080',clOlive:'#808000',clGray:'#808080',clSilver:'#c0c0c0',clYellow:'#ffff00',clNavy:'#000080',clLime:'#00ff00',clFuchsia:'#ff00ff',clAqua:'#00ffff',clWhite:'#ffffff'};
@@ -1240,6 +1259,26 @@ async function miraEncPrep() {
   };
 }
 setTimeout(miraEncPrep, 20000); setInterval(miraEncPrep, 300000);
+// 5.57.7 (16/12/2026, l'usuari: «a la mañana, cuando entre la encargada, hacer la pregunta de imprimir los créditos de los últimos tres meses»):
+// abans de les 14 h, un cop al dia per botiga. No surt a mig tiquet ni amb una altra finestra oberta: s'espera a la propera volta.
+const credMati = {vist: {}, w: false};   // «dia|treballadora» ja consultat
+async function miraCredMati() {
+  const d = new Date(); if (d.getHours() >= 14 || credMati.w || senseXarxa || !D || !window.cajero) return;
+  const lliure = () => !lines.length && !document.querySelector('.modal.on');
+  const avui = isoD(d), t = cajero.c, k = avui + '|' + t; let f = ''; try { f = localStorage.getItem('tpv_credmati') || ''; } catch (e) {}
+  if (f === avui || credMati.vist[k] || !lliure()) return;
+  credMati.w = true;
+  try {
+    const j = await api('cred_mati', '&t=' + encodeURIComponent(t)); if (!j || j.error) return;
+    if (!j.enc || j.fet || !j.n) { credMati.vist[k] = 1; return; }
+    if (!lliure() || !window.cajero || cajero.c !== t) return;
+    const si = await dlg('Bon dia, ' + cajero.n + '.\n\n' + j.n + (+j.n === 1 ? ' persona deu ' : ' persones deuen ') + es(j.s) + ' € de tiquets dels últims 3 mesos.\n\nVols imprimir la llista de crèdits?', {ok: '🖨 SÍ, IMPRIMIR', no: 'NO'});
+    if (si) window.open('credits_mati.php?print=1', '_blank');
+    try { localStorage.setItem('tpv_credmati', avui); } catch (e) {}
+    credMati.vist[k] = 1; await apiPost('cred_mati_fet', {t, imp: si ? 1 : 0});
+  } catch (e) {} finally { credMati.w = false; }
+}
+setTimeout(miraCredMati, 6000); setInterval(miraCredMati, 15000);
 async function abreEnc() {
   if (!cajero) { abreCajeros(true); return; }
   encFil = 0; encV(1);
@@ -1378,7 +1417,8 @@ function abreEncForm() {
   $('encNom').value = r ? r.nom || '' : (cli ? cli.n : ''); $('encTel').value = r ? r.tel : (cli && cli.tel ? cli.tel : '');
   $('encFec').value = r ? r.fec : encNou.fec; $('encHor').value = r && /^\d{1,2}:\d\d$/.test(r.hor) ? r.hor.padStart(5, '0') : '';
   $('encAcu').value = r && r.efe > 0 ? r.efe : ''; $('encAcu').disabled = !!r; $('encPer').value = r ? r.per || '' : '';
-  $('encImpC').checked = false; $('encImpO').checked = r ? r.ob : false;
+  $('encImpC').checked = !r;   // 5.57.5 (16/12/2026, l'usuari: «los encargos manuales… son gente que no viene nunca: el código de barras es necesario»): encàrrec nou → el paper del client surt marcat
+   $('encImpO').checked = r ? r.ob : false;
   const lin = r ? r.lin : [];
   $('encTx').innerHTML = Array.from({length: 12}, (_, i) => `<div><b>${i + 1}</b><input maxlength="36" data-l="${i}" value="${esc(lin[i] || '')}" readonly inputmode="none" style="cursor:pointer;background:#fff"><button type="button" class="sec" data-tx="${i}" title="Textos">📝</button></div>`).join('');
   encV(2); encCliPinta(); open('mEnc');
@@ -1434,7 +1474,7 @@ async function encKbBusca() {
     return;
   }
   const r = await api('clientes', '&q=' + encodeURIComponent(q)); if (!r || t !== encKbN || encKbM !== 'nom') return;
-  $('encKbR').innerHTML = r.length ? r.map(c => `<button type="button" data-cf="${esc(JSON.stringify(c))}">${esc(c.n)} <small>#${c.c}${c.tel ? ' · ' + esc(c.tel) : ''}</small></button>`).join('')
+  $('encKbR').innerHTML = r.length ? '<div class="cliG">' + r.map(c => `<button type="button" class="cliT" data-cf="${esc(JSON.stringify(c))}"><b>${esc(c.n)}</b><small>#${c.c}${c.tel ? ' · ' + esc(c.tel) : ''}</small></button>`).join('') + '</div>'   // 5.58.6: en icones
     : '<p class="mut">Cap client: prem VARIS per posar aquest nom sense fitxa.</p>';
 }
 // TPV 4.03 (l'usuari: «si hi ha alguna modificació, passa per qualsevol botiga nostra per pagar o modificar amb el número d'encàrrec»):
@@ -1706,12 +1746,33 @@ $('plCq').oninput = () => { clearTimeout(plCt); plCt = setTimeout(async () => {
   const r = await api('clientes', '&n=30&q=' + encodeURIComponent(q)); if (!r || $('plCq').value.trim() !== q) return;
   plCl = r;
   $('plCres').innerHTML = r.length ? r.map((c, i) => `<button type="button" data-ci="${i}"${i === 0 ? ' class="on"' : ''}><b>${esc(c.n)}</b><small>#${c.c}${c.tel ? ' · ☎ ' + esc(c.tel) : ''}${c.tel2 ? ' · ' + esc(c.tel2) : ''}${c.pob ? ' · ' + esc(c.pob) : ''}</small>${c.pl ? '<span class="tepl">📅 té plantilla</span>' : ''}</button>`).join('')
-    : '<p>Cap client amb aquest nom o telèfon.</p>';
+    : '<p>Cap client amb aquest nom o telèfon.</p><p>Per donar-lo d\'alta, prem ➕ CLIENT NOU.</p>';
 }, 220); };
 const plTria = i => { const c = plCl[i]; if (!c) return; $('plCli').style.display = 'none'; plCarrega(c.c, ''); };
 $('plCres').onclick = e => { const b = e.target.closest('[data-ci]'); if (b) plTria(+b.dataset.ci); };
 $('plCq').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); if (plCl.length) plTria(0); } };   // ENTER = el primer de la llista
 $('plCx').onclick = () => { $('plCli').style.display = 'none'; };
+// 5.57.2 (l'usuari: «generar un cliente de la tienda para hacer sus plantillas»): client nou sense sortir d'aquí; el que s'ha escrit a la cerca ja hi surt posat
+let plNouOc = false;
+$('plCnou').onclick = async () => {
+  if (!cajero) { abreCajeros(true); return; }
+  if (plNouOc) return; plNouOc = true;
+  try {
+    const q = $('plCq').value.trim(), base = {cajero: cajero.c}; let j = await apiPost('plan_cli_nou', {...base, mira: 1});
+    if (j.clau) {
+      base.clave = ((await demana('Per crear un client cal el permís «Modificar clients».\nContrasenya de l\'encarregada:', '', 'password')) || '').trim(); if (!base.clave) return;
+      j = await apiPost('plan_cli_nou', {...base, mira: 1});
+    }
+    if (j.error) { await avis(j.error); return; }
+    let nom = /\D/.test(q.replace(/[ .\-]/g, '')) ? q : '', tel = /^[\d .\-]+$/.test(q) && q.replace(/\D/g, '').length === 9 ? q.replace(/\D/g, '') : '';
+    while (true) { nom = await demana('CLIENT NOU · NOM', nom, 'text', 30); if (nom === null) return; nom = nom.trim(); if (nom.length >= 2) break; }
+    while (true) { tel = await demana('CLIENT NOU · TELÈFON (9 xifres)', tel, 'num', 15); if (tel === null) return; tel = tel.replace(/\D/g, ''); if (tel.length === 9) break; await avis('El telèfon ha de tenir 9 xifres.'); }
+    let tar = 1; if (D.tarifas.length > 1) { tar = await triaOp('CLIENT NOU · TARIFA de ' + nom, D.tarifas.map(t => ({c: t.c, d: t.d}))); if (!tar) return; }
+    j = await apiPost('plan_cli_nou', {...base, nom, tel, tarifa: +tar}); if (j.error) { await avis(j.error); return; }
+    if (j.existia) await avis('Ja hi ha un client amb aquest telèfon: ' + j.cli.n + '. S\'obre la seva plantilla.'); else toast('Client nou: ' + j.cli.n + ' (nº ' + j.cli.c + '). Toca un dia per fer-li la plantilla.', 5000);
+    cliTots = null; $('plCli').style.display = 'none'; await plCarrega(j.cli.c, '');
+  } finally { plNouOc = false; }
+};
 $('plTorna').onclick = () => { encV(1); pintaEncLista(); };
 $('plClis').onclick = e => { const t = e.target.closest('[data-pc]'); if (t) plCarrega(+t.dataset.pc, t.dataset.pt); };
 $('plBus').onclick = plDemana;
@@ -1809,8 +1870,8 @@ $('pfOk').onclick = async () => {
 // ---------- GENERAR ENCARRECS (com TpvEnc.GeneraEnc): de la plantilla als encàrrecs del dia ----------
 // 5.52 (15/12/2026, l'usuari: «si estamos a martes, quiere generar miércoles, jueves y viernes… un calendario y marcar los días»): es toquen els dies
 // al calendari i cadascun va amb la plantilla del seu dia de la setmana, o FESTIU 1 / 2 si és festa. A cada dia, a la dreta una P si la plantilla ja
-// s'ha generat i a l'esquerra una M si ja hi ha encàrrecs fets a mà.
-let gnD = {}, gnT = new Map(), gnSem = 4, gnAvui = '', gnN = 0;   // gnD: encàrrecs de cada dia {data: [plantilla, a mà]} · gnT: dies marcats (data → 0 la del dia, 8, 9)
+// s'ha generat, a l'esquerra una M si ja hi ha encàrrecs fets a mà i al mig una W si n'hi ha de la web (5.57.4).
+let gnD = {}, gnT = new Map(), gnSem = 4, gnAvui = '', gnN = 0;   // gnD: encàrrecs de cada dia {data: [plantilla, a mà, web]} · gnT: dies marcats (data → 0 la del dia, 8, 9)
 const gnDt = f => new Date(f + 'T12:00'), gnDia = f => gnDt(f).getDay() || 7;   // 1 = dilluns ... 7 = diumenge
 const gnMes = (f, n) => { const d = gnDt(f); d.setDate(d.getDate() + n); return isoD(d); };
 const gnNom = f => DIES[gnDt(f).getDay()] + ' ' + fDM(f);
@@ -1823,13 +1884,13 @@ async function gnCarrega() {
 function gnPinta() {
   const f0 = gnMes(gnAvui, 1 - gnDia(gnAvui));
   let h = [1, 2, 3, 4, 5, 6, 0].map(i => `<span>${DIES[i]}</span>`).join('');
-  for (let i = 0; i < gnSem * 7; i++) { const f = gnMes(f0, i), [p, m] = gnD[f] || [0, 0];
-    h += `<button type="button" data-f="${f}" class="${gnT.has(f) ? 'on' : ''}" aria-pressed="${gnT.has(f)}"${f < gnAvui ? ' disabled' : ''}>${m ? '<i class="gnM">M</i>' : ''}${p ? '<i class="gnP">P</i>' : ''}${+f.slice(8)}<small>${f === gnAvui ? 'AVUI' : fDM(f)}</small></button>`; }
+  for (let i = 0; i < gnSem * 7; i++) { const f = gnMes(f0, i), [p, m, w] = gnD[f] || [0, 0, 0];
+    h += `<button type="button" data-f="${f}" class="${gnT.has(f) ? 'on' : ''}" aria-pressed="${gnT.has(f)}"${f < gnAvui ? ' disabled' : ''}>${m ? '<i class="gnM">M</i>' : ''}${w ? '<i class="gnW">W</i>' : ''}${p ? '<i class="gnP">P</i>' : ''}${+f.slice(8)}<small>${f === gnAvui ? 'AVUI' : fDM(f)}</small></button>`; }
   $('gnCal').innerHTML = h; $('gnMes').style.display = gnSem >= 16 ? 'none' : '';
   const fs = [...gnT.keys()].sort();
-  $('gnSel').innerHTML = fs.map(f => { const [p, m] = gnD[f] || [0, 0], v = gnT.get(f);
+  $('gnSel').innerHTML = fs.map(f => { const [p, m, w] = gnD[f] || [0, 0, 0], v = gnT.get(f);
     return `<div class="gnfila" data-f="${f}"><b>${gnNom(f)}</b><div class="pfcop">${[[0, 'DEL ' + PDIES[gnDia(f)]], [8, 'FESTIU 1'], [9, 'FESTIU 2']].map(([k, t]) => `<button type="button" data-pl="${k}" class="${v === k ? 'on' : ''}">${t}</button>`).join('')}</div>`
-      + `<small>${p ? '<b class="gnP">&nbsp;P&nbsp;</b> ' + p + ' ' + 'de plantilla' : ''}${p && m ? ' · ' : ''}${m ? '<b class="gnM">&nbsp;M&nbsp;</b> ' + m + ' ' + 'fets a mà' : ''}</small></div>`; }).join('');
+      + `<small>${[m ? '<b class="gnM">&nbsp;M&nbsp;</b> ' + m + ' ' + 'fets a mà' : '', w ? '<b class="gnW">&nbsp;W&nbsp;</b> ' + w + ' ' + 'de la web' : '', p ? '<b class="gnP">&nbsp;P&nbsp;</b> ' + p + ' ' + 'de plantilla' : ''].filter(Boolean).join(' · ')}</small></div>`; }).join('');
   $('gnOk').textContent = '⚙ GENERAR' + (fs.length ? ' (' + fs.length + ')' : '');
 }
 $('encGen').onclick = () => { gnT = new Map(); gnSem = 4; gnD = {}; gnAvui = isoD(new Date()); $('gnRep').checked = false; $('gnRes').innerHTML = ''; encV(6); gnPinta(); gnCarrega(); };
@@ -1869,7 +1930,7 @@ async function abreSortir() {
   if (cuaLlegeix().some(x => x.botiga === (D.botiga || ''))) {
     await enviaCua();
     const n = cuaLlegeix().filter(x => x.botiga === (D.botiga || '')).length;   // els que no s'han pogut enviar (amb error)
-    if (n && !confirm('Hay ' + n + (n === 1 ? ' ticket hecho' : ' tickets hechos') + ' SIN CONEXIÓN que no se ' + (n === 1 ? 'ha' : 'han') + ' podido enviar (toca el aviso naranja para ver el motivo).\n\nSe quedan guardados en ESTE aparato y se volverán a enviar cuando se entre en él. La caja no se puede cerrar hasta entonces.\n\n¿Salir igualmente?')) return;
+    if (n && !await f360Pregunta('Hay ' + n + (n === 1 ? ' ticket hecho' : ' tickets hechos') + ' SIN CONEXIÓN que no se ' + (n === 1 ? 'ha' : 'han') + ' podido enviar (toca el aviso naranja para ver el motivo).\n\nSe quedan guardados en ESTE aparato y se volverán a enviar cuando se entre en él. La caja no se puede cerrar hasta entonces.\n\n¿Salir igualmente?')) return;
   }
   // 3.80 (01/12/2026, l'usuari: «he salido de un terminal y había trabajadores activos; falta poner cerrar terminal, siempre que no sea terminal madre»)
   if (!sorTermVist) {
@@ -2008,13 +2069,22 @@ function encLlegit(t) {
   if (t && /^(INPUT|TEXTAREA)$/.test(t.tagName) && t.value.toUpperCase().endsWith(m[0].toUpperCase())) { t.value = t.value.slice(0, -m[0].length); t.dispatchEvent(new Event('input', {bubbles: true})); }
   encObreDoc(encDeBarres(m[1])); return true;
 }
+// 5.57.4 (16/12/2026, l'usuari: «el código de barras de los encargos no lo coge»): també els lectors lents (sense fil: fins a 400 ms entre tecles), amb el
+// cursor a qualsevol casella (la de la lupa filtrava per «ENC57» i sortia buida), i els que escriuen cada lletra amb Alt + números (només fan keypress)
+let encAlt = false;
+function encTecla(k, t, ts) {
+  if (ts - encLT > 400) encLB = ''; encLT = ts; clearTimeout(encLto);
+  if (!/^[0-9A-Za-z]$/.test(k)) { encLB = ''; return; }
+  encLB = (encLB + k).slice(-20); if (/ENC\d+$/i.test(encLB)) encLto = setTimeout(() => encLlegit(t), 450);   // lector que no envia l'Intro
+}
 document.addEventListener('keydown', e => {
-  if (e.ctrlKey || e.altKey || e.metaKey || e.key === 'Shift' || e.key === 'CapsLock') return;
-  if (e.timeStamp - encLT > 120) encLB = ''; encLT = e.timeStamp; clearTimeout(encLto);
+  if (e.key === 'Alt' || (e.altKey && !e.ctrlKey)) { encAlt = true; return; }
+  if (e.ctrlKey || e.metaKey || e.key === 'Shift' || e.key === 'CapsLock') return;
+  encAlt = false;
   if (e.key === 'Enter' || e.key === 'Tab') { if (encLlegit(e.target)) { e.preventDefault(); e.stopImmediatePropagation(); } return; }
-  if (!/^[0-9A-Za-z]$/.test(e.key)) { encLB = ''; return; }
-  encLB = (encLB + e.key).slice(-20); const t = e.target; if (/ENC\d+$/i.test(encLB)) encLto = setTimeout(() => encLlegit(t), 250);   // lector que no envia l'Intro
+  encTecla(e.key, e.target, e.timeStamp);
 }, true);
+document.addEventListener('keypress', e => { if (encAlt && e.key.length === 1) encTecla(e.key, e.target, e.timeStamp); }, true);
 
 // ---------- 4.22 ETIQUETA DE PES DE L'OBRADOR (QR de diverses línies; erpweb/inc/etiq_pes.php) ----------
 // L'usuari: «del TPV solo cogeremos la primera línea y lo demás servirá para poner caducidad, alérgenos, de todo».
@@ -2236,7 +2306,7 @@ $('btnPark').onclick = async () => {
     } finally { parkOc = false; }
     return;
   }
-  await listaParking();                                  // sin líneas: muestra los aparcados
+  parkSel.clear(); await listaParking();                 // sin líneas: muestra los aparcados
 };
 async function aparca(mes) {
   const j = await apiPost('aparcar', Object.assign({cajero: cajero.c, cliente: cli ? cli.c : null, tarifa, reemplaza: parkRef, lineas: lines.map(l => ({art: l.art, can: l.can, pre: l.pre, tar: l.tar}))}, mes));
@@ -2364,18 +2434,40 @@ $('feTaula').oninput = () => { FL.taula = $('feTaula').value.trim(); };
 $('feEnv').onclick = () => { shut('mFe'); FE = null; pintaTicket(); feAra(); };
 async function listaParking(msg) {
   const l = await refrescaParking(); $('parkMsg').textContent = msg || '';
-  $('parkList').innerHTML = l.length ? l.map(t => `<div class="mrow" style="display:flex;gap:8px;align-items:center"><button type="button" data-z="${t.z}" data-d="${t.doc}" class="sec" style="flex:1;text-align:left">${t.taula ? '<b>🍽 Mesa ' + esc(t.taula) + '</b> · ' : ''}#${t.doc} · ${esc(t.h)} · ${esc(t.n || '')}<br><small>${t.nl} líneas${t.cli ? ' · cliente ' + t.cli : ''}${(t.prep || []).map(p => ' · ' + (p.f ? '⏳ ' + esc(p.n || 'Preparar') + ': falta ' + p.f : '✔ ' + esc(p.n || 'Preparado'))).join('')}</small> <b style="float:right">${es(t.t)} €</b></button><button type="button" class="bad" data-del="1" data-z="${t.z}" data-d="${t.doc}" title="Eliminar">🗑</button></div>`).join('') : '<p>No hay tickets aparcados.</p>';
+  $('parkList').innerHTML = l.length ? l.map(t => `<div class="mrow" style="display:flex;gap:8px;align-items:center"><button type="button" data-marca="1" data-z="${t.z}" data-d="${t.doc}" data-t="${t.t}" aria-pressed="false" title="Marcar para juntar" style="flex:none;width:56px;min-height:56px;font-size:30px;line-height:1;color:#000;background:#fff;border:2px solid #2e7d32"></button><button type="button" data-z="${t.z}" data-d="${t.doc}" class="sec" style="flex:1;text-align:left">${t.taula ? '<b>🍽 Mesa ' + esc(t.taula) + '</b> · ' : ''}#${t.doc} · ${esc(t.h)} · ${esc(t.n || '')}<br><small>${t.nl} líneas${t.cli ? ' · cliente ' + t.cli : ''}${(t.prep || []).map(p => ' · ' + (p.f ? '⏳ ' + esc(p.n || 'Preparar') + ': falta ' + p.f : '✔ ' + esc(p.n || 'Preparado'))).join('')}</small> <b style="float:right">${es(t.t)} €</b></button><button type="button" class="bad" data-del="1" data-z="${t.z}" data-d="${t.doc}" title="Eliminar">🗑</button></div>`).join('') : '<p>No hay tickets aparcados.</p>';
+  $('parkAjuda').style.display = l.length < 2 ? 'none' : ''; const hi = new Set(l.map(t => t.z + '|' + t.doc)); parkSel.forEach(k => { if (!hi.has(k)) parkSel.delete(k); }); pintaParkSel();
   open('mPark');
 }
-$('parkList').onclick = async e => {
-  const b = e.target.closest('[data-z]'); if (!b) return;
-  if (b.dataset.del) { if (!await siNo('¿Eliminar el ticket aparcado nº ' + b.dataset.d + '?')) return; await apiPost('parking_borrar', {z: +b.dataset.z, doc: +b.dataset.d}); listaParking('Eliminado.'); return; }
-  const j = await (await fetch('api.php?a=parking_ver&z=' + b.dataset.z + '&doc=' + b.dataset.d)).json();
-  if (j.error) { listaParking(j.error); return; }
-  setCli(j.cli ? {c: +j.cli.c, n: j.cli.n, t: j.cli.t ? +j.cli.t : 1} : null); tarifa = j.tar; pintaTarifa();
-  lines = j.lineas.map(l => ({art: +l.art, d: l.d, can: +l.can, pre: +l.pre, tar: +l.tar || tarifa, man: 1})); sel = lines.length - 1; buf = ''; parkRef = {z: +b.dataset.z, doc: +b.dataset.d}; parkEnv = {taula: j.taula || '', env: j.env || {}, qt: {}}; lines.forEach(l => { parkEnv.qt[l.art] = (parkEnv.qt[l.art] || 0) + l.can; }); FL.taula = parkEnv.taula; FL.nom = j.nom || ''; FL.nomD = !!FL.nom;
-  pintaTicket(); shut('mPark'); toast('Ticket recuperado. Cóbralo o vuelve a aparcarlo.');
+// 5.57.1 (l'usuari: «iluminamos tres parkings y los pasamos a un solo ticket»): els marcats queden en verd; amb dos o més surt el botó de juntar-los
+const parkSel = new Set(); let parkJoc = false;
+function pintaParkSel() {
+  let s = 0; $('parkList').querySelectorAll('[data-marca]').forEach(b => { const on = parkSel.has(b.dataset.z + '|' + b.dataset.d); if (on) s = r2(s + +b.dataset.t); b.textContent = on ? '✔' : ''; b.setAttribute('aria-pressed', on); b.style.background = on ? '#8fd694' : '#fff'; b.parentNode.style.background = on ? '#c8e9cb' : ''; });
+  $('parkJunta').style.display = parkSel.size < 2 ? 'none' : ''; $('parkJunta').textContent = '🧾 JUNTAR ' + parkSel.size + ' EN UN TICKET · ' + es(s) + ' €';
+}
+$('parkJunta').onclick = async () => {
+  if (parkJoc || parkSel.size < 2) return; parkJoc = true; $('parkJunta').disabled = true;
+  try {
+    const n = parkSel.size, j = await apiPost('parking_junta', {t: [...parkSel].map(k => { const [z, doc] = k.split('|'); return {z: +z, doc: +doc}; })});
+    if (j.error) { await listaParking(j.error); return; }
+    parkSel.clear();
+    if (await parkObre(j.z, j.doc, true)) { refrescaParking(); if (j.feErr) avis('Los tickets están juntos, pero lo que se está preparando puede salir con el número de antes. Avisa de palabra.'); else toast(n + ' tickets juntados en uno. Cóbralo o vuelve a aparcarlo.'); }
+  } finally { parkJoc = false; $('parkJunta').disabled = false; }
 };
+$('parkList').onclick = async e => {
+  const b = e.target.closest('[data-z]'); if (!b || parkJoc) return;
+  if (b.dataset.marca || (parkSel.size && !b.dataset.del)) { const k = b.dataset.z + '|' + b.dataset.d; if (!parkSel.delete(k)) parkSel.add(k); pintaParkSel(); return; }   // amb algun de marcat, tocar el tiquet també el marca
+  if (b.dataset.del) { if (!await siNo('¿Eliminar el ticket aparcado nº ' + b.dataset.d + '?')) return; await apiPost('parking_borrar', {z: +b.dataset.z, doc: +b.dataset.d}); listaParking('Eliminado.'); return; }
+  if (await parkObre(+b.dataset.z, +b.dataset.d)) toast('Ticket recuperado. Cóbralo o vuelve a aparcarlo.');
+};
+async function parkObre(z, doc, junts) {
+  let j; try { j = await (await fetch('api.php?a=parking_ver&z=' + z + '&doc=' + doc)).json(); } catch (e) { j = {error: 'Sin conexión con el servidor.'}; }
+  if (j.error) { listaParking(j.error); return false; }
+  setCli(j.cli ? {c: +j.cli.c, n: j.cli.n, t: j.cli.t ? +j.cli.t : 1} : null); tarifa = j.tar; pintaTarifa();
+  lines = j.lineas.map(l => ({art: +l.art, d: l.d, can: +l.can, pre: +l.pre, tar: +l.tar || tarifa, man: 1}));
+  if (junts) { const m = new Map(); lines = lines.filter(l => { if (!Number.isInteger(l.can)) return true; const k = [l.art, l.d, l.pre, l.tar, l.can > 0].join('|'), x = m.get(k); if (x) { x.can += l.can; return false; } m.set(k, l); return true; }); }   // el mateix article i preu, en una sola línia (els de pes, no)
+  sel = lines.length - 1; buf = ''; parkRef = {z, doc}; parkEnv = {taula: j.taula || '', env: j.env || {}, qt: {}}; lines.forEach(l => { parkEnv.qt[l.art] = (parkEnv.qt[l.art] || 0) + l.can; }); FL.taula = parkEnv.taula; FL.nom = j.nom || ''; FL.nomD = !!FL.nom;
+  pintaTicket(); shut('mPark'); return true;
+}
 
 // ---------- 2.99 (l'usuari): COBROS (abans Crèdit), com Cobraments i Pagaments de l'Oficina ----------
 // TIQUETS = el que els clients de la botiga tenen fiat (T44CRE, cred_cobrar) · ALBARANS / FACTURES = el que té pendent el client de
@@ -2679,7 +2771,8 @@ async function cliBusca() {
     diu = ex ? `<p style="font-size:20px;color:#1b7f2a;margin:4px 0">✔ <b>${esc(ex.n)}</b> <small>(${esc(cliRef(ex))})</small> · prem ENTER</p>`
              : `<p style="font-size:18px;color:#b00020;margin:4px 0">✖ No existeix cap client amb ${esc(q)} · ENTER: buscar pel nom (teclat sencer)</p>`;
   }
-  $('cliRes').innerHTML = diu + (r.map(c => `<button type="button" class="mrow" data-c="${esc(JSON.stringify(c))}">${esc(c.n)} <small>(${esc(cliRef(c))})</small></button>`).join('') || (diu ? '' : '<p class="mut">Sin resultados</p>'));
+  // 5.58.6 (l'usuari): els clients en icones, 4 per fila
+  $('cliRes').innerHTML = diu + (r.length ? '<div class="cliG">' + r.map(c => `<button type="button" class="cliT" data-c="${esc(JSON.stringify(c))}"><b>${esc(c.n)}</b><small>(${esc(cliRef(c))})${c.tel ? ' · ' + esc(c.tel) : ''}</small></button>`).join('') + '</div>' : (diu ? '' : '<p class="mut">Sin resultados</p>'));
 }
 $('cliOrig').onclick = e => { const b = e.target.closest('[data-o]'); if (!b) return; cliOrig = b.dataset.o;
   $('cliOrig').querySelectorAll('[data-o]').forEach(x => x.classList.toggle('on', x === b)); cliBusca(); $('cliQ').focus(); };
