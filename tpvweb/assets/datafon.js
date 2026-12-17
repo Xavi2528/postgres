@@ -47,6 +47,10 @@
     // a «¿Desea imprimir copia al cliente?» la Caixa contesta Cancelar sola (les dades de la targeta surten al tiquet de fleca360)
     const no = /imprimir/i.test(txt) && bot.find(x => /^(cancelar|no)$/i.test(String(x.t).trim()));
     if (no) { crida('clic', {id: no.id}, 5000).catch(() => {}); avisa({imp: vigImp, txt}); return; }
+    // 5.65 (l'usuari: «está tapando la pantalla; tendría de salir cuando sale algún error, si no, no haría falta que se viese»):
+    // un avís de tot correcte (Autorizada...) amb només Aceptar/OK es contesta sol; els errors sí que surten
+    const okb = /autoriz|aceptad|aprobad|realizad/i.test(txt) && !/cancel|error|deneg|rechaz|fall/i.test(txt) && bot.length === 1 && bot.find(x => /^(aceptar|ok|acepto)$/i.test(String(x.t).trim()));
+    if (okb) { crida('clic', {id: okb.id}, 5000).catch(() => {}); avisa({imp: vigImp, txt}); return; }
     finestra();
     if (bot.length || !vigFons) { el.classList.add('on'); document.getElementById('dfImp').textContent = (vigImp < 0 ? '− ' : '') + es(Math.abs(vigImp)) + ' €'; }
     document.getElementById('dfQ').textContent = txt || def;
@@ -115,10 +119,11 @@
     },
     /** Devolució a la targeta d'una operació d'abans (pedido o rts). */
     async torna(imp, pedido, rts, factura) {
-      finestra(); el.classList.add('on'); document.getElementById('dfImp').textContent = '− ' + es(imp) + ' €';
+      // 5.65: la devolució no necessita la targeta (és comptable): sense la finestra gran, només surt si el banc pregunta o hi ha un error
+      finestra(); document.getElementById('dfImp').textContent = '− ' + es(imp) + ' €';
       document.getElementById('dfQ').textContent = 'Devolució a la targeta';
       document.getElementById('dfVeu').style.display = DF.v2 && !DF.prova ? '' : 'none';
-      vigInicia(-imp, false, 'Devolució a la targeta');
+      vigInicia(-imp, true, 'Devolució a la targeta');
       let r; try { r = await crida('torna', {import: (Math.round(imp * 100) / 100).toFixed(2), pedido: pedido || '', rts: rts || '', factura: factura || ''}); }
       catch (e) { r = {error: 'Datàfon: ' + e.message}; }
       r = r || {error: 'Sense resposta del datàfon.'}; vigAcaba(r);
