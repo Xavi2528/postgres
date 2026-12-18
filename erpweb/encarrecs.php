@@ -87,7 +87,7 @@ finestra('Encàrrecs Botigues', 'tresoreria', [['refrescar', 'Refrescar', 'id:br
 .encb .dcol h3{margin:0;font-size:14px;color:#1d3f73;display:flex;gap:8px}.encb .dcol h3 b{margin-left:auto}
 .encb .rej{flex:1;max-height:none;min-height:200px}.encb .rej:focus{outline:2px solid #1d56a5}
 .encb .rej tr.tenc{cursor:pointer}   /* no «clic»: erp.js porta les files .clic a data-url */
-.encb .rej tr.ser td{color:#2e7d32}.encb .rej tr.pl td.cvl{border-left:4px solid #9c27b0}.encb .rej tr.wb td.cvl{border-left:4px solid #0057b8}.mwb{display:inline-block;background:#d6e9ff;color:#000;border:1px solid #0057b8;border-radius:6px;padding:0 4px;font-size:11px;font-weight:800;margin-right:4px}
+.encb .rej tr.ser td{color:#2e7d32}.encb .rej tr.pl td.cvl{border-left:4px solid #9c27b0}.encb .rej tr.wb td.cvl{border-left:4px solid #0057b8}.encb .rej tr.ob td.cvl{border-left:4px solid #c96a00}.mwb{display:inline-block;background:#d6e9ff;color:#000;border:1px solid #0057b8;border-radius:6px;padding:0 4px;font-size:11px;font-weight:800;margin-right:4px}
 .encb .det{border:1px solid #9fb3d6;background:#fff;border-radius:4px;padding:8px;flex:1;min-height:200px;overflow:auto}
 .encb .det .cap{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin-bottom:8px}.encb .det .cap span{color:#666}
 .encb .det table{width:100%;border-collapse:collapse}.encb .det th{text-align:left;border-bottom:1px solid #9fb3d6;padding:3px}
@@ -111,7 +111,7 @@ finestra('Encàrrecs Botigues', 'tresoreria', [['refrescar', 'Refrescar', 'id:br
    if (!$bots) echo '<span class="err">' . h(t('Cap botiga té dades de Caixa en aquesta base.')) . '</span>'; ?></div>
   <div class="ddata"><button type="button" id="dant" title="<?= h(t('Dia anterior')) ?>">◀</button><input type="date" id="ddia" value="<?= date('Y-m-d') ?>"><button type="button" id="dseg" title="<?= h(t('Dia següent')) ?>">▶</button><button type="button" id="dav"><?= h(t('Avui')) ?></button><button type="button" id="dtots">📆 <?= h(t('Tots els dies')) ?></button></div>
   <?php // 2.323 (l'usuari): a sota la data, Tots / Pendents / Servits / Manuals ?>
-  <div class="dfilt" id="dfilt"><button type="button" data-fl="tots" class="on">📋 <?= h(t('Tots')) ?></button><button type="button" data-fl="pen">⏳ <?= h(t('Pendents')) ?></button><button type="button" data-fl="ser">✔ <?= h(t('Servits')) ?></button><button type="button" data-fl="man">✋ <?= h(t('Manuals')) ?></button><button type="button" data-fl="web">🌐 WEB</button>
+  <div class="dfilt" id="dfilt"><button type="button" data-fl="tots" class="on">📋 <?= h(t('Tots')) ?></button><button type="button" data-fl="pen">⏳ <?= h(t('Pendents')) ?></button><button type="button" data-fl="ser">✔ <?= h(t('Servits')) ?></button><button type="button" data-fl="man">✋ <?= h(t('Manuals')) ?></button><button type="button" data-fl="web">🌐 WEB</button><button type="button" data-fl="ami" title="Obsequis dels Amics (Marketing)">🎁 A · Amics</button>
    <?php // 2.405 (l'usuari: «ha d'haver-hi un llistat amb les condicions entre dates, per botigues i si són normal, plantilla o web, no recollits») ?>
    <button type="button" id="bllc" style="margin-left:14px">🖨 <?= h(t('Llistat amb condicions')) ?></button><button type="button" onclick="location='diada_llistat.php'">🥐 <?= h(t('Articles de la diada')) ?></button></div>
  </div>
@@ -155,7 +155,7 @@ finestra('Encàrrecs Botigues', 'tresoreria', [['refrescar', 'Refrescar', 'id:br
   // filtre: tots / pendents (no servits) / servits / manuals (fets a la caixa, no de plantilla)
   var tots = [], fl = 'tots';
   try { fl = localStorage.getItem('erp_encb_fl') || 'tots'; } catch (e) {}
-  function filtra() { return tots.filter(function (e) { return fl === 'pen' ? !+e.ser : fl === 'ser' ? !!+e.ser : fl === 'man' ? !+e.pl && !+e.wb : fl === 'web' ? !!+e.wb : true; }); }
+  function filtra() { return tots.filter(function (e) { return fl === 'pen' ? !+e.ser : fl === 'ser' ? !!+e.ser : fl === 'man' ? !+e.pl && !+e.wb && !+e.ob : fl === 'web' ? !!+e.wb : fl === 'ami' ? !!+e.ob : true; }); }
   // 2.405: llistat amb condicions (dates, botigues, tipus, no recollits) → encarrecs_llistat.php, a partir del dia que es veu
   $('bllc').onclick = function () { location = 'encarrecs_llistat.php?d=' + encodeURIComponent($('ddia').value); };
   function marcaFl() { document.querySelectorAll('#dfilt button').forEach(function (b) { b.classList.toggle('on', b.dataset.fl === fl); }); }
@@ -168,7 +168,7 @@ finestra('Encàrrecs Botigues', 'tresoreria', [['refrescar', 'Refrescar', 'id:br
     var tot = 0;
     $('dencs').innerHTML = encs.map(function (e, i) {
       tot += +e.t;
-      return '<tr class="tenc' + (+e.ser ? ' ser' : '') + (+e.pl ? ' pl' : '') + (+e.wb ? ' wb' : '') + '" data-i="' + i + '"' + (+e.pl ? ' title="' + esc(TX.Plantilla) + '"' : '') + '><td class="cdia cvl">' + esc(dm(e.f)) + '</td><td class="cbot cvl">' + esc(e.tda) + '</td><td class="n cvl">' + (+e.wb ? '<span class="mwb">WEB</span>' : '') + (+e.ob ? '<span class="mwb" style="background:#ffe2c2;border-color:#c96a00" title="Obsequi dels Amics (Marketing)">M 🎁</span>' : '') + e.y + '-' + e.doc + '</td><td>' + esc(e.h || '') + '</td><td>' + esc(e.n || '') + '</td><td>' + esc(e.tel || '') + '</td><td class="n">' + eu(e.t) + '</td><td class="n">' + (+e.efe > 0 ? eu(e.efe) : '') + '</td><td>' + esc(+e.ser ? TX.Servit : TX.Pendent) + '</td></tr>';
+      return '<tr class="tenc' + (+e.ser ? ' ser' : '') + (+e.pl ? ' pl' : '') + (+e.wb ? ' wb' : '') + (+e.ob ? ' ob' : '') + '" data-i="' + i + '"' + (+e.pl ? ' title="' + esc(TX.Plantilla) + '"' : '') + '><td class="cdia cvl">' + esc(dm(e.f)) + '</td><td class="cbot cvl">' + esc(e.tda) + '</td><td class="n cvl">' + (+e.wb ? '<span class="mwb">WEB</span>' : '') + (+e.ob ? '<span class="mwb" style="background:#ffe2c2;border-color:#c96a00" title="Obsequi dels Amics (Marketing)">A 🎁</span>' : '') + e.y + '-' + e.doc + '</td><td>' + esc(e.h || '') + '</td><td>' + esc(e.n || '') + '</td><td>' + esc(e.tel || '') + '</td><td class="n">' + eu(e.t) + '</td><td class="n">' + (+e.efe > 0 ? eu(e.efe) : '') + '</td><td>' + esc(+e.ser ? TX.Servit : TX.Pendent) + '</td></tr>';
     }).join('') || '<tr><td colspan="9" class="mut">' + esc(TX.cap) + '</td></tr>';
     $('dnenc').textContent = encs.length ? encs.length + ' · ' + eu(tot) + ' €' : '';
   }
