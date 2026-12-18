@@ -28,6 +28,8 @@ function am_taules(): void {
         UNIQUE KEY k_camp_tel (camp, tel), KEY k_ip (ip, creat)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
     // 2.792 (l'usuari: «una clave de seguridad, que si no lo lees por el QR casi que no puedes»): la clau de la campanya va dins l'adreça del QR
     try { ex('ALTER TABLE mkt_camp ADD COLUMN IF NOT EXISTS clau VARCHAR(20) NULL'); } catch (Throwable $e) { error_log('amics clau: ' . $e->getMessage()); }
+    // 2.793: dies de recollida marcats al calendari (sense els festius), separats per comes
+    try { ex('ALTER TABLE mkt_camp ADD COLUMN IF NOT EXISTS dies TEXT NULL'); } catch (Throwable $e) { error_log('amics dies: ' . $e->getMessage()); }
 }
 /** Clau nova: 14 lletres i xifres que no es confonen (sense 0/O, 1/l/I). */
 function am_clau_nova(): string { $a = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'; $o = ''; for ($i = 0; $i < 14; $i++) $o .= $a[random_int(0, strlen($a) - 1)]; return $o; }
@@ -56,6 +58,10 @@ function am_botigues(array $c): array {
 }
 /** Dies de recollida que encara es poden triar (avui o després), com a molt 60. */
 function am_dies(array $c): array {
+    if (trim((string)($c['dies'] ?? '')) !== '') {   // 2.793: els dies marcats al calendari
+        $h = date('Y-m-d'); $o = array_values(array_filter(explode(',', (string)$c['dies']), fn($d) => preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) && $d >= $h)); sort($o);
+        return array_slice($o, 0, 60);
+    }
     $o = []; $d = max((string)($c['rec1'] ?: date('Y-m-d')), date('Y-m-d')); $fi = (string)($c['rec2'] ?: date('Y-m-d', strtotime('+30 days')));
     for (; $d <= $fi && count($o) < 60; $d = date('Y-m-d', strtotime($d . ' +1 day'))) $o[] = $d;
     return $o;

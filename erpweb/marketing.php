@@ -9,6 +9,7 @@ require __DIR__ . '/inc/amics.php';
 require_login();
 $msg = ''; $err = '';
 try { am_taules(); } catch (Throwable $e) { $err = motivo_bd($e); }
+if (isset($_GET['artnom'])) { header('Content-Type: text/plain; charset=utf-8'); echo am_art_nom((int)$_GET['artnom']); exit; }
 $cid = (int)($_GET['c'] ?? 0);
 // l'usuari: «Campanyes, Amics i Estadística podrien ser 3 icones a la pantalla de Marketing» → tres opcions del menú (?m=)
 $m = in_array($_GET['m'] ?? '', ['camp', 'amics', 'est'], true) ? (string)$_GET['m'] : 'camp';
@@ -36,7 +37,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && !$err) {
             $nom = mb_substr(trim((string)($_POST['nom'] ?? '')), 0, 60); if ($nom === '') throw new RuntimeException('Posa un nom a la campanya.');
             $art = (int)($_POST['art'] ?? 0); if ($art > 0 && am_art_nom($art) === '') throw new RuntimeException("L'article $art no existeix.");
             $d = fn($k) => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_POST[$k] ?? '')) ? (string)$_POST[$k] : null;
-            $r1 = $d('rec1'); $r2 = $d('rec2'); if ($r1 && $r2 && $r2 < $r1) throw new RuntimeException('El darrer dia de recollida és abans del primer.');
+            // 2.793 (l'usuari: «me tenías de poner un calendario y yo apuntaría, porque hay días de fiesta por en medio»): dies marcats un a un
+            $dl = array_values(array_unique(array_filter(explode(',', (string)($_POST['dies'] ?? '')), fn($x) => (bool)preg_match('/^\d{4}-\d{2}-\d{2}$/', $x)))); sort($dl);
+            if (count($dl) > 90) throw new RuntimeException('Com a molt 90 dies de recollida.');
+            $r1 = $dl[0] ?? null; $r2 = $dl ? end($dl) : null; $diesS = implode(',', $dl) ?: null;
             $bots = array_filter(array_map('intval', (array)($_POST['bot'] ?? []))); $totes = array_keys(bw_botigues(false));
             $botS = !$bots || !array_diff($totes, $bots) ? '' : implode(',', $bots);
             $actiu = !empty($_POST['actiu']) ? 1 : 0;
@@ -44,8 +48,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && !$err) {
             if ($clau === '' || !empty($_POST['clau_nova'])) $clau = am_clau_nova();
             if ($actiu && ($art < 1 || !$r1 || !$r2)) throw new RuntimeException('Per activar-la cal l\'article del regal i els dies de recollida.');
             $vals = [$nom, $art, mb_substr(trim((string)($_POST['titol'] ?? '')), 0, 120) ?: null, mb_substr(trim((string)($_POST['txt'] ?? '')), 0, 2000) ?: null, $r1, $r2, $botS ?: null, $actiu];
-            if ($cid > 0 && am_camp($cid)) ex('UPDATE mkt_camp SET nom = ?, art = ?, titol = ?, txt = ?, rec1 = ?, rec2 = ?, botigues = ?, actiu = ?, clau = ? WHERE id = ?', array_merge($vals, [$clau, $cid]));
-            else { ex('INSERT INTO mkt_camp (nom, art, titol, txt, rec1, rec2, botigues, actiu, creat, clau) VALUES (?,?,?,?,?,?,?,?,?,?)', array_merge($vals, [date('Y-m-d H:i:s'), $clau]));
+            if ($cid > 0 && am_camp($cid)) ex('UPDATE mkt_camp SET nom = ?, art = ?, titol = ?, txt = ?, rec1 = ?, rec2 = ?, botigues = ?, actiu = ?, clau = ?, dies = ? WHERE id = ?', array_merge($vals, [$clau, $diesS, $cid]));
+            else { ex('INSERT INTO mkt_camp (nom, art, titol, txt, rec1, rec2, botigues, actiu, creat, clau, dies) VALUES (?,?,?,?,?,?,?,?,?,?,?)', array_merge($vals, [date('Y-m-d H:i:s'), $clau, $diesS]));
                    $cid = (int)(q1('SELECT MAX(id) m FROM mkt_camp')['m'] ?? 0); }
             if ($actiu) ex('UPDATE mkt_camp SET actiu = 0 WHERE id <> ?', [$cid]);   // només una campanya oberta a la web
             for ($n = 1; $n <= AM_FOTOS; $n++) {
@@ -65,8 +69,8 @@ if (isset($_GET['ok'])) $msg = 'Desat.';
 $camps = []; try { $camps = q('SELECT id, nom, actiu, rec1, rec2 FROM mkt_camp ORDER BY id DESC'); } catch (Throwable $e) {}
 if (!$cid && !isset($_GET['nova']) && $camps) $cid = (int)$camps[0]['id'];
 $c = $cid ? am_camp($cid) : null;
-if (!$c) { $cid = 0; $c = ['id' => 0, 'nom' => '', 'art' => 0, 'titol' => '', 'txt' => '', 'rec1' => null, 'rec2' => null, 'botigues' => '', 'actiu' => 0]; }
-if ($err && isset($_POST['desar'])) foreach (['nom', 'art', 'titol', 'txt', 'rec1', 'rec2'] as $k) $c[$k] = $_POST[$k] ?? $c[$k];
+if (!$c) { $cid = 0; $c = ['id' => 0, 'nom' => '', 'art' => 0, 'titol' => '', 'txt' => '', 'rec1' => null, 'rec2' => null, 'dies' => '', 'botigues' => '', 'actiu' => 0]; }
+if ($err && isset($_POST['desar'])) foreach (['nom', 'art', 'titol', 'txt', 'dies'] as $k) $c[$k] = $_POST[$k] ?? $c[$k];
 $fotos = $cid ? am_fotos($cid) : [];
 $totes = bw_botigues(false); $tri = array_filter(array_map('intval', explode(',', (string)$c['botigues'])));
 $host = preg_replace('/[^A-Za-z0-9.:-]/', '', (string)($_SERVER['HTTP_HOST'] ?? '')) . '/amics' . empw_w() . (!empty($c['clau']) ? (empw_w() ? '&' : '?') . 'k=' . $c['clau'] : '');
@@ -124,6 +128,8 @@ finestra($TIT, 'tresoreria', array_merge($m === 'camp' ? [['desar', 'Desar', 'su
 .mk table{border-collapse:collapse}.mk th,.mk td{border-bottom:1px solid #e3e3e3;padding:4px 8px;text-align:left}.mk td.n{text-align:right}
 .mk .barra{display:inline-block;height:14px;background:#f39a4b;border-radius:4px;vertical-align:middle}
 .mk .xifres{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:12px}.mk .xifres div{border:2px solid #ddd;border-radius:12px;padding:10px 16px;background:#fff;font-size:15px}.mk .xifres b{display:block;font-size:30px}
+.mk .cal{display:grid;grid-template-columns:repeat(7,minmax(44px,64px));gap:5px}.mk .cal span{font-weight:700;text-align:center;color:#555}
+.mk .cal button{font:inherit;font-size:18px;font-weight:700;padding:10px 0;border:2px solid #ccc;border-radius:10px;background:#fff;color:#000;cursor:pointer}.mk .cal button.on{background:#d8f3dc;border-color:#2d8a3e}.mk .cal button.pas{color:#aaa;background:#f3f3f3}.mk .cal button.dg{color:#c00}
 .mk .ests{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px}
 </style>
 <div class="mk">
@@ -146,10 +152,14 @@ finestra($TIT, 'tresoreria', array_merge($m === 'camp' ? [['desar', 'Desar', 'su
    <?php $anom = ''; try { $anom = trim((string)(q1("SELECT valor FROM web_conf WHERE clau = 'amics_nom'")['valor'] ?? '')); } catch (Throwable $e) {} ?>
    <label class="c"><span>«Amics de…» <small class="mut">(per a totes)</small></span><input name="amics_nom" value="<?= h($anom) ?>" maxlength="40" placeholder="Can Girabent"></label>
    <label class="c"><span>Nom de la campanya</span><input name="nom" value="<?= h((string)$c['nom']) ?>" maxlength="60" placeholder="Regal de Nadal" required></label>
-   <label class="c"><span>Article del regal (codi)</span><span><input name="art" id="art" value="<?= (int)$c['art'] ?: '' ?>" inputmode="numeric" style="width:9ch"> <b id="artn"><?= h(am_art_nom((int)$c['art'])) ?></b></span></label>
+   <label class="c"><span>Article del regal (codi)</span><span><input name="art" id="art" value="<?= (int)$c['art'] ?: '' ?>" inputmode="numeric" style="width:9ch" class="n" data-cerca="articles" data-cerca-extra="&amp;venda=1" data-cerca-titol="Article del regal" title="F2: cercar article"> <b id="artn"><?= h(am_art_nom((int)$c['art'])) ?></b></span></label>
    <label class="c"><span>Frase de la primera pantalla</span><input name="titol" value="<?= h((string)$c['titol']) ?>" maxlength="120" placeholder="<?= h('Un obsequi de ' . ($empresa ?: 'Can Girabent') . ' per als seus amics') ?>"></label>
    <label class="c"><span>Text <small class="mut">(no cal)</small></span><textarea name="txt" maxlength="2000"><?= h((string)$c['txt']) ?></textarea></label>
-   <label class="c"><span>Dies de recollida</span><span>del <input type="date" name="rec1" value="<?= h((string)$c['rec1']) ?>"> al <input type="date" name="rec2" value="<?= h((string)$c['rec2']) ?>"></span></label>
+  </div>
+  <div class="mkc"><h3>📅 Dies de recollida <small class="mut">(toca els dies que es pot recollir; els festius, deixa'ls sense marcar)</small></h3>
+   <input type="hidden" name="dies" id="mkdies" value="<?= h((string)($c['dies'] ?? '')) ?>">
+   <p><button type="button" class="bt" id="calA">◀</button> <b id="calN" style="display:inline-block;min-width:12em;text-align:center;font-size:18px"></b> <button type="button" class="bt" id="calS">▶</button> · <b id="calQ"></b> dies marcats <button type="button" class="bt" id="calB">Treure'ls tots</button></p>
+   <div class="cal" id="cal"></div>
   </div>
   <div class="mkc"><h3>📷 Fotos <small class="mut">(fins a <?= AM_FOTOS ?>; surten grans a la primera pantalla)</small></h3>
    <div class="fotos"><?php for ($n = 1; $n <= AM_FOTOS; $n++): $te = in_array($n, $fotos, true); ?>
@@ -206,6 +216,22 @@ finestra($TIT, 'tresoreria', array_merge($m === 'camp' ? [['desar', 'Desar', 'su
         var d = cv.toDataURL('image/jpeg', 0.84); $('fd' + n).value = d; var v = $('fv' + n); v.src = d; v.hidden = false; if ($('fb' + n)) $('fb' + n).hidden = true; }; im.src = r.result; };
       r.readAsDataURL(f); };
   });
+  if ($('art')) $('art').addEventListener('change', function () { var v = +$('art').value; if (!v) { $('artn').textContent = ''; return; } fetch('marketing.php?artnom=' + v, {credentials: 'same-origin'}).then(function (r) { return r.text(); }).then(function (x) { $('artn').textContent = x || 'no existeix'; }); });
+  // calendari dels dies de recollida (2.793): un toc marca o desmarca el dia
+  (function () { var inp = $('mkdies'); if (!inp) return; var sel = {}; inp.value.split(',').forEach(function (d) { if (d) sel[d] = 1; });
+    var p = Object.keys(sel).sort()[0], ara = new Date(), m = p ? new Date(+p.slice(0, 4), +p.slice(5, 7) - 1, 1) : new Date(ara.getFullYear(), ara.getMonth(), 1);
+    var MES = ['gener', 'febrer', 'març', 'abril', 'maig', 'juny', 'juliol', 'agost', 'setembre', 'octubre', 'novembre', 'desembre'], avui = ara.toISOString().slice(0, 10);
+    var z = function (n) { return (n < 10 ? '0' : '') + n; };
+    function pinta() { var y = m.getFullYear(), mo = m.getMonth(), o = ['dl', 'dt', 'dc', 'dj', 'dv', 'ds', 'dg'].map(function (d) { return '<span>' + d + '</span>'; }).join('');
+      var bl = (new Date(y, mo, 1).getDay() + 6) % 7; for (var i = 0; i < bl; i++) o += '<i></i>';
+      for (var d = 1; d <= new Date(y, mo + 1, 0).getDate(); d++) { var k = y + '-' + z(mo + 1) + '-' + z(d), w = new Date(y, mo, d).getDay();
+        o += '<button type="button" data-d="' + k + '" class="' + (sel[k] ? 'on ' : '') + (k < avui ? 'pas ' : '') + (w === 0 ? 'dg' : '') + '">' + d + '</button>'; }
+      $('cal').innerHTML = o; $('calN').textContent = MES[mo] + ' ' + y; var ks = Object.keys(sel).sort(); inp.value = ks.join(','); $('calQ').textContent = ks.length; }
+    $('cal').onclick = function (e) { var b = e.target.closest('button'); if (!b) return; var k = b.dataset.d; if (sel[k]) delete sel[k]; else sel[k] = 1; pinta(); };
+    $('calA').onclick = function () { m = new Date(m.getFullYear(), m.getMonth() - 1, 1); pinta(); };
+    $('calS').onclick = function () { m = new Date(m.getFullYear(), m.getMonth() + 1, 1); pinta(); };
+    $('calB').onclick = function () { sel = {}; pinta(); };
+    pinta(); })();
   // amics: cerca, lletres i fitxa
   var ll = '';
   function filtra() { var t = ($('mkcerca').value || '').trim().toLowerCase();
