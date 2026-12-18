@@ -26,7 +26,13 @@ function am_taules(): void {
     ex('CREATE TABLE IF NOT EXISTS mkt_obs (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, camp INT NOT NULL, amic INT NOT NULL, tel VARCHAR(12) NOT NULL, tienda SMALLINT NOT NULL,
         `any` SMALLINT NOT NULL, tpv_doc INT NOT NULL, dia DATE NOT NULL, creat DATETIME NOT NULL, ip VARCHAR(45) NULL,
         UNIQUE KEY k_camp_tel (camp, tel), KEY k_ip (ip, creat)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+    // 2.792 (l'usuari: «una clave de seguridad, que si no lo lees por el QR casi que no puedes»): la clau de la campanya va dins l'adreça del QR
+    try { ex('ALTER TABLE mkt_camp ADD COLUMN IF NOT EXISTS clau VARCHAR(20) NULL'); } catch (Throwable $e) { error_log('amics clau: ' . $e->getMessage()); }
 }
+/** Clau nova: 14 lletres i xifres que no es confonen (sense 0/O, 1/l/I). */
+function am_clau_nova(): string { $a = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'; $o = ''; for ($i = 0; $i < 14; $i++) $o .= $a[random_int(0, strlen($a) - 1)]; return $o; }
+/** La clau que porta l'adreça (?k=) és la de la campanya? Una campanya sense clau sempre val. */
+function am_clau_ok(array $c, string $k): bool { $cl = (string)($c['clau'] ?? ''); return $cl === '' || hash_equals($cl, $k); }
 /** Nom de l'empresa («Can Girabent»): «Amics de» + aquest nom. */
 function am_empresa(): string {
     // l'usuari: «Amics de Can Girabent» (el nom de l'empresa és el legal): el nom de Marketing › Amics, si n'hi ha
@@ -75,8 +81,8 @@ function am_ja(int $camp, string $tel): ?array {
 }
 
 /** Grava l'amic i la seva recollida (encàrrec de la botiga, marca OBS, a 0 €). $in: tel, nom, pob, email, edat, sexe, botiga, dia, accepto. */
-function am_gravar(array $in, bool $prova = false): array {
-    $c = am_camp_oberta();
+function am_gravar(array $in, bool $prova = false, ?array $cc = null): array {
+    $c = $prova && $cc ? $cc : am_camp_oberta();   // la DEMO de l'Oficina: la campanya triada, encara que no sigui activa
     if (!$c) throw new RuntimeException('Ara mateix no hi ha cap obsequi per recollir.');
     $tel = am_tel((string)($in['tel'] ?? ''));
     if (!preg_match('/^[6789]\d{8}$/', $tel)) throw new RuntimeException('Escriu el telèfon (9 xifres).');

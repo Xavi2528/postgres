@@ -13,9 +13,11 @@ try { am_taules(); } catch (Throwable $e) { error_log('amics_web taules: ' . $e-
 $c = am_camp_oberta();
 if ($prova && isset($_GET['c'])) $c = am_camp((int)$_GET['c']) ?: $c;
 $empresa = am_empresa() ?: 'fleca360';
+$k = preg_replace('/[^A-Za-z0-9]/', '', (string)($_GET['k'] ?? ''));
+$clauOk = $prova || ($c && am_clau_ok($c, $k));   // 2.792: sense la clau del QR no s'hi entra
 
 if ($f === 'foto') {
-    $x = $c ? am_foto((int)$c['id'], (int)($_GET['n'] ?? 0)) : null; if (!$x) { http_response_code(404); exit; }
+    $x = $c && $clauOk ? am_foto((int)$c['id'], (int)($_GET['n'] ?? 0)) : null; if (!$x) { http_response_code(404); exit; }
     header('Content-Type: ' . $x['mime']); header('Cache-Control: public, max-age=86400'); header('X-Content-Type-Options: nosniff'); echo $x['bytes']; exit;
 }
 if ($f === 'fer') {
@@ -26,7 +28,8 @@ if ($f === 'fer') {
     $in = json_decode((string)file_get_contents('php://input'), true);
     if (!is_array($in)) am_json(['error' => 'Petició no vàlida.'], 400);
     if (trim((string)($in['web'] ?? '')) !== '') am_json(['error' => 'Petició no vàlida.'], 400);   // camp parany (robots)
-    try { am_json(am_gravar($in, $prova) + ['prova' => $prova]); }
+    if (!$clauOk) am_json(['error' => 'Entra-hi amb el codi QR.'], 403);
+    try { am_json(am_gravar($in, $prova, $c) + ['prova' => $prova]); }
     catch (RuntimeException $e) { am_json(['error' => $e->getMessage()], 400); }
     catch (Throwable $e) { error_log('amics_web fer: ' . $e->getMessage()); am_json(['error' => 'No s\'ha pogut gravar. Torna-ho a provar.'], 500); }
 }
@@ -34,12 +37,12 @@ if ($f === 'fer') {
 $api = (string)($_SERVER['SCRIPT_NAME'] ?? '/erpweb/amics_web.php');
 $dir = rtrim(dirname($api), '/\\');
 $v = rawurlencode(ERP_VERSION);
-$obert = $c && ($prova || (int)$c['actiu'] === 1) && am_dies($c) && (int)$c['art'] > 0;
+$obert = $c && $clauOk && ($prova || (int)$c['actiu'] === 1) && am_dies($c) && (int)$c['art'] > 0;
 $regal = $c ? am_art_nom((int)$c['art']) : '';
 $fotos = $c ? am_fotos((int)$c['id']) : [];
 $bots = []; $dies = [];
 if ($obert) { foreach (am_botigues($c) as $k => $n) $bots[] = ['c' => $k, 'n' => $n]; foreach (am_dies($c) as $d) $dies[] = ['d' => $d, 't' => am_dm($d)]; }
-$q = $prova && $c ? '&prova=1&c=' . (int)$c['id'] : '';
+$q = $prova && $c ? '&prova=1&c=' . (int)$c['id'] : ($k !== '' ? '&k=' . $k : '');
 header('Cache-Control: no-store');
 ?><!DOCTYPE html>
 <html lang="ca" translate="no"><head><meta charset="utf-8">
@@ -62,7 +65,7 @@ main{padding-bottom:110px}
 <header><span class="ic">🎁</span><div><h1><?= h('Amics de ' . $empresa) ?></h1><p><?= h($c && trim((string)$c['nom']) !== '' ? $c['nom'] : 'Un obsequi per als nostres amics') ?></p></div></header>
 <main id="app">
 <?php if (!$obert): ?>
-  <div class="pas tancat"><div class="ic">🎁</div><p>Ara mateix no hi ha cap obsequi per recollir.<br>Torna-hi aviat!</p></div>
+  <div class="pas tancat"><div class="ic">🎁</div><p><?= $c && !$clauOk ? 'Per apuntar-t\'hi, entra-hi amb el <b>codi QR</b> de la nostra publicitat.' : 'Ara mateix no hi ha cap obsequi per recollir.<br>Torna-hi aviat!' ?></p></div>
 <?php else: ?>
   <?php if ($prova): ?><div class="avis">🧪 DEMO de l'Oficina<?= (int)$c['actiu'] !== 1 ? ' · la campanya encara no està activa' : '' ?> · es grava de veritat</div><?php endif; ?>
   <div class="punts" id="punts"><?php for ($i = 1; $i <= 4; $i++) echo '<span data-n="' . $i . '"></span>'; ?></div>
