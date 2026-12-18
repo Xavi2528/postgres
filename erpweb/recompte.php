@@ -72,6 +72,7 @@ finestra('Regularitzar stock botigues', 'albara', array_values(array_filter([
     'Els articles amb «Codi Equiv. Stock» es compten junts, amb el nom de l\'article que porta l\'stock.',
     'En acabar, els articles comptats queden amb el Control Stock activat.',
     'Canvia l\'stock de la Caixa de la botiga, no l\'inventari per magatzems de l\'Oficina.',
+    'En acabar es fa un albarà de l\'Oficina al client de la botiga, sèrie G, amb les diferències: en positiu si n\'hi havia més i en negatiu si en faltaven. No porta preus i no surt als llistats de producció ni de repartiment.',
 ] as $x) echo '<p>' . h(t($x)) . '</p>'; ?></div>
 <script>document.getElementById('rcinfb').onclick = function (e) { e.preventDefault(); var p = document.getElementById('rcinf'); p.hidden = !p.hidden; };</script>
 <?php if (!$fitxa): ?>
@@ -105,7 +106,9 @@ elseif ($fitxa): ?>
 </script>
 <?php elseif ($detall):
     $r = q1('SELECT * FROM recompte WHERE id = ?', [$rid]); if (!$r) echo '<p class="mut">' . h(t('Aquest recompte no existeix.')) . '</p>'; else {
-    echo '<p><b>' . h($r['tie'] . ' ' . ($BOT[(int)$r['tie']] ?? '') . ' · ' . $r['nom']) . '</b> · ' . h($hm($r['fi'] ?: $r['ini']) . ' · ' . t('Comptat per') . ' ' . $r['treb_nom'] . ($r['val_nom'] ? ' · ' . t('Validat per') . ' ' . $r['val_nom'] : '') . ($r['estat'] === 'O' ? ' · ' . t('A mitges') : '')) . '</p>';
+    echo '<p><b>' . h($r['tie'] . ' ' . ($BOT[(int)$r['tie']] ?? '') . ' · ' . $r['nom']) . '</b> · ' . h($hm($r['fi'] ?: $r['ini']) . ' · ' . t('Comptat per') . ' ' . $r['treb_nom'] . ($r['val_nom'] ? ' · ' . t('Validat per') . ' ' . $r['val_nom'] : '') . ($r['estat'] === 'O' ? ' · ' . t('A mitges') : ''));
+    if ($r['estat'] === 'T' && trim((string)($r['alb'] ?? '')) !== '') { $ka = (string)$r['alb']; $na = substr($ka, 0, 1) . '-' . substr($ka, 1); echo ' · ' . h(t('Albarà')) . ' ' . (pot_entrar('albara.php') ? '<a href="albara.php?k=' . h(rawurlencode($ka)) . '"><b>' . h($na) . '</b></a>' : '<b>' . h($na) . '</b>'); }
+    echo '</p>';
     echo '<div class="rej" style="max-height:none"><table><thead><tr>'; foreach (['Codi', 'Article', 'Stock', '1r recompte', 'Comptat', 'Diferència', '%', 'Import'] as $i => $x) echo '<th' . ($i === 0 || $i > 1 ? ' class="n"' : '') . '>' . h(t($x)) . '</th>'; echo '</tr></thead><tbody>'; $tot = 0.0;
     foreach (q('SELECT l.*, COALESCE(NULLIF(a.art_cos, 0), a.art_pcom, 0) cos FROM recompte_lin l LEFT JOIN articles a ON a.art_cod = l.art WHERE l.rec = ? ORDER BY l.ord', [$rid]) as $l) {
         $e = rec_estat($l, (float)$r['pct']); $prim = $l['calc'] === null || (float)$l['calc'] < 0; $d = $e === '' || $e === 'R' || $prim ? null : (float)$l['can'] - (float)$l['calc']; $imp = (float)$d * (float)$l['cos']; $tot += $imp;
@@ -120,6 +123,7 @@ elseif ($v === 'rec'):
     if (!$rs) echo '<tr><td colspan="7" class="mut">' . h(t('Encara no hi ha cap recompte.')) . '</td></tr>'; echo '</tbody></table></div>';
 else:
     if (!rec_control($tie)) echo '<p class="rcav">⚠ ' . h(t('Aquesta botiga no té el Control Stock activat (fitxa Empresa): l\'stock no baixa en vendre, i el recompte sempre sortirà amb diferències.')) . '</p>';
+    if (!rec_client($tie)) echo '<p class="rcav">⚠ ' . h(t('Aquesta botiga no té client a l\'Oficina (fitxa de la botiga, Equiv. Client): en acabar el recompte no es podrà fer l\'albarà.')) . '</p>';
     $fs = rec_fitxes($tie); $url = act_rec($tie); ?>
 <div class="rc2 rc2b"><div class="rcq"><?php foreach ($fs as $x) echo '<a class="rcr1' . ($x['ob'] ? ' mig' : '') . '" href="recompte.php?id=' . (int)$x['id'] . '"><i>' . (int)$x['num'] . '</i><b>' . h((string)$x['nom']) . '</b><small>' . (int)$x['n'] . ' ' . h(t('articles')) . '<br>' . h($x['ob'] ? t('A mitges') . ': ' . (int)$x['ob']['fets'] . ' / ' . (int)$x['ob']['n'] : ($x['darrer'] ? t('Últim recompte') . ' ' . date('d/m/Y', strtotime((string)$x['darrer'])) : t('Encara no s\'ha comptat'))) . '</small></a>'; ?>
  <a class="rcr1 nou" href="recompte.php?nou=1&amp;tie=<?= $tie ?>"><i>＋</i><b><?= h(t('Nova fitxa')) ?></b></a></div>

@@ -238,7 +238,7 @@ function imp_rang_dades(string $doc, ?array $cab): string {
     // document nou (en blanc): es proposa l'últim que s'ha fet (abans sortia la data d'avui i sovint no n'hi havia cap)
     $tc = ['alb' => 'albcab', 'com' => 'comcab', 'fac' => 'faccabc', 'calb' => 'albmc', 'ccom' => 'albmped', 'cfac' => 'facmc'][$doc] ?? '';
     if (!$cab && $tc !== '') {
-        try { $c = q1("SELECT alb_serie, alb_num, alb_fec FROM `$tc` WHERE `any` = ?" . (veu_serie() ? '' : " AND COALESCE(alb_serie, '') <> '" . SERIE_PRIVADA . "'") . ' ORDER BY alb_fec DESC, alb_num DESC LIMIT 1', [any_actual()]) ?? []; }
+        try { $c = q1("SELECT alb_serie, alb_num, alb_fec FROM `$tc` WHERE `any` = ? AND COALESCE(alb_serie, '') <> 'G'" . (veu_serie() ? '' : " AND COALESCE(alb_serie, '') <> '" . SERIE_PRIVADA . "'") . ' ORDER BY alb_fec DESC, alb_num DESC LIMIT 1', [any_actual()]) ?? []; }
         catch (Throwable $e) { $c = []; }
     }
     // les sèries per triar (com el desplegable del document): les de la fitxa de sèries + les que hi ha als documents; la B només amb permís

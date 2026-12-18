@@ -24,7 +24,7 @@ function rutadia_clients(string $fec, int $rut): array {
     $any = (int)substr($fec, 0, 4); $o = [];
     foreach ($cl as $c) {
         $d = q1('SELECT cli_raz, cli_nom, cli_dom, cli_pob, cli_te1, cli_rut FROM clients WHERE cli_cod = ?', [$c['cli']]); if (!$d) continue;
-        $a = q1('SELECT COUNT(*) n, COALESCE(SUM(alb_pts), 0) t, GROUP_CONCAT(CONCAT(alb_serie, \'-\', alb_num) ORDER BY alb_num SEPARATOR \', \') docs FROM albcab WHERE `any` = ? AND alb_fec = ? AND alb_cli = ?', [$any, $fec, $c['cli']]);
+        $a = q1('SELECT COUNT(*) n, COALESCE(SUM(alb_pts), 0) t, GROUP_CONCAT(CONCAT(alb_serie, \'-\', alb_num) ORDER BY alb_num SEPARATOR \', \') docs FROM albcab WHERE `any` = ? AND alb_fec = ? AND alb_cli = ? AND COALESCE(alb_serie, \'\') <> \'G\'', [$any, $fec, $c['cli']]);
         $o[] = $c + $d + ['nalb' => (int)($a['n'] ?? 0), 'timp' => (float)($a['t'] ?? 0), 'docs' => (string)($a['docs'] ?? ''), 'altra' => (int)$d['cli_rut'] !== $rut];
     }
     return $o;
@@ -39,7 +39,7 @@ function rutadia_generar(string $fec, int $rut, string $veh, int $repr, string $
        [$fec, $rut, $veh, $repr ?: null, $via]);
     foreach ($cl as [$cli, $va]) {
         ex('INSERT INTO ruta_dia_cli (fec, rut, cli, ordre, va) VALUES (?,?,?,?,?)', [$fec, $rut, $cli, ++$n * 10, $va ? 1 : 0]);
-        $albs = array_column(q('SELECT alb_clave FROM albcab WHERE `any` = ? AND alb_fec = ? AND alb_cli = ?' . ($va ? '' : ' AND alb_rut = ?'), $va ? [$any, $fec, $cli] : [$any, $fec, $cli, $rut]), 'alb_clave');
+        $albs = array_column(q('SELECT alb_clave FROM albcab WHERE `any` = ? AND alb_fec = ? AND alb_cli = ? AND COALESCE(alb_serie, \'\') <> \'G\'' . ($va ? '' : ' AND alb_rut = ?'), $va ? [$any, $fec, $cli] : [$any, $fec, $cli, $rut]), 'alb_clave');
         if (!$albs) continue;
         $in = implode(',', array_fill(0, count($albs), '?'));
         if ($va) {   // va a la ruta: ruta, furgoneta, repartidor i viatge als seus albarans d'aquell dia

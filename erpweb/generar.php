@@ -43,7 +43,7 @@ $origens = function () use (&$tipus, &$plant, &$fecOri, &$totes, &$serie, &$albI
         }
     } else {
         if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecOri)) return [];
-        $w = '`any` = ? AND alb_fec = ?'; $pp = [(int)substr($fecOri, 0, 4), $fecOri];
+        $w = "`any` = ? AND alb_fec = ? AND COALESCE(alb_serie, '') <> 'G'"; $pp = [(int)substr($fecOri, 0, 4), $fecOri];
         if (!$totes && $serie !== '') { $w .= ' AND alb_serie = ?'; $pp[] = $serie; }
         if ($albI) { $w .= ' AND alb_num >= ?'; $pp[] = $albI; } if ($albF) { $w .= ' AND alb_num <= ?'; $pp[] = $albF; }
         if ($cliI) { $w .= ' AND alb_cli >= ?'; $pp[] = $cliI; } if ($cliF) { $w .= ' AND alb_cli <= ?'; $pp[] = $cliF; }
@@ -69,7 +69,7 @@ $jaPrev = function (array $o) use ($any, &$fecNova, $bots): string {
     $b = $bots[$o['cli']] ?? null; $via = (string)$o['via'];
     if (q1("SELECT 1 x FROM comcab WHERE `any` = ? AND alb_cli = ? AND alb_fec = ? AND COALESCE(alb_via, '') = ?" . ($b ? " AND (com_tie IS NULL OR COALESCE(com_tip, 'P') = ?)" : ''),
            array_merge([$any, $o['cli'], $fecNova, $via], $b ? [$o['tip']] : []))) return t('ja té previsió aquest dia i viatge');
-    if ($o['tip'] !== 'R' && q1("SELECT 1 x FROM albcab WHERE `any` = ? AND alb_cli = ? AND alb_fec = ? AND COALESCE(alb_via, '') = ?", [$any, $o['cli'], $fecNova, $via])) return t('ja té albarà aquest dia i viatge');
+    if ($o['tip'] !== 'R' && q1("SELECT 1 x FROM albcab WHERE `any` = ? AND alb_cli = ? AND alb_fec = ? AND COALESCE(alb_via, '') = ? AND COALESCE(alb_serie, '') <> 'G'", [$any, $o['cli'], $fecNova, $via])) return t('ja té albarà aquest dia i viatge');
     if ($b) {                                                            // feta a Proposta de previsió o a la caixa
         $e = prv_estat(db(), (int)$b['em_cod'], $fecNova, $via, $o['tip']);
         if ($e['doc'] || $e['com'] || $e['bloq'] !== '') return t('ja té previsió aquest dia i viatge');
@@ -86,7 +86,7 @@ $motiu = function (array $o) use ($any, &$fecNova, $COM, $jaPrev): array {
     if ((string)$cl['cli_fes'] === $diaNou) return [t('festa del client'), $cl];
     if (!$o['ls']) return [t('sense quantitats'), $cl];
     if ($COM) return [$jaPrev($o), $cl];
-    if (q1('SELECT 1 x FROM albcab WHERE `any` = ? AND alb_cli = ? AND alb_fec = ? AND COALESCE(alb_via, \'\') = COALESCE(?, \'\')', [$any, $o['cli'], $fecNova, $o['via']])) return [t('ja té albarà aquest dia i viatge'), $cl];
+    if (q1('SELECT 1 x FROM albcab WHERE `any` = ? AND alb_cli = ? AND alb_fec = ? AND COALESCE(alb_via, \'\') = COALESCE(?, \'\') AND COALESCE(alb_serie, \'\') <> \'G\'', [$any, $o['cli'], $fecNova, $o['via']])) return [t('ja té albarà aquest dia i viatge'), $cl];
     return ['', $cl];
 };
 /** 2.596: els orígens de tots els dies a fer, cada un amb la seva data nova ('fec'). En un dia sol, com sempre. Deixa $fecNova, $fecOri i $plant com eren. */
