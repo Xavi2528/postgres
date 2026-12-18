@@ -73,6 +73,14 @@
   });
   tbody.addEventListener('input', function (ev) { var tr = ev.target.closest('tr'); if (ev.target.classList.contains('dto')) tipus(tr); calcula(); if (tr === tbody.lastElementChild && !buida(tr)) afegeix(); });
   var actual = null; tbody.addEventListener('focusin', function (ev) { actual = ev.target.closest('tr'); });
+  // 2.821: l'icona Articles de la capçalera obre l'article de la línia on és el cursor (una despesa no és cap article: obre Articles en blanc)
+  var aArt = document.querySelector('.finestra .feines a[href^="articles.php"]'), artBase = aArt ? aArt.getAttribute('href') : '';
+  function enllacArt() {
+    if (!aArt) return;
+    var c = actual && tbody.contains(actual) && !esG(actual) ? q(actual, 'art').value.trim() : '';
+    aArt.setAttribute('href', /^[1-9]\d*$/.test(c) ? artBase + (artBase.indexOf('?') < 0 ? '?' : '&') + 'c=' + c : artBase);
+  }
+  if (aArt) ['pointerdown', 'focus', 'click'].forEach(function (n) { aArt.addEventListener(n, enllacArt, true); });
   // Enter passa de camp; després de la Quantitat (o el %), a la línia següent. Fletxes amunt/avall entre línies.
   tbody.addEventListener('keydown', function (ev) {
     var tr = ev.target.closest('tr'); if (!tr) return;
