@@ -23,7 +23,7 @@ if ($api) {
             $f = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_GET['data'] ?? '')) ? (string)$_GET['data'] : date('Y-m-d');
             $w = 'e.tienda IN (' . implode(',', array_fill(0, count($bs), '?')) . ')' . ($tots ? '' : ' AND e.tpv_fec = ?');
             $l = q("SELECT e.tienda tda, e.tpv_fec f, e.`any` y, e.tpv_doc doc, e.tpv_hor h, e.tpv_nomc n, e.tpv_tel tel, e.tpv_cli cli, COALESCE(e.tpv_tot,0) t, COALESCE(e.tpv_efe,0) efe, e.tpv_nom caj,
-                           (CASE WHEN e.tpv_dia = 'SI' THEN 1 ELSE 0 END) pl, (CASE WHEN e.tpv_win = 'WEB' THEN 1 ELSE 0 END) wb,(CASE WHEN COALESCE(e.tpv_tic,'') <> '' THEN 1 ELSE 0 END) ser
+                           (CASE WHEN e.tpv_dia = 'SI' THEN 1 ELSE 0 END) pl, (CASE WHEN e.tpv_win = 'WEB' THEN 1 ELSE 0 END) wb, (CASE WHEN e.tpv_win = 'OBS' THEN 1 ELSE 0 END) ob,(CASE WHEN COALESCE(e.tpv_tic,'') <> '' THEN 1 ELSE 0 END) ser
                     FROM t71enc e WHERE $w ORDER BY " . ($tots ? 'e.tpv_fec DESC, ' : '') . 'e.tpv_hor IS NULL, e.tpv_hor, e.tienda, e.tpv_nomc, e.tpv_doc' . ($tots ? ' LIMIT 3000' : ''), $tots ? $bs : array_merge($bs, [$f]));
             json_out(['ok' => 1, 'data' => $tots ? 'tots' : $f, 'l' => $l]);
         }
@@ -168,7 +168,7 @@ finestra('Encàrrecs Botigues', 'tresoreria', [['refrescar', 'Refrescar', 'id:br
     var tot = 0;
     $('dencs').innerHTML = encs.map(function (e, i) {
       tot += +e.t;
-      return '<tr class="tenc' + (+e.ser ? ' ser' : '') + (+e.pl ? ' pl' : '') + (+e.wb ? ' wb' : '') + '" data-i="' + i + '"' + (+e.pl ? ' title="' + esc(TX.Plantilla) + '"' : '') + '><td class="cdia cvl">' + esc(dm(e.f)) + '</td><td class="cbot cvl">' + esc(e.tda) + '</td><td class="n cvl">' + (+e.wb ? '<span class="mwb">WEB</span>' : '') + e.y + '-' + e.doc + '</td><td>' + esc(e.h || '') + '</td><td>' + esc(e.n || '') + '</td><td>' + esc(e.tel || '') + '</td><td class="n">' + eu(e.t) + '</td><td class="n">' + (+e.efe > 0 ? eu(e.efe) : '') + '</td><td>' + esc(+e.ser ? TX.Servit : TX.Pendent) + '</td></tr>';
+      return '<tr class="tenc' + (+e.ser ? ' ser' : '') + (+e.pl ? ' pl' : '') + (+e.wb ? ' wb' : '') + '" data-i="' + i + '"' + (+e.pl ? ' title="' + esc(TX.Plantilla) + '"' : '') + '><td class="cdia cvl">' + esc(dm(e.f)) + '</td><td class="cbot cvl">' + esc(e.tda) + '</td><td class="n cvl">' + (+e.wb ? '<span class="mwb">WEB</span>' : '') + (+e.ob ? '<span class="mwb" style="background:#ffe2c2;border-color:#c96a00" title="Obsequi dels Amics (Marketing)">M 🎁</span>' : '') + e.y + '-' + e.doc + '</td><td>' + esc(e.h || '') + '</td><td>' + esc(e.n || '') + '</td><td>' + esc(e.tel || '') + '</td><td class="n">' + eu(e.t) + '</td><td class="n">' + (+e.efe > 0 ? eu(e.efe) : '') + '</td><td>' + esc(+e.ser ? TX.Servit : TX.Pendent) + '</td></tr>';
     }).join('') || '<tr><td colspan="9" class="mut">' + esc(TX.cap) + '</td></tr>';
     $('dnenc').textContent = encs.length ? encs.length + ' · ' + eu(tot) + ' €' : '';
   }
