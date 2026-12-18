@@ -126,6 +126,31 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && !$err) {
             ex('UPDATE web_enc SET prep = ?, prep_per = ? WHERE id = ? AND prep IS NULL', [date('Y-m-d H:i:s'), mb_substr($qui, 0, 40), $id]);
             registre('encarrec_web_preparat', 'ENC ' . (int)$w['tienda'] . '-' . (int)$w['a'] . '-' . (int)$w['tpv_doc'] . ' · ' . $qui);
             $msg = 'Encàrrec ' . (int)$w['tienda'] . '-' . (int)$w['a'] . '-' . (int)$w['tpv_doc'] . ' preparat i enviat a la botiga (' . $qui . ').';
+        } elseif (isset($_POST['neteja_web'])) {
+            // 2.818 (18/12/2026, l'usuari: «todos los encargos web se han de eliminar para limpiar la base, que eran pruebas»): fora tots els encàrrecs web de totes
+            // les botigues, amb la llave maestra. No toca els manuals, els de plantilla, els obsequis dels Amics ni els tiquets ja fets.
+            $clau = trim((string)($_POST['clau_mestra'] ?? ''));
+            if (freno_bloqueado('cod') && !es_maestra($clau)) throw new RuntimeException('Massa intents. Espera 15 minuts o escriu la llave maestra.');
+            if ($clau === '' || !es_maestra($clau)) { freno_fallo('cod'); usleep(600000); throw new RuntimeException('Llave maestra incorrecta: no s\'ha esborrat res.'); }
+            freno_ok('cod');
+            require_once __DIR__ . '/inc/amics.php'; am_taules();   // mkt_obs: els avisos dels obsequis es queden
+            $ws = q("SELECT tienda, `any` a, tpv_doc FROM t71enc WHERE tpv_win = 'WEB'"); $avs = [];
+            // primer, fora de l'albarà del viatge 2 (els que hi eren)
+            foreach ($ws as $w) { $a2 = enc_v2_desa((int)$w['tienda'], (int)$w['a'], (int)$w['tpv_doc'], date('Y-m-d'), [], null)['avis']; if ($a2 !== '') $avs[$a2] = 1; }
+            $pdo = db(); $pdo->beginTransaction(); $n = 0;
+            try {
+                foreach ($ws as $w) {
+                    $k = [(int)$w['tienda'], (int)$w['a'], (int)$w['tpv_doc']];
+                    if (!ex("DELETE FROM t71enc WHERE tienda = ? AND `any` = ? AND tpv_doc = ? AND tpv_win = 'WEB'", $k)) continue;
+                    ex('DELETE FROM t71encl WHERE tienda = ? AND `any` = ? AND tpv_doc = ?', $k); $n++;
+                }
+                $h = ex('DELETE FROM web_enc WHERE NOT EXISTS (SELECT 1 FROM mkt_obs o WHERE o.tienda = web_enc.tienda AND o.`any` = web_enc.`any` AND o.tpv_doc = web_enc.tpv_doc AND o.tel = web_enc.tel)');
+                $pdo->commit();
+            } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
+            $tn = '`' . str_replace('`', '', (string)cfg('base')) . '_tpv`.tpw_encnotes';
+            foreach ($ws as $w) try { ex("DELETE FROM $tn WHERE tienda = ? AND `any` = ? AND tpv_doc = ?", [(int)$w['tienda'], (int)$w['a'], (int)$w['tpv_doc']]); } catch (Throwable $e) { break; }   // sense notes
+            registre('encarrecs_web_neteja', "$n encàrrecs web esborrats · $h de la llista");
+            $msg = "Fet: $n encàrrecs web esborrats de les botigues i $h de la llista." . ($avs ? ' ' . implode('. ', array_keys($avs)) . '.' : '');
         } elseif (isset($_POST['enc_anul'])) {
             // 2.505: anul·lar = contrasenya d'un treballador (o la llau mestra) i «Anul·lar? Sí / No» (es pregunta abans, a la pantalla).
             // S'esborra de la botiga (t71enc / t71encl), com fa la Caixa en anul·lar, i a web_enc queda quan i qui.
@@ -250,7 +275,7 @@ $tri = array_values(array_filter($tri, fn($b) => isset($totes[$b])));
 $gr = []; foreach (bw_grups() as $g) $gr[$g['id']] = $g;
 $noms = []; try { foreach (q('SELECT a.art_cod, a.art_des FROM web_art w JOIN articles a ON a.art_cod = w.art_cod') as $r) $noms[(int)$r['art_cod']] = trim((string)$r['art_des']); } catch (Throwable $e) {}
 $encs = [];
-try { $encs = q("SELECT w.*, e.tpv_nomc, e.tpv_fec, e.tpv_hor, e.tpv_tic FROM web_enc w LEFT JOIN t71enc e ON e.tienda = w.tienda AND e.`any` = w.`any` AND e.tpv_doc = w.tpv_doc ORDER BY e.tpv_fec IS NULL, e.tpv_fec, e.tpv_hor, w.id LIMIT 3000"); } catch (Throwable $e) {}   // 2.503 (l'usuari: «es veuen tots per ordre de data»)
+try { $encs = q("SELECT w.*, e.tpv_nomc, e.tpv_fec, e.tpv_hor, e.tpv_tic FROM web_enc w LEFT JOIN t71enc e ON e.tienda = w.tienda AND e.`any` = w.`any` AND e.tpv_doc = w.tpv_doc WHERE COALESCE(e.tpv_win, '') <> 'OBS' ORDER BY e.tpv_fec IS NULL, e.tpv_fec, e.tpv_hor, w.id LIMIT 3000"); } catch (Throwable $e) {}   // 2.503 (l'usuari: «es veuen tots per ordre de data»)
 // 2.491: encàrrecs que el client no va acabar (15 minuts o Sortir)
 // 2.494: fitxes dels clients de la web (un per telèfon)
 $clis = []; try { $clis = q('SELECT * FROM web_cli ORDER BY ultim DESC LIMIT 300'); } catch (Throwable $e) {}
@@ -516,6 +541,13 @@ finestra('Botiga web', 'tresoreria', [['desar', 'Desar', 'submit:desar'], ['inf'
     <td style="white-space:nowrap"><?= !$nul && !$rec && empty($e['prep']) ? '<button class="bt" name="enc_prep" value="' . (int)$e['id'] . '" onclick="return confirm(\'Encàrrec ' . (int)$e['tienda'] . '-' . (int)$e['any'] . '-' . (int)$e['tpv_doc'] . ': preparat i enviat a la botiga?\')">📦 Preparat</button> ' : '' ?><?= !$nul && !$rec ? '<button type="button" class="bt anub" data-anul="' . (int)$e['id'] . '" data-nom="' . h((int)$e['tienda'] . '-' . (int)$e['any'] . '-' . (int)$e['tpv_doc'] . ' · ' . (string)($e['tpv_nomc'] ?? '') . ' · ' . bw_e2((float)$e['total']) . ' €') . '" data-pagat="' . ($e['pagat'] ? 1 : 0) . '">✖ Anul·lar</button> ' : '' ?><?= !$e['pagat'] && !$nul ? '<button class="bt" name="pagat" value="' . (int)$e['id'] . '" onclick="return confirm(\'Has vist el Bizum de ' . h(bw_e2((float)$e['total'])) . ' € amb el concepte T' . (int)$e['tienda'] . ' E' . (int)$e['any'] . '-' . (int)$e['tpv_doc'] . '?\')">💶 Bizum rebut</button>' : '' ?></td></tr>
   <?php endforeach; if (!$encs) echo '<tr><td colspan="10" class="mut">Encara no n\'hi ha cap.</td></tr>'; ?>
   </tbody></table></div></form>
+  <?php $nw = 0; try { $nw = (int)(q1("SELECT COUNT(*) n FROM t71enc WHERE tpv_win = 'WEB'")['n'] ?? 0); } catch (Throwable $e) {}
+  if ($nw || $encs): ?><form method="post" data-no-pregunta="1" style="margin-top:14px;border:2px solid #b3261e;border-radius:10px;padding:10px 14px;background:#fff4f4"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
+   <b>🗑 Esborrar TOTS els encàrrecs web (proves)</b>
+   <p>S'esborraran <b><?= $nw ?> encàrrecs web</b> de totes les botigues, també els entregats, i els <b><?= count($encs) ?></b> d'aquesta llista. <b>No es pot desfer.</b><br>
+   <span class="mut">No es toquen els manuals, els de plantilla, els dels Amics, els clients de la web ni els tiquets ja fets.</span></p>
+   <label>Llave maestra <input type="text" class="pwd" name="clau_mestra" required autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore style="width:16ch"></label>
+   <button class="bt" name="neteja_web" value="1" style="background:#ffd6d6;border-color:#b3261e">🗑 Esborrar-los tots</button></form><?php endif; ?>
  </div>
 
  </section>
