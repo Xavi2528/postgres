@@ -163,6 +163,30 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         csrf_check();
         $a = (string)($_POST['a'] ?? '');
         if ($a === 'cancel') { ex("DELETE FROM terminal_sol WHERE disp = ? AND tipus = 'INS' AND estat = 'P'", [disp_token()]); header('Location: instal_term.php?pc=' . rawurlencode($pc) . '&prog=' . $prog . ($nova ? '&nova=1' : '')); exit; }
+        // 2.790.9 (18/12/2026, l'usuari: «en el install no me permites pedir qué terminal quiero trabajar»): número d'un terminal ja fet a
+        // l'Oficina + la seva clau → aquest ordinador és aquell terminal (ús i botiga, els de la fitxa). Sense número, com abans (el següent).
+        if (!$pre && $a === 'num') {
+            if (freno_bloqueado('term')) throw new RuntimeException('Demasiados intentos. Espera 15 minutos.');
+            $nN = max(0, min(9999, (int)preg_replace('/\D/', '', (string)($_POST['ter_g'] ?? ''))));
+            $clN = trim((string)($_POST['clau_g'] ?? ''));
+            if ($nN <= 0) throw new RuntimeException('Escribe el número del terminal.');
+            if ($clN === '') throw new RuntimeException('Escribe la clave del terminal ' . $nN . '.');
+            $tN = null; try { $tN = q1('SELECT * FROM terminal WHERE em_ter = ?', [$nN]) ?: null; } catch (Throwable $e) {}
+            if (!$tN) throw new RuntimeException('El terminal ' . $nN . ' no existe en esta empresa. Primero se crea en su Oficina (Empresa › Terminal).');
+            $clV = trim((string)$tN['em_clau']);
+            if ($clV === '') throw new RuntimeException('El terminal ' . $nN . ' no tiene clave: pónsela en la Oficina (Empresa › Terminal).');
+            if (!hash_equals($clV, $clN) && !es_maestra($clN)) { freno_fallo('term'); usleep(600000); registre('terminal_instal_error', 'install · clau del terminal ' . $nN . ' incorrecta · ' . ($pc ?: aparell_tipus())); throw new RuntimeException('La clave del terminal ' . $nN . ' no es correcta.'); }
+            $pN = ent_tipus($tN); if (!in_array($pN, ['tpv', 'obr', 'ofi'], true)) throw new RuntimeException('El terminal ' . $nN . ' no tiene uso (Caja, Obrador u Oficina): arréglalo en la Oficina.');
+            $tieN = $pN === 'tpv' ? (string)(int)$tN['em_tie'] : '';
+            if ($pN === 'tpv' && !array_filter($botigues, fn($b) => (string)(int)$b['em_cod'] === $tieN)) throw new RuntimeException('El terminal ' . $nN . ' es de la tienda ' . $tieN . ', que no existe o está de baja. Arréglalo en la Oficina.');
+            freno_ok('term');
+            $t = ent_crear_fix(disp_token(), $pc, $pN, $tieN, $emp, aparell_tipus(), (string)($_SERVER['REMOTE_ADDR'] ?? ''), $nova, $nN, true, $clV);
+            ex("DELETE FROM terminal_sol WHERE disp = ? AND tipus = 'INS' AND estat = 'P'", [disp_token()]);
+            if ($pc !== '') { try { ex("DELETE FROM terminal_sol WHERE tipus = 'INS' AND estat = 'P' AND UPPER(TRIM(pc)) = UPPER(?)", [$pc]); } catch (Throwable $e) {} }
+            registre('terminal_instal', 'terminal ' . (int)$t['em_ter'] . ' ' . trim((string)$t['em_des']) . ' · ' . $pN . ($pN === 'tpv' ? ' botiga ' . $tieN : '') . ' · ordinador ' . ($pc ?: aparell_tipus()) . ' · número i clau del terminal');
+            terminal_avis_nou('✔ Terminal ' . (int)$t['em_ter'] . ' · ' . trim((string)$t['em_des']) . ' instal·lat a l\'ordinador ' . ($pc ?: aparell_tipus()) . ' amb el número i la clau · ' . date('d/m H:i'));
+            $fet = $fetDe($t, 'codi');
+        } else {
         if ($pre && $a === 'pre') {   // 2.735
             if ($terPre <= 0) throw new RuntimeException('Escribe el número del terminal.');
             if (!$preT) throw new RuntimeException('El terminal ' . $terPre . ' no existe. Primero se crea en la Oficina (Empresa › Terminal).');
@@ -214,6 +238,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         registre('terminal_instal', 'terminal ' . (int)$t['em_ter'] . ' ' . trim((string)$t['em_des']) . ' · ' . $prog . ($prog === 'tpv' ? ' botiga ' . (int)$tie : '') . ' · ordinador ' . ($pc ?: aparell_tipus()) . ($mestra ? ' · llau mestra' : ' · codi de l\'Oficina'));
         $fet = $fetDe($t, $pre ? 'pre' : ($mestra ? 'mestra' : 'codi')); unset($_SESSION['it_pre']);
         terminal_avis_nou('✔ Terminal nou' . ($prog === 'tpv' ? ' a la botiga ' . (int)$tie : ' (' . $prog . ')') . ': ' . (int)$t['em_ter'] . ' · ' . trim((string)$t['em_des']) . ' (ordinador ' . ($pc ?: aparell_tipus()) . ') · ' . ($mestra ? 'amb la llave maestra' : 'amb el codi de l\'Oficina') . ($pre ? ' (instal·lador de la botiga)' : '') . ' · ' . date('d/m H:i'));   // 2.729
+        }
     } catch (Throwable $e) { error_log('erpweb instal_term: ' . $e->getMessage()); $err = $e instanceof PDOException ? motivo_bd($e) : $e->getMessage(); }
 }
 $ja = $fet ? null : ent_fix_aparell();
@@ -311,6 +336,17 @@ body.it{min-height:100vh;margin:0;display:flex;align-items:center;justify-conten
  <?php if ($ja): ?><p class="mut" style="background:#fff3cd;border:1px solid #e0b000;border-radius:8px;padding:8px 10px">Este ordenador ya es el terminal <b><?= (int)$ja['em_ter'] ?> · <?= h(trim((string)$ja['em_des'])) ?></b>. Si sigues, se cambia donde entra.</p><?php endif; ?>
  <?php if ($sol && $sol['estat'] === 'R') echo '<p class="err">' . (str_starts_with((string)$sol['per'], 'La ') ? h((string)$sol['per']) . '…' : 'Oficina (o la tienda) no ha aceptado la petición.') . '</p>'; ?>
  <?php if ($err) echo '<p class="err" role="alert">' . h($err) . '</p>'; ?>
+ <?php // 2.790.9: el número del terminal (ja fet a l'Oficina) i la seva clau; sense número, el formulari de sota (el terminal següent) ?>
+ <form method="post" autocomplete="off" style="background:#eef7ee;border:2px solid #7bb77b;border-radius:10px;padding:10px 14px;margin:10px 0 14px">
+  <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="pc" value="<?= h($pc) ?>"><input type="hidden" name="prog" value="<?= h($prog) ?>"><input type="hidden" name="a" value="num">
+  <p style="font-weight:700;font-size:20px;margin:0 0 6px">¿Qué terminal es? (ya creado en la Oficina)</p>
+  <label class="c">Número de terminal
+   <input name="ter_g" class="cod" inputmode="numeric" autocomplete="off" autofocus value="<?= h((string)preg_replace('/\D/', '', (string)($_POST['ter_g'] ?? ''))) ?>" style="width:8ch"></label>
+  <label class="c">Clave del terminal
+   <input name="clau_g" class="cod pwd" type="text" inputmode="numeric" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore style="width:10ch"></label>
+  <button class="ok">✔ Entrar como este terminal</button>
+  <p class="mut" style="margin:6px 0 0">Si no sabes el número, debajo se pide uno nuevo (el siguiente).</p>
+ </form>
  <form method="post" autocomplete="off" id="itF">
   <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="pc" value="<?= h($pc) ?>"><input type="hidden" name="a" value="demanar" id="itA">
   <p style="font-weight:700;font-size:18px;margin:12px 0 0">¿Dónde entra?</p>
