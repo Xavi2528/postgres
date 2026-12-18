@@ -30,7 +30,7 @@ const FRANGES = [
         'Repartiment' => ['produccio.php?m=rep', 'fabricacio.php?m=car', 'repart.php?m=rep', 'repart.php?m=com'],
         'Fórmules' => ['formula.php', 'formula_llistat.php', 'formula_info.php', 'formula_despeses.php', 'formula_est.php', 'formula_grups.php', 'mesures.php'],
         'Etiquetes' => ['etiquetes.php'],
-        'Magatzem' => ['materia.php', 'fitxes_tpv.php?t=galm', 'inventari.php', 'estoc.php?m=stock', 'estoc.php?m=mov', 'lots.php?m=cerca', 'lots.php?m=lot', 'lots.php?m=traz'],
+        'Magatzem' => ['materia.php', 'fitxes_tpv.php?t=galm', 'inventari.php', 'recompte.php', 'estoc.php?m=stock', 'estoc.php?m=mov', 'lots.php?m=cerca', 'lots.php?m=lot', 'lots.php?m=traz'],
         'APPCC' => ['appcc.php?m=conf', 'appcc.php?m=cat', 'appcc.php?m=llist']],
     'Comptabilitat' => [
         'Assentaments' => ['apunts.php', 'predefinits.php', 'utilapunts.php', 'diari.php', 'comptes.php?m=major', 'subcomptes.php', 'doccompta.php', 'extracte.php'],
@@ -60,7 +60,7 @@ const FRANGES_ICONES = [
     'encarrecs.php' => 'calendari', 'encarrecs_display.php' => 'pantalla', 'botiga_web.php' => 'ftp', 'marketing.php' => 'clients', 'marketing.php?m=camp' => 'calendari', 'marketing.php?m=amics' => 'clients', 'marketing.php?m=est' => 'estadistica', 'cobbotigues.php' => 'cobrament', 'tresoreria.php' => 'euro', 'missatges.php' => 'email', 'correu.php' => 'email', 'presencia.php' => 'treb_actius',
     'informes_vendes.php?inf=pres' => 'treb_actius', 'informes_vendes.php?inf=cre' => 'cobrament', 'informes_vendes.php' => 'estadistica', 'compra.php' => 'compra', 'compra.php?t=alb' => 'albara', 'compra.php?t=fac' => 'factura', 'incidencies.php' => 'incid_treb',
     'produccio.php' => 'article', 'produccio.php?m=rep' => 'proveidors', 'fabricacio.php' => 'article', 'fabricacio.php?m=inc' => 'incid_treb', 'fabricacio.php?m=car' => 'proveidors', 'repart.php' => 'proveidors',
-    'formula.php' => 'article', 'formula_est.php' => 'estadistica', 'formula_despeses.php' => 'euro', 'formula_grups.php' => 'obrir', 'mesures.php' => 'eines', 'etiquetes.php' => 'etiqueta', 'materia.php' => 'article', 'inventari.php' => 'albara',
+    'formula.php' => 'article', 'formula_est.php' => 'estadistica', 'formula_despeses.php' => 'euro', 'formula_grups.php' => 'obrir', 'mesures.php' => 'eines', 'etiquetes.php' => 'etiqueta', 'materia.php' => 'article', 'inventari.php' => 'albara', 'recompte.php' => 'albara',
     'estoc.php' => 'estadistica', 'lots.php' => 'qr', 'appcc.php' => 'ok', 'apunts.php' => 'apunt', 'predefinits.php' => 'apunt', 'predefinits.php?llistat=1' => 'llistat', 'utilapunts.php' => 'eines', 'diari.php' => 'llibre_jornada',
     'comptes.php' => 'major', 'subcomptes.php' => 'major', 'doccompta.php' => 'copiar', 'extracte.php' => 'cobrament', 'informes.php' => 'tresoreria', 'analitica.php' => 'estadistica', 'tancament.php' => 'clau_term', 'cobpag.php' => 'cobrament',
     'recollides.php' => 'euro', 'llibreiva.php' => 'llibre_jornada', 'modmajor.php' => 'major', 'conceptes.php' => 'concepte_jornada', 'resum.php' => 'estadistica', 'costos.php' => 'estadistica', 'infanu.php' => 'estadistica', 'vendev.php' => 'estadistica', 'resum_ia.php' => 'estadistica',

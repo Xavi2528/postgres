@@ -63,11 +63,12 @@ function for_calcula(array $ls): array {
 }
 /** Línies desades d'una fórmula, amb la descripció i el preu actuals dels articles i despeses (com FACWIN en obrir-la). */
 function for_linies(float $cod, bool $actualitza = true): array {
-    $ls = [];
+    $ls = []; for_memo_taula(); $mem = []; foreach (q('SELECT num, tex FROM formemol WHERE for_cod = ?', [$cod]) as $r) $mem[(int)$r['num']] = (string)$r['tex'];
     foreach (q('SELECT * FROM forlin WHERE lin_for = ? ORDER BY lin_num', [$cod]) as $r) {
         $g = strtoupper((string)$r['lin_car']) === 'G';
         $l = ['art' => $r['lin_art'] !== null ? (int)$r['lin_art'] : null, 'des' => (string)$r['lin_des'], 'pre' => (float)$r['lin_pre'], 'can' => (float)$r['lin_can'], 'dto' => (float)($r['lin_dto'] ?? 0),
               'g' => $g, 'med' => (string)($r['lin_med'] ?? ''), 'eq' => $r['lin_eq'] !== null ? (float)$r['lin_eq'] : 1.0, 'codm' => $g ? null : for_mesura_linia($r['lin_med'], $r['lin_codm']), 'uni' => 0, 'base' => false, 'fix' => false];
+        if (!$l['art'] && isset($mem[(int)$r['lin_num']]) && for_memo_curt($mem[(int)$r['lin_num']]) === rtrim($l['des'])) $l['des'] = $mem[(int)$r['lin_num']];   // 2.825: el text sencer del procés (si FACWIN l'ha canviat, mana FACWIN)
         if (!$g && $l['codm'] !== null) $l = for_posa_mesura($l, $l['codm']);   // la mesura de la línia mana sobre la de l'article (SAL: 60 GRAMS aquí, en KILOS a la fitxa)
         if ($actualitza && $l['art']) {
             if ($g) { $d = for_despesa($l['art']); if ($d) { $l['des'] = $d['des']; if ($d['pre'] !== null && $l['dto'] == 0) $l['pre'] = $d['pre']; $l['base'] = $d['base']; $l['fix'] = $d['fix']; } }
@@ -80,12 +81,13 @@ function for_linies(float $cod, bool $actualitza = true): array {
 /** Desa les línies i els totals d'una fórmula (dins d'una transacció). */
 function for_desa_linies(float $cod, array $cab, array $ls): array {
     [$ls, $tot] = for_calcula($ls);
-    ex('DELETE FROM forlin WHERE lin_for = ?', [$cod]); $n = 0;
+    ex('DELETE FROM forlin WHERE lin_for = ?', [$cod]); ex('DELETE FROM formemol WHERE for_cod = ?', [$cod]); $n = 0;
     foreach ($ls as $l) {
         if (!$l['art'] && trim($l['des']) === '') continue;
         ex('INSERT INTO forlin (lin_for, lin_num, lin_fec, lin_gru, lin_art, lin_des, lin_pre, lin_can, lin_imp, lin_can2, lin_dto, lin_car, lin_canf, lin_cme, lin_med, lin_eq, lin_codm) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-           [$cod, ++$n, $cab['for_fec'] ?? null, $cab['for_gru'] ?? null, $l['art'], mb_substr($l['des'], 0, 40), $l['pre'], $l['can'], $l['imp'], $l['can2'], $l['dto'] ?: null, $l['g'] ? 'G' : null,
+           [$cod, ++$n, $cab['for_fec'] ?? null, $cab['for_gru'] ?? null, $l['art'], for_memo_curt($l['des']), $l['pre'], $l['can'], $l['imp'], $l['can2'], $l['dto'] ?: null, $l['g'] ? 'G' : null,
             $cab['for_canf'] ?? null, $l['cme'], $l['g'] ? null : ($l['med'] ?: null), $l['g'] ? null : $l['eq'], $l['g'] ? null : $l['codm']]);
+        if (!$l['art'] && for_memo_curt($l['des']) !== $l['des']) ex('INSERT INTO formemol (for_cod, num, tex) VALUES (?,?,?)', [$cod, $n, $l['des']]);   // text llarg o de diverses ratlles
     }
     $ss = []; $vv = []; foreach ($tot as $c => $v) { $ss[] = "`$c` = ?"; $vv[] = $v; }
     ex('UPDATE forcab SET ' . implode(', ', $ss) . ' WHERE for_cod = ?', array_merge($vv, [$cod]));
@@ -103,4 +105,17 @@ function for_recalcula_totes(): array {
         }
     }
     return [$nf, $na];
+}
+// ---- 2.825: el comentari de la fórmula és UN camp memo (taula formemo). Les 4 ratlles de FACWIN (for_tex1..4) no es toquen: es veuen juntes fins que es desa el memo.
+/** Fora de cap transacció (CREATE fa commit). */
+function for_memo_taula(): void { static $f = false; if ($f) return; ex('CREATE TABLE IF NOT EXISTS formemo (for_cod DECIMAL(15,2) NOT NULL PRIMARY KEY, tex TEXT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+    ex('CREATE TABLE IF NOT EXISTS formemol (for_cod DECIMAL(15,2) NOT NULL, num INT NOT NULL, tex TEXT NULL, PRIMARY KEY (for_cod, num)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'); $f = true; }
+/** El que cap a la línia de FACWIN (lin_des, 40 lletres, una ratlla); el text sencer va a formemol. */
+function for_memo_curt(string $t): string { return rtrim(mb_substr((string)preg_replace('/\s+/u', ' ', $t), 0, 40)); }
+function for_memo_facwin(array $c): string { $o = []; for ($i = 1; $i <= 4; $i++) $o[] = rtrim((string)($c["for_tex$i"] ?? '')); return trim(implode("\n", $o), "\n"); }
+function for_memo(array $c): string { $m = q1('SELECT tex FROM formemo WHERE for_cod = ?', [$c['for_cod']]); return $m ? (string)$m['tex'] : for_memo_facwin($c); }
+function for_memo_desa(float $cod, string $t): void {
+    $t = mb_substr(rtrim(str_replace(["\r\n", "\r"], "\n", $t)), 0, 20000); $c = q1('SELECT * FROM forcab WHERE for_cod = ?', [$cod]) ?? [];
+    ex('DELETE FROM formemo WHERE for_cod = ?', [$cod]);
+    if ($t !== for_memo_facwin($c)) ex('INSERT INTO formemo (for_cod, tex) VALUES (?,?)', [$cod, $t]);   // igual que a FACWIN: no cal, i així segueix els canvis de FACWIN
 }

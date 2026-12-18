@@ -14,10 +14,24 @@
   function f2(x) { return (Math.round(x * 100) / 100).toFixed(2); }
   function fn(x, d) { return String(Math.round(x * Math.pow(10, d)) / Math.pow(10, d)); }
   function afegeix() { tbody.insertAdjacentHTML('beforeend', plantilla.innerHTML.replace(/\[9999\]/g, '[' + (nfila++) + ']')); return tbody.lastElementChild; }
-  function enfoca(tr, c) { var a = tr && q(tr, c || 'art'); if (a) { a.focus(); a.select(); } }
+  function enfoca(tr, c) { var a = tr && q(tr, c || 'art'); if (a) { a.focus(); if (a.tagName === 'TEXTAREA') a.setSelectionRange(a.value.length, a.value.length); else a.select(); } }
+  // 2.825 (l'usuari: «entre las líneas, campos memos para dividir los procesos; si hacemos intro sin código hemos de escribir»): línia sense codi = memo.
+  // A baix, el resum: «Línia 3: explicació». Una línia sense codi però amb quantitat (de FACWIN, pesa a la massa) continua com una d'article.
+  function esMemo(tr) { return !esG(tr) && !q(tr, 'art').value.trim() && num(q(tr, 'can').value) === 0 && (tr.dataset.mem === '1' || q(tr, 'des').value.trim() !== ''); }
+  function alt(t) { t.style.height = 'auto'; t.style.height = Math.max(24, t.scrollHeight) + 'px'; }
+  function numera() {
+    var n = 0, R = document.getElementById('resum'); R.textContent = '';
+    Array.prototype.forEach.call(tbody.rows, function (tr) {
+      var m = esMemo(tr), d = q(tr, 'des'), v = !buida(tr); q(tr, 'nl').textContent = v ? ++n : '';
+      if ((tr.className === 'mem') !== m) tipus(tr);
+      d.closest('td').colSpan = m ? 8 : 1; d.placeholder = m ? form.dataset.mem : ''; alt(d);
+      if (m && v) { var p = document.createElement('p'), b = document.createElement('b'); b.textContent = R.dataset.t + ' ' + n + ': '; p.appendChild(b); p.appendChild(document.createTextNode(d.value.trim())); p.onclick = function () { enfoca(tr, 'des'); tr.scrollIntoView({block: 'center'}); }; R.appendChild(p); }
+    });
+    R.hidden = !R.firstChild;
+  }
   function tipus(tr) {
     var g = esG(tr), pc = g && num(q(tr, 'dto').value) !== 0;
-    tr.className = g ? (pc ? 'gpc' : 'gfix') : ''; q(tr, 'dto').disabled = !g; q(tr, 'art').dataset.cerca = g ? 'despeses' : 'articles';
+    tr.className = g ? (pc ? 'gpc' : 'gfix') : esMemo(tr) ? 'mem' : ''; q(tr, 'dto').disabled = !g; q(tr, 'art').dataset.cerca = g ? 'despeses' : 'articles';
     q(tr, 'codm').disabled = g;
     // 2.823 (l'usuari: «ves los gastos i donde afectan»): a les despeses per %, sobre què es calculen
     var af = q(tr, 'afe'), on = [tr.dataset.base === '1' ? form.dataset.afeMp : '', tr.dataset.fix === '1' ? form.dataset.afeT : ''].filter(Boolean);
@@ -49,6 +63,7 @@
     document.getElementById('t2').textContent = f2(s2); document.getElementById('p2').textContent = p(s2);
     document.getElementById('t3').textContent = f2(s3); document.getElementById('p3').textContent = p(s3);
     document.getElementById('tpts').textContent = f2(pts); document.getElementById('tcan').textContent = fn(sGr / 1000, 3);
+    numera();
   }
   var dd = document.getElementById('ddesp'), ddFila = null;
   function obreDesp(tr) { ddFila = tr && tbody.contains(tr) && buida(tr) ? tr : null; if (dd && !dd.open) dd.showModal(); }
@@ -100,22 +115,29 @@
   tbody.addEventListener('keydown', function (ev) {
     var tr = ev.target.closest('tr'); if (!tr) return;
     if (ev.key === 'Enter') {
-      ev.preventDefault(); ev.stopPropagation(); var c = ev.target.classList;
-      if (c.contains('art')) { if (!ev.target.value.trim()) enfoca(tr, 'des'); else enfoca(tr, esG(tr) && num(q(tr, 'dto').value) !== 0 ? 'dto' : 'can'); return; }
+      ev.stopPropagation(); var c = ev.target.classList, t = ev.target;
+      if (c.contains('des') && tr.className === 'mem') {   // memo: Intro = ratlla nova; en una ratlla buida al final (o amb Ctrl), línia següent
+        if (!ev.ctrlKey && !(t.selectionStart === t.value.length && /(^|\n)[ \t]*$/.test(t.value))) return;
+        ev.preventDefault(); t.value = t.value.replace(/\s+$/, ''); var s = tr.nextElementSibling || (t.value ? afegeix() : null); if (!t.value) delete tr.dataset.mem; calcula(); enfoca(s || tr); return;
+      }
+      ev.preventDefault();
+      if (c.contains('art')) { if (!ev.target.value.trim()) { if (!esG(tr)) { tr.dataset.mem = '1'; numera(); } enfoca(tr, 'des'); } else enfoca(tr, esG(tr) && num(q(tr, 'dto').value) !== 0 ? 'dto' : 'can'); return; }
       if (c.contains('des')) { enfoca(tr, 'pre'); return; }
       if (c.contains('pre')) { enfoca(tr, 'can'); return; }
       if (c.contains('can') && esG(tr)) { enfoca(tr, 'dto'); return; }
       if (buida(tr)) return; var d = tr.nextElementSibling || afegeix(); enfoca(d); return;
     }
-    if ((ev.key !== 'ArrowDown' && ev.key !== 'ArrowUp') || ev.target.classList.contains('codm')) return; ev.preventDefault();
+    if ((ev.key !== 'ArrowDown' && ev.key !== 'ArrowUp') || ev.target.classList.contains('codm')) return;
+    if (ev.target.tagName === 'TEXTAREA') { var ta = ev.target, av = ev.key === 'ArrowDown'; if (av ? ta.value.indexOf('\n', ta.selectionEnd) >= 0 : ta.value.slice(0, ta.selectionStart).indexOf('\n') >= 0) return; }   // dins del memo, les fletxes es mouen pel text
+    ev.preventDefault();
     var d2 = ev.key === 'ArrowDown' ? tr.nextElementSibling : tr.previousElementSibling; if (!d2 && ev.key === 'ArrowDown') { if (buida(tr)) return; d2 = afegeix(); } enfoca(d2);
   });
   function esborra() { var tr = actual; if (!tr || !tbody.contains(tr) || buida(tr)) return;
     pregunta(form.dataset.msgTreu.replace('%s', (q(tr, 'art').value + ' ' + q(tr, 'des').value).trim())).then(function (si) { if (!si) return;
-      if (tr === tbody.lastElementChild) { tr.querySelectorAll('input').forEach(function (x) { if (x.type === 'checkbox') x.checked = false; else x.value = ''; }); q(tr, 'codm').value = ''; tipus(tr); } else tr.remove();
+      if (tr === tbody.lastElementChild) { delete tr.dataset.mem; tr.querySelectorAll('input,textarea').forEach(function (x) { if (x.type === 'checkbox') x.checked = false; else x.value = ''; }); q(tr, 'codm').value = ''; tipus(tr); } else tr.remove();
       actual = null; calcula(); enfoca(tbody.lastElementChild); }); }
   function insereix() { var tr = actual && tbody.contains(actual) ? actual : null; var h = plantilla.innerHTML.replace(/\[9999\]/g, '[' + (nfila++) + ']');
-    if (tr) tr.insertAdjacentHTML('beforebegin', h); else tbody.insertAdjacentHTML('beforeend', h); enfoca(tr ? tr.previousElementSibling : tbody.lastElementChild); }
+    if (tr) tr.insertAdjacentHTML('beforebegin', h); else tbody.insertAdjacentHTML('beforeend', h); calcula(); enfoca(tr ? tr.previousElementSibling : tbody.lastElementChild); }
   function util(acc) { document.getElementById('uaccio').value = acc; document.getElementById('futil').submit(); }
   document.addEventListener('keydown', function (ev) {
     if (document.querySelector('dialog[open]')) return;
@@ -144,5 +166,7 @@
     if (df) df.addEventListener('click', function (ev) { if (!window.erpCanvis || !window.erpCanvis()) return; ev.preventDefault(); dd.close();
       window.erpPregunta(form.dataset.msgPerd).then(function (si) { if (si) location = df.getAttribute('href'); }); });
   }
+  tbody.addEventListener('focusout', function (ev) { var tr = ev.target.closest('tr'); if (tr && tr.dataset.mem && ev.target.classList.contains('des') && buida(tr)) { delete tr.dataset.mem; numera(); } });   // memo deixat en blanc: torna a ser una línia normal
+  window.addEventListener('resize', numera);
   Array.prototype.forEach.call(tbody.rows, tipus); calcula();
 })();
