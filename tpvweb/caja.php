@@ -1223,7 +1223,9 @@ async function miraEncWeb() {
   if (!Array.isArray(l)) return;
   encWNous = l; const n = l.length;
   $('btnEnc').classList.toggle('encparpa', n > 0);
-  $('encW').textContent = n ? '🌐 ' + n + (n === 1 ? ' NOU PER INTERNET' : ' NOUS PER INTERNET') : '';
+  // 5.73: els obsequis dels Amics (A 🎁) també avisen, amb el seu nom
+  const no = l.filter(x => +x.ob).length, nw = n - no;
+  $('encW').textContent = [nw ? '🌐 ' + nw + (nw === 1 ? ' NOU PER INTERNET' : ' NOUS PER INTERNET') : '', no ? '🎁 ' + no + (no === 1 ? ' OBSEQUI AMICS' : ' OBSEQUIS AMICS') : ''].filter(Boolean).join(' · ');
 }
 setTimeout(miraEncWeb, 2500); setInterval(miraEncWeb, 30000);
 // 5.01 (l'usuari: «si no es preparen, cada hora ha de sortir un avís si s'ha reclamat al forn, abans de les 3 hores de l'entrega»):

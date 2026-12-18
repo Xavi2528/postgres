@@ -1550,7 +1550,7 @@ if ($a === 'encw_nous') {
     encw_cols($B);
     $t = (int)($_SESSION['tienda_cod'] ?? 0);
     try {
-        json_out(array_map(fn($r) => ['doc' => enc_codi((int)$r['doc'], (int)$r['any'])] + $r, q("SELECT w.`any`, w.tpv_doc doc, e.tpv_fec f, e.tpv_hor h, e.tpv_nomc n, e.tpv_tot t
+        json_out(array_map(fn($r) => ['doc' => enc_codi((int)$r['doc'], (int)$r['any'])] + $r, q("SELECT w.`any`, w.tpv_doc doc, e.tpv_fec f, e.tpv_hor h, e.tpv_nomc n, e.tpv_tot t, (CASE WHEN e.tpv_win = 'OBS' THEN 1 ELSE 0 END) ob
                     FROM `$B`.web_enc w JOIN `$B`.t71enc e ON e.tienda = w.tienda AND e.`any` = w.`any` AND e.tpv_doc = w.tpv_doc
                     WHERE w.tienda = ? AND w.vist_bot IS NULL ORDER BY w.id LIMIT 20", [$t])));
     } catch (Throwable $e) { error_log('tpvweb encw_nous: ' . $e->getMessage()); json_out([]); }

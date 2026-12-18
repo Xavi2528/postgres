@@ -130,6 +130,9 @@ function am_gravar(array $in, bool $prova = false, ?array $cc = null): array {
                [$t, $any, $doc, 1, $dia, $art, mb_substr($artNom, 0, 30), 1, 0, 0, '1', 1, null, $gru]);
             ex('INSERT INTO mkt_obs (camp, amic, tel, tienda, `any`, tpv_doc, dia, creat, ip) VALUES (?,?,?,?,?,?,?,?,?)', [(int)$c['id'], $aid, $tel, $t, $any, $doc, $dia, $ara, $ip]);
             $pdo->commit();
+            // 2.805 (l'usuari: «no es entrar el encargo, lo tiene que avisar»): el mateix avís que els encàrrecs web, a l'Oficina i a la botiga (parpelleja fins que el miren)
+            try { bw_taules(); ex('INSERT INTO web_enc (tienda, `any`, tpv_doc, creat, ip, tel, total, lim, email, vist_bot, vist_of) VALUES (?,?,?,?,?,?,?,?,?,NULL,NULL)', [$t, $any, $doc, $ara, $ip, $tel, 0, 0, $email !== '' ? $email : null]); }
+            catch (Throwable $e) { error_log('amics avis: ' . $e->getMessage()); }
             try { registre('amic_obsequi', ($prova ? 'PROVA · ' : '') . 'campanya ' . (int)$c['id'] . ' · botiga ' . $t . ' · nº ' . $any . '-' . $doc . ' · ' . $dia, 'WEB'); } catch (Throwable $e) {}
             $r = ['ok' => 1, 'doc' => $any . '-' . $doc, 'barres' => bw_barres_html(bw_codi_barres($any . '-' . $doc)), 'botiga' => $bots[$t], 'dia' => am_dm($dia), 'nom' => $nom, 'regal' => $artNom, 'email' => ''];
             if ($email !== '') { try { if (am_email($email, $r, $c)) $r['email'] = $email; } catch (Throwable $e) { error_log('amics email: ' . $e->getMessage()); } }
