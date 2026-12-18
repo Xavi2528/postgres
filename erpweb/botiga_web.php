@@ -126,6 +126,14 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && !$err) {
             ex('UPDATE web_enc SET prep = ?, prep_per = ? WHERE id = ? AND prep IS NULL', [date('Y-m-d H:i:s'), mb_substr($qui, 0, 40), $id]);
             registre('encarrec_web_preparat', 'ENC ' . (int)$w['tienda'] . '-' . (int)$w['a'] . '-' . (int)$w['tpv_doc'] . ' · ' . $qui);
             $msg = 'Encàrrec ' . (int)$w['tienda'] . '-' . (int)$w['a'] . '-' . (int)$w['tpv_doc'] . ' preparat i enviat a la botiga (' . $qui . ').';
+        } elseif (isset($_POST['neteja_fall'])) {   // 2.820 (l'usuari: «ahora borra también los encargos fallidos»): només buida la llista web_fall
+            $clau = trim((string)($_POST['clau_mestra'] ?? ''));
+            if (freno_bloqueado('cod') && !es_maestra($clau)) throw new RuntimeException('Massa intents. Espera 15 minuts o escriu la llave maestra.');
+            if ($clau === '' || !es_maestra($clau)) { freno_fallo('cod'); usleep(600000); throw new RuntimeException('Llave maestra incorrecta: no s\'ha esborrat res.'); }
+            freno_ok('cod');
+            $n = ex('DELETE FROM web_fall');
+            registre('encarrecs_web_neteja', "$n encàrrecs fallits esborrats");
+            $msg = "Fet: $n encàrrecs fallits esborrats.";
         } elseif (isset($_POST['neteja_web'])) {
             // 2.818 (18/12/2026, l'usuari: «todos los encargos web se han de eliminar para limpiar la base, que eran pruebas»): fora tots els encàrrecs web de totes
             // les botigues, amb la llave maestra. No toca els manuals, els de plantilla, els obsequis dels Amics ni els tiquets ja fets.
@@ -577,6 +585,12 @@ finestra('Botiga web', 'tresoreria', [['desar', 'Desar', 'submit:desar'], ['inf'
  </section>
  <section id="bwp4" class="pest" role="tabpanel" hidden>
  <div class="bwc"><h3>⏰ Encàrrecs fallits <span class="mut">(el client no el va acabar: 15 minuts, Sortir o 10 telèfons que no hi són · també a l'Activitat)</span></h3>
+  <?php $nf = 0; try { $nf = (int)(q1('SELECT COUNT(*) n FROM web_fall')['n'] ?? 0); } catch (Throwable $e) {} ?>
+  <form id="netejafall" method="post" data-no-pregunta="1" style="margin:0 0 14px;border:2px solid #b3261e;border-radius:10px;padding:10px 14px;background:#fff4f4"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
+   <b>🗑 Esborrar TOTS els encàrrecs fallits (proves)</b>
+   <p>S'esborraran <b><?= $nf ?> encàrrecs fallits</b>. <b>No es pot desfer.</b></p>
+   <label>Llave maestra <input type="text" class="pwd" name="clau_mestra" required autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore style="width:16ch"></label>
+   <button class="bt" name="neteja_fall" value="1" style="background:#ffd6d6;border-color:#b3261e">🗑 Esborrar-los tots</button></form>
   <div class="scroll"><table><thead><tr><th>Quan</th><th>Motiu</th><th>Pas</th><th>Botiga</th><th>Recollida</th><th>Client</th><th>Telèfon</th><th>Articles</th><th class="n">Total</th></tr></thead><tbody>
   <?php foreach ($falls as $x): ?>
    <tr><td><?= h(date('d/m H:i', strtotime((string)$x['creat']))) ?><?= (int)$x['prova'] ? ' <span class="mut">DEMO</span>' : '' ?></td>
