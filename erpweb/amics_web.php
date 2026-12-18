@@ -64,6 +64,8 @@ header('Cache-Control: no-store');
 .acc{display:flex;gap:10px;align-items:flex-start;font-size:15px;margin-top:10px}.acc input{width:26px;height:26px;flex:0 0 auto}
 .parany{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
 main{padding-bottom:110px}
+.cap1{display:flex;gap:12px;align-items:center;margin:6px 0 10px}.cap1 img{width:42%;max-width:220px;aspect-ratio:1;object-fit:cover;border-radius:14px;flex:0 0 auto}.cap1 .aq{font-size:18px;font-weight:700;margin:0 0 6px;color:#000}.cap1 .regal{text-align:left;margin:0}
+.fotos.n1 img{max-height:45vh}
 </style>
 </head><body>
 <?php $logo = bw_logo(); ?><header class="<?= $logo ? 'amblogo' : '' ?>"><?php if ($logo): ?><span class="logo"><img src="<?= h($api) ?>?f=logo&amp;v=<?= (int)$logo['v'] ?>" alt="<?= h($empresa) ?>"></span><?php else: ?><span class="ic">🎁</span><?php endif; ?><div><h1><?= h('Amics de ' . $empresa) ?></h1><p><?= h($c && trim((string)$c['nom']) !== '' ? $c['nom'] : 'Un obsequi per als nostres amics') ?></p></div></header>
@@ -74,9 +76,11 @@ main{padding-bottom:110px}
   <?php if ($prova): ?><div class="avis">🧪 DEMO de l'Oficina<?= (int)$c['actiu'] !== 1 ? ' · la campanya encara no està activa' : '' ?> · es grava de veritat</div><?php endif; ?>
   <div class="punts" id="punts"><?php for ($i = 1; $i <= 4; $i++) echo '<span data-n="' . $i . '"></span>'; ?></div>
   <section class="pas" data-p="1">
+    <?php // 2.798 (l'usuari: «la primera fotografia més petita, i al costat "obsequi de Can Girabent pels seus amics"») ?>
     <p class="obs">🎁 <?= h(trim((string)$c['titol']) !== '' ? $c['titol'] : 'Un obsequi de ' . $empresa . ' per als seus amics') ?></p>
-    <?php if ($fotos): ?><div class="fotos n<?= count($fotos) ?>"><?php foreach ($fotos as $n) echo '<img src="' . h($api) . '?f=foto&amp;n=' . $n . h($q) . '" alt="' . h($regal) . '" loading="lazy">'; ?></div><?php endif; ?>
-    <p class="regal"><?= h($regal) ?></p>
+    <div class="cap1"><?php if ($fotos): ?><img src="<?= h($api) ?>?f=foto&amp;n=<?= $fotos[0] . h($q) ?>" alt="<?= h($regal) ?>"><?php endif; ?>
+     <div><p class="aq">Aquest és l'obsequi:</p><p class="regal"><?= h($regal) ?></p></div></div>
+    <?php if (count($fotos) > 1): ?><div class="fotos n<?= count($fotos) - 1 ?>"><?php foreach (array_slice($fotos, 1) as $n) echo '<img src="' . h($api) . '?f=foto&amp;n=' . $n . h($q) . '" alt="' . h($regal) . '" loading="lazy">'; ?></div><?php endif; ?>
     <?php if (trim((string)$c['txt']) !== ''): ?><p class="benv"><?= nl2br(h($c['txt'])) ?></p><?php endif; ?>
     <p class="benv">Fes-te <b>amic de <?= h($empresa) ?></b> i passa a recollir el teu obsequi a la botiga que vulguis, el dia que triïs. És gratis.</p>
   </section>
