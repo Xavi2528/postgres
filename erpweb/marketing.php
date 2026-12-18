@@ -70,6 +70,8 @@ $camps = []; try { $camps = q('SELECT id, nom, actiu, rec1, rec2 FROM mkt_camp O
 if (!$cid && !isset($_GET['nova']) && $camps) $cid = (int)$camps[0]['id'];
 $c = $cid ? am_camp($cid) : null;
 if (!$c) { $cid = 0; $c = ['id' => 0, 'nom' => '', 'art' => 0, 'titol' => '', 'txt' => '', 'rec1' => null, 'rec2' => null, 'dies' => '', 'botigues' => '', 'actiu' => 0]; }
+// 2.809 (l'usuari: «no me entra… posa un nom a la campanya, ya la he puesto»): si no s'ha pogut desar, no es perd el que s'havia escrit
+if ($err && isset($_POST['desar'])) { foreach (['nom', 'titol', 'txt'] as $kk) $c[$kk] = (string)($_POST[$kk] ?? ''); $c['art'] = (int)($_POST['art'] ?? 0); $c['dies'] = (string)($_POST['dies'] ?? ''); $c['actiu'] = !empty($_POST['actiu']) ? 1 : 0; }
 if ($err && isset($_POST['desar'])) foreach (['nom', 'art', 'titol', 'txt', 'dies'] as $k) $c[$k] = $_POST[$k] ?? $c[$k];
 $fotos = $cid ? am_fotos($cid) : [];
 $totes = bw_botigues(false); $tri = array_filter(array_map('intval', explode(',', (string)$c['botigues'])));
@@ -150,8 +152,8 @@ finestra($TIT, 'tresoreria', array_merge($m === 'camp' ? [['desar', 'Desar', 'su
  <section id="mkp1"<?= $m === 'camp' ? '' : ' hidden' ?>>
   <div class="mkc">
    <?php $anom = ''; try { $anom = trim((string)(q1("SELECT valor FROM web_conf WHERE clau = 'amics_nom'")['valor'] ?? '')); } catch (Throwable $e) {} ?>
-   <label class="c"><span>«Amics de…» <small class="mut">(per a totes)</small></span><input name="amics_nom" value="<?= h($anom) ?>" maxlength="40" placeholder="Can Girabent"></label>
-   <label class="c"><span>Nom de la campanya</span><input name="nom" value="<?= h((string)$c['nom']) ?>" maxlength="60" placeholder="escriu-hi el nom (p. ex. Panettone a casa)"></label>
+   <label class="c"><span><b>Nom de la campanya</b></span><input name="nom" id="mknom" value="<?= h((string)$c['nom']) ?>" maxlength="60" placeholder="escriu-hi el nom (p. ex. Panettone Nadal)"></label>
+   <label class="c"><span>«Amics de…» <small class="mut">(el nom de la fleca, per a totes)</small></span><input name="amics_nom" value="<?= h($anom) ?>" maxlength="40" placeholder="Can Girabent"></label>
    <label class="c"><span>Article del regal (codi)</span><span><input name="art" id="art" value="<?= (int)$c['art'] ?: '' ?>" inputmode="numeric" style="width:9ch" class="n" data-cerca="articles" data-cerca-extra="&amp;venda=1" data-cerca-titol="Article del regal" title="F2: cercar article"> <b id="artn"><?= h(am_art_nom((int)$c['art'])) ?></b></span></label>
    <label class="c"><span>Frase de la primera pantalla</span><input name="titol" value="<?= h((string)$c['titol']) ?>" maxlength="120" placeholder="<?= h('Un obsequi de ' . ($empresa ?: 'Can Girabent') . ' per als seus amics') ?>"></label>
    <label class="c"><span>Text <small class="mut">(no cal)</small></span><textarea name="txt" maxlength="2000"><?= h((string)$c['txt']) ?></textarea></label>
