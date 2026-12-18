@@ -69,12 +69,14 @@ finestra('Regularitzar stock botigues', 'albara', array_values(array_filter([
     'Si hi ha més diferència que el % de la fitxa, el mòbil diu «Torna a comptar». Si encara n\'hi ha, en acabar cal la contrasenya d\'un treballador amb l\'Oficina o amb «Regularitzar magatzem» en verd a la Caixa (o la llave maestra).',
     'Un article que no ha tingut mai stock no es pot comparar: el primer recompte val.',
     'Es pot comptar amb la botiga oberta: el que es ven mentre es compta queda ben descomptat. Els articles que es deixen en blanc no canvien.',
+    'Els articles amb «Codi Equiv. Stock» es compten junts, amb el nom de l\'article que porta l\'stock.',
+    'En acabar, els articles comptats queden amb el Control Stock activat.',
     'Canvia l\'stock de la Caixa de la botiga, no l\'inventari per magatzems de l\'Oficina.',
 ] as $x) echo '<p>' . h(t($x)) . '</p>'; ?></div>
 <script>document.getElementById('rcinfb').onclick = function (e) { e.preventDefault(); var p = document.getElementById('rcinf'); p.hidden = !p.hidden; };</script>
 <?php if (!$fitxa): ?>
 <form method="get" class="fila rcfil"><?php foreach (['fit' => 'Fitxes', 'rec' => 'Recomptes fets'] as $k => $x) echo '<a class="btn' . ($k === $v ? '' : ' sec') . '" href="recompte.php?v=' . $k . '&amp;tie=' . $tie . '">' . h(t($x)) . '</a>'; ?><input type="hidden" name="v" value="<?= $v ?>">
- <label class="c"><span><?= h(t('Botiga')) ?></span><select name="tie" onchange="this.form.submit()"><?php foreach ($BOT as $k => $x) echo '<option value="' . $k . '"' . ($k === $tie ? ' selected' : '') . '>' . h($k . ' ' . $x) . '</option>'; ?></select></label></form>
+ <label class="c"><span><?= h(t('Botiga')) ?></span><select name="tie" onchange="this.form.submit()"><?php foreach ($BOT as $k => $x) echo '<option value="' . $k . '"' . ($k === $tie ? ' selected' : '') . '>' . h($k . ' ' . $x) . '</option>'; ?></select></label><?php if (pot_entrar('articles.php')) echo '<a class="btn sec" href="art_seq.php?camp=art_st">' . h(t('Quins articles controlen stock')) . '</a>'; ?></form>
 <?php endif;
 try {
 if (!$BOT): echo '<p class="mut">' . h(t('No hi ha cap botiga.')) . '</p>';
@@ -84,10 +86,10 @@ elseif ($fitxa): ?>
  <label class="c"><span><?= h(t('Nom')) ?></span><input name="nom" maxlength="40" required style="width:26ch" value="<?= h((string)$f['nom']) ?>" placeholder="<?= h(t('Begudes, Pastisseria...')) ?>"<?= $nou ? ' autofocus' : '' ?>></label>
  <label class="c"><span><?= h(t('Botiga')) ?></span><select name="tie"><?php foreach ($BOT as $k => $x) echo '<option value="' . $k . '"' . ($k === (int)$f['tie'] ? ' selected' : '') . '>' . h($k . ' ' . $x) . '</option>'; ?></select></label>
  <label class="c"><span><?= h(t('Torna a comptar si la diferència passa del')) ?></span><input name="pct" inputmode="decimal" style="width:6ch;text-align:right" value="<?= h($nq($f['pct'])) ?>"> %</label></div>
-<?php $sense = count(array_filter($arts, fn($a) => (int)($a['art_tie'] ?? 0) === 1 && empty($a['art_st']))); ?>
+<?php $eq = rec_equiv(array_column($arts, 'art_cod')); $sense = count(array_filter($arts, fn($a) => (int)($a['art_tie'] ?? 0) === 1 && empty($a['art_st']) && empty($eq[(int)$a['art_cod']][2]))); ?>
 <div class="rc2">
  <div><h3><?= h(t('Articles de la fitxa')) ?> (<span id="nart"></span>)</h3><div class="rej rcal"><table><tbody id="dins"></tbody></table></div></div>
- <div><h3><?= h(t('Afegir articles')) ?></h3><div class="fila rcfil"><select id="cgru" aria-label="<?= h(t('Grup Article')) ?>"><option value="0"><?= h(t('Grup Article')) ?>…</option><?php foreach (f_opciones('gart') as $k => $x) echo '<option value="' . h((string)$k) . '">' . h($k . ' ' . $x) . '</option>'; ?></select>
+ <div><h3><?= h(t('Afegir articles')) ?></h3><div class="fila rcfil"><select id="cgru" aria-label="<?= h(t('Grup Article')) ?>"><option value="0"><?= h(t('Grup Article')) ?>…</option><option value="-1">✔ <?= h(t('Tots els que tenen Control Stock')) ?></option><?php foreach (f_opciones('gart') as $k => $x) echo '<option value="' . h((string)$k) . '">' . h($k . ' ' . $x) . '</option>'; ?></select>
   <input type="search" id="cq" placeholder="<?= h(t('Nom o codi')) ?>" aria-label="<?= h(t('Nom o codi')) ?>" style="width:18ch"><button type="button" id="ctots" disabled>＋ <?= h(t('Afegir-los tots')) ?></button></div><div class="rej rcal"><table><tbody id="fora"></tbody></table></div></div>
 </div></form>
 <?php if ($id): ?>

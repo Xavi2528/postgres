@@ -2240,4 +2240,9 @@ return [
     'tornar a comptar' => 'volver a contar',
     'per validar' => 'por validar',
     'no desat' => 'sin guardar',
+    // 2.826
+    'Tots els que tenen Control Stock' => 'Todos los que tienen Control Stock',
+    'Quins articles controlen stock' => 'Qué artículos controlan stock',
+    'Els articles amb «Codi Equiv. Stock» es compten junts, amb el nom de l\'article que porta l\'stock.' => 'Los artículos con «Código Equiv. Stock» se cuentan juntos, con el nombre del artículo que lleva el stock.',
+    'En acabar, els articles comptats queden amb el Control Stock activat.' => 'Al acabar, los artículos contados quedan con el Control Stock activado.',
 ];

@@ -43,6 +43,15 @@ function rec_estoc(int $tie, array $arts): array {
     $o = []; foreach (q('SELECT tpv_art, tpv_can FROM t80alm WHERE tienda = ? AND tpv_art IN (' . implode(',', $arts) . ')', [$tie]) as $r) $o[(int)$r['tpv_art']] = (float)$r['tpv_can'];
     return $o;
 }
+/** 2.826: EQUIV. STOCK, com la Caixa (tpvweb/inc/magatzem.php art_equiv): un article amb «Codi Equiv. Stock» (art_enva) mou l'estoc d'un altre, i és aquell el que
+ *  s'ha de comptar. Torna [article => [article que porta l'estoc, nom, control stock]]; els que no hi són porten el seu. */
+function rec_equiv(array $arts): array {
+    $arts = array_values(array_filter(array_map('intval', $arts))); if (!$arts) return [];
+    $f = dirname(__DIR__, 2) . '/tpvweb/data/gestio.php'; $c = is_file($f) ? (array)(include $f) : []; if (empty($c['equiv_stock'] ?? true)) return [];   // Gestió › Caixer › Equiv. Stock
+    $o = []; foreach (q('SELECT a.art_cod, e.art_cod eq, e.art_des, e.art_st FROM articles a JOIN articles e ON e.art_cod = a.art_enva WHERE a.art_enva <> 0 AND a.art_enva <> a.art_cod AND a.art_tie = 1 AND e.art_tie = 1 AND a.art_cod IN (' . implode(',', $arts) . ')') as $r)
+        $o[(int)$r['art_cod']] = [(int)$r['eq'], (string)$r['art_des'], !empty($r['art_st'])];
+    return $o;
+}
 /** Hi ha més diferència de la permesa? Un article sense estoc anterior no es pot comparar: el primer recompte val. */
 function rec_massa(float $can, ?float $calc, float $pct): bool { return $calc !== null && abs($can - $calc) > abs($calc) * $pct / 100 + 0.00005; }
 /** Estat d'una línia: '' sense comptar · R cal tornar-lo a comptar · V cal validar-lo amb contrasenya · K bé. */
@@ -61,7 +70,11 @@ function rec_obre(int $fit, int $tie, int $treb, string $nom): int {
         if (!$as) throw new RuntimeException('Aquesta fitxa no té articles.');
         ex("INSERT INTO recompte (fit, tie, nom, pct, estat, ini, treb, treb_nom) VALUES (?,?,?,?,'O',?,?,?)", [$fit, $tie, $f['nom'], $f['pct'], date('Y-m-d H:i:s'), $treb ?: null, mb_substr($nom, 0, 40)]);
         $id = (int)db()->lastInsertId();
-        foreach ($as as $i => $a) ex('INSERT INTO recompte_lin (rec, art, ord, des, cops) VALUES (?,?,?,?,0)', [$id, (int)$a['art'], $i + 1, mb_substr(trim((string)$a['art_des']), 0, 40)]);
+        $eq = rec_equiv(array_column($as, 'art')); $n = 0; $hi = [];
+        foreach ($as as $a) {   // dos articles amb el mateix estoc es compten junts, en una sola línia
+            [$art, $des] = $eq[(int)$a['art']] ?? [(int)$a['art'], (string)$a['art_des']]; if (isset($hi[$art])) continue; $hi[$art] = 1;
+            ex('INSERT INTO recompte_lin (rec, art, ord, des, cops) VALUES (?,?,?,?,0)', [$id, $art, ++$n, mb_substr(trim($des), 0, 40)]);
+        }
         db()->commit(); return $id;
     } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); throw $e; }
 }
@@ -108,7 +121,7 @@ function rec_validador(string $clau): ?string {
 /** Articles per afegir a una fitxa: d'un grup i/o pel nom o el codi. */
 function rec_cerca(int $gru, string $cq): array {
     $cq = trim($cq); if (!$gru && $cq === '') return []; $w = ['(art_baj IS NULL OR art_baj > ?)']; $p = [date('Y-m-d')];
-    if ($gru) { $w[] = 'art_gru = ?'; $p[] = $gru; }
+    if ($gru === -1) $w[] = 'art_st = 1'; elseif ($gru) { $w[] = 'art_gru = ?'; $p[] = $gru; }   // 2.826: -1 = tots els que tenen Control Stock
     if ($cq !== '') { if (ctype_digit($cq)) { $w[] = 'art_cod = ?'; $p[] = (int)$cq; } else foreach (preg_split('/\s+/', $cq) as $x) { $w[] = 'UPPER(art_des) LIKE ?'; $p[] = '%' . mb_strtoupper($x) . '%'; } }
     return array_map(fn($r) => ['a' => (int)$r['art_cod'], 'd' => trim((string)$r['art_des'])], q('SELECT art_cod, art_des FROM articles WHERE ' . implode(' AND ', $w) . ' ORDER BY art_des, art_cod LIMIT 400', $p));
 }
@@ -157,6 +170,7 @@ function rec_acaba(int $rec, int $tie, ?string $valida): int {
             ex('INSERT INTO t80alm (tienda, tpv_art, tpv_des, tpv_can) VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE tpv_can = COALESCE(tpv_can, 0) + VALUES(tpv_can)', [$tie, $art, mb_substr((string)$l['des'], 0, 25), $dif]);
             ex("INSERT INTO t73albl (tienda, `any`, tpv_doc, tpv_num, tpv_fec, tpv_art, tpv_des, tpv_can, tpv_reg, tpv_can1, tpv_pre1) VALUES (?,?,?,?,?,?,?,?,'S',?,?)", [$tie, $any, $doc, $i + 1, $avui, $art, mb_substr((string)$l['des'], 0, 27), $dif, $can, $calc + $ja]);
             ex('UPDATE recompte_lin SET dif = ? WHERE rec = ? AND art = ?', [$dif, $rec, $art]);
+            ex('UPDATE articles SET art_st = 1 WHERE COALESCE(art_st, 0) = 0 AND art_tie = 1 AND art_cod = ?', [$art]);   // 2.826: com regul_guardar de la Caixa; sense Control Stock, en vendre'l no baixaria mai
         }
         ex("UPDATE recompte SET estat = 'T', fi = ?, val_nom = ?, doc = ? WHERE id = ?", [$ara, $valida !== null ? mb_substr($valida, 0, 40) : null, $doc, $rec]);
         db()->commit(); return count($ls);
