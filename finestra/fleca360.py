@@ -15,7 +15,7 @@ import ctypes
 import os
 import sys
 
-VERSIO = '1.43'   # 1.43: datàfon, mentre cobra mira les finestres del banc cada 0,05 s (el letrero gairebé no es veu)   # 1.42: 1.42: datàfon, el letrero «Revise pantalla pinpad» es tapa (DWM) encara que el fil del banc estigui bloquejat; el text es llegeix sense missatges   # 1.41: 1.41: datàfon, també s'amaga la finestra del banc si és d'un altre programa seu o .NET; al registre, les finestres noves durant el cobrament   # 1.40: datàfon, la finestra del programa del banc s'amaga mentre la Caixa cobra i el seu text i botons surten a la Caixa i al visor   # 1.39: tocar dues vegades la icona no l'obre dues vegades (UNIC)   # 1.38: datàfon, llista de cobraments (fnDllOperConsulta) per a les devolucions a la targeta des de la Caixa   # 1.37: datàfon, l'inici des de la carpeta del banc, registre del que s'envia (clau tapada) i reintent amb el terminal a 3 xifres   # 1.36: 1.36: Ctrl+B, ull per veure la clau de firma mentre s'escriu   # 1.35: 1.35: Ctrl+B accepta el terminal 001 i espais; caselles del número de sèrie del datàfon i del número d'ingrés del banc; diu quina casella està malament   # 1.34: 1.34: finestra Ctrl+B: si el programa no contesta ho diu, versió a baix, registre a datafon.log   # 1.33: 1.33: datàfon Redsys (TPV-PC Implantado Slim Pack): la Caixa cobra la targeta amb el datàfon d'aquest ordinador, Ctrl+B per configurar-lo   # 1.32: Comprovar dades també des del marc de tpv.html · 1.31: Comprovar dades: el programa llegeix la taula Paradox i passa només les columnes · 1.30: Funcions › Gestió › Comprovar dades: dona les taules de C:\tpvwin a la pàgina comprova.php   # 1.29: l'instal·lador de botiga es diu instalarcaixa_<web>_b5_t5.exe (l'usuari: «se puede llamar instalarcaixa»)   # 1.28: instal·lador de botiga: va directe a la pantalla del terminal (número, clau del terminal, llave maestra), sense preguntar   # 1.27: l'instal·lador es diu instalador_acces_fleca360_<web>.exe (l'usuari: «el programa se puede decir instalador_acces_fleca360»)   # 1.26: l'instal·lador de botiga diu a la web l'últim terminal que recorda l'ordinador (el reaprofita)   # 1.25: instal·lador d'una botiga i un terminal (fleca360_<web>_b2_t3_tpv.exe): només demana la llave maestra   # 1.24: guarda el terminal a C:\ProgramData\fleca360 i el recupera sol en tornar a instal·lar   # 1.23: fa també de «fleca360 Impressió» (cua del servidor): un sol programa per ordinador   # 1.22: «@@CALAIX» només obre el calaix, sense imprimir   # 1.21: CashDro, el menú de Funcions › CASHDRO: comptar (nivells), avisos, pagar, carregar canvi i retirar   # 1.20: pont del CashDro dins del programa (com el de fleca360 Impressió) i Ctrl+D per configurar-lo   # 1.19: un accés directe per cada empresa (entrades separades, cada una amb la seva web, terminal, llave i galetes)   # 1.18: imprimir a doble cara (el document ho diu: doble=1; ERP 2.466)   # 1.17: si no sap quin terminal és, ho pregunta a la web (i demana la llave a l'Oficina); la pàgina d'instal·lar espera el programa   # 1.16: SEGURETAT: llave pròpia de l'ordinador (xifrada amb el Windows), huella de l'ordinador i pase del dia per entrar sol (erpweb/term_pase.php)   # 1.15: les descàrregues de la web (imatge del QR...) van a la carpeta Descàrregues (abans el pywebview les cancel·lava)   # 1.14: en instal·lar, fora les còpies descarregades (i el descarregat en tancar-se)   # 1.13: «Volver al inicio» i «Salir» a totes les pantalles d'instal·lar   # 1.12: en instal·lar, fora els accessos directes d'abans (només queda el nou)   # 1.11: en eliminar, també els fleca360_<web>.exe descarregats   # 1.10: «Eliminar el programa» esborra també el terminal (web, llau mestra) i sense finestra negra   # 1.9: en instal·lar-se, demana el codi de l'Oficina (o la llau mestra) i la botiga: crea el terminal i l'ordinador hi entra sol   # 1.8: s'instal·la sol (web + TPV/Obrador/Oficina, accés directe a l'escriptori) i dona d'alta les impressores de l'ordinador   # 1.7: 1.7: imprimeix ell mateix a les impressores d'aquest ordinador (més de pressa) i sap on treballa (Ctrl+I)   # 1.6: visor de client a la pantalla HDMI (api.visor), a pantalla completa al 2n monitor   # 1.5: la pantalla de sortida es veu 3 s abans de tancar   # 1.4: arreglat l'error «no s'ha pogut engegar el WebView2» de la 1.3   # 1.3: en sortir (adeu.php) el programa es tanca sol; F11 també dins del marc del TPV   # 1.2: la finestra ja no és dins de l'Api (es penjava a l'entrada)   # 1.1: les peticions de la pàgina ja no passen pel Python (anava lent i es penjava)
+VERSIO = '1.44'   # 1.44: datàfon, si hi ha la impressora «SIN PAPEL», mentre parla el banc és la predeterminada (el banc no imprimeix res)   # 1.43: datàfon, mentre cobra mira les finestres del banc cada 0,05 s (el letrero gairebé no es veu)   # 1.42: 1.42: datàfon, el letrero «Revise pantalla pinpad» es tapa (DWM) encara que el fil del banc estigui bloquejat; el text es llegeix sense missatges   # 1.41: 1.41: datàfon, també s'amaga la finestra del banc si és d'un altre programa seu o .NET; al registre, les finestres noves durant el cobrament   # 1.40: datàfon, la finestra del programa del banc s'amaga mentre la Caixa cobra i el seu text i botons surten a la Caixa i al visor   # 1.39: tocar dues vegades la icona no l'obre dues vegades (UNIC)   # 1.38: datàfon, llista de cobraments (fnDllOperConsulta) per a les devolucions a la targeta des de la Caixa   # 1.37: datàfon, l'inici des de la carpeta del banc, registre del que s'envia (clau tapada) i reintent amb el terminal a 3 xifres   # 1.36: 1.36: Ctrl+B, ull per veure la clau de firma mentre s'escriu   # 1.35: 1.35: Ctrl+B accepta el terminal 001 i espais; caselles del número de sèrie del datàfon i del número d'ingrés del banc; diu quina casella està malament   # 1.34: 1.34: finestra Ctrl+B: si el programa no contesta ho diu, versió a baix, registre a datafon.log   # 1.33: 1.33: datàfon Redsys (TPV-PC Implantado Slim Pack): la Caixa cobra la targeta amb el datàfon d'aquest ordinador, Ctrl+B per configurar-lo   # 1.32: Comprovar dades també des del marc de tpv.html · 1.31: Comprovar dades: el programa llegeix la taula Paradox i passa només les columnes · 1.30: Funcions › Gestió › Comprovar dades: dona les taules de C:\tpvwin a la pàgina comprova.php   # 1.29: l'instal·lador de botiga es diu instalarcaixa_<web>_b5_t5.exe (l'usuari: «se puede llamar instalarcaixa»)   # 1.28: instal·lador de botiga: va directe a la pantalla del terminal (número, clau del terminal, llave maestra), sense preguntar   # 1.27: l'instal·lador es diu instalador_acces_fleca360_<web>.exe (l'usuari: «el programa se puede decir instalador_acces_fleca360»)   # 1.26: l'instal·lador de botiga diu a la web l'últim terminal que recorda l'ordinador (el reaprofita)   # 1.25: instal·lador d'una botiga i un terminal (fleca360_<web>_b2_t3_tpv.exe): només demana la llave maestra   # 1.24: guarda el terminal a C:\ProgramData\fleca360 i el recupera sol en tornar a instal·lar   # 1.23: fa també de «fleca360 Impressió» (cua del servidor): un sol programa per ordinador   # 1.22: «@@CALAIX» només obre el calaix, sense imprimir   # 1.21: CashDro, el menú de Funcions › CASHDRO: comptar (nivells), avisos, pagar, carregar canvi i retirar   # 1.20: pont del CashDro dins del programa (com el de fleca360 Impressió) i Ctrl+D per configurar-lo   # 1.19: un accés directe per cada empresa (entrades separades, cada una amb la seva web, terminal, llave i galetes)   # 1.18: imprimir a doble cara (el document ho diu: doble=1; ERP 2.466)   # 1.17: si no sap quin terminal és, ho pregunta a la web (i demana la llave a l'Oficina); la pàgina d'instal·lar espera el programa   # 1.16: SEGURETAT: llave pròpia de l'ordinador (xifrada amb el Windows), huella de l'ordinador i pase del dia per entrar sol (erpweb/term_pase.php)   # 1.15: les descàrregues de la web (imatge del QR...) van a la carpeta Descàrregues (abans el pywebview les cancel·lava)   # 1.14: en instal·lar, fora les còpies descarregades (i el descarregat en tancar-se)   # 1.13: «Volver al inicio» i «Salir» a totes les pantalles d'instal·lar   # 1.12: en instal·lar, fora els accessos directes d'abans (només queda el nou)   # 1.11: en eliminar, també els fleca360_<web>.exe descarregats   # 1.10: «Eliminar el programa» esborra també el terminal (web, llau mestra) i sense finestra negra   # 1.9: en instal·lar-se, demana el codi de l'Oficina (o la llau mestra) i la botiga: crea el terminal i l'ordinador hi entra sol   # 1.8: s'instal·la sol (web + TPV/Obrador/Oficina, accés directe a l'escriptori) i dona d'alta les impressores de l'ordinador   # 1.7: 1.7: imprimeix ell mateix a les impressores d'aquest ordinador (més de pressa) i sap on treballa (Ctrl+I)   # 1.6: visor de client a la pantalla HDMI (api.visor), a pantalla completa al 2n monitor   # 1.5: la pantalla de sortida es veu 3 s abans de tancar   # 1.4: arreglat l'error «no s'ha pogut engegar el WebView2» de la 1.3   # 1.3: en sortir (adeu.php) el programa es tanca sol; F11 també dins del marc del TPV   # 1.2: la finestra ja no és dins de l'Api (es penjava a l'entrada)   # 1.1: les peticions de la pàgina ja no passen pel Python (anava lent i es penjava)
 WEB = 'https://fleca360.com/'
 BASE = os.path.join(os.environ.get('LOCALAPPDATA') or os.path.expanduser('~'), 'fleca360-finestra')
 # 1.19 (06/12/2026, l'usuari: «¿no puede haber un acceso directo por cada empresa?»): la primera entrada és a BASE, com sempre (id ''); les
@@ -1267,12 +1267,97 @@ def _df_prova(ordre, q):
             'targeta': '************0018', 'marca': '1', 'codi': '0' + n}
 
 
+# 1.44 (18/12/2026, l'usuari: «me están saliendo tickets del datáfono muy mal, ¿no dejamos de imprimir?»): el programa del banc imprimeix
+# la còpia del comerç i les devolucions SENSE preguntar, sempre a la impressora PREDETERMINADA. Si l'ordinador té la impressora «SIN PAPEL»
+# (Genèrica / Només text al port NUL:, la crea Programes\crear_impresora_sin_papel.bat), mentre es parla amb el banc és la predeterminada
+# i el que hi envia es perd; en acabar (3 s després, per si el banc imprimeix tard) torna la d'abans. Les dades de la targeta ja surten al tiquet.
+DF_SENSE_PAPER = 'SIN PAPEL'
+DF_IMP = {'gen': 0, 'abans': None}
+DF_IMP_F = os.path.join(BASE, 'impressora_abans.txt')
+
+
+def df_paper_arrenca():
+    """En obrir el programa: si «SIN PAPEL» s'ha quedat de predeterminada (programa tancat a mig cobrament), torna la d'abans."""
+    try:
+        if (_df_imp_defecte() or '').lower() != DF_SENSE_PAPER.lower():
+            return
+        with open(DF_IMP_F, encoding='utf-8') as f:
+            abans = f.read().strip()
+        if abans and abans.lower() in [p.lower() for p in impressores()]:
+            ok = _ws.SetDefaultPrinterW(abans)
+            df_registre('en obrir: impressora predeterminada → «%s»%s' % (abans, '' if ok else ' · NO HA POGUT'))
+    except Exception:
+        pass
+
+
+def _df_imp_defecte():
+    n = wintypes.DWORD(0)
+    _ws.GetDefaultPrinterW(None, ctypes.byref(n))
+    if not n.value:
+        return None
+    b = ctypes.create_unicode_buffer(n.value + 1)
+    return b.value if _ws.GetDefaultPrinterW(b, ctypes.byref(n)) else None
+
+
+def _df_paper_treu():
+    """Posa «SIN PAPEL» de predeterminada (si existeix). Torna True si l'ha posada."""
+    try:
+        if DF_SENSE_PAPER.lower() not in [p.lower() for p in impressores()]:
+            return False
+        DF_IMP['gen'] += 1
+        ara = _df_imp_defecte()
+        if ara and ara.lower() != DF_SENSE_PAPER.lower():
+            DF_IMP['abans'] = ara
+            try:   # si el programa es tanca a mig cobrament, en tornar-lo a obrir es torna aquesta (df_paper_arrenca)
+                with open(DF_IMP_F, 'w', encoding='utf-8') as f:
+                    f.write(ara)
+            except Exception:
+                pass
+        elif not DF_IMP['abans']:
+            try:
+                with open(DF_IMP_F, encoding='utf-8') as f:
+                    DF_IMP['abans'] = f.read().strip() or None
+            except Exception:
+                pass
+        if (ara or '').lower() != DF_SENSE_PAPER.lower():
+            ok = _ws.SetDefaultPrinterW(DF_SENSE_PAPER)
+            df_registre('impressora predeterminada → «%s» (abans «%s»)%s' % (DF_SENSE_PAPER, ara, '' if ok else ' · NO HA POGUT'))
+        return True
+    except Exception as e:
+        df_registre('SIN PAPEL: ' + str(e))
+        return False
+
+
+def _df_paper_torna():
+    g = DF_IMP['gen']
+
+    def torna():
+        try:
+            if DF_IMP['gen'] != g or DF_ST.get('ocupat'):   # ja hi ha una altra operació: ja la tornarà aquella
+                return
+            if DF_IMP['abans'] and (_df_imp_defecte() or '').lower() == DF_SENSE_PAPER.lower():
+                ok = _ws.SetDefaultPrinterW(DF_IMP['abans'])
+                df_registre('impressora predeterminada → «%s»%s' % (DF_IMP['abans'], '' if ok else ' · NO HA POGUT'))
+        except Exception as e:
+            df_registre('SIN PAPEL, tornar: ' + str(e))
+    threading.Timer(3, torna).start()
+
+
 def _df_fes(ordre, q):
     c = df_llegeix() if '_cfg' not in q else q['_cfg']
     if not c:
         return {'error': "Aquest ordinador no té cap datàfon configurat (al programa fleca360, Ctrl+B)."}
     if str(c.get('dll')).strip().upper() == 'PROVA':
         return _df_prova(ordre, q)
+    tret = _df_paper_treu()
+    try:
+        return _df_fes_banc(c, ordre, q)
+    finally:
+        if tret:
+            _df_paper_torna()
+
+
+def _df_fes_banc(c, ordre, q):
     if ordre in ('inicia', 'estat'):
         _df_inicia(c, forca=(ordre == 'inicia'))
         return {'ok': 1}
@@ -1714,7 +1799,8 @@ button{font:700 17px system-ui;padding:10px 16px;border-radius:10px;border:2px s
 </style></head><body>
 <h1>💳 Datáfono de este ordenador</h1>
 <p>La Caixa de este ordenador cobrará la TARJETA con este datáfono (Redsys «TPV-PC Implantado Slim Pack»). El datáfono va conectado a este ordenador.
-El recibo de la tarjeta lo imprime el programa del banco en la impresora <b>predeterminada</b> de Windows.</p>
+El recibo de la tarjeta lo imprime el programa del banco en la impresora <b>predeterminada</b> de Windows. Si este ordenador tiene la impresora
+<b>SIN PAPEL</b> (Programes › crear_impresora_sin_papel.bat), mientras cobra es la predeterminada y el banco no imprime nada.</p>
 <label>Programa del banco (dllTpvpcLatente.dll)</label><div class="fila"><input id="dll" autocomplete="off" spellcheck="false"><button id="bb">Buscar...</button></div>
 <small>Escribe PROVA para probar la Caixa con un datáfono de mentira (,13 € = denegada).</small>
 <label>Número de comercio (FUC, 9 cifras)</label><input id="com" inputmode="numeric" autocomplete="off">
@@ -1782,6 +1868,8 @@ _ws.StartDocPrinterW.argtypes = [wintypes.HANDLE, wintypes.DWORD, ctypes.POINTER
 _ws.WritePrinter.argtypes = [wintypes.HANDLE, ctypes.c_void_p, wintypes.DWORD, ctypes.POINTER(wintypes.DWORD)]
 for _n in ('ClosePrinter', 'EndDocPrinter', 'StartPagePrinter', 'EndPagePrinter'):
     getattr(_ws, _n).argtypes = [wintypes.HANDLE]
+_ws.GetDefaultPrinterW.argtypes = [wintypes.LPWSTR, ctypes.POINTER(wintypes.DWORD)]   # 1.44: «SIN PAPEL» mentre parla el datàfon
+_ws.SetDefaultPrinterW.argtypes = [wintypes.LPCWSTR]
 
 
 def imprimir_text(imp, text, copies, calaix):
@@ -2696,6 +2784,7 @@ def main():
         return
     os.makedirs(DADES, exist_ok=True)
     neteja_vells()
+    threading.Thread(target=df_paper_arrenca, daemon=True).start()   # 1.44: «SIN PAPEL» quedada de predeterminada → la d'abans
     # 1.24: el terminal, guardat a C:\ProgramData: si aquí s'ha perdut, es recupera; si hi és, la còpia es posa al dia
     c0 = llegeix_config()
     if c0.get('web'):
