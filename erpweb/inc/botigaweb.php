@@ -262,6 +262,39 @@ function bw_articles(string $f): array {
 }
 /** 2.790: els encàrrecs són de l'any del dia que es fan, com a la Caixa (abans, l'any de treball de la botiga). */
 function bw_any_botiga(int $t): int { return (int)date('Y'); }
+// 2.817 (18/12/2026, l'usuari: «a la botiga 1 l'encàrrec Amic és a la fitxa d'amics però no surt a encàrrecs»): una botiga que ven amb el tpvwin compta els
+// seus encàrrecs pel seu compte; el número següent també l'agafava el tpvwin i la connexió (tpvwin_agent.php) trepitjava l'obsequi o l'encàrrec web.
+// En aquestes botigues, els encàrrecs web i els obsequis van del 90001 endavant (5 xifres: el codi de barres és ENC + any + 5 xifres).
+const BW_DOC_ALT = 90000;
+/** La botiga rep dades del tpvwin (en els últims 7 dies)? Fora de cap transacció (a PostgreSQL un error dins la faria caure). */
+function bw_amb_tpvwin(int $t): bool {
+    try { return (bool)q1('SELECT 1 x FROM tpvwin_agent WHERE botiga = ? AND token_h IS NOT NULL AND ult_entrada >= ? LIMIT 1', [$t, date('Y-m-d H:i:s', time() - 7 * 86400)]); }
+    catch (Throwable $e) { return false; }   // sense connexions tpvwin
+}
+/** Número nou per a un encàrrec web o un obsequi. Dins d'una transacció. */
+function bw_doc_nou(int $t, int $any, bool $alt): int {
+    if (!$alt) return (int)(q1('SELECT MAX(tpv_doc) m FROM t71enc WHERE tienda = ? AND `any` = ? FOR UPDATE', [$t, $any])['m'] ?? 0) + 1;
+    $a = (int)(q1('SELECT MAX(tpv_doc) m FROM t71enc WHERE tienda = ? AND `any` = ? AND tpv_doc > ? FOR UPDATE', [$t, $any, BW_DOC_ALT])['m'] ?? 0);
+    $b = (int)(q1('SELECT MAX(tpv_doc) m FROM web_enc WHERE tienda = ? AND `any` = ? AND tpv_doc > ?', [$t, $any, BW_DOC_ALT])['m'] ?? 0);
+    return max($a, $b, BW_DOC_ALT) + 1;
+}
+/** El tpvwin porta un encàrrec seu amb el número d'un de web o d'un obsequi: el nostre passa al 90001 endavant i el del tpvwin entra amb el seu número. */
+function bw_aparta_web(int $t, int $any, array $docs): int {
+    $docs = array_values(array_unique(array_filter(array_map('intval', $docs), fn($d) => $d > 0 && $d <= BW_DOC_ALT))); $n = 0;
+    foreach (array_chunk($docs, 300) as $bloc)
+        foreach (q("SELECT tpv_doc FROM t71enc WHERE tienda = ? AND `any` = ? AND tpv_win IN ('WEB', 'OBS') AND tpv_doc IN (" . implode(',', array_fill(0, count($bloc), '?')) . ')', array_merge([$t, $any], $bloc)) as $r) {
+            $d = (int)$r['tpv_doc']; $pdo = db(); $pdo->beginTransaction();
+            try {
+                $nou = bw_doc_nou($t, $any, true);
+                foreach (['t71enc', 't71encl', 'web_enc'] as $q) ex("UPDATE $q SET tpv_doc = ? WHERE tienda = ? AND `any` = ? AND tpv_doc = ?", [$nou, $t, $any, $d]);
+                $pdo->commit(); $n++;
+            } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
+            // taules que poden no ser-hi: cadascuna pel seu compte
+            foreach (['mkt_obs', 'enc_tard', 'enc_alb'] as $q) try { ex("UPDATE $q SET tpv_doc = ? WHERE tienda = ? AND `any` = ? AND tpv_doc = ?", [$nou, $t, $any, $d]); } catch (Throwable $e) {}
+            try { registre('encarrec_web_numero', "botiga $t · nº $any-$d → $any-$nou (el tpvwin feia servir el mateix número)", 'fleca360 TPVWIN'); } catch (Throwable $e) {}
+        }
+    return $n;
+}
 /** Codi de barres de l'encàrrec: ENC + any + 5 xifres (2027-15 → ENC202700015), com el de la Caixa. */
 function bw_codi_barres(string $doc): string { return preg_match('/^(\d{4})-(\d+)$/', $doc, $m) ? 'ENC' . $m[1] . str_pad($m[2], 5, '0', STR_PAD_LEFT) : 'ENC' . (int)$doc; }
 /** Línies de text de l'encàrrec (12 de 36 lletres, com el tpvwin); la primera diu que és de la web i si està pagat. */
@@ -450,11 +483,11 @@ function bw_gravar(array $in, bool $prova = false): array {
     $des[] = $pagaL;
     $x = trim(preg_replace('/\s+/u', ' ', $obs)); while ($x !== '' && count($des) < 12) { $des[] = mb_substr($x, 0, 36); $x = trim(mb_substr($x, 36)); }
     $des = array_slice(array_pad($des, 12, null), 0, 12);
-    $pdo = db();
+    $pdo = db(); $alt = bw_amb_tpvwin($t);   // 2.817
     for ($try = 0; $try < 5; $try++) {
         $pdo->beginTransaction();
         try {
-            $doc = (int)(q1('SELECT MAX(tpv_doc) m FROM t71enc WHERE tienda = ? AND `any` = ? FOR UPDATE', [$t, $any])['m'] ?? 0) + 1;
+            $doc = bw_doc_nou($t, $any, $alt);
             ex('INSERT INTO t71enc (tienda, `any`, tpv_doc, tpv_cli, tpv_fec, tpv_cai, tpv_nom, tpv_nomc, tpv_tot, tpv_efe, tpv_dia, tpv_des1, tpv_des2, tpv_des3, tpv_des4, tpv_des5, tpv_des6, tpv_des7, tpv_des8, tpv_des9, tpv_des10, tpv_des11, tpv_des12, tpv_win, tpv_hor, tpv_tel, tpv_ob, tpv_fecc, tpv_horc)
                 VALUES (' . implode(',', array_fill(0, 29, '?')) . ')',
                array_merge([$t, $any, $doc, 1, $f, 0, 'WEB', $nom, $tot, null, 'N'], $des, ['WEB', $hora !== '' ? $hora : null, $tel, 0, date('Y-m-d'), date('H:i')]));
@@ -539,6 +572,6 @@ function bw_marcar_pagat(int $id, string $qui): void {
     $w = q1('SELECT * FROM web_enc WHERE id = ?', [$id]); if (!$w) throw new RuntimeException('No existeix.');
     if ($w['pagat']) return;
     ex('UPDATE web_enc SET pagat = ?, pagat_per = ? WHERE id = ?', [date('Y-m-d H:i:s'), mb_substr($qui, 0, 40), $id]);
-    ex("UPDATE t71enc SET tpv_des1 = ? WHERE tienda = ? AND `any` = ? AND tpv_doc = ? AND (tpv_tic IS NULL OR tpv_tic = '')",
+    ex("UPDATE t71enc SET tpv_des1 = ? WHERE tienda = ? AND `any` = ? AND tpv_doc = ? AND tpv_win = 'WEB' AND (tpv_tic IS NULL OR tpv_tic = '')",
        [mb_substr('WEB · PAGAT BIZUM ' . bw_e2((float)$w['total']) . ' EUR', 0, 36), (int)$w['tienda'], (int)$w['any'], (int)$w['tpv_doc']]);
 }

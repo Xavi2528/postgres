@@ -138,13 +138,14 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && !$err) {
                 if (seg_clau_igual((string)$t['g_cla'], $clau)) { $qui = trim((string)$t['g_des']); break; }
             if ($qui === null) { $_SESSION['anu_fre'] = ['n' => $fre['n'] + 1, 't' => time()]; usleep(600000); throw new RuntimeException('Contrasenya del treballador incorrecta: l\'encàrrec NO s\'ha anul·lat.'); }
             $_SESSION['anu_fre'] = ['n' => 0, 't' => 0];
-            $w = q1('SELECT w.id, w.tienda, w.`any` a, w.tpv_doc, w.total, w.pagat, e.tpv_tic FROM web_enc w LEFT JOIN t71enc e ON e.tienda = w.tienda AND e.`any` = w.`any` AND e.tpv_doc = w.tpv_doc WHERE w.id = ?', [$id]);
+            $w = q1('SELECT w.id, w.tienda, w.`any` a, w.tpv_doc, w.total, w.pagat, e.tpv_tic, e.tpv_win FROM web_enc w LEFT JOIN t71enc e ON e.tienda = w.tienda AND e.`any` = w.`any` AND e.tpv_doc = w.tpv_doc WHERE w.id = ?', [$id]);
             if (!$w) throw new RuntimeException('Aquest encàrrec no existeix.');
-            if (trim((string)($w['tpv_tic'] ?? '')) !== '') throw new RuntimeException('Aquest encàrrec ja està entregat: no es pot anul·lar.');
+            $seu = in_array(trim((string)($w['tpv_win'] ?? '')), ['WEB', 'OBS'], true);   // 2.817: si el tpvwin ha fet servir el número, l'encàrrec és d'un altre client i no es toca
+            if ($seu && trim((string)($w['tpv_tic'] ?? '')) !== '') throw new RuntimeException('Aquest encàrrec ja està entregat: no es pot anul·lar.');
             $pdo = db(); $pdo->beginTransaction();
             try {
-                ex('DELETE FROM t71encl WHERE tienda = ? AND `any` = ? AND tpv_doc = ?', [(int)$w['tienda'], (int)$w['a'], (int)$w['tpv_doc']]);
-                ex('DELETE FROM t71enc WHERE tienda = ? AND `any` = ? AND tpv_doc = ?', [(int)$w['tienda'], (int)$w['a'], (int)$w['tpv_doc']]);
+                if ($seu) ex('DELETE FROM t71encl WHERE tienda = ? AND `any` = ? AND tpv_doc = ?', [(int)$w['tienda'], (int)$w['a'], (int)$w['tpv_doc']]);
+                if ($seu) ex('DELETE FROM t71enc WHERE tienda = ? AND `any` = ? AND tpv_doc = ?', [(int)$w['tienda'], (int)$w['a'], (int)$w['tpv_doc']]);
                 ex('UPDATE web_enc SET anul = ?, anul_per = ? WHERE id = ?', [date('Y-m-d H:i:s'), mb_substr($qui, 0, 40), $id]);
                 $pdo->commit();
             } catch (Throwable $e) { $pdo->rollBack(); throw $e; }

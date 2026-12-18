@@ -22,8 +22,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && !$err) {
             $aid = (int)$_POST['esborrar']; $a = q1('SELECT * FROM mkt_amic WHERE id = ?', [$aid]);
             if (!$a) throw new RuntimeException('Aquest amic ja no hi és.');
             foreach (q('SELECT o.tienda, o.`any`, o.tpv_doc FROM mkt_obs o WHERE o.amic = ?', [$aid]) as $o) {
-                $e = q1('SELECT tpv_tic FROM t71enc WHERE tienda = ? AND `any` = ? AND tpv_doc = ?', [(int)$o['tienda'], (int)$o['any'], (int)$o['tpv_doc']]);
-                if ($e && (string)$e['tpv_tic'] !== 'SI') {
+                $e = q1('SELECT tpv_tic, tpv_win FROM t71enc WHERE tienda = ? AND `any` = ? AND tpv_doc = ?', [(int)$o['tienda'], (int)$o['any'], (int)$o['tpv_doc']]);
+                if ($e && trim((string)$e['tpv_win']) === 'OBS' && (string)$e['tpv_tic'] !== 'SI') {   // 2.817: si el número ja és d'un altre client, no es toca
                     ex('DELETE FROM t71encl WHERE tienda = ? AND `any` = ? AND tpv_doc = ?', [(int)$o['tienda'], (int)$o['any'], (int)$o['tpv_doc']]);
                     ex('DELETE FROM t71enc WHERE tienda = ? AND `any` = ? AND tpv_doc = ?', [(int)$o['tienda'], (int)$o['any'], (int)$o['tpv_doc']]);
                 }
@@ -31,6 +31,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && !$err) {
             ex('DELETE FROM mkt_obs WHERE amic = ?', [$aid]); ex('DELETE FROM mkt_amic WHERE id = ?', [$aid]);
             registre('amic_esborrat', 'amic ' . $aid);
             $msg = 'Amic esborrat (' . $a['nom'] . ').';
+        } elseif (isset($_POST['recupera'])) {   // 2.817
+            $n = am_recupera(); $msg = $n . ($n === 1 ? ' obsequi torna' : ' obsequis tornen') . ' a ser a Encàrrecs.';
         } elseif (isset($_POST['desar'])) {
             $an = mb_substr(trim((string)($_POST['amics_nom'] ?? '')), 0, 40);   // «Amics de» + aquest nom (Can Girabent)
             ex("DELETE FROM web_conf WHERE clau = 'amics_nom'"); if ($an !== '') ex("INSERT INTO web_conf (clau, valor) VALUES ('amics_nom', ?)", [$an]);
@@ -83,7 +85,7 @@ $empresa = am_empresa();
 $amics = []; $rec = [];
 try {
     $amics = q('SELECT * FROM mkt_amic ORDER BY nom');
-    foreach (q("SELECT o.amic, o.camp, o.tienda, o.dia, o.`any`, o.tpv_doc, (CASE WHEN e.tpv_tic = 'SI' THEN 1 ELSE 0 END) fet, (CASE WHEN e.tpv_doc IS NULL THEN 1 ELSE 0 END) sense
+    foreach (q("SELECT o.amic, o.camp, o.tienda, o.dia, o.`any`, o.tpv_doc, (CASE WHEN e.tpv_tic = 'SI' AND e.tpv_win = 'OBS' THEN 1 ELSE 0 END) fet, (CASE WHEN e.tpv_doc IS NULL THEN 1 ELSE 0 END) sense, (CASE WHEN e.tpv_doc IS NOT NULL AND COALESCE(e.tpv_win, '') <> 'OBS' THEN 1 ELSE 0 END) pis
                FROM mkt_obs o LEFT JOIN t71enc e ON e.tienda = o.tienda AND e.`any` = o.`any` AND e.tpv_doc = o.tpv_doc ORDER BY o.dia DESC") as $r) $rec[(int)$r['amic']][] = $r;
 } catch (Throwable $e) { error_log('marketing amics: ' . $e->getMessage()); }
 $campNom = []; foreach ($camps as $x) $campNom[(int)$x['id']] = $x['nom'];
@@ -91,7 +93,7 @@ $campNom = []; foreach ($camps as $x) $campNom[(int)$x['id']] = $x['nom'];
 // estadística de la campanya triada
 $est = ['n' => 0, 'fet' => 0, 'bot' => [], 'pob' => [], 'edat' => [], 'sexe' => [], 'dia' => []];
 if ($cid) { try {
-    foreach (q("SELECT o.tienda, o.dia, a.pob, a.edat, a.sexe, (CASE WHEN e.tpv_tic = 'SI' THEN 1 ELSE 0 END) fet FROM mkt_obs o JOIN mkt_amic a ON a.id = o.amic
+    foreach (q("SELECT o.tienda, o.dia, a.pob, a.edat, a.sexe, (CASE WHEN e.tpv_tic = 'SI' AND e.tpv_win = 'OBS' THEN 1 ELSE 0 END) fet FROM mkt_obs o JOIN mkt_amic a ON a.id = o.amic
                 LEFT JOIN t71enc e ON e.tienda = o.tienda AND e.`any` = o.`any` AND e.tpv_doc = o.tpv_doc WHERE o.camp = ?", [$cid]) as $r) {
         $est['n']++; $est['fet'] += (int)$r['fet'];
         $b = $totes[(int)$r['tienda']] ?? 'Botiga ' . (int)$r['tienda']; $est['bot'][$b] = ($est['bot'][$b] ?? 0) + 1;
@@ -183,6 +185,11 @@ finestra($TIT, 'tresoreria', array_merge($m === 'camp' ? [['desar', 'Desar', 'su
  </section>
  </form>
  <section id="mkp2"<?= $m === 'amics' ? '' : ' hidden' ?>>
+  <?php $pis = []; try { $pis = am_trepitjats(); } catch (Throwable $e) { error_log('amics trepitjats: ' . $e->getMessage()); }
+  if ($pis): ?><form method="post" class="mkc" style="background:#fff1c9;border:2px solid #e0a000"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="recupera" value="1">
+   <b>⚠ <?= count($pis) ?> obsequi(s) no surten a Encàrrecs</b>: el tpvwin de la botiga ha fet servir el mateix número per a un altre client.
+   <ul><?php foreach ($pis as $o) echo '<li>' . h($o['nom'] . ' · ' . ($totes[(int)$o['tienda']] ?? 'Botiga ' . (int)$o['tienda']) . ' · ' . date('d/m/Y', strtotime((string)$o['dia'])) . ' · ' . $o['any'] . '-' . $o['tpv_doc']) . '</li>'; ?></ul>
+   <button class="bt">✔ Tornar-los a posar a Encàrrecs</button></form><?php endif; ?>
   <p><input type="search" id="mkcerca" placeholder="🔍 Cerca: nom, telèfon o població" style="font:inherit;font-size:17px;padding:8px 10px;width:min(420px,100%)"></p>
   <div class="lletres" id="mkll"><button type="button" class="on" data-l="">Tots</button><?php foreach (range('A', 'Z') as $l) echo '<button type="button" data-l="' . $l . '">' . $l . '</button>'; ?></div>
   <div class="det" id="mkdet" hidden></div>
@@ -208,7 +215,7 @@ finestra($TIT, 'tresoreria', array_merge($m === 'camp' ? [['desar', 'Desar', 'su
   'use strict';
   var A = <?= json_encode(array_map(fn($a) => ['id' => (int)$a['id'], 'nom' => $a['nom'], 'tel' => $a['tel'], 'pob' => (string)$a['pob'], 'email' => (string)$a['email'],
       'edat' => AM_EDATS[(string)$a['edat']] ?? '', 'sexe' => AM_SEXES[(string)$a['sexe']] ?? '', 'promo' => (int)($a['promo'] ?? 0), 'alta' => date('d/m/Y', strtotime((string)$a['creat'])),
-      'r' => array_map(fn($r) => ['c' => $campNom[(int)$r['camp']] ?? ('Campanya ' . (int)$r['camp']), 'b' => $totes[(int)$r['tienda']] ?? ('Botiga ' . (int)$r['tienda']), 'd' => date('d/m/Y', strtotime((string)$r['dia'])), 'doc' => $r['any'] . '-' . $r['tpv_doc'], 'fet' => (int)$r['fet'], 'sense' => (int)$r['sense']], $rec[(int)$a['id']] ?? [])], $amics), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?>;
+      'r' => array_map(fn($r) => ['c' => $campNom[(int)$r['camp']] ?? ('Campanya ' . (int)$r['camp']), 'b' => $totes[(int)$r['tienda']] ?? ('Botiga ' . (int)$r['tienda']), 'd' => date('d/m/Y', strtotime((string)$r['dia'])), 'doc' => $r['any'] . '-' . $r['tpv_doc'], 'fet' => (int)$r['fet'], 'sense' => (int)$r['sense'], 'pis' => (int)$r['pis']], $rec[(int)$a['id']] ?? [])], $amics), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?>;
   var $ = function (i) { return document.getElementById(i); };
   var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); };
   document.getElementById('mkinfb') && (document.getElementById('mkinfb').onclick = function () { $('mkinf').hidden = !$('mkinf').hidden; });
@@ -250,7 +257,7 @@ finestra($TIT, 'tresoreria', array_merge($m === 'camp' ? [['desar', 'Desar', 'su
     Array.prototype.forEach.call($('mkgr').children, function (x) { x.classList.toggle('on', x === b); });
     $('mkdet').hidden = false;
     $('mkdet').innerHTML = '<h3>👤 ' + esc(a.nom) + '</h3><p>📞 ' + esc(a.tel) + ' · 🏘️ ' + esc(a.pob) + (a.email ? ' · ✉️ ' + esc(a.email) : '') + (a.edat ? ' · 🎂 ' + esc(a.edat) : '') + (a.sexe ? ' · ' + esc(a.sexe) : '') + (a.promo ? ' · 📣 vol promocions' : ' · 🚫 sense promocions') + ' · amic des del ' + esc(a.alta) + '</p>'
-      + (a.r.length ? '<table><tr><th>Campanya</th><th>Botiga</th><th>Dia</th><th>Encàrrec</th><th>Estat</th></tr>' + a.r.map(function (r) { return '<tr><td>' + esc(r.c) + '</td><td>' + esc(r.b) + '</td><td>' + esc(r.d) + '</td><td>' + esc(r.doc) + '</td><td>' + (r.fet ? '✅ Recollit' : r.sense ? '— (encàrrec esborrat)' : '⏳ Per recollir') + '</td></tr>'; }).join('') + '</table>' : '')
+      + (a.r.length ? '<table><tr><th>Campanya</th><th>Botiga</th><th>Dia</th><th>Encàrrec</th><th>Estat</th></tr>' + a.r.map(function (r) { return '<tr><td>' + esc(r.c) + '</td><td>' + esc(r.b) + '</td><td>' + esc(r.d) + '</td><td>' + esc(r.doc) + '</td><td>' + (r.pis ? '⚠ No és a Encàrrecs (el tpvwin ha fet servir aquest número)' : r.fet ? '✅ Recollit' : r.sense ? '— (encàrrec esborrat)' : '⏳ Per recollir') + '</td></tr>'; }).join('') + '</table>' : '')
       + '<p><button type="button" class="bt" id="mkesb">🗑 Esborrar aquest amic</button> <small class="mut">(també els obsequis que encara no ha recollit)</small></p>';
     $('mkesb').onclick = function () { $('esbid').value = a.id; $('fesb').requestSubmit ? $('fesb').requestSubmit() : $('fesb').submit(); };
   };
