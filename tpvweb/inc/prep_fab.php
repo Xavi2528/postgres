@@ -60,7 +60,7 @@ function prepfab_refa(int $z, string $fec): void {
     $q = function (string $s, array $p = []) use ($pd) { $st = $pd->prepare($s); $st->execute($p); return $st->fetchAll(); };
     $q1 = fn(string $s, array $p = []) => $q($s, $p)[0] ?? null;
     $alm = (int)($q1('SELECT em_alm FROM t49ten WHERE em_cod = ?', [$tie])['em_alm'] ?? 0);
-    if (!$alm) { error_log("tpvweb prepfab: la botiga $tie no té magatzem a la fitxa (t49ten.em_alm): no es descompten les matèries"); return; }
+    // 5.77: sense magatzem a la fitxa no es fa el document de fabricació de l'Oficina, però l'estoc de la Caixa sí que baixa (abans no baixava res)
     // taules abans de la transacció (CREATE fa commit); fabricacio és la mateixa que erpweb/obfab.php
     try { $q('SELECT tie FROM fab_dia LIMIT 1'); $q('SELECT fab_clave FROM fabricacio LIMIT 1'); }
     catch (Throwable $e) {
@@ -83,6 +83,7 @@ function prepfab_refa(int $z, string $fec): void {
         $mat = prepfab_materies($q, $prod);
         // els documents del dia; si encara no hi són (o algú els ha esborrat a l'Oficina) se'n fan de nous
         $k = (string)$fd['fab_clave']; $kc = (string)$fd['cons_clave'];
+        if ($alm) {
         $hiSon = $k !== '' && $kc !== '' && count($q('SELECT alb_clave FROM albmc WHERE `any` = ? AND alb_clave IN (?, ?)', [$any, $k, $kc])) === 2 && $q1('SELECT 1 x FROM fabricacio WHERE `any` = ? AND fab_clave = ?', [$any, $k]);
         // l'obrador d'aquest magatzem, si en té; si no, cap: no s'ha de barrejar amb el que fabrica l'obrador central
         $prov = (int)($q1("SELECT g_cod FROM proveed WHERE COALESCE(g_ob, 0) = 1 AND UPPER(TRIM(COALESCE(cli_serie, ''))) = 'F' AND g_alm = ? ORDER BY g_cod LIMIT 1", [$alm])['g_cod'] ?? 0);
@@ -101,11 +102,13 @@ function prepfab_refa(int $z, string $fec): void {
                     [$any, $c, ++$i, $S, (int)substr($c, 1), $l['a'], mb_substr($l['d'], 0, 35), $can, $l['pre'], $imp, $fec, $prov, $l['gru'], $m]); }
             $tot = round($tot, 2); $ex('UPDATE albmc SET alb_bru1 = ?, alb_bim1 = ?, alb_pts = ? WHERE `any` = ? AND alb_clave = ?', [$tot, $tot, $tot, $any, $c]);
         }
+        }
         // l'estoc de la Caixa (t80alm, amb Control stock): només la diferència amb el que ja s'hi havia restat avui
         require_once __DIR__ . '/ajustes.php'; $vell = json_decode((string)$fd['mat'], true) ?: []; $nou = !empty(ajustes()['stock']) ? array_map(fn($m) => $m['can'], $mat) : $vell;
-        $ex('UPDATE fab_dia SET fab_clave = ?, cons_clave = ?, mat = ? WHERE tie = ? AND data = ?', [$k, $kc, json_encode((object)$nou), $tie, $fec]);
+        $ex('UPDATE fab_dia SET fab_clave = ?, cons_clave = ?, mat = ? WHERE tie = ? AND data = ?', [$k ?: null, $kc ?: null, json_encode((object)$nou), $tie, $fec]);
         $pd->commit();
     } catch (Throwable $e) { if ($pd->inTransaction()) $pd->rollBack(); throw $e; }
+    require_once __DIR__ . '/magatzem.php';   // 5.77: art_equiv, com la venda: si la matèria té «Codi Equiv. Stock», baixa l'article que porta l'estoc
     foreach ($nou + $vell as $a => $x) { $d = round((float)($nou[$a] ?? 0) - (float)($vell[$a] ?? 0), 4);
-        if ($d != 0.0) ex('UPDATE ' . tcom('t80alm') . ' SET tpv_can = COALESCE(tpv_can, 0) - ? WHERE tpv_art = ?', [$d, (int)$a]); }
+        if ($d != 0.0) ex('UPDATE ' . tcom('t80alm') . ' SET tpv_can = COALESCE(tpv_can, 0) - ? WHERE tpv_art = ?', [$d, art_equiv((int)$a)[0]]); }
 }

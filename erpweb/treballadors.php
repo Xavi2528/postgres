@@ -398,7 +398,7 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
   // 2.743 (l'usuari: «el menú de caixa a treballadors, els semàfors no estan bé» · «tenim icones de pantalla, icones de funcions i icones de
   //   gestió»): tres blocs, com la Caixa, cadascun amb les icones en l'ordre de la seva pantalla (tpvweb/caja.php, funciones.php 4.77, gestion.php).
   //   Les de Funcions porten data-f (les compta la pantalla a mida de Funcions: fins a 9, grosses).
-  $FUN = [['GESTIO', 37], ['PREVISIO FORN', 33], ['VALORACIO FULLA', 34], ['REGULARITZAR MAGATZEM', 35], ['COMPRES', 35], ['FABRICACIÓ', 35],
+  $FUN = [['GESTIO', 37], ['PREVISIO FORN', 33], ['MAGATZEM: ENTRAR ALBARANS (VALORACIO FULLA)', 34], ['MAGATZEM: REGULARITZAR', 35], ['MAGATZEM: ALBARANS DE COMPRA', 35], ['FABRICACIÓ', 35],
         ['COPIA SEGURETAT', 4], ['ALBARA MAGATZEM', 35], ['RESUM FACTURES SIMPLIFICADES', 18], ['MODIFICAR CLIENTS', 12], ['CANVI Torn/Calaix', 17], ['TANCAR CAIXA', 6],
         ['TIQUETS ANTERIORS', 22], ['DEVOLUCIONS', 39], ['TANCAR Torn/Calaix', 17], ['REPARAR', 3], ['MODIFICAR ARTICLES', 31], ['RESUM VENDES', 18],
         ['PRESENCIA', 24], ['PREVISIÓ OFICINA', 33]];

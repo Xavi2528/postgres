@@ -2251,4 +2251,11 @@ return [
     'Aquest albarà és d\'un recompte d\'stock: només consulta. Per corregir-lo, torna a comptar.' => 'Este albarán es de un recuento de stock: solo consulta. Para corregirlo, vuelve a contar.',
     'La sèrie G és dels recomptes d\'stock (Regularitzar stock botigues): tria\'n una altra.' => 'La serie G es de los recuentos de stock (Regularizar stock tiendas): elige otra.',
     'Albarà de regularització d\'stock: només consulta' => 'Albarán de regularización de stock: solo consulta',
+    // 2.829
+    'La botiga ja ha rebut aquest albarà: no es pot esborrar. Primer, a la Caixa: Magatzem › Entrar albarans › Desfer.' => 'La tienda ya ha recibido este albarán: no se puede borrar. Primero, en la Caixa: Almacén › Entrar albaranes › Deshacer.',
+    'Rebut per la botiga' => 'Recibido por la tienda',
+    'Ha arribat' => 'Ha llegado',
+    'MAGATZEM: ENTRAR ALBARANS (VALORACIO FULLA)' => 'ALMACÉN: ENTRAR ALBARANES (VALORACIÓN HOJA)',
+    'MAGATZEM: REGULARITZAR' => 'ALMACÉN: REGULARIZAR',
+    'MAGATZEM: ALBARANS DE COMPRA' => 'ALMACÉN: ALBARANES DE COMPRA',
 ];

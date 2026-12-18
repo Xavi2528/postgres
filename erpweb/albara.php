@@ -44,6 +44,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['util'])) {
         if (!$COM && (string)$cab['alb_serie'] === SERIE_REGUL) throw new RuntimeException('Aquest albarà és d\'un recompte d\'stock: només consulta. Per corregir-lo, torna a comptar.');   // 2.828
         if ($_POST['util'] === 'esborrar') {
             if (!empty($cab['alb_fact'])) throw new RuntimeException($COM ? 'Aquesta previsió ja està passada a l\'albarà ' . $cab['alb_fact'] . ': no es pot esborrar.' : 'Aquest albarà ja està facturat (' . $cab['alb_fact'] . '): no es pot esborrar.');
+            if (!$COM && alb_rebut($any, $k)) throw new RuntimeException('La botiga ja ha rebut aquest albarà: no es pot esborrar. Primer, a la Caixa: Magatzem › Entrar albarans › Desfer.');   // 2.829
             ex("DELETE FROM `$TL` WHERE `any` = ? AND lin_clave = ?", [$any, $k]);
             ex("DELETE FROM `$TC` WHERE `any` = ? AND alb_clave = ?", [$any, $k]);
             prv_alliberar($any, $COM, (string)$cab['alb_serie'], (int)$cab['alb_num']);   // 2.523
@@ -165,6 +166,7 @@ $cab = $cab ?? ['alb_serie' => $serieNova, 'alb_num' => $numNou ?: '', 'alb_fec'
 $desDeFac = !$COM && !empty($cab['alb_fact']) && $fac === (string)$cab['alb_fact'] && fac_modificable($any, $fac);   // entrat des de la seva factura
 $regul = !$COM && !$nou && (string)$cab['alb_serie'] === SERIE_REGUL;   // 2.828: d'un recompte d'stock, només consulta
 $bloquejat = $regul || (!empty($cab['alb_fact']) && !$desDeFac);   // comanda: passada a albarà
+$rebut = !$COM && !$nou ? alb_rebut($any, $k) : null; $nqr = fn($v) => rtrim(rtrim(number_format((float)$v, 3, ',', ''), '0'), ',');   // 2.829
 $client = $cab['alb_cli'] !== '' ? q1('SELECT * FROM clients WHERE cli_cod = ?', [(int)$cab['alb_cli']]) : null;
 $ant = !$nou ? q1("SELECT alb_clave k FROM `$TC` WHERE `any` = ? AND alb_serie = ? AND alb_num < ? ORDER BY alb_num DESC LIMIT 1", [$any, $cab['alb_serie'], $cab['alb_num']]) : null;
 $seg = !$nou ? q1("SELECT alb_clave k FROM `$TC` WHERE `any` = ? AND alb_serie = ? AND alb_num > ? ORDER BY alb_num LIMIT 1", [$any, $cab['alb_serie'], $cab['alb_num']]) : null;
@@ -177,6 +179,8 @@ $avis = ($msg ? '<span class="okmsg" role="status">' . ($dk !== '' && $dk !== $k
       . ($bloquejat && $COM ? '<span class="err">' . h(t('Passada a l\'albarà')) . ' ' . h($cab['alb_fact']) . ': ' . h(t('només consulta')) . '</span>'
                      . ' <a class="bcopia" href="albara.php?k=' . h(rawurlencode((string)$cab['alb_fact'])) . '">' . h(t('Obrir l\'albarà')) . ' ' . h($cab['alb_fact']) . ' →</a>' : '')
       . ($regul ? '<span class="okmsg">' . h(t('Albarà de regularització d\'stock: només consulta')) . '</span>' : '')
+      . ($rebut ? '<span class="' . ($rebut['difs'] ? 'err' : 'okmsg') . '">' . h(t('Rebut per la botiga') . ' ' . date('d/m/Y H:i', strtotime((string)$rebut['hora'])) . ' · ' . $rebut['treb_nom']
+                     . ($rebut['difs'] ? ' · ' . t('Ha arribat') . ': ' . implode(', ', array_map(fn($l) => $l['des'] . ' ' . $nqr($l['reb']) . ' (' . t('de') . ' ' . $nqr($l['can']) . ')', $rebut['difs'])) : '')) . '</span>' : '')
       . ($bloquejat && !$COM && !$regul ? '<span class="err">' . h(t('Facturat')) . ' (' . h($cab['alb_fact']) . '): ' . h(t('només consulta; es modifica entrant-hi des de la factura')) . '</span>'
                      . ' <a class="bcopia" href="factura.php?k=' . h(rawurlencode((string)$cab['alb_fact'])) . '">← ' . h(t('Tornar a la factura')) . ' ' . h($cab['alb_fact']) . '</a>' : '')
       . ($desDeFac ? '<span class="okmsg">' . h(t('Albarà de la factura') . ' ' . $cab['alb_fact'] . ': ' . t('en desar es torna a la factura i es recalcula')) . '</span>'

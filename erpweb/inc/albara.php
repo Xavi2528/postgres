@@ -77,6 +77,12 @@ function albpag_saldo(int $any, int $cli): void {
         ex('UPDATE albpag SET lin_sal = ? WHERE id = ?', [$s, (int)$r['id']]);
     }
 }
+/** 2.829 (19/12/2026): la botiga ha REBUT aquest albarà (Caixa 5.77, Funcions › Magatzem › Entrar albarans, tpvweb/inc/entrar_alb.php)? La fila d'alb_rebut amb 'difs' (línies on ha arribat una altra quantitat), o null. */
+function alb_rebut(int $any, string $k): ?array {
+    if (!q1("SELECT 1 x FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'alb_rebut_lin'")) return null;   // encara no se n'ha rebut mai cap
+    $r = q1('SELECT * FROM alb_rebut WHERE `any` = ? AND alb_clave = ?', [$any, $k]); if (!$r) return null;
+    $r['difs'] = q('SELECT art, des, can, reb FROM alb_rebut_lin WHERE `any` = ? AND alb_clave = ? AND can <> reb ORDER BY num', [$any, $k]); return $r;
+}
 /** Després de desar un albarà: si el client cobra per albarà, la seva fila (nova amb cobrat 0, o el total al dia). Dins d'una transacció. */
 function albpag_alta(int $any, string $k, bool $forca = false): void {   // $forca: «Afegir albarà» de la pantalla Cobrament albarà (encara que el client no en tingui)
     if ($forca) { albpag_alta_fer($any, $k, true); return; }

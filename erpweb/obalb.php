@@ -33,6 +33,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             if (!$c) throw new RuntimeException('Aquest albarà no existeix.');
             if (!empty($c['alb_fact'])) throw new RuntimeException('Aquest albarà ja està facturat: no es pot esborrar.');
             if ((string)$c['alb_serie'] === SERIE_REGUL) throw new RuntimeException('Aquest albarà és d\'un recompte d\'stock: només consulta. Per corregir-lo, torna a comptar.');   // 2.828
+            if (alb_rebut($any, $k)) throw new RuntimeException('La botiga ja ha rebut aquest albarà: no es pot esborrar. Primer, a la Caixa: Magatzem › Entrar albarans › Desfer.');   // 2.829
             db()->beginTransaction(); ex('DELETE FROM alblin WHERE `any` = ? AND lin_clave = ?', [$any, $k]); ex('DELETE FROM albcab WHERE `any` = ? AND alb_clave = ?', [$any, $k]);
             // 2.523: com a l'Oficina (albara.php): fora el cobrament, i la comanda i la previsió tornen a quedar pendents
             albpag_baixa($any, $k); prv_alliberar($any, false, (string)$c['alb_serie'], (int)$c['alb_num']);
