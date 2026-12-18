@@ -19,7 +19,8 @@ const FRANGES = [
         'Encàrrecs' => ['encarrecs.php|Encàrrecs Botigues', 'encarrecs_display.php', 'encarrecs_llistat.php', 'diada_llistat.php', 'botiga_web.php'],
         'Caixa i Z' => ['llistz.php', 'informes_vendes.php?inf=locz', 'cobbotigues.php', 'tresoreria.php', 'tresoreria.php?m=des', 'informes_vendes.php?inf=mov', 'informes_vendes.php?inf=caixa', 'informes_vendes.php?inf=iva', 'informes_vendes.php?inf=tiq', 'informes_vendes.php?inf=cre'],   // 2.789.7: crèdits, al final (no canvien les dreceres)
         'Missatges' => ['missatges.php?nou=1', 'missatges.php', 'missatges.php?m=resp'],
-        'Presència' => ['informes_vendes.php?inf=pres', 'presencia.php']],
+        'Presència' => ['informes_vendes.php?inf=pres', 'presencia.php'],
+        'Marketing' => ['marketing.php|Amics (obsequis)']],   // 2.791 (l'usuari: «una carpeta de marketing en tiendas»), al final (no canvien les dreceres)
     'Compres' => [
         'Comandes' => ['compra.php?t=com', 'llistalb.php?doc=com'],
         'Albarà' => ['compra.php?t=alb', 'llistalb.php?doc=albc', 'incidencies.php'],
@@ -56,7 +57,7 @@ const FRANGES_VERMELLES = [];   // 2.711: carpetes amb el nom en vermell
 const FRANGES_ICONES = [
     'comanda.php' => 'compra', 'generar_com.php' => 'calendari', 'previsio.php' => 'estadistica', 'plantilles.php' => 'viatge', 'albara.php' => 'albara', 'generar.php' => 'copiar', 'ordre.php' => 'proveidors', 'nit.php' => 'imprimir',
     'factura.php' => 'factura', 'generar_fac.php' => 'copiar', 'cobrament.php' => 'cobrament', 'botigues.php' => 'tresoreria', 'botiga.php' => 'clients', 'pantalles.php' => 'pantalla', 'imatges.php' => 'obrir', 'prevbotigues.php' => 'com_pend',
-    'encarrecs.php' => 'calendari', 'encarrecs_display.php' => 'pantalla', 'botiga_web.php' => 'ftp', 'cobbotigues.php' => 'cobrament', 'tresoreria.php' => 'euro', 'missatges.php' => 'email', 'presencia.php' => 'treb_actius',
+    'encarrecs.php' => 'calendari', 'encarrecs_display.php' => 'pantalla', 'botiga_web.php' => 'ftp', 'marketing.php' => 'clients', 'cobbotigues.php' => 'cobrament', 'tresoreria.php' => 'euro', 'missatges.php' => 'email', 'presencia.php' => 'treb_actius',
     'informes_vendes.php?inf=pres' => 'treb_actius', 'informes_vendes.php?inf=cre' => 'cobrament', 'informes_vendes.php' => 'estadistica', 'compra.php' => 'compra', 'compra.php?t=alb' => 'albara', 'compra.php?t=fac' => 'factura', 'incidencies.php' => 'incid_treb',
     'produccio.php' => 'article', 'produccio.php?m=rep' => 'proveidors', 'fabricacio.php' => 'article', 'fabricacio.php?m=inc' => 'incid_treb', 'fabricacio.php?m=car' => 'proveidors', 'repart.php' => 'proveidors',
     'formula.php' => 'article', 'formula_est.php' => 'estadistica', 'formula_despeses.php' => 'euro', 'formula_grups.php' => 'obrir', 'mesures.php' => 'eines', 'etiquetes.php' => 'etiqueta', 'materia.php' => 'article', 'inventari.php' => 'albara',
