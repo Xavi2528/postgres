@@ -89,9 +89,9 @@ function fab_env(int $art): float { return (float)(q1('SELECT MAX(COALESCE(art_c
 /** Matèries d'una fórmula per a N masses (les línies 'G' són despeses i no consumeixen). */
 function fab_materies(float $for, float $masses): array {
     $o = [];
-    foreach (q("SELECT l.lin_art, l.lin_des, COALESCE(l.lin_can, 0) can, COALESCE(l.lin_codm, a.art_med) codm, a.art_cod, a.art_des FROM forlin l LEFT JOIN articles a ON a.art_cod = l.lin_art
+    foreach (q("SELECT l.lin_art, l.lin_des, COALESCE(l.lin_can, 0) can, l.lin_med, l.lin_codm, a.art_med, a.art_cod, a.art_des FROM forlin l LEFT JOIN articles a ON a.art_cod = l.lin_art
                 WHERE l.lin_for = ? AND COALESCE(l.lin_car, '') <> 'G' AND l.lin_art IS NOT NULL ORDER BY l.lin_num", [$for]) as $l) {
-        $can = round(for_kg(for_posa_mesura([], $l['codm'] !== null ? (int)$l['codm'] : null), (float)$l['can']) * $masses, 4);   // 2.822: en quilos (60 grams = 0,06), com l'estoc i el preu; ous i altres, per unitats
+        $can = round(for_kg(for_posa_mesura([], for_mesura_linia($l['lin_med'], $l['lin_codm']) ?? ($l['art_med'] !== null ? (int)$l['art_med'] : null)), (float)$l['can']) * $masses, 4);   // 2.822: en quilos (60 grams = 0,06), com l'estoc i el preu; ous i altres, per unitats
          if (abs($can) < 0.00001) continue;
         $o[] = ['a' => (int)$l['lin_art'], 'd' => trim((string)($l['art_des'] ?? $l['lin_des'])), 'can' => $can, 'env' => fab_env((int)$l['lin_art']), 'ok' => $l['art_cod'] !== null ? 1 : 0];
     }
