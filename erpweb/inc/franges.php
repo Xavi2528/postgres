@@ -46,7 +46,7 @@ const FRANGES = [
         'Producció' => ['setmana.php', 'formula_est.php']],
     'General' => [
         'Fitxes' => ['articles.php', 'clients.php', 'proveidors.php', 'treballadors.php', 'fitxes_tpv.php'],
-        'Empresa' => ['empresa.php', 'actius.php?v=treb', 'registre.php', 'empresa.php?fitxa=1', 'avisos_inc.php?menu=1', 'treballs.php', 'correu.php|Correu de l''empresa'],   // 2.811: correu de l'empresa
+        'Empresa' => ['empresa.php', 'actius.php?v=treb', 'registre.php', 'empresa.php?fitxa=1', 'avisos_inc.php?menu=1', 'treballs.php', 'correu.php|Correu de l\'empresa'],   // 2.811: correu de l'empresa
         'Terminals' => ['terminal.php', 'terminal.php?codiinst=1', 'impressores.php', 'formats.php'],
         // 2.718 (l'usuari: «no en el 7.5: dentro de Actualizar datos de FACWIN»): fora la carpeta 7.5; ara és una carpeta (pestanya) d'aquella pantalla
         'Utilitats' => ['facwin.php', 'tpvwin.php', 'facwin.php|Actualitzar dades de FACWIN', 'pdfs.php', 'espai.php', 'menus_imp.php', 'copia.php', 'restaurar.php', 'fitxer_facwin.php']],   // 2.740: fitxer de tiquets per a FACWIN, al final   // 2.733 (l'usuari): còpia i restaurar, al final (no canvien les dreceres)
