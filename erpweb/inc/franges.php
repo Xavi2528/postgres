@@ -46,7 +46,7 @@ const FRANGES = [
         'Producció' => ['setmana.php', 'formula_est.php']],
     'General' => [
         'Fitxes' => ['articles.php', 'clients.php', 'proveidors.php', 'treballadors.php', 'fitxes_tpv.php'],
-        'Empresa' => ['empresa.php', 'actius.php?v=treb', 'registre.php', 'empresa.php?fitxa=1', 'avisos_inc.php?menu=1', 'treballs.php'],
+        'Empresa' => ['empresa.php', 'actius.php?v=treb', 'registre.php', 'empresa.php?fitxa=1', 'avisos_inc.php?menu=1', 'treballs.php', 'correu.php|Correu de l''empresa'],   // 2.811: correu de l'empresa
         'Terminals' => ['terminal.php', 'terminal.php?codiinst=1', 'impressores.php', 'formats.php'],
         // 2.718 (l'usuari: «no en el 7.5: dentro de Actualizar datos de FACWIN»): fora la carpeta 7.5; ara és una carpeta (pestanya) d'aquella pantalla
         'Utilitats' => ['facwin.php', 'tpvwin.php', 'facwin.php|Actualitzar dades de FACWIN', 'pdfs.php', 'espai.php', 'menus_imp.php', 'copia.php', 'restaurar.php', 'fitxer_facwin.php']],   // 2.740: fitxer de tiquets per a FACWIN, al final   // 2.733 (l'usuari): còpia i restaurar, al final (no canvien les dreceres)
@@ -57,7 +57,7 @@ const FRANGES_VERMELLES = [];   // 2.711: carpetes amb el nom en vermell
 const FRANGES_ICONES = [
     'comanda.php' => 'compra', 'generar_com.php' => 'calendari', 'previsio.php' => 'estadistica', 'plantilles.php' => 'viatge', 'albara.php' => 'albara', 'generar.php' => 'copiar', 'ordre.php' => 'proveidors', 'nit.php' => 'imprimir',
     'factura.php' => 'factura', 'generar_fac.php' => 'copiar', 'cobrament.php' => 'cobrament', 'botigues.php' => 'tresoreria', 'botiga.php' => 'clients', 'pantalles.php' => 'pantalla', 'imatges.php' => 'obrir', 'prevbotigues.php' => 'com_pend',
-    'encarrecs.php' => 'calendari', 'encarrecs_display.php' => 'pantalla', 'botiga_web.php' => 'ftp', 'marketing.php' => 'clients', 'marketing.php?m=camp' => 'calendari', 'marketing.php?m=amics' => 'clients', 'marketing.php?m=est' => 'estadistica', 'cobbotigues.php' => 'cobrament', 'tresoreria.php' => 'euro', 'missatges.php' => 'email', 'presencia.php' => 'treb_actius',
+    'encarrecs.php' => 'calendari', 'encarrecs_display.php' => 'pantalla', 'botiga_web.php' => 'ftp', 'marketing.php' => 'clients', 'marketing.php?m=camp' => 'calendari', 'marketing.php?m=amics' => 'clients', 'marketing.php?m=est' => 'estadistica', 'cobbotigues.php' => 'cobrament', 'tresoreria.php' => 'euro', 'missatges.php' => 'email', 'correu.php' => 'email', 'presencia.php' => 'treb_actius',
     'informes_vendes.php?inf=pres' => 'treb_actius', 'informes_vendes.php?inf=cre' => 'cobrament', 'informes_vendes.php' => 'estadistica', 'compra.php' => 'compra', 'compra.php?t=alb' => 'albara', 'compra.php?t=fac' => 'factura', 'incidencies.php' => 'incid_treb',
     'produccio.php' => 'article', 'produccio.php?m=rep' => 'proveidors', 'fabricacio.php' => 'article', 'fabricacio.php?m=inc' => 'incid_treb', 'fabricacio.php?m=car' => 'proveidors', 'repart.php' => 'proveidors',
     'formula.php' => 'article', 'formula_est.php' => 'estadistica', 'formula_despeses.php' => 'euro', 'formula_grups.php' => 'obrir', 'mesures.php' => 'eines', 'etiquetes.php' => 'etiqueta', 'materia.php' => 'article', 'inventari.php' => 'albara',

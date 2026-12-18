@@ -225,7 +225,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && !$err) {
                 bw_conf_desar(['actiu' => !empty($_POST['actiu']) ? '1' : '0', 'titol' => mb_substr(trim((string)($_POST['titol'] ?? '')), 0, 60), 'text' => mb_substr(trim((string)($_POST['text'] ?? '')), 0, 600),
                     'bizum_tel' => $btel, 'bizum_nom' => mb_substr(trim((string)($_POST['bizum_nom'] ?? '')), 0, 60), 'hores' => (string)(int)$hores, 'dies' => (string)(int)$dies,
                     'tarifa' => (string)max(1, (int)($_POST['tarifa'] ?? 1)), 'botigues' => implode(',', $bots), 'hores_rec' => mb_substr(trim((string)($_POST['hores_rec'] ?? '')), 0, 200),
-                    'externes' => json_encode($ext, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 'email_de' => $emde, 'smtp_host' => $shost, 'smtp_port' => (string)$sport, 'smtp_cta' => $scta, 'smtp_pw' => $spw]);
+                    'externes' => json_encode($ext, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);   // 2.811: el correu ja no es desa aquí (Empresa › Correu de l'empresa)
                 // 2.497: logo (ja reduït al navegador, PNG / JPEG / WebP; no SVG)
                 $ld = (string)($_POST['logo_dada'] ?? '');
                 if (!empty($_POST['logo_treure'])) ex('DELETE FROM web_logo WHERE id = 1');
@@ -450,10 +450,8 @@ finestra('Botiga web', 'tresoreria', [['desar', 'Desar', 'submit:desar'], ['inf'
    <label class="c"><span>Títol</span><input name="titol" maxlength="60" value="<?= h($c['titol']) ?>"></label>
    <label class="c"><span>Text de benvinguda</span><textarea name="text" maxlength="600"><?= h($c['text']) ?></textarea></label>
    <label class="c"><span>Horari de recollida (text)</span><input name="hores_rec" maxlength="200" value="<?= h($c['hores_rec']) ?>" placeholder="p. ex. De 7 a 14 h i de 17 a 20 h"></label>
-   <label class="c"><span>Email que envia</span><span><input name="email_de" type="email" maxlength="80" value="<?= h($c['email_de']) ?>" placeholder="p. ex. encarrecs@cangirabent.cat" autocapitalize="off" spellcheck="false" style="width:28ch"> <span class="mut">el correu de l'encàrrec al client surt d'aquí (buit = oficina@<?= h(preg_replace('/^www\./', '', preg_replace('/[^A-Za-z0-9.-]/', '', (string)($_SERVER['HTTP_HOST'] ?? '')))) ?>)</span></span></label>
-   <label class="c"><span>Servidor de correu (SMTP)</span><span><input name="smtp_host" maxlength="80" value="<?= h($c['smtp_host']) ?>" placeholder="p. ex. smtp.ionos.es" autocapitalize="off" spellcheck="false" style="width:22ch"> Port <input name="smtp_port" inputmode="numeric" value="<?= h($c['smtp_port']) ?>" style="width:7ch"> <span class="mut">buit = pel servidor web (pot anar a correu brossa)</span></span></label>
-   <label class="c"><span>Compte del correu</span><input name="smtp_cta" maxlength="80" value="<?= h($c['smtp_cta']) ?>" placeholder="p. ex. encarrecs@cangirabent.cat" autocapitalize="off" spellcheck="false" autocomplete="off" style="width:28ch"></label>
-   <label class="c"><span>Contrasenya del correu</span><span><input name="smtp_pw" class="pwd" maxlength="120" value="" autocomplete="off" spellcheck="false" style="width:20ch" placeholder="<?= $c['smtp_pw'] !== '' ? '•••••• (desada)' : '' ?>"> <span class="mut"><?= $c['smtp_pw'] !== '' ? 'buit = es queda la desada' : '' ?></span></span></label>   <label class="c"><span>Antelació (hores)</span><span><input name="hores" inputmode="numeric" value="<?= h($c['hores']) ?>" style="width:6ch"> <span class="mut">quan la diada no en té</span></span></label>
+   <p class="mut" style="margin:8px 0">✉️ El compte de correu (d'on surten els correus dels encàrrecs i dels Amics) ara és a <b>Empresa › Correu de l'empresa</b>. <a class="bt" href="correu.php">Obrir-lo</a></p>
+   <label class="c"><span>Antelació (hores)</span><span><input name="hores" inputmode="numeric" value="<?= h($c['hores']) ?>" style="width:6ch"> <span class="mut">quan la diada no en té</span></span></label>
    <label class="c"><span>Dies endavant (màxim)</span><input name="dies" inputmode="numeric" value="<?= h($c['dies']) ?>" style="width:6ch"></label>
    <label class="c"><span>Tarifa</span><input name="tarifa" inputmode="numeric" value="<?= h($c['tarifa']) ?>" style="width:6ch"></label>
 
@@ -480,7 +478,7 @@ finestra('Botiga web', 'tresoreria', [['desar', 'Desar', 'submit:desar'], ['inf'
   </details>
  <div class="bwc">
   <h3>✉️ Correu de prova</h3>
-  <p class="mut">Primer Desar el correu (Més opcions). Després escriu el teu email i envia la prova: ha d'arribar a la safata d'entrada, no a correu brossa.</p>
+  <p class="mut">El compte de correu és a Empresa › Correu de l'empresa. Després escriu el teu email i envia la prova: ha d'arribar a la safata d'entrada, no a correu brossa.</p>
   <input form="fprova" name="provamail_a" type="email" maxlength="80" value="<?= h($c['prova_a'] ?: (string)($_POST['provamail_a'] ?? '')) ?>" placeholder="el teu email" autocapitalize="off" spellcheck="false" style="width:28ch"> <button class="bt" form="fprova" name="provamail" value="1">✉️ Enviar la prova</button>
  </div>
 
