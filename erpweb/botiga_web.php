@@ -522,6 +522,14 @@ finestra('Botiga web', 'tresoreria', [['desar', 'Desar', 'submit:desar'], ['inf'
 
  <section id="bwp2" class="pest" role="tabpanel" hidden>
  <div class="bwc"><h3>Encàrrecs web <span class="mut">(tots, per dia de recollida)</span></h3>
+  <?php // 2.819 (l'usuari: «no me sale el cuadro rojo»): a dalt de tot i sempre visible ?>
+  <?php $nw = 0; try { $nw = (int)(q1("SELECT COUNT(*) n FROM t71enc WHERE tpv_win = 'WEB'")['n'] ?? 0); } catch (Throwable $e) {}
+  ?><form id="netejaweb" method="post" data-no-pregunta="1" style="margin:0 0 14px;border:2px solid #b3261e;border-radius:10px;padding:10px 14px;background:#fff4f4"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
+   <b>🗑 Esborrar TOTS els encàrrecs web (proves)</b>
+   <p>S'esborraran <b><?= $nw ?> encàrrecs web</b> de totes les botigues, també els entregats, i els <b><?= count($encs) ?></b> d'aquesta llista. <b>No es pot desfer.</b><br>
+   <span class="mut">No es toquen els manuals, els de plantilla, els dels Amics, els clients de la web ni els tiquets ja fets.</span></p>
+   <label>Llave maestra <input type="text" class="pwd" name="clau_mestra" required autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore style="width:16ch"></label>
+   <button class="bt" name="neteja_web" value="1" style="background:#ffd6d6;border-color:#b3261e">🗑 Esborrar-los tots</button></form>
   <p class="llegenda"><span style="background:#d8f3dc">⏳ Pendent</span> <span style="background:#fff3c4">📦 Preparat i enviat a la botiga</span> <span style="background:#dbe7f7">✔ Entregat</span> <span style="background:#ffd6d6">✖ Anul·lat</span></p>
   <form method="post"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
   <p class="mut">🔒 Contra encàrrecs falsos: màxim 6 per hora des del mateix mòbil i 4 al dia amb el mateix telèfon (la DEMO no compta).
@@ -541,13 +549,6 @@ finestra('Botiga web', 'tresoreria', [['desar', 'Desar', 'submit:desar'], ['inf'
     <td style="white-space:nowrap"><?= !$nul && !$rec && empty($e['prep']) ? '<button class="bt" name="enc_prep" value="' . (int)$e['id'] . '" onclick="return confirm(\'Encàrrec ' . (int)$e['tienda'] . '-' . (int)$e['any'] . '-' . (int)$e['tpv_doc'] . ': preparat i enviat a la botiga?\')">📦 Preparat</button> ' : '' ?><?= !$nul && !$rec ? '<button type="button" class="bt anub" data-anul="' . (int)$e['id'] . '" data-nom="' . h((int)$e['tienda'] . '-' . (int)$e['any'] . '-' . (int)$e['tpv_doc'] . ' · ' . (string)($e['tpv_nomc'] ?? '') . ' · ' . bw_e2((float)$e['total']) . ' €') . '" data-pagat="' . ($e['pagat'] ? 1 : 0) . '">✖ Anul·lar</button> ' : '' ?><?= !$e['pagat'] && !$nul ? '<button class="bt" name="pagat" value="' . (int)$e['id'] . '" onclick="return confirm(\'Has vist el Bizum de ' . h(bw_e2((float)$e['total'])) . ' € amb el concepte T' . (int)$e['tienda'] . ' E' . (int)$e['any'] . '-' . (int)$e['tpv_doc'] . '?\')">💶 Bizum rebut</button>' : '' ?></td></tr>
   <?php endforeach; if (!$encs) echo '<tr><td colspan="10" class="mut">Encara no n\'hi ha cap.</td></tr>'; ?>
   </tbody></table></div></form>
-  <?php $nw = 0; try { $nw = (int)(q1("SELECT COUNT(*) n FROM t71enc WHERE tpv_win = 'WEB'")['n'] ?? 0); } catch (Throwable $e) {}
-  if ($nw || $encs): ?><form method="post" data-no-pregunta="1" style="margin-top:14px;border:2px solid #b3261e;border-radius:10px;padding:10px 14px;background:#fff4f4"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
-   <b>🗑 Esborrar TOTS els encàrrecs web (proves)</b>
-   <p>S'esborraran <b><?= $nw ?> encàrrecs web</b> de totes les botigues, també els entregats, i els <b><?= count($encs) ?></b> d'aquesta llista. <b>No es pot desfer.</b><br>
-   <span class="mut">No es toquen els manuals, els de plantilla, els dels Amics, els clients de la web ni els tiquets ja fets.</span></p>
-   <label>Llave maestra <input type="text" class="pwd" name="clau_mestra" required autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore style="width:16ch"></label>
-   <button class="bt" name="neteja_web" value="1" style="background:#ffd6d6;border-color:#b3261e">🗑 Esborrar-los tots</button></form><?php endif; ?>
  </div>
 
  </section>
