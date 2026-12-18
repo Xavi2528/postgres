@@ -10,6 +10,7 @@ require __DIR__ . '/inc/qr.php';
 require_login();
 $amics = ($_GET['web'] ?? '') === 'amics';   // 2.791: el QR de la web dels amics (Marketing · Amics)
 $url = 'https://' . preg_replace('/[^A-Za-z0-9.:-]/', '', (string)($_SERVER['HTTP_HOST'] ?? '')) . ($amics ? '/amics' : '/encarrecs') . empw_w();
+if ($amics && ($kq = preg_replace('/[^A-Za-z0-9]/', '', (string)($_GET['k'] ?? ''))) !== '') $url .= (empw_w() ? '&' : '?') . 'k=' . $kq;   // 2.792: la clau de la campanya
 $art = (int)($_GET['art'] ?? 0); $nom = '';
 if ($art) { try { $nom = trim((string)(q1('SELECT art_des FROM articles WHERE art_cod = ?', [$art])['art_des'] ?? '')); } catch (Throwable $e) {} }
 $empresa = ''; try { $empresa = trim((string)(q1('SELECT em_nom FROM empresa WHERE em_cod = ? ORDER BY em_any DESC LIMIT 1', [empresa_actual()])['em_nom'] ?? '')); } catch (Throwable $e) {}

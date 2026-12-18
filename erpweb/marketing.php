@@ -40,10 +40,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && !$err) {
             $bots = array_filter(array_map('intval', (array)($_POST['bot'] ?? []))); $totes = array_keys(bw_botigues(false));
             $botS = !$bots || !array_diff($totes, $bots) ? '' : implode(',', $bots);
             $actiu = !empty($_POST['actiu']) ? 1 : 0;
+            $clau = ($cid > 0 ? (string)(am_camp($cid)['clau'] ?? '') : '');   // 2.792: clau del QR, es fa sola; «nova clau» la canvia (el QR d'abans ja no val)
+            if ($clau === '' || !empty($_POST['clau_nova'])) $clau = am_clau_nova();
             if ($actiu && ($art < 1 || !$r1 || !$r2)) throw new RuntimeException('Per activar-la cal l\'article del regal i els dies de recollida.');
             $vals = [$nom, $art, mb_substr(trim((string)($_POST['titol'] ?? '')), 0, 120) ?: null, mb_substr(trim((string)($_POST['txt'] ?? '')), 0, 2000) ?: null, $r1, $r2, $botS ?: null, $actiu];
-            if ($cid > 0 && am_camp($cid)) ex('UPDATE mkt_camp SET nom = ?, art = ?, titol = ?, txt = ?, rec1 = ?, rec2 = ?, botigues = ?, actiu = ? WHERE id = ?', array_merge($vals, [$cid]));
-            else { ex('INSERT INTO mkt_camp (nom, art, titol, txt, rec1, rec2, botigues, actiu, creat) VALUES (?,?,?,?,?,?,?,?,?)', array_merge($vals, [date('Y-m-d H:i:s')]));
+            if ($cid > 0 && am_camp($cid)) ex('UPDATE mkt_camp SET nom = ?, art = ?, titol = ?, txt = ?, rec1 = ?, rec2 = ?, botigues = ?, actiu = ?, clau = ? WHERE id = ?', array_merge($vals, [$clau, $cid]));
+            else { ex('INSERT INTO mkt_camp (nom, art, titol, txt, rec1, rec2, botigues, actiu, creat, clau) VALUES (?,?,?,?,?,?,?,?,?,?)', array_merge($vals, [date('Y-m-d H:i:s'), $clau]));
                    $cid = (int)(q1('SELECT MAX(id) m FROM mkt_camp')['m'] ?? 0); }
             if ($actiu) ex('UPDATE mkt_camp SET actiu = 0 WHERE id <> ?', [$cid]);   // només una campanya oberta a la web
             for ($n = 1; $n <= AM_FOTOS; $n++) {
@@ -67,7 +69,7 @@ if (!$c) { $cid = 0; $c = ['id' => 0, 'nom' => '', 'art' => 0, 'titol' => '', 't
 if ($err && isset($_POST['desar'])) foreach (['nom', 'art', 'titol', 'txt', 'rec1', 'rec2'] as $k) $c[$k] = $_POST[$k] ?? $c[$k];
 $fotos = $cid ? am_fotos($cid) : [];
 $totes = bw_botigues(false); $tri = array_filter(array_map('intval', explode(',', (string)$c['botigues'])));
-$host = preg_replace('/[^A-Za-z0-9.:-]/', '', (string)($_SERVER['HTTP_HOST'] ?? '')) . '/amics' . empw_w();
+$host = preg_replace('/[^A-Za-z0-9.:-]/', '', (string)($_SERVER['HTTP_HOST'] ?? '')) . '/amics' . empw_w() . (!empty($c['clau']) ? (empw_w() ? '&' : '?') . 'k=' . $c['clau'] : '');
 $empresa = am_empresa();
 
 // amics, amb les seves recollides (recollit = el tiquet de l'encàrrec ja s'ha fet)
@@ -160,7 +162,8 @@ finestra($TIT, 'tresoreria', array_merge($m === 'camp' ? [['desar', 'Desar', 'su
   <div class="mkc">
    <label class="obrir"><input type="checkbox" name="actiu" value="1"<?= (int)$c['actiu'] ? ' checked' : '' ?>> 🟢 Campanya activa a la web</label>
    <p>Adreça: <span class="url"><?= h($host) ?></span>
-   <?php if ($cid): ?> · <a class="bt" href="amics_web.php?prova=1&amp;c=<?= $cid ?>" target="_blank" rel="noopener">🧪 Provar la web</a> · <a class="bt" href="qr_cartell.php?web=amics" target="_blank" rel="noopener">📱 Cartell amb QR</a><?php endif; ?></p>
+   <?php if ($cid): ?> · <a class="bt" href="amics_web.php?prova=1&amp;c=<?= $cid ?>" target="_blank" rel="noopener">🧪 Provar la web</a> · <a class="bt" href="qr_cartell.php?web=amics&amp;k=<?= h((string)($c['clau'] ?? '')) ?>" target="_blank" rel="noopener">📱 Cartell amb QR</a><?php endif; ?></p>
+   <?php if ($cid): ?><p class="mut">🔒 L'adreça porta una clau de 14 lletres: només s'hi entra amb el <b>QR</b> (escriure-la a mà costa molt). <label><input type="checkbox" name="clau_nova" value="1"> Fer una clau nova</label> (el QR d'abans deixarà de funcionar)</p><?php endif; ?>
    <input type="hidden" name="desar" value="1">
   </div>
  </section>
