@@ -16,6 +16,10 @@ $empresa = am_empresa() ?: 'fleca360';
 $k = preg_replace('/[^A-Za-z0-9]/', '', (string)($_GET['k'] ?? ''));
 $clauOk = $prova || ($c && am_clau_ok($c, $k));   // 2.792: sense la clau del QR no s'hi entra
 
+if ($f === 'logo') {   // 2.797 (l'usuari: «falta el logo de Can Girabent»): el mateix logo de Botiga web › Logo
+    $l = bw_logo(); if (!$l) { http_response_code(404); exit; }
+    header('Content-Type: ' . $l['mime']); header('Cache-Control: public, max-age=604800'); header('X-Content-Type-Options: nosniff'); echo $l['bytes']; exit;
+}
 if ($f === 'foto') {
     $x = $c && $clauOk ? am_foto((int)$c['id'], (int)($_GET['n'] ?? 0)) : null; if (!$x) { http_response_code(404); exit; }
     header('Content-Type: ' . $x['mime']); header('Cache-Control: public, max-age=86400'); header('X-Content-Type-Options: nosniff'); echo $x['bytes']; exit;
@@ -62,7 +66,7 @@ header('Cache-Control: no-store');
 main{padding-bottom:110px}
 </style>
 </head><body>
-<header><span class="ic">🎁</span><div><h1><?= h('Amics de ' . $empresa) ?></h1><p><?= h($c && trim((string)$c['nom']) !== '' ? $c['nom'] : 'Un obsequi per als nostres amics') ?></p></div></header>
+<?php $logo = bw_logo(); ?><header class="<?= $logo ? 'amblogo' : '' ?>"><?php if ($logo): ?><span class="logo"><img src="<?= h($api) ?>?f=logo&amp;v=<?= (int)$logo['v'] ?>" alt="<?= h($empresa) ?>"></span><?php else: ?><span class="ic">🎁</span><?php endif; ?><div><h1><?= h('Amics de ' . $empresa) ?></h1><p><?= h($c && trim((string)$c['nom']) !== '' ? $c['nom'] : 'Un obsequi per als nostres amics') ?></p></div></header>
 <main id="app">
 <?php if (!$obert): ?>
   <div class="pas tancat"><div class="ic">🎁</div><p><?= $c && !$clauOk ? 'Per apuntar-t\'hi, entra-hi amb el <b>codi QR</b> de la nostra publicitat.' : 'Ara mateix no hi ha cap obsequi per recollir.<br>Torna-hi aviat!' ?></p></div>
