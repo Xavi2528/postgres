@@ -173,6 +173,8 @@ const ICONES_F = [
     'concepte_jornada' => '<rect x="2" y="3" width="20" height="5" rx="1" fill="#e53935" stroke="#8e1b18"/><rect x="2" y="9.5" width="20" height="5" rx="1" fill="#7cb342" stroke="#33691e"/><rect x="2" y="16" width="20" height="5" rx="1" fill="#42a5f5" stroke="#1565c0"/><path d="M5 5.5h9M5 12h9M5 18.5h9" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/>',
     // 2.224 (l'usuari): Incidències (triangle d'avís)
     'incid_treb' => '<path d="M12 2.5L22.5 21h-21z" fill="#ffd54f" stroke="#b8860b" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 9v6" stroke="#000" stroke-width="2.6" stroke-linecap="round"/><circle cx="12" cy="18" r="1.4" fill="#000"/>',
+    // 2.822: Mesures (una balança) i conceptes de despeses (una moneda amb l'euro)
+    'mesura' => '<path d="M12 3v16M6 20.5h12" stroke="#8a5a1f" stroke-width="1.8" stroke-linecap="round"/><path d="M4 6.5h16" stroke="#8a5a1f" stroke-width="1.8" stroke-linecap="round"/><path d="M5 6.5L2 13h6zM19 6.5L16 13h6z" fill="#d9ecfb" stroke="#1e66c8" stroke-width="1.3" stroke-linejoin="round"/>',
     // 2.155: connexió TPV de FACWIN (FTP): un globus amb un endoll
     'ftp' => '<circle cx="10" cy="10" r="7.5" fill="#d9ecfb" stroke="#1e66c8" stroke-width="1.5"/><path d="M2.5 10h15M10 2.5c-2.6 2.2-2.6 12.8 0 15M10 2.5c2.6 2.2 2.6 12.8 0 15" fill="none" stroke="#1e66c8" stroke-width="1.2"/><rect x="14" y="14" width="7" height="6" rx="1.2" fill="#f0a020" stroke="#8a5a1f" stroke-width="1.2"/><path d="M16 14v-2M19 14v-2M17.5 20v2.5" stroke="#8a5a1f" stroke-width="1.4" stroke-linecap="round"/>',
     // 2.235: contrasenya mestra dels terminals (Empresa › Terminal)

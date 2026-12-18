@@ -42,10 +42,10 @@ try {
                 else $r .= '<td class="n">' . ($l['g'] && $l['dto'] != 0 ? '' : $e2($l['pre'])) . '</td><td class="n">' . $q0($l['can']) . '</td><td>' . h($l['g'] ? t('Despesa') : $l['med']) . '</td><td class="n">' . $e2($l['imp']) . '</td><td class="n">' . $q0($l['can2'], 2) . '</td><td class="n">' . $q0($l['dto'], 2) . '</td>';
                 $files[] = $r . '</tr>';
             }
-            if ($base) { $r = '<tr class="ltot"><td></td><td>' . h(t('Quantitat Total')) . '</td>'; foreach ($xs as $x) $r .= '<td class="n">' . $q0($tot['for_tcan'] * $x) . '</td>'; $files[] = $r . '<td></td></tr>'; }
+            if ($base) { $r = '<tr class="ltot"><td></td><td>' . h(t('Quantitat Total')) . '</td>'; foreach ($xs as $x) $r .= '<td class="n">' . $q0($tot['for_tcan'] * $x) . '</td>'; $files[] = $r . '<td>kg</td></tr>'; }
             else {
                 foreach ([['Base', 'for_tot1', 'for_por1'], ['Despeses Fixes', 'for_tot2', 'for_por2'], ['Despeses', 'for_tot3', 'for_por3']] as [$et, $k1, $k2]) $files[] = '<tr><td></td><td colspan="4" class="n">' . h(t($et)) . '</td><td class="n">' . $e2($tot[$k1]) . '</td><td class="n">' . $q0($tot[$k2] ?? 0, 2) . ($tot[$k2] !== null ? ' %' : '') . '</td><td></td></tr>';
-                $files[] = '<tr class="ltot"><td></td><td colspan="2">' . h(t('Cost Fabricació')) . '</td><td class="n">' . $q0($tot['for_tcan']) . '</td><td></td><td class="n">' . $e2($tot['for_pts']) . '</td><td colspan="2"></td></tr>';
+                $files[] = '<tr class="ltot"><td></td><td colspan="2">' . h(t('Cost Fabricació')) . '</td><td class="n">' . $q0($tot['for_tcan']) . '</td><td>kg</td><td class="n">' . $e2($tot['for_pts']) . '</td><td colspan="2"></td></tr>';
             }
             for ($i = 1; $i <= 4; $i++) if (trim((string)($c["for_tex$i"] ?? '')) !== '') $files[] = '<tr><td></td><td colspan="' . ($nc - 1) . '">' . h((string)$c["for_tex$i"]) . '</td></tr>';
             if (!empty($g['salt'])) $treu(); else $files[] = '<tr><td colspan="' . $nc . '">&nbsp;</td></tr>';
@@ -81,7 +81,7 @@ try {
         $fs = array_filter($fs, fn($x) => (bool)$x['arts']); $files = []; $mat = []; $T = ['q' => 0.0, 'kg' => 0.0, 'c' => 0.0]; $sense = 0;
         foreach ($fs as $k => $x) {
             [$ls, $tot] = for_calcula(for_linies((float)$x['c']['for_cod'])); $tc = (float)$tot['for_tcan']; $cq = $tc ? (float)$tot['for_pts'] / $tc : 0.0;   // cost d'un quilo de massa
-            if ($tip === 'mat') foreach ($ls as $l) { if ($l['g'] || !$l['art'] || !$tc) continue; $n = $x['kg'] * (float)$l['can'] / $tc; $a = (int)$l['art']; $mat[$a] ??= ['des' => $l['des'], 'med' => $l['med'], 'q' => 0.0, 'c' => 0.0, 'n' => 0]; $mat[$a]['q'] += $n; $mat[$a]['c'] += $n * (float)$l['pre']; $mat[$a]['n']++; }
+            if ($tip === 'mat') foreach ($ls as $l) { if ($l['g'] || !$l['art'] || !$tc) continue; $n = $x['kg'] * for_kg($l, (float)$l['can']) / $tc; $a = (int)$l['art']; $mat[$a] ??= ['des' => $l['des'], 'med' => !empty($l['uni']) ? $l['med'] : 'kg', 'q' => 0.0, 'c' => 0.0, 'n' => 0]; $mat[$a]['q'] += $n; $mat[$a]['c'] += $n * (float)$l['pre']; $mat[$a]['n']++; }
             else {
                 $fl = fn(string $cod, string $nom, float $q, float $kg, bool $b) => '<tr' . ($b ? ' style="font-weight:bold"' : '') . '><td class="n">' . h($cod) . '</td><td>' . ($b ? '' : '&nbsp;&nbsp;&nbsp;') . h($nom) . '</td><td class="n">' . $q0($q) . '</td><td class="n">' . $q0($kg) . '</td><td class="n">' . ($tc ? $q0($kg / $tc, 2) : '') . '</td><td class="n">' . $e2($kg * $cq) . '</td></tr>';
                 $files[] = $fl($k, (string)$x['c']['for_des'], $x['q'], $x['kg'], $tip === 'art');
