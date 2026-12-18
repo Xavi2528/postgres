@@ -10,6 +10,9 @@ require_login();
 $msg = ''; $err = '';
 try { am_taules(); } catch (Throwable $e) { $err = motivo_bd($e); }
 $cid = (int)($_GET['c'] ?? 0);
+// l'usuari: «Campanyes, Amics i Estadística podrien ser 3 icones a la pantalla de Marketing» → tres opcions del menú (?m=)
+$m = in_array($_GET['m'] ?? '', ['camp', 'amics', 'est'], true) ? (string)$_GET['m'] : 'camp';
+$TIT = ['camp' => 'Marketing · Campanyes', 'amics' => 'Marketing · Amics', 'est' => 'Marketing · Estadística'][$m];
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && !$err) {
     csrf_check();   // «esborrar» → contrasenya de l'operador (norma 2.513)
@@ -52,7 +55,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && !$err) {
                 ex('INSERT INTO mkt_foto (camp, n, dada, canvi) VALUES (?,?,?,?)', [$cid, $n, $x, date('Y-m-d H:i:s')]);
             }
             registre('marketing_campanya', 'campanya ' . $cid . ' ' . $nom . ($actiu ? ' · activa' : ''));
-            header('Location: marketing.php?c=' . $cid . '&ok=1'); exit;
+            header('Location: marketing.php?m=camp&c=' . $cid . '&ok=1'); exit;
         }
     } catch (Throwable $e) { $err = $e instanceof PDOException ? motivo_bd($e) : $e->getMessage(); }
 }
@@ -91,8 +94,8 @@ if ($cid) { try {
     foreach (['bot', 'pob', 'edat', 'sexe'] as $k) arsort($est[$k]);
 } catch (Throwable $e) { error_log('marketing estadistica: ' . $e->getMessage()); } }
 
-head('Marketing · Amics');
-finestra('Marketing · Amics', 'tresoreria', [['desar', 'Desar', 'submit:desar'], ['inf', 'INF', 'id:mkinfb'], ['sortir', 'Sortir', 'href:inici.php']],
+head($TIT);
+finestra($TIT, 'tresoreria', array_merge($m === 'camp' ? [['desar', 'Desar', 'submit:desar']] : [], [['inf', 'INF', 'id:mkinfb'], ['sortir', 'Sortir', 'href:inici.php']]),
     ($msg ? '<span class="okmsg" role="status">' . h($msg) . '</span>' : '') . ($err ? '<span class="err" role="alert">' . h($err) . '</span>' : ''));
 ?>
 <style>
@@ -131,16 +134,12 @@ finestra('Marketing · Amics', 'tresoreria', [['desar', 'Desar', 'submit:desar']
   <b>Carpetes:</b> 🎁 Campanya · 👥 Amics (en verd, ja l'han recollit; en groc, encara no) · 📊 Estadística de la campanya.
  </div>
  <?php if ($err): ?><div class="mkc" role="alert" style="background:#ffe0e0;border:3px solid #c00;font-weight:700;font-size:18px">✖ <?= h($err) ?></div><?php endif; ?>
- <div class="camps"><?php foreach ($camps as $x) echo '<a href="marketing.php?c=' . (int)$x['id'] . '" class="' . ((int)$x['id'] === $cid ? 'on' : '') . ((int)$x['actiu'] ? ' act' : '') . '">' . h($x['nom']) . '</a>'; ?>
-  <a href="marketing.php?nova=1" class="<?= $cid ? '' : 'on' ?>">➕ Campanya nova</a></div>
- <div class="pestanyes" role="tablist">
-  <button type="button" role="tab" data-p="mkp1" aria-selected="true">🎁 Campanya</button>
-  <button type="button" role="tab" data-p="mkp2">👥 Amics (<?= count($amics) ?>)</button>
-  <button type="button" role="tab" data-p="mkp3">📊 Estadística</button>
- </div>
- <form method="post" id="fitxa" data-desar-directe="1" action="marketing.php<?= $cid ? '?c=' . $cid : '' ?>" autocomplete="off">
+ <div class="camps"><?php foreach ($camps as $x) if ($m !== 'amics') echo '<a href="marketing.php?m=' . $m . '&amp;c=' . (int)$x['id'] . '" class="' . ((int)$x['id'] === $cid ? 'on' : '') . ((int)$x['actiu'] ? ' act' : '') . '">' . h($x['nom']) . '</a>'; ?>
+  <?php if ($m === 'camp'): ?><a href="marketing.php?m=camp&amp;nova=1" class="<?= $cid ? '' : 'on' ?>">➕ Campanya nova</a><?php endif; ?></div>
+
+ <form method="post" id="fitxa" data-desar-directe="1" action="marketing.php?m=camp<?= $cid ? '&amp;c=' . $cid : '' ?>" autocomplete="off">
   <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
- <section id="mkp1" class="pest" role="tabpanel">
+ <section id="mkp1"<?= $m === 'camp' ? '' : ' hidden' ?>>
   <div class="mkc">
    <?php $anom = ''; try { $anom = trim((string)(q1("SELECT valor FROM web_conf WHERE clau = 'amics_nom'")['valor'] ?? '')); } catch (Throwable $e) {} ?>
    <label class="c"><span>«Amics de…» <small class="mut">(per a totes)</small></span><input name="amics_nom" value="<?= h($anom) ?>" maxlength="40" placeholder="Can Girabent"></label>
@@ -166,7 +165,7 @@ finestra('Marketing · Amics', 'tresoreria', [['desar', 'Desar', 'submit:desar']
   </div>
  </section>
  </form>
- <section id="mkp2" class="pest" role="tabpanel" hidden>
+ <section id="mkp2"<?= $m === 'amics' ? '' : ' hidden' ?>>
   <p><input type="search" id="mkcerca" placeholder="🔍 Cerca: nom, telèfon o població" style="font:inherit;font-size:17px;padding:8px 10px;width:min(420px,100%)"></p>
   <div class="lletres" id="mkll"><button type="button" class="on" data-l="">Tots</button><?php foreach (range('A', 'Z') as $l) echo '<button type="button" data-l="' . $l . '">' . $l . '</button>'; ?></div>
   <div class="det" id="mkdet" hidden></div>
@@ -174,7 +173,7 @@ finestra('Marketing · Amics', 'tresoreria', [['desar', 'Desar', 'submit:desar']
    <button type="button" class="amic <?= $rs ? ($fet ? 'fet' : 'pen') : '' ?>" data-id="<?= (int)$a['id'] ?>" data-k="<?= h(mb_strtolower($a['nom'] . ' ' . $a['tel'] . ' ' . $a['pob'])) ?>" data-l="<?= h(mb_strtoupper(mb_substr(trim((string)$a['nom']), 0, 1))) ?>"><b><?= h($a['nom']) ?></b><small>📞 <?= h($a['tel']) ?> · <?= h((string)$a['pob']) ?></small></button>
   <?php endforeach; if (!$amics) echo '<p class="mut">Encara no s\'hi ha apuntat ningú.</p>'; ?></div>
  </section>
- <section id="mkp3" class="pest" role="tabpanel" hidden>
+ <section id="mkp3"<?= $m === 'est' ? '' : ' hidden' ?>>
   <?php if (!$cid): ?><p class="mut">Tria una campanya a dalt.</p><?php else: ?>
   <h3>📊 <?= h((string)$c['nom']) ?></h3>
   <div class="xifres"><div><b><?= $est['n'] ?></b>apuntats</div><div><b><?= $est['fet'] ?></b>ja l'han recollit</div><div><b><?= $est['n'] - $est['fet'] ?></b>falten</div></div>
