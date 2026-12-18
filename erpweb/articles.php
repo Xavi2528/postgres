@@ -227,7 +227,7 @@ $imp = fn($v, $d = 2) => ($v === null || $v === '') ? '' : number_format((float)
 
 <section id="tv" class="pest" role="tabpanel" hidden>
   <p class="mut"><?= h(t('Període de tarifa vigent')) ?>: <?= $per ?>. <?= h(t('Escriu el P.V.P o el preu sense IVA: l\'altre es calcula amb l\'IVA de l\'article.')) ?></p>
-  <?= str_replace('<table class="rej-ed"', '<table class="rej-ed" id="rejtar" data-ivas="' . h(json_encode($ivasPct)) . '" data-pvd="' . $pvd . '"', rej_cap('tar', ['TARIFA' => '', 'P.V.P' => 'n', 'Sense IVA' => 'n', 'Dte' => 'n', 'Data M.' => '', 'P.V.P Ant.' => 'n'])) ?>
+  <?= str_replace('<table class="rej-ed"', '<table class="rej-ed" id="rejtar" data-ivas="' . h(json_encode($ivasPct)) . '" data-pvd="' . $pvd . '"', rej_cap('tar', ['TARIFA' => '', 'P.V.P' => 'n', 'Sense IVA' => 'n', 'Dte' => 'n', 'Data canvi' => '', 'P.V.P abans' => 'n'], 'estret')) ?>
 <?php $i = 0; foreach (array_merge($filPreu, $blanques) as $r): $n = "tar[$i]"; $e = !empty($r); ?>
    <tr><td><?= rej_k($n, $r['art_tar'] ?? '') . rej_sel($n . '[tar]', f_opciones('artnomt'), $r['art_tar'] ?? '', true) ?></td>
     <td><?= rej_n($n . '[pv]', $r[$PV] ?? null, $pvd, 10) ?></td><td><?= rej_n($n . '[pvs]', $r[$PVS] ?? null, $pvd, 10) ?></td><td><?= rej_n($n . '[dto]', $r[$DTO] ?? null, 2, 7) ?></td>
