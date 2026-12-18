@@ -5,7 +5,7 @@
 // erpweb/pont.php ho comprova (2 minuts) i obre una sessió de BOTIGA que només pot entrar en aquestes pantalles. En sortir, torna aquí (Funcions).
 // Només per a botigues DIRECTES amb l'Oficina (treballen a la base de l'empresa).
 require __DIR__ . '/inc/app.php'; require_login();
-$a = in_array($_GET['a'] ?? '', ['fab', 'com'], true) ? (string)$_GET['a'] : '';
+$a = in_array($_GET['a'] ?? '', ['fab', 'com', 'rec', 'llis'], true) ? (string)$_GET['a'] : '';
 if ($a === '') { header('Location: funciones.php'); exit; }
 if (!puede(35)) { header('Location: funciones.php?no=35'); exit; }
 $err = '';
@@ -20,6 +20,6 @@ else {
     $s = hash_hmac('sha256', $d, 'fleca360-pont|' . (string)cfg('admin_password'));
     header('Location: ../erpweb/pont.php?d=' . $d . '&s=' . $s); exit;
 }
-head($a === 'fab' ? 'Fabricació' : 'Compres', 'funciones.php', true, true);
+head(['fab' => 'Fabricació', 'com' => 'Compres'][$a] ?? 'Regularitzar stock', 'funciones.php', true, true);
 echo '<p class="err" style="margin:30px auto;max-width:560px;font-size:20px;text-align:center">' . h($err) . '</p><p style="text-align:center"><a class="btn" href="funciones.php" style="font-size:20px;padding:10px 24px">SORTIR</a></p>';
 foot();

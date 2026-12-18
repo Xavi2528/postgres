@@ -728,4 +728,13 @@ return [
     'persones deuen' => 'personas deben',
     '€ de tiquets dels últims 3 mesos.' => '€ de tickets de los últimos 3 meses.',
     'Vols imprimir la llista de crèdits?' => '¿Quieres imprimir la lista de créditos?',
+'REGULARITZAR' => 'REGULARIZAR',
+'Comptar una fitxa' => 'Contar una ficha',
+'FER LLISTA' => 'HACER LISTA',
+'Begudes, Pastisseria...' => 'Bebidas, Pastelería...',
+'ARTICLE SOLT' => 'ARTÍCULO SUELTO',
+'Tocant el seu botó' => 'Tocando su botón',
+'Regularitzar magatzem' => 'Regularizar almacén',
+'Regularitzar stock' => 'Regularizar stock',
+'SORTIR' => 'SALIR',
 ];

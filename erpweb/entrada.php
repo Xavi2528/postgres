@@ -301,6 +301,7 @@ body.entter{height:auto;min-height:100vh;margin:0;display:flex;align-items:cente
  <p class="entmut">Si no saps el número del terminal, toca «Demanar entrada»: l'Oficina rebrà l'avís. · v<?= h(ERP_VERSION) ?></p>
  <?php // 2.338: la PDA del magatzem no és un terminal: entra directament amb el codi del treballador ?>
  <a class="entsec" href="pda.php" style="display:block;text-align:center;text-decoration:none;box-sizing:border-box">📦 PDA del magatzem</a>
+ <a class="entsec" href="recompte_fer.php" style="display:block;text-align:center;text-decoration:none;box-sizing:border-box">📋 Regularitzar stock de la botiga</a>
  <?php // 2.387: terminal fix d'aquest ordinador amb el codi de 6 xifres de l'Oficina (o la llau mestra): després hi entra sol ?>
  <a class="entsec" href="instal_term.php" style="display:block;text-align:center;text-decoration:none;box-sizing:border-box">🖥 Instal·lar aquest ordinador (codi de l'Oficina)</a>
  <p class="entmut" id="entPant"></p>

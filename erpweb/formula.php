@@ -8,6 +8,7 @@ require_login();
 $N = fn($v) => (float)str_replace(',', '.', trim((string)$v));
 $cod = isset($_GET['c']) ? round((float)$_GET['c'], 2) : null; if ($cod !== null && $cod <= 0) $cod = null;
 $nou = isset($_GET['nou']); $msg = ''; $err = '';
+try { for_memo_taula(); } catch (Throwable $e) { $err = motivo_bd($e); }
 $fc = fn($x) => rtrim(rtrim(number_format((float)$x, 2, '.', ''), '0'), '.');   // codi de fórmula sense decimals sobrers
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
@@ -20,14 +21,15 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         }
         if ($acc === 'esborrar') {
             if ($cod === null || !q1('SELECT 1 x FROM forcab WHERE for_cod = ?', [$cod])) throw new RuntimeException('Aquesta fórmula no existeix.');
-            db()->beginTransaction(); ex('DELETE FROM forlin WHERE lin_for = ?', [$cod]); ex('DELETE FROM forcab WHERE for_cod = ?', [$cod]); db()->commit();
+            db()->beginTransaction(); ex('DELETE FROM forlin WHERE lin_for = ?', [$cod]); ex('DELETE FROM forcab WHERE for_cod = ?', [$cod]); ex('DELETE FROM formemo WHERE for_cod = ?', [$cod]); ex('DELETE FROM formemol WHERE for_cod = ?', [$cod]); db()->commit();
             header('Location: formula.php?esborrada=' . $fc($cod)); exit;
         }
         $fec = (string)($_POST['for_fec'] ?? ''); if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fec)) throw new RuntimeException('Posa la data.');
         $des = trim((string)($_POST['for_des'] ?? '')); if ($des === '') throw new RuntimeException('Posa el nom de la fórmula.');
         $ls = [];
         foreach ((array)($_POST['l'] ?? []) as $l) {
-            $art = (int)($l['art'] ?? 0); $d = trim((string)($l['des'] ?? '')); if (!$art && $d === '') continue;
+            $art = (int)($l['art'] ?? 0); $d = trim(str_replace(["\r\n", "\r"], "\n", (string)($l['des'] ?? ''))); if (!$art && $d === '') continue;
+            $d = $art ? (string)preg_replace('/\s+/u', ' ', $d) : mb_substr($d, 0, 5000);   // 2.825: sense codi, la línia és un memo (explica el procés)
             $g = !empty($l['g']); $x = null;
             if ($art) { $x = $g ? for_despesa($art) : for_article($art); if (!$x) throw new RuntimeException(($g ? 'La despesa ' : "L'article ") . $art . ' no existeix.'); }
             $ls[] = ['art' => $art ?: null, 'des' => $d !== '' ? $d : (string)($x['des'] ?? ''), 'pre' => $N($l['pre'] ?? 0), 'can' => $N($l['can'] ?? 0), 'dto' => $g ? $N($l['dto'] ?? 0) : 0.0, 'g' => $g,
@@ -43,10 +45,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             if (!empty($comptador)) { if (q1('SELECT 1 x FROM fordoc LIMIT 1')) ex('UPDATE fordoc SET for_num = ?', [$num]); else ex('INSERT INTO fordoc (for_num) VALUES (?)', [$num]); }
         }
         $cab = ['for_des' => mb_substr($des, 0, 40), 'for_fec' => $fec, 'for_gru' => (int)($_POST['for_gru'] ?? 0) ?: null, 'for_ob' => (int)($_POST['for_ob'] ?? 0) ?: null, 'for_canf' => $N($_POST['for_canf'] ?? 0) ?: null];
-        for ($i = 1; $i <= 4; $i++) $cab["for_tex$i"] = mb_substr(trim((string)($_POST["for_tex$i"] ?? '')), 0, 50) ?: null;
         $ss = []; $vv = []; foreach ($cab as $c => $v) { $ss[] = "`$c` = ?"; $vv[] = $v; }
         ex('UPDATE forcab SET ' . implode(', ', $ss) . ' WHERE for_cod = ?', array_merge($vv, [$cod]));
         for_desa_linies($cod, $cab, $ls);
+        if (isset($_POST['memo'])) for_memo_desa($cod, (string)$_POST['memo']);
         db()->commit();
         header('Location: formula.php?' . (!empty($_POST['seguent']) ? 'desada=' . $fc($cod) : 'c=' . $fc($cod) . '&desada=' . $fc($cod))); exit;
     } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); error_log('erpweb formula: ' . $e->getMessage()); $err = $e instanceof PDOException ? motivo_bd($e) : $e->getMessage(); }
@@ -86,7 +88,7 @@ $m2 = fn($x) => number_format((float)$x, 2, '.', '');
 <form method="post" id="fitxa" class="fitxa formula albara" data-url-nou="formula.php" action="formula.php<?= $existeix ? '?c=' . h($fc($cab['for_cod'])) : '' ?>" data-cod="<?= h($existeix ? $fc($cab['for_cod']) : '') ?>"
   data-msg-alta="<?= h(t('La fórmula %s no existeix. La vols donar d\'alta?')) ?>" data-msg-esc="<?= h(t('És correcte? Es desarà la fórmula.')) ?>" data-msg-treu="<?= h(t('Esborrar la línia «%s». És correcte?')) ?>"
   data-msg-esb="<?= h(t('Segur que vols esborrar la fórmula') . ' ' . ($existeix ? $fc($cab['for_cod']) . ' ' . $cab['for_des'] : '') . '?') ?>" data-msg-recalc="<?= h(t('Recalcular totes les fórmules amb els preus actuals i posar el cost de fabricació als articles?')) ?>"
-  data-msg-tipus="<?= h(t('Canviar el tipus de la línia «%s»? Es buidarà i hauràs de triar el nou codi.')) ?>" data-afe-mp="<?= h(t('Matèria primera')) ?>" data-afe-t="<?= h(t('Temps')) ?>" data-afe-cap="<?= h(t('no afecta a res')) ?>" data-afe-sob="<?= h(t('sobre')) ?>" data-msg-perd="<?= h(t('Hi ha canvis sense desar a la fórmula. Anar-hi igualment?')) ?>" data-msg-copia="<?= h(t('Copiar les línies de la fórmula número:')) ?>">
+  data-msg-tipus="<?= h(t('Canviar el tipus de la línia «%s»? Es buidarà i hauràs de triar el nou codi.')) ?>" data-afe-mp="<?= h(t('Matèria primera')) ?>" data-afe-t="<?= h(t('Temps')) ?>" data-afe-cap="<?= h(t('no afecta a res')) ?>" data-afe-sob="<?= h(t('sobre')) ?>" data-mem="<?= h(t('Explica el procés. Dos Intro: línia següent.')) ?>" data-msg-perd="<?= h(t('Hi ha canvis sense desar a la fórmula. Anar-hi igualment?')) ?>" data-msg-copia="<?= h(t('Copiar les línies de la fórmula número:')) ?>">
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="num_nou" value="<?= $numNou ? h($fc($numNou)) : '' ?>"><input type="hidden" name="seguent" id="seguent" value="">
 <div class="albcap"><div class="col">
   <div class="fila">
@@ -101,16 +103,17 @@ $m2 = fn($x) => number_format((float)$x, 2, '.', '');
     <label class="c"><span><?= h(t('Quantitat a Fabricar')) ?></span><input name="for_canf" value="<?= h($fv($cab['for_canf'], 3)) ?>" class="n" style="width:9ch"></label>
   </div>
 </div></div>
-<div class="rej linies forlin" oncontextmenu="return false"><table id="linies"><thead><tr><th title="<?= h(t('Toca-ho per canviar: matèria primera o despesa')) ?>"><?= h(t('Tipus')) ?></th><th><?= h(t('Codi')) ?></th><th><?= h(t('Descripció')) ?></th><th class="n"><?= h(t('Preu')) ?></th><th class="n"><?= h(t('Quantitat')) ?></th><th><?= h(t('Mesura')) ?></th>
+<div class="rej linies forlin" oncontextmenu="return false"><table id="linies"><thead><tr><th class="n"><?= h(t('Línia')) ?></th><th title="<?= h(t('Toca-ho per canviar: matèria primera o despesa')) ?>"><?= h(t('Tipus')) ?></th><th><?= h(t('Codi')) ?></th><th><?= h(t('Descripció')) ?></th><th class="n"><?= h(t('Preu')) ?></th><th class="n"><?= h(t('Quantitat')) ?></th><th><?= h(t('Mesura')) ?></th>
   <th class="n"><?= h(t('Cost')) ?></th><th class="n"><?= h(t('% Quan')) ?></th><th class="n">%</th><th class="n"><?= h(t('Grams')) ?></th></tr></thead><tbody>
 <?php
 $fila = function (int $i, array $l) use ($fv, $m2): string {
     $om = '<option value="" data-eq="1" data-uni="0"></option>'; foreach (for_mesures() as $cm => $me) $om .= '<option value="' . $cm . '" data-eq="' . h((string)$me['eq']) . '" data-uni="' . $me['uni'] . '"' . (($l['codm'] ?? null) === $cm ? ' selected' : '') . '>' . h($me['des']) . '</option>';
     $p = 'l[' . $i . ']'; $g = !empty($l['g']); $pc = $g && (float)($l['dto'] ?? 0) != 0;
+    $mm = !$g && empty($l['art']) && trim((string)($l['des'] ?? '')) !== '' && !(float)($l['can'] ?? 0);   // 2.825: línia de text
     $in = fn($c, $cls, $v, $w, $extra = '') => '<td><input name="' . $p . '[' . $c . ']" class="' . $cls . '" value="' . h($v) . '" style="width:' . $w . 'ch"' . $extra . '></td>';
-    return '<tr class="' . ($g ? ($pc ? 'gpc' : 'gfix') : '') . '" data-base="' . (!empty($l['base']) ? 1 : 0) . '" data-fix="' . (!empty($l['fix']) ? 1 : 0) . '">'
-         . '<td class="tg"><label title="' . h(t('Toca-ho per canviar: matèria primera o despesa')) . '"><input type="checkbox" name="' . $p . '[g]" aria-label="' . h(t('Despesa')) . '" value="1" class="g" tabindex="-1"' . ($g ? ' checked' : '') . '><span class="mp">' . h(t('Matèria primera')) . '</span><span class="ga gh">' . h(t('Despesa per temps')) . '</span><span class="ga gp">' . h(t('Despesa per %')) . '</span></label></td>'
-         . $in('art', 'n art', (string)($l['art'] ?? ''), 8, ' data-cerca="' . ($g ? 'despeses' : 'articles') . '"') . $in('des', 'des', (string)($l['des'] ?? ''), 32, ' maxlength="40"')
+    return '<tr class="' . ($g ? ($pc ? 'gpc' : 'gfix') : ($mm ? 'mem' : '')) . '" data-base="' . (!empty($l['base']) ? 1 : 0) . '" data-fix="' . (!empty($l['fix']) ? 1 : 0) . '">'
+         . '<td class="n nl"></td><td class="tg"><label title="' . h(t('Toca-ho per canviar: matèria primera o despesa')) . '"><input type="checkbox" name="' . $p . '[g]" aria-label="' . h(t('Despesa')) . '" value="1" class="g" tabindex="-1"' . ($g ? ' checked' : '') . '><span class="mp">' . h(t('Matèria primera')) . '</span><span class="ga gh">' . h(t('Despesa per temps')) . '</span><span class="ga gp">' . h(t('Despesa per %')) . '</span></label></td>'
+         . $in('art', 'n art', (string)($l['art'] ?? ''), 8, ' data-cerca="' . ($g ? 'despeses' : 'articles') . '"') . '<td class="tdes"><textarea name="' . $p . '[des]" class="des" rows="1" maxlength="5000" aria-label="' . h(t('Descripció')) . '">' . "\n" . h((string)($l['des'] ?? '')) . '</textarea></td>'
          . $in('pre', 'n pre', isset($l['pre']) ? $m2($l['pre']) : '', 8) . $in('can', 'n can', $fv($l['can'] ?? '', 3), 8)
          . '<td class="med"><select name="' . $p . '[codm]" class="codm" tabindex="-1" aria-label="' . h(t('Mesura')) . '"' . ($g ? ' disabled' : '') . '>' . $om . '</select><span class="afe"></span></td><td class="n imp">' . (isset($l['imp']) && ($l['art'] ?? null) ? $m2($l['imp']) : '') . '</td><td class="n can2">' . (!$g && isset($l['can2']) ? $fv($l['can2']) : '') . '</td>'
          . $in('dto', 'n dto', $g && (float)($l['dto'] ?? 0) != 0 ? $fv($l['dto']) : '', 4, $g ? '' : ' disabled') . '<td class="n cme">' . (!$g && isset($l['gr']) && ($l['art'] ?? null) ? h($fv($l['gr'], 2)) : '') . '</td>'
@@ -122,7 +125,9 @@ echo $fila(count($lin), []);
 </tbody></table></div>
 <template id="nova-linia"><?= $fila(9999, []) ?></template>
 <div class="forpeu">
-  <div class="col"><b><?= h(t('Comentari')) ?></b><?php for ($i = 1; $i <= 4; $i++) echo '<input name="for_tex' . $i . '" value="' . h((string)($cab["for_tex$i"] ?? '')) . '" maxlength="50" style="width:50ch">'; ?></div>
+  <div class="col"><b><?= h(t('Comentari')) ?></b><?php // 2.825 (l'usuari: «descripció: hi havia 5 o 6 camps, ara ha de ser un camp memo»): un sol camp, sense límit de ratlles ?>
+    <div id="resum" hidden data-t="<?= h(t('Línia')) ?>" aria-label="<?= h(t('Processos de la fórmula')) ?>"></div>
+    <textarea name="memo" id="memo" rows="6" maxlength="20000" aria-label="<?= h(t('Comentari')) ?>"><?= "\n" . h($_SERVER['REQUEST_METHOD'] === 'POST' ? (string)($_POST['memo'] ?? '') : ($existeix ? for_memo($cab) : '')) ?></textarea></div>
   <div class="fortot">
     <span class="et"><?= h(t('Matèria primera')) ?></span><output id="t1">0.00</output><output id="p1">0.00</output><span>%</span>
     <span class="et vermell"><?= h(t('Despesa per temps')) ?></span><output id="t2">0.00</output><output id="p2">0.00</output><span>%</span>
@@ -147,9 +152,12 @@ foreach ([[false, 'Despesa per temps', 'Cost = preu × quantitat (hores, minuts.
 <style>
 #ddesp .desps{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}#ddesp .desps h3{grid-column:1/-1;margin:8px 0 0;font-size:17px;color:#000}#ddesp .desps h3 small{font-weight:400}#ddesp .desps h3.pc~button{background:#eaf6ff;border-color:#90c0e0}#ddesp .desps button{display:flex;flex-direction:column;gap:4px;text-align:left;padding:12px;font:inherit;font-size:16px;color:#000;background:#fff3f0;border:2px solid #e0a090;border-radius:8px;cursor:pointer}#ddesp .desps button:hover,#ddesp .desps button:focus{border-color:#1e66c8}#ddesp .desps small{font-size:14px;color:#333}
 .formula .fortit{color:#1e66c8;align-self:center;margin:0 10px}
-.forlin tr.gfix input,.forlin tr.gfix td{color:#e00000}.forlin tr.gpc input,.forlin tr.gpc td{color:#1b8a1b}.forlin td.imp{color:#1e66c8}
+.forlin tr.gfix input,.forlin tr.gfix textarea,.forlin tr.gfix td{color:#e00000}.forlin tr.gpc input,.forlin tr.gpc textarea,.forlin tr.gpc td{color:#1b8a1b}.forlin td.nl,.forlin tr.gfix td.nl,.forlin tr.gpc td.nl{color:#000;font-weight:700;min-width:4ch;text-align:center}
+.forlin textarea.des{display:block;width:34ch;min-height:0;height:24px;border:0;background:transparent;padding:3px 4px;font-family:inherit;font-size:inherit;line-height:18px;resize:none;overflow:hidden;box-sizing:border-box;color:inherit;white-space:pre-wrap}.forlin textarea.des:focus{background:#fff;outline:2px solid #1e66c8}
+.forlin tr.mem td{background:#fff3c4;border-top:2px solid #e0a800;border-bottom:2px solid #e0a800;vertical-align:top}.forlin tr.mem td.tdes~td{display:none}.forlin tr.mem textarea.des{width:100%;font-weight:700;font-size:15px;line-height:21px;color:#000}.forlin tr.mem td.tg span.mp{visibility:hidden}
+#resum{max-height:170px;overflow:auto;border:1px solid #e0a800;border-radius:6px;background:#fff9e0;padding:6px 10px;color:#000;line-height:1.4;white-space:pre-wrap}#resum p{margin:0 0 4px;cursor:pointer}.forlin td.imp{color:#1e66c8}
 .forlin td.tg label{position:relative;display:block;min-width:15ch;text-align:center;cursor:pointer}.forlin td.tg input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}.forlin td.tg span{display:block;padding:3px 6px;border:1px solid #7cb342;border-radius:5px;background:#e8f5e0;color:#000;white-space:nowrap}.forlin td.tg span.ga{display:none;border-color:#e08070;background:#ffe3dd}.forlin td.tg input:checked~.mp{display:none}.forlin td.tg input:checked~.gh{display:block}.forlin tr.gpc td.tg input:checked~.gh{display:none}.forlin tr.gpc td.tg input:checked~.gp{display:block;border-color:#1b8a1b;background:#d8f0ff}.forlin td.tg input:focus-visible~span{outline:2px solid #1e66c8}.forlin td.med{min-width:9ch}.forlin select.codm{width:15ch;color:#000}.forlin select.codm:disabled{display:none}.forlin .afe{font-size:13px;white-space:nowrap}.forlin .afe.afno{color:#c00000;font-weight:700}.forlin td.cme,.forlin td.can2{min-width:7ch}
-.forlin{flex:1;min-height:140px;overflow:auto}.forpeu{flex-shrink:0;display:flex;gap:40px;flex-wrap:wrap;margin-top:8px;padding:8px;border-top:1px solid #ccc}.forpeu .col{display:flex;flex-direction:column;gap:4px}
+.forlin{flex:1;min-height:140px;overflow:auto}.forpeu{flex-shrink:0;display:flex;gap:40px;flex-wrap:wrap;margin-top:8px;padding:8px;border-top:1px solid #ccc}.forpeu .col{display:flex;flex-direction:column;gap:4px;flex:1 1 420px;max-width:900px}#memo{width:100%;min-height:120px;resize:vertical;font:inherit;line-height:1.4;color:#000;box-sizing:border-box}
 .fortot{display:grid;grid-template-columns:auto 11ch 8ch auto;gap:4px 8px;align-items:center}.fortot output{background:#ffffc8;border:1px solid #999;text-align:right;padding:2px 5px;font:13px Tahoma,Arial}
 .fortot .vermell{color:#e00000}.fortot .verd{color:#1b8a1b}
 </style>

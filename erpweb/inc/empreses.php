@@ -133,7 +133,7 @@ function empw_agent(string $pag): ?string {
 
 /** Pàgines que s'obren amb ?w= sense deixar l'empresa triada a l'aparell, i pàgines que la deixen triada (passant per canvi_empresa.php). */
 const EMPW_SENSE_GALETA = ['encarrec_web.php', 'pantalla.php', 'imp_envia.php'];
-const EMPW_CANVIEN = ['entrada.php', 'login.php', 'instal_term.php', 'activar.php', 'pda.php', 'xofer.php'];
+const EMPW_CANVIEN = ['entrada.php', 'login.php', 'instal_term.php', 'activar.php', 'pda.php', 'xofer.php', 'recompte_fer.php'];
 /** Decideix l'empresa d'una petició de l'Oficina, abans d'obrir la sessió. Torna la fila de l'empresa o null (la web només en té una).
  *  Si la central no respon s'atura: mai no es cau a una altra empresa. */
 function empw_triar(): ?array {

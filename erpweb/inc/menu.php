@@ -52,7 +52,7 @@ const MENUS = [
     'Magatzem' => [['Comandes', 'compra.php?t=com'], ['Llistat Comandes', 'llistalb.php?doc=com'], '-',
                    ['Albarans de Compra', 'compra.php?t=alb'], ['Llistat Albarans', 'llistalb.php?doc=albc'], ['Incidències Articles Compra', 'incidencies.php'], ['Estadística Compra Anual', 'compranu.php'], '-',
                    ['Magatzem', 'materia.php'], ['Fitxa Magatzems', 'fitxes_tpv.php?t=galm', 'nova'], '-',
-                   ['Inventari', 'inventari.php'], ['Iniciar Stock', 'inventari.php'], ['Llistat Stock Actual', 'estoc.php?m=stock'], ['Llistat Moviments Magatzem', 'estoc.php?m=mov'], '-',
+                   ['Inventari', 'inventari.php'], ['Iniciar Stock', 'inventari.php'], ['Regularitzar stock botigues', 'recompte.php', 'nova'], ['Llistat Stock Actual', 'estoc.php?m=stock'], ['Llistat Moviments Magatzem', 'estoc.php?m=mov'], '-',
                    ['Traçabilitat d\'un lot', 'lots.php?m=cerca'], ['Llistat Lot', 'lots.php?m=lot'], ['Llistat Traçabilitat', 'lots.php?m=traz'], ['Llistat Fabricació', 'llistfab.php'], '-',
                    ['Generar Factures Compra', null]],
     // 1.75: Gestió Cobrament-Pagament, per l'entrada (icones); els pagaments, amb el filtre Pagament de dins

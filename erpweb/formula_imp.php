@@ -22,7 +22,9 @@ $cap = fn(int $n, string $cols, string $s = '') => '<div class="lcap"><h1>' . h(
 $cols = function (array $cs): string { $a = '<colgroup>'; $b = '</colgroup><thead><tr>'; foreach ($cs as [$x, $mm, $num]) { $a .= $mm ? '<col style="width:' . $mm . 'mm">' : '<col>'; $b .= '<th' . ($num ? ' class="n"' : '') . '>' . h(t($x)) . '</th>'; } return $a . $b . '</tr></thead>'; };
 $CTA = "ROUND(CAST(REPLACE(TRIM(a.art_ctai), ',', '.') AS DECIMAL(15,2)), 2)";   // fórmula de l'article (text a la fitxa)
 $pagines = []; $err = '';
+function wordwrap_u(string $s, int $n): string { $o = ''; $l = ''; foreach (explode(' ', $s) as $p) { if ($l !== '' && mb_strlen($l . ' ' . $p) > $n) { $o .= $l . "\n"; $l = $p; } else $l = $l === '' ? $p : $l . ' ' . $p; } return $o . $l; }
 try {
+    for_memo_taula();
     if ($m === 'for') {
         $xs = []; for ($i = 1; $i <= 4; $i++) if (($x = $N($g["x$i"] ?? '')) > 0) $xs[] = $x; if (!$xs) $xs = [1.0];
         $cc = $base ? [['Codi', 16, 1], ['Descripció', 0, 0]] : [['Codi', 16, 1], ['Descripció', 0, 0], ['Preu', 18, 1], ['Quantitat', 20, 1], ['Mesura', 22, 0], ['Cost', 20, 1], ['% Quan', 16, 1], ['%', 12, 1]];
@@ -34,9 +36,13 @@ try {
             $files[] = '<tr class="lgrup"><td colspan="' . $nc . '">' . h($fc($c['for_cod']) . ' - ' . $c['for_des']) . '</td></tr>';
             $inf = array_filter([$c['for_fec'] ? t('Data') . ': ' . date('d/m/Y', strtotime((string)$c['for_fec'])) : '', trim((string)$c['gnom']) !== '' ? t('Grup') . ': ' . $c['gnom'] : '', trim((string)$c['onom']) !== '' ? t('Obrador') . ': ' . $c['onom'] : '', (float)$c['for_canf'] ? t('Quantitat a Fabricar') . ': ' . $q0($c['for_canf']) : '']);
             if ($inf) $files[] = '<tr><td></td><td colspan="' . ($nc - 1) . '">' . h(implode(' · ', $inf)) . '</td></tr>';
+            $nl = 0;
             foreach ($ls as $l) {
-                if ($base && $l['g']) continue;                                        // la Fórmula Base és per a l'obrador: sense despeses ni preus
-                if (!$l['art']) { $files[] = '<tr><td></td><td colspan="' . ($nc - 1) . '"><b>' . h($l['des']) . '</b></td></tr>'; continue; }
+                $nl++; if ($base && $l['g']) continue;                                        // la Fórmula Base és per a l'obrador: sense despeses ni preus
+                if (!$l['art']) {   // 2.825: el text del procés, sencer i amb el número de la línia
+                    foreach (explode("\n", $l['des']) as $ix => $x) foreach (explode("\n", wordwrap_u(($ix ? '' : t('Línia') . ' ' . $nl . ': ') . $x, 90)) as $y) if (trim($y) !== '') $files[] = '<tr><td></td><td colspan="' . ($nc - 1) . '"><b>' . h($y) . '</b></td></tr>';
+                    continue;
+                }
                 $r = '<tr><td class="n">' . (int)$l['art'] . '</td><td>' . h($l['des']) . '</td>';
                 if ($base) { foreach ($xs as $x) $r .= '<td class="n">' . $q0($l['can'] * $x) . '</td>'; $r .= '<td>' . h($l['med']) . '</td>'; }
                 else $r .= '<td class="n">' . ($l['g'] && $l['dto'] != 0 ? '' : $e2($l['pre'])) . '</td><td class="n">' . $q0($l['can']) . '</td><td>' . h($l['g'] ? t('Despesa') : $l['med']) . '</td><td class="n">' . $e2($l['imp']) . '</td><td class="n">' . $q0($l['can2'], 2) . '</td><td class="n">' . $q0($l['dto'], 2) . '</td>';
@@ -47,7 +53,8 @@ try {
                 foreach ([['Base', 'for_tot1', 'for_por1'], ['Despeses Fixes', 'for_tot2', 'for_por2'], ['Despeses', 'for_tot3', 'for_por3']] as [$et, $k1, $k2]) $files[] = '<tr><td></td><td colspan="4" class="n">' . h(t($et)) . '</td><td class="n">' . $e2($tot[$k1]) . '</td><td class="n">' . $q0($tot[$k2] ?? 0, 2) . ($tot[$k2] !== null ? ' %' : '') . '</td><td></td></tr>';
                 $files[] = '<tr class="ltot"><td></td><td colspan="2">' . h(t('Cost Fabricació')) . '</td><td class="n">' . $q0($tot['for_tcan']) . '</td><td>kg</td><td class="n">' . $e2($tot['for_pts']) . '</td><td colspan="2"></td></tr>';
             }
-            for ($i = 1; $i <= 4; $i++) if (trim((string)($c["for_tex$i"] ?? '')) !== '') $files[] = '<tr><td></td><td colspan="' . ($nc - 1) . '">' . h((string)$c["for_tex$i"]) . '</td></tr>';
+            // 2.825: el comentari és un camp memo; una fila per ratlla (i les molt llargues, partides) perquè la pàgina quadri
+            foreach (explode("\n", for_memo($c)) as $x) foreach (explode("\n", wordwrap_u($x, 95)) as $y) if (trim($y) !== '') $files[] = '<tr><td></td><td colspan="' . ($nc - 1) . '">' . h($y) . '</td></tr>';
             if (!empty($g['salt'])) $treu(); else $files[] = '<tr><td colspan="' . $nc . '">&nbsp;</td></tr>';
         }
         $treu();

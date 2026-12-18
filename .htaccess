@@ -28,6 +28,8 @@ DirectoryIndex index.php
     RewriteRule ^encarrecs/?$ erpweb/encarrec_web.php [L,QSA]
     # Amics (obsequi de les campanyes de Marketing, ERP 2.791, 18/12/2026): /amics → erpweb/amics_web.php
     RewriteRule ^amics/?$ erpweb/amics_web.php [L,QSA]
+    # Regularitzar l'stock d'una botiga amb el mòbil (ERP 2.825, 18/12/2026): /stock?t=botiga → erpweb/recompte_fer.php
+    RewriteRule ^stock/?$ /erpweb/recompte_fer.php [R=302,L,NC]
     # Cada treballador es fa la seva contrasenya (ERP 2.550, 07/12/2026): /contrasenya → erpweb/activar.php (redirecció: la galeta és de /erpweb/)
     RewriteRule ^(contrasenya|contrasena)/?$ /erpweb/activar.php [R=302,L,NC]
 </IfModule>
