@@ -28,6 +28,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && !$err) {
             registre('amic_esborrat', 'amic ' . $aid);
             $msg = 'Amic esborrat (' . $a['nom'] . ').';
         } elseif (isset($_POST['desar'])) {
+            $an = mb_substr(trim((string)($_POST['amics_nom'] ?? '')), 0, 40);   // «Amics de» + aquest nom (Can Girabent)
+            ex("DELETE FROM web_conf WHERE clau = 'amics_nom'"); if ($an !== '') ex("INSERT INTO web_conf (clau, valor) VALUES ('amics_nom', ?)", [$an]);
             $nom = mb_substr(trim((string)($_POST['nom'] ?? '')), 0, 60); if ($nom === '') throw new RuntimeException('Posa un nom a la campanya.');
             $art = (int)($_POST['art'] ?? 0); if ($art > 0 && am_art_nom($art) === '') throw new RuntimeException("L'article $art no existeix.");
             $d = fn($k) => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_POST[$k] ?? '')) ? (string)$_POST[$k] : null;
@@ -140,6 +142,8 @@ finestra('Marketing · Amics', 'tresoreria', [['desar', 'Desar', 'submit:desar']
   <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
  <section id="mkp1" class="pest" role="tabpanel">
   <div class="mkc">
+   <?php $anom = ''; try { $anom = trim((string)(q1("SELECT valor FROM web_conf WHERE clau = 'amics_nom'")['valor'] ?? '')); } catch (Throwable $e) {} ?>
+   <label class="c"><span>«Amics de…» <small class="mut">(per a totes)</small></span><input name="amics_nom" value="<?= h($anom) ?>" maxlength="40" placeholder="Can Girabent"></label>
    <label class="c"><span>Nom de la campanya</span><input name="nom" value="<?= h((string)$c['nom']) ?>" maxlength="60" placeholder="Regal de Nadal" required></label>
    <label class="c"><span>Article del regal (codi)</span><span><input name="art" id="art" value="<?= (int)$c['art'] ?: '' ?>" inputmode="numeric" style="width:9ch"> <b id="artn"><?= h(am_art_nom((int)$c['art'])) ?></b></span></label>
    <label class="c"><span>Frase de la primera pantalla</span><input name="titol" value="<?= h((string)$c['titol']) ?>" maxlength="120" placeholder="<?= h('Un obsequi de ' . ($empresa ?: 'Can Girabent') . ' per als seus amics') ?>"></label>

@@ -29,6 +29,8 @@ function am_taules(): void {
 }
 /** Nom de l'empresa («Can Girabent»): «Amics de» + aquest nom. */
 function am_empresa(): string {
+    // l'usuari: «Amics de Can Girabent» (el nom de l'empresa és el legal): el nom de Marketing › Amics, si n'hi ha
+    try { $n = trim((string)(q1("SELECT valor FROM web_conf WHERE clau = 'amics_nom'")['valor'] ?? '')); if ($n !== '') return $n; } catch (Throwable $e) {}
     try { return trim((string)(q1('SELECT em_nom FROM empresa WHERE em_cod = ? ORDER BY em_any DESC LIMIT 1', [(string)(cfg('empresa') ?? '1')])['em_nom'] ?? '')); } catch (Throwable $e) { return ''; }
 }
 function am_camp(int $id): ?array { try { return q1('SELECT * FROM mkt_camp WHERE id = ?', [$id]) ?: null; } catch (Throwable $e) { return null; } }
