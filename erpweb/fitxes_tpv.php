@@ -48,8 +48,8 @@ const FT = [
     'asec'  => FG + ['titol' => 'Secció', 'taula' => 'gseccio', 'ic' => '📂', 'grup' => 'ana', 'pag' => 'analitica.php', 'usos' => [['gcentro', 'g_sec', 'centres de cost'], ['diario', 'lin_sec', 'línies d\'apunts'], ['predelin', 'lin_sec', 'apunts predefinits']]],
     // 2.514 (l'usuari, foto del menú Formulació de FACWIN): s'hi entra per formula_despeses.php, formula_grups.php i mesures.php · 'nom' = columna del nom si no és g_des
     'fdes'  => ['titol' => 'Despeses Fórmula', 'taula' => 'fordes', 'ic' => '💶', 'grup' => 'for', 'cen' => null, 'clau' => ['art_cod'], 'auto' => 'art_cod', 'nom' => 'art_des', 'bot' => false, 'pag' => 'formula_despeses.php',
-                'ajuda' => 'Amb Preu i sense %: despesa fixa (preu × quantitat). Amb %: es calcula sobre la Base (articles) i/o sobre les Despeses Fixes, segons el que es marqui.',
-                'camps' => ['art_cod' => ['n', 'Codi', 6], 'art_des' => ['t', 'Nom', 40], 'pvc' => ['d', 'Preu', 9], 'dto' => ['d', '%', 7], 'art_base' => ['c', 'Base', 0], 'art_fijo' => ['c', 'Despeses Fixes', 0]],
+                'ajuda' => 'Despesa per temps: posa el Preu i deixa el % buit (cost = preu × hores o minuts). Despesa per %: posa el % i marca a què afecta: a la matèria primera, al temps o a tots dos. Si no es marca res, no suma res.',
+                'camps' => ['art_cod' => ['n', 'Codi', 6], 'art_des' => ['t', 'Nom', 40], 'pvc' => ['d', 'Preu', 9], 'dto' => ['d', '%', 7], 'art_base' => ['c', 'Afecta a Matèria primera', 0], 'art_fijo' => ['c', 'Afecta a Temps', 0]],
                 'usos' => [['forlin', 'lin_art', 'línies de fórmules', "lin_car = 'G'"]]],
     'gform' => FG + ['titol' => 'Grup fórmula obrador', 'taula' => 'gform', 'ic' => '🥣', 'grup' => 'for', 'pag' => 'formula_grups.php', 'usos' => [['forcab', 'for_ob', 'fórmules']]],
     'gmed'  => ['titol' => 'Mesura', 'taula' => 'gmed', 'ic' => '⚖️', 'grup' => 'for', 'cen' => null, 'clau' => ['g_cod'], 'auto' => 'g_cod', 'bot' => false, 'pag' => 'mesures.php',
