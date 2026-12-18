@@ -19,6 +19,9 @@
     var g = esG(tr), pc = g && num(q(tr, 'dto').value) !== 0;
     tr.className = g ? (pc ? 'gpc' : 'gfix') : ''; q(tr, 'dto').disabled = !g; q(tr, 'art').dataset.cerca = g ? 'despeses' : 'articles';
     q(tr, 'codm').disabled = g;
+    // 2.823 (l'usuari: «ves los gastos i donde afectan»): a les despeses per %, sobre què es calculen
+    var af = q(tr, 'afe'), on = [tr.dataset.base === '1' ? form.dataset.afeMp : '', tr.dataset.fix === '1' ? form.dataset.afeT : ''].filter(Boolean);
+    af.textContent = !pc ? '' : on.length ? form.dataset.afeSob + ' ' + on.join(' + ') : '⚠ ' + form.dataset.afeCap; af.classList.toggle('afno', pc && !on.length);
   }
   // 2.822: cada línia té la seva mesura; tot es passa a GRAMS (equivalència en quilos × 1000). El preu és per quilo, o per unitat si la mesura va per unitats
   function mesura(tr) { var o = q(tr, 'codm').selectedOptions[0]; return { eq: o ? num(o.dataset.eq) || 1 : 1, uni: !!o && o.dataset.uni === '1' }; }
