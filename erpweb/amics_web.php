@@ -82,7 +82,7 @@ main{padding-bottom:110px}
      <div><p class="aq">Aquest és l'obsequi:</p><p class="regal"><?= h($regal) ?></p></div></div>
     <?php if (count($fotos) > 1): ?><div class="fotos n<?= count($fotos) - 1 ?>"><?php foreach (array_slice($fotos, 1) as $n) echo '<img src="' . h($api) . '?f=foto&amp;n=' . $n . h($q) . '" alt="' . h($regal) . '" loading="lazy">'; ?></div><?php endif; ?>
     <?php if (trim((string)$c['txt']) !== ''): ?><p class="benv"><?= nl2br(h($c['txt'])) ?></p><?php endif; ?>
-    <p class="benv">Fes-te <b>amic de <?= h($empresa) ?></b> i passa a recollir el teu obsequi a la botiga que vulguis, el dia que triïs. És gratis.</p>
+    <p class="benv">Fes-te <b>amic de <?= h($empresa) ?></b> i passa a recollir el teu obsequi a la botiga que vulguis, el dia que triïs. És gratuït.</p>
   </section>
   <section class="pas" data-p="2" hidden><h2><span class="num">👤</span>Les teves dades</h2>
     <div class="camps"><label class="cmp ple"><span>👤 Nom</span><input id="nom" maxlength="40" autocomplete="name" autocapitalize="words"></label>
