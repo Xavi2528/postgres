@@ -151,7 +151,7 @@ finestra($TIT, 'tresoreria', array_merge($m === 'camp' ? [['desar', 'Desar', 'su
   <div class="mkc">
    <?php $anom = ''; try { $anom = trim((string)(q1("SELECT valor FROM web_conf WHERE clau = 'amics_nom'")['valor'] ?? '')); } catch (Throwable $e) {} ?>
    <label class="c"><span>«Amics de…» <small class="mut">(per a totes)</small></span><input name="amics_nom" value="<?= h($anom) ?>" maxlength="40" placeholder="Can Girabent"></label>
-   <label class="c"><span>Nom de la campanya</span><input name="nom" value="<?= h((string)$c['nom']) ?>" maxlength="60" placeholder="Regal de Nadal" required></label>
+   <label class="c"><span>Nom de la campanya</span><input name="nom" value="<?= h((string)$c['nom']) ?>" maxlength="60" placeholder="escriu-hi el nom (p. ex. Panettone a casa)"></label>
    <label class="c"><span>Article del regal (codi)</span><span><input name="art" id="art" value="<?= (int)$c['art'] ?: '' ?>" inputmode="numeric" style="width:9ch" class="n" data-cerca="articles" data-cerca-extra="&amp;venda=1" data-cerca-titol="Article del regal" title="F2: cercar article"> <b id="artn"><?= h(am_art_nom((int)$c['art'])) ?></b></span></label>
    <label class="c"><span>Frase de la primera pantalla</span><input name="titol" value="<?= h((string)$c['titol']) ?>" maxlength="120" placeholder="<?= h('Un obsequi de ' . ($empresa ?: 'Can Girabent') . ' per als seus amics') ?>"></label>
    <label class="c"><span>Text <small class="mut">(no cal)</small></span><textarea name="txt" maxlength="2000"><?= h((string)$c['txt']) ?></textarea></label>
