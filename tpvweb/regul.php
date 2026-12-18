@@ -15,7 +15,7 @@ $sinStock = empty(ajustes()['stock']);
 if (!$dev && !isset($_GET['art']) && directa_oficina()) {
     head('Regularitzar magatzem', 'funciones.php', true, true);
     echo '<style>.rgm{display:flex;flex-wrap:wrap;gap:22px;justify-content:center;max-width:980px;margin:5vh auto}.rgm a{width:270px;min-height:230px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;border:3px solid #8a5a1f;border-radius:18px;background:#fff6e6;color:#000;font:800 25px system-ui;text-align:center;text-decoration:none;padding:12px}.rgm a b{font-size:72px;line-height:1}.rgm a small{font:400 17px system-ui}.rgm a.ver{background:#c8e9cb;border-color:#2e7d32}.rgm a.sur{background:#ffd6d1;border-color:#b3261e;min-height:90px;width:100%;max-width:854px;flex-direction:row}.rgm a.sur b{font-size:38px}</style>'
-       . '<main class="wide"><div class="rgm"><a class="ver" href="oficina.php?a=rec"><b>📋</b>REGULARITZAR<small>Comptar una fitxa</small></a><a href="oficina.php?a=llis"><b>📝</b>FER LLISTA<small>Begudes, Pastisseria...</small></a><a href="regul.php?art=1"><b>👆</b>ARTICLE SOLT<small>Tocant el seu botó</small></a><a class="sur" href="funciones.php"><b>🚪</b>SORTIR</a></div></main>';
+       . '<main class="wide"><div class="rgm"><a class="ver" href="oficina.php?a=rec"><b>📋</b>REGULARITZAR<small>Comptar una fitxa</small></a><a href="oficina.php?a=llis"><b>📝</b>FER LLISTA<small>Begudes, Pastisseria...</small></a><a href="regul.php?art=1"><b>👆</b>ARTICLE SOLT<small>Tocant el seu botó</small></a><a class="sur" href="' . (previsio_oficina() ? 'magatzem.php' : 'funciones.php') . '"><b>🚪</b>SORTIR</a></div></main>';
     foot(); exit;
 }
 head($dev ? 'Devolucions' : 'Regularitzar magatzem', 'funciones.php', true, true);

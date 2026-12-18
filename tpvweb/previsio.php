@@ -8,6 +8,7 @@
 // TOTAL fa la comanda. Les botigues que treballen amb l'Oficina ja no tenen la PREVISIO FORN a part: la comanda també hi queda (t72ped, per a VALORACIO FULLA).
 require __DIR__ . '/inc/app.php'; require_login();
 $val = ($_GET['m'] ?? '') === 'val'; $com = ($_GET['m'] ?? '') === 'com';
+if ($val && previsio_oficina()) { header('Location: entrar_alb.php'); exit; }   // 5.77: amb l'Oficina, el gènere entra amb l'albarà
 if (!$val && !$com && previsio_oficina()) { header('Location: previsio.php?m=com'); exit; }
 if (!puede($val ? 34 : 33)) { header('Location: funciones.php?no=' . ($val ? 34 : 33)); exit; }
 require_once __DIR__ . '/inc/envio.php';

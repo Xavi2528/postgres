@@ -38,6 +38,9 @@ foreach ($tiles as &$tl) {
 unset($tl);
 // 4.18 (l'usuari: «previsió = comanda»): amb l'Oficina, un sol botó fa la previsió / comanda (la mateixa proposta que Vendes)
 if (previsio_oficina()) $tiles = array_values(array_filter(array_map(fn($x) => is_array($x) && $x[2] === 'previsio.php' ? ['PREVISIÓ', '🧺', 'previsio.php?m=com', 33] : $x, $tiles), fn($x) => !is_array($x) || $x[0] !== 'PREVISIÓ OFICINA'));
+// 5.77 (19/12/2026, l'usuari: «podemos tener un icono de almacén, y en este regularizar, entrar albaranes y albaranes de compra»): amb l'Oficina, una sola icona.
+// VALORACIO FULLA ja no hi és: l'estoc el suma ENTRAR ALBARANS (si hi fossin totes dues, el mateix gènere sumaria dues vegades)
+if (previsio_oficina()) $tiles = array_values(array_filter(array_map(fn($x) => is_array($x) && $x[2] === 'regul.php' ? ['MAGATZEM', '🏬', 'magatzem.php', puede(34) && !puede(35) ? 34 : 35] : $x, $tiles), fn($x) => !is_array($x) || !in_array($x[2], ['previsio.php?m=val', 'oficina.php?a=com'], true)));
 // 5.58 (15/12/2026, l'usuari: «cuando una dependienta tiene devoluciones le envías directamente a devoluciones, entra y sale, no pidas contraseña»):
 // si al semàfor només té DEVOLUCIONS, no surt cap menú ni la llave maestra: s'obre la pantalla i, en sortir (regul.php), torna a la venda
 $pd = []; foreach ($tiles as $tl) if (is_array($tl) && $tl[2] !== null && $tl[3] > 0 && puede($tl[3])) $pd[] = (int)$tl[3];
