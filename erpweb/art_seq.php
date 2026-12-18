@@ -20,6 +20,7 @@ $CAMPS = [
     'art_pfab' => ['Es prepara a la botiga', 'b'],
     'art_tpv'  => ['Grup Caixa', 'k', f_opciones('cen_t32cai')],
     'art_tie'  => ['Article de Caixa', 'b'],
+    'art_st'   => ['Control Stock', 'b'],   // 2.826 (l'usuari: «al artículo que controlaremos, stock sí»)
     'preu'     => ['Preu P.V.P. (tarifa)', 'preu'],
     'art_gru'  => ['Grup Article', 'k', f_opciones('gart')],
     'art_prod' => ['Grup Producció', 'k', f_opciones('gprod')],
