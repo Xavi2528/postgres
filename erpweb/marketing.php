@@ -167,8 +167,8 @@ finestra($TIT, 'tresoreria', array_merge($m === 'camp' ? [['desar', 'Desar', 'su
      <input type="file" accept="image/*" data-n="<?= $n ?>" class="ffit"><input type="hidden" name="foto[<?= $n ?>]" id="fd<?= $n ?>">
      <input type="hidden" name="fora_foto[<?= $n ?>]" id="ff<?= $n ?>" value=""><button type="button" class="bt ftreu" data-n="<?= $n ?>"<?= $te ? '' : ' hidden' ?>>🗑 Treure la foto</button></div>
    <?php endfor; ?></div></div>
-  <div class="mkc"><h3>🏪 Botigues on es recull <small class="mut">(cap marcada = totes)</small></h3>
-   <div class="quadres"><?php foreach ($totes as $k => $n) echo '<label class="quadre"><input type="checkbox" name="bot[]" value="' . $k . '"' . (in_array($k, $tri, true) ? ' checked' : '') . '> ' . h($k . ' · ' . $n) . '</label>'; ?></div></div>
+  <div class="mkc"><h3>🏪 Botigues on es recull <small class="mut">(en verd, les que el donen)</small></h3>
+   <div class="quadres"><?php foreach ($totes as $k => $n) echo '<label class="quadre"><input type="checkbox" name="bot[]" value="' . $k . '"' . (!$tri || in_array($k, $tri, true) ? ' checked' : '')   /* 2.795 (l'usuari): totes = totes en verd */ . '> ' . h($k . ' · ' . $n) . '</label>'; ?></div></div>
   <div class="mkc">
    <label class="obrir"><input type="checkbox" name="actiu" value="1"<?= (int)$c['actiu'] ? ' checked' : '' ?>> 🟢 Campanya activa a la web</label>
    <p>Adreça: <span class="url"><?= h($host) ?></span>
