@@ -2245,4 +2245,10 @@ return [
     'Quins articles controlen stock' => 'Qué artículos controlan stock',
     'Els articles amb «Codi Equiv. Stock» es compten junts, amb el nom de l\'article que porta l\'stock.' => 'Los artículos con «Código Equiv. Stock» se cuentan juntos, con el nombre del artículo que lleva el stock.',
     'En acabar, els articles comptats queden amb el Control Stock activat.' => 'Al acabar, los artículos contados quedan con el Control Stock activado.',
+    // 2.828
+    'En acabar es fa un albarà de l\'Oficina al client de la botiga, sèrie G, amb les diferències: en positiu si n\'hi havia més i en negatiu si en faltaven. No porta preus i no surt als llistats de producció ni de repartiment.' => 'Al acabar se hace un albarán de la Oficina al cliente de la tienda, serie G, con las diferencias: en positivo si había más y en negativo si faltaban. No lleva precios y no sale en los listados de producción ni de reparto.',
+    'Aquesta botiga no té client a l\'Oficina (fitxa de la botiga, Equiv. Client): en acabar el recompte no es podrà fer l\'albarà.' => 'Esta tienda no tiene cliente en la Oficina (ficha de la tienda, Equiv. Cliente): al acabar el recuento no se podrá hacer el albarán.',
+    'Aquest albarà és d\'un recompte d\'stock: només consulta. Per corregir-lo, torna a comptar.' => 'Este albarán es de un recuento de stock: solo consulta. Para corregirlo, vuelve a contar.',
+    'La sèrie G és dels recomptes d\'stock (Regularitzar stock botigues): tria\'n una altra.' => 'La serie G es de los recuentos de stock (Regularizar stock tiendas): elige otra.',
+    'Albarà de regularització d\'stock: només consulta' => 'Albarán de regularización de stock: solo consulta',
 ];

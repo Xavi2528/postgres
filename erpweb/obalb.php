@@ -32,6 +32,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $k = (string)($_POST['k'] ?? ''); $c = q1('SELECT alb_fact, alb_serie, alb_num FROM albcab WHERE `any` = ? AND alb_clave = ?', [$any, $k]);
             if (!$c) throw new RuntimeException('Aquest albarà no existeix.');
             if (!empty($c['alb_fact'])) throw new RuntimeException('Aquest albarà ja està facturat: no es pot esborrar.');
+            if ((string)$c['alb_serie'] === SERIE_REGUL) throw new RuntimeException('Aquest albarà és d\'un recompte d\'stock: només consulta. Per corregir-lo, torna a comptar.');   // 2.828
             db()->beginTransaction(); ex('DELETE FROM alblin WHERE `any` = ? AND lin_clave = ?', [$any, $k]); ex('DELETE FROM albcab WHERE `any` = ? AND alb_clave = ?', [$any, $k]);
             // 2.523: com a l'Oficina (albara.php): fora el cobrament, i la comanda i la previsió tornen a quedar pendents
             albpag_baixa($any, $k); prv_alliberar($any, false, (string)$c['alb_serie'], (int)$c['alb_num']);
@@ -45,6 +46,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $fec = (string)($d['fec'] ?? ''); if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fec)) throw new RuntimeException(t('Posa la data.'));
         $any = any_doc($fec, $any, (string)($d['k'] ?? '') === '');   // 2.790: l'any és el de la data
         $serie = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($d['serie'] ?? 'A'))) ?: 'A';
+        if ((string)($d['k'] ?? '') === '' && $serie === SERIE_REGUL) throw new RuntimeException('La sèrie G és dels recomptes d\'stock (Regularitzar stock botigues): tria\'n una altra.');   // 2.828
         $via = (string)max(1, min(9, (int)($d['via'] ?? 1)));
         $ls = [];
         foreach ((array)($d['ls'] ?? []) as $l) {
@@ -59,6 +61,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $c = q1('SELECT * FROM albcab WHERE `any` = ? AND alb_clave = ? FOR UPDATE', [$any, $k]);
             if (!$c) throw new RuntimeException('Aquest albarà no existeix.');
             if (!empty($c['alb_fact'])) throw new RuntimeException('Aquest albarà ja està facturat: no es pot modificar.');
+            if ((string)$c['alb_serie'] === SERIE_REGUL) throw new RuntimeException('Aquest albarà és d\'un recompte d\'stock: només consulta. Per corregir-lo, torna a comptar.');   // 2.828
             ex('UPDATE albcab SET alb_cli = ?, alb_fec = ?, alb_via = ?, alb_abo = ? WHERE `any` = ? AND alb_clave = ?', [$cli, $fec, $via, $fec, $any, $k]);
             foreach (array_keys(enc_marques(array_map(fn($l) => [(int)$l['art'], (float)$l['can']], $ls), $any, $k)) as $n) $ls[$n]['enc'] = 'S';   // 2.577
             alb_desa_linies($any, $k, ['serie' => $c['alb_serie'], 'num' => $c['alb_num'], 'cli' => $cli, 'fec' => $fec, 'via' => $via, 'dto' => (float)($c['alb_dto'] ?? 0)], $ls);

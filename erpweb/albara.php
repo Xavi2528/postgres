@@ -41,6 +41,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['util'])) {
         $pdo = db(); $pdo->beginTransaction();
         $cab = q1("SELECT * FROM `$TC` WHERE `any` = ? AND alb_clave = ? FOR UPDATE", [$any, $k]);
         if (!$cab) throw new RuntimeException($COM ? 'Aquesta previsió no existeix.' : 'Aquest albarà no existeix.');
+        if (!$COM && (string)$cab['alb_serie'] === SERIE_REGUL) throw new RuntimeException('Aquest albarà és d\'un recompte d\'stock: només consulta. Per corregir-lo, torna a comptar.');   // 2.828
         if ($_POST['util'] === 'esborrar') {
             if (!empty($cab['alb_fact'])) throw new RuntimeException($COM ? 'Aquesta previsió ja està passada a l\'albarà ' . $cab['alb_fact'] . ': no es pot esborrar.' : 'Aquest albarà ja està facturat (' . $cab['alb_fact'] . '): no es pot esborrar.');
             ex("DELETE FROM `$TL` WHERE `any` = ? AND lin_clave = ?", [$any, $k]);
@@ -89,6 +90,7 @@ elseif (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $dto = (float)str_replace(',', '.', (string)($_POST['alb_dto'] ?? '0'));
         if ($k === '') {                                                         // albarà nou: següent número de la sèrie
             $serie = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($_POST['alb_serie'] ?? 'A'))) ?: 'A';
+            if (!$COM && $serie === SERIE_REGUL) throw new RuntimeException('La sèrie G és dels recomptes d\'stock (Regularitzar stock botigues): tria\'n una altra.');   // 2.828
             $num = (int)($_POST['alb_num_nou'] ?? 0);                           // número triat al camp Albarà (com FACWIN)
             if ($num > 0) { if (q1("SELECT 1 x FROM `$TC` WHERE `any` = ? AND alb_serie = ? AND alb_num = ? FOR UPDATE", [$any, $serie, $num])) throw new RuntimeException(($COM ? 'Ja existeix la previsió' : "Ja existeix l'albarà") . " $serie-$num."); }
             else $num = (int)(q1("SELECT COALESCE(MAX(alb_num), 0) + 1 n FROM `$TC` WHERE `any` = ? AND alb_serie = ? FOR UPDATE", [$any, $serie])['n'] ?? 1);
@@ -98,6 +100,7 @@ elseif (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         }
         $cab = q1("SELECT * FROM `$TC` WHERE `any` = ? AND alb_clave = ? FOR UPDATE", [$any, $k]);
         if (!$cab) throw new RuntimeException($COM ? 'Aquesta previsió no existeix.' : 'Aquest albarà no existeix.');
+        if (!$COM && (string)$cab['alb_serie'] === SERIE_REGUL) throw new RuntimeException('Aquest albarà és d\'un recompte d\'stock: només consulta. Per corregir-lo, torna a comptar.');   // 2.828
         if ($COM && !empty($cab['alb_fact'])) throw new RuntimeException('Aquesta previsió ja està passada a l\'albarà ' . $cab['alb_fact'] . ': no es pot modificar.');
         if (!empty($cab['alb_fact']) && !($fac === (string)$cab['alb_fact'] && fac_modificable($any, $fac)))
             throw new RuntimeException('Aquest albarà ja està facturat (' . $cab['alb_fact'] . '): només es pot modificar entrant-hi des de la factura (si no està comptabilitzada).');
@@ -160,7 +163,8 @@ $numNou = $nou ? max(0, (int)($_GET['num'] ?? 0)) : 0;                   // núm
 $serieNova = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($_GET['s'] ?? 'A'))) ?: 'A';
 $cab = $cab ?? ['alb_serie' => $serieNova, 'alb_num' => $numNou ?: '', 'alb_fec' => date('Y-m-d'), 'alb_cli' => '', 'alb_via' => '', 'alb_dto' => 0, 'alb_tip' => 'T'];
 $desDeFac = !$COM && !empty($cab['alb_fact']) && $fac === (string)$cab['alb_fact'] && fac_modificable($any, $fac);   // entrat des de la seva factura
-$bloquejat = !empty($cab['alb_fact']) && !$desDeFac;   // comanda: passada a albarà
+$regul = !$COM && !$nou && (string)$cab['alb_serie'] === SERIE_REGUL;   // 2.828: d'un recompte d'stock, només consulta
+$bloquejat = $regul || (!empty($cab['alb_fact']) && !$desDeFac);   // comanda: passada a albarà
 $client = $cab['alb_cli'] !== '' ? q1('SELECT * FROM clients WHERE cli_cod = ?', [(int)$cab['alb_cli']]) : null;
 $ant = !$nou ? q1("SELECT alb_clave k FROM `$TC` WHERE `any` = ? AND alb_serie = ? AND alb_num < ? ORDER BY alb_num DESC LIMIT 1", [$any, $cab['alb_serie'], $cab['alb_num']]) : null;
 $seg = !$nou ? q1("SELECT alb_clave k FROM `$TC` WHERE `any` = ? AND alb_serie = ? AND alb_num > ? ORDER BY alb_num LIMIT 1", [$any, $cab['alb_serie'], $cab['alb_num']]) : null;
@@ -172,7 +176,8 @@ $avis = ($msg ? '<span class="okmsg" role="status">' . ($dk !== '' && $dk !== $k
       . ($botiga !== '' ? '<span class="okmsg">' . h(t('Feta per la botiga') . ': ' . $botiga) . '</span>' : '')
       . ($bloquejat && $COM ? '<span class="err">' . h(t('Passada a l\'albarà')) . ' ' . h($cab['alb_fact']) . ': ' . h(t('només consulta')) . '</span>'
                      . ' <a class="bcopia" href="albara.php?k=' . h(rawurlencode((string)$cab['alb_fact'])) . '">' . h(t('Obrir l\'albarà')) . ' ' . h($cab['alb_fact']) . ' →</a>' : '')
-      . ($bloquejat && !$COM ? '<span class="err">' . h(t('Facturat')) . ' (' . h($cab['alb_fact']) . '): ' . h(t('només consulta; es modifica entrant-hi des de la factura')) . '</span>'
+      . ($regul ? '<span class="okmsg">' . h(t('Albarà de regularització d\'stock: només consulta')) . '</span>' : '')
+      . ($bloquejat && !$COM && !$regul ? '<span class="err">' . h(t('Facturat')) . ' (' . h($cab['alb_fact']) . '): ' . h(t('només consulta; es modifica entrant-hi des de la factura')) . '</span>'
                      . ' <a class="bcopia" href="factura.php?k=' . h(rawurlencode((string)$cab['alb_fact'])) . '">← ' . h(t('Tornar a la factura')) . ' ' . h($cab['alb_fact']) . '</a>' : '')
       . ($desDeFac ? '<span class="okmsg">' . h(t('Albarà de la factura') . ' ' . $cab['alb_fact'] . ': ' . t('en desar es torna a la factura i es recalcula')) . '</span>'
                      . ' <a class="bcopia" href="factura.php?k=' . h(rawurlencode((string)$cab['alb_fact'])) . '">← ' . h(t('Tornar sense desar')) . '</a>' : '');

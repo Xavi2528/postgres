@@ -33,7 +33,7 @@ function min_estoc(int $alm, ?array &$sense = null): array {
 function min_consum(array $arts, int $alm = 0): array {
     if (!$arts) return []; $avui = date('Y-m-d'); $des = date('Y-m-d', strtotime('-' . (MIN_FINESTRA - 1) . ' days')); $y = (int)substr($des, 0, 4);
     $w = ' AND c.alb_fec BETWEEN ? AND ? AND l.lin_art IN (' . implode(',', array_map('intval', $arts)) . ')' . ($alm ? ' AND l.lin_alm = ' . $alm : ''); $s = [];
-    foreach ([['SELECT l.lin_art a, SUM(l.lin_can) n, MIN(c.alb_fec) f FROM alblin l JOIN albcab c ON c.`any` = l.`any` AND c.alb_clave = l.lin_clave WHERE l.`any` >= ?' . $w . ' GROUP BY l.lin_art', [$y, $des, $avui]],
+    foreach ([['SELECT l.lin_art a, SUM(l.lin_can) n, MIN(c.alb_fec) f FROM alblin l JOIN albcab c ON c.`any` = l.`any` AND c.alb_clave = l.lin_clave WHERE COALESCE(c.alb_serie, \'\') <> \'G\' AND l.`any` >= ?' . $w . ' GROUP BY l.lin_art', [$y, $des, $avui]],
               ['SELECT l.lin_art a, -SUM(l.lin_can) n, MIN(c.alb_fec) f FROM albml l JOIN albmc c ON c.`any` = l.`any` AND c.alb_clave = l.lin_clave WHERE l.`any` >= ?' . $w . ' AND c.alb_serie = ? AND l.lin_can < 0 GROUP BY l.lin_art', [$y, $des, $avui, SERIE_OBRADOR]]] as [$sql, $p])
         foreach (q($sql, $p) as $r) { $a = (int)$r['a']; $s[$a] ??= [0.0, $avui]; $s[$a][0] += (float)$r['n']; $s[$a][1] = min($s[$a][1], (string)$r['f']); }
     $o = []; foreach ($s as $a => [$n, $f]) if ($n > 0) $o[$a] = $n / max(14, (int)round((strtotime($avui) - strtotime($f)) / 86400) + 1);

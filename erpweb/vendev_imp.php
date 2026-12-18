@@ -37,7 +37,7 @@ try {
         $grp = $t; $s = (int)($tens[$t]['em_ten1'] ?? 0);
         if ($s && $s !== $t && in_array($s, $tdas, true)) $grp = $s;            // suma a una altra botiga marcada
         $cli = (int)($tens[$t]['em_cli'] ?? 0);
-        if ($cli) foreach (q("SELECT lin_art a, MAX(lin_des) d, SUM(COALESCE(lin_can,0)) q FROM alblin WHERE `any` BETWEEN ? AND ? AND lin_fec BETWEEN ? AND ? AND lin_cli = ? AND COALESCE(lin_enc,'') <> 'S' GROUP BY lin_art", [$y1, $y2, $des, $fin, $cli]) as $r) $posa($grp, $r['a'], $r['d'], 'alb', (float)$r['q']);
+        if ($cli) foreach (q("SELECT lin_art a, MAX(lin_des) d, SUM(COALESCE(lin_can,0)) q FROM alblin WHERE `any` BETWEEN ? AND ? AND lin_fec BETWEEN ? AND ? AND lin_cli = ? AND COALESCE(lin_enc,'') <> 'S' AND COALESCE(lin_serie,'') <> 'G' GROUP BY lin_art", [$y1, $y2, $des, $fin, $cli]) as $r) $posa($grp, $r['a'], $r['d'], 'alb', (float)$r['q']);
         foreach (q('SELECT lin_art a, MAX(lin_des) d, SUM(COALESCE(lin_can,0)) p, SUM(COALESCE(lin_ser,0)) s FROM t72ped WHERE tienda = ? AND lin_fec BETWEEN ? AND ? GROUP BY lin_art', [$t, $des, $fin]) as $r) { $posa($grp, $r['a'], $r['d'], 'pre', (float)$r['p']); $posa($grp, $r['a'], $r['d'], 'rea', (float)$r['s']); }
         foreach (q('SELECT tpv_art a, MAX(tpv_des) d, SUM(COALESCE(tpv_can,0)) q FROM t21lin WHERE tienda = ? AND tpv_fec BETWEEN ? AND ?' . (empty($g['zero']) ? ' AND COALESCE(tpv_imp,0) <> 0' : '') . ' GROUP BY tpv_art', [$t, $des, $fin]) as $r) $posa($grp, $r['a'], $r['d'], 'ven', (float)$r['q']);
         foreach (q('SELECT tpv_art a, MAX(tpv_des) d, SUM(CASE WHEN tpv_cli = -1 THEN tpv_can ELSE 0 END) dv, SUM(CASE WHEN COALESCE(tpv_cli,0) <> -1 AND tpv_can > 0 THEN tpv_can ELSE 0 END) en,

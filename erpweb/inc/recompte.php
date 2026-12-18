@@ -8,20 +8,23 @@
 //   - Es compta amb la botiga oberta: de cada línia es guarda l'estoc que hi havia en comptar-la (calc) i, en acabar, se suma o es resta
 //     només la DIFERÈNCIA. El que s'ha venut entremig queda ben descomptat.
 //   - En acabar queda un albarà de regularització (t73alb / t73albl, tpv_reg = 'S'), com el de Funcions › Regularitzar magatzem de la Caixa.
+//   - 2.828: i un ALBARÀ DE L'OFICINA al client de la botiga (t49ten.em_cli), sèrie G, amb les diferències en positiu o en negatiu (rec_albara).
 declare(strict_types=1);
 
 const REC_PCT = 5.0;   // % de diferència que fa tornar a comptar (es pot canviar a cada fitxa)
 
 /** Taules. Fora de cap transacció (CREATE fa commit). */
 function rec_taules(): void {
-    if (!empty($_SESSION['rec_tau'])) return;
+    if (!empty($_SESSION['rec_tau2'])) return;
     ex('CREATE TABLE IF NOT EXISTS rec_fitxa (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, tie INT NOT NULL, num INT NOT NULL DEFAULT 1, nom VARCHAR(40) NOT NULL, pct DECIMAL(6,2) NOT NULL DEFAULT 5, baixa DATE NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
     ex('CREATE TABLE IF NOT EXISTS rec_fart (fit INT NOT NULL, art INT NOT NULL, ord INT NOT NULL DEFAULT 0, PRIMARY KEY (fit, art)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
     ex("CREATE TABLE IF NOT EXISTS recompte (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, fit INT NOT NULL, tie INT NOT NULL, nom VARCHAR(40) NULL, pct DECIMAL(6,2) NOT NULL DEFAULT 5, estat CHAR(1) NOT NULL DEFAULT 'O',
         ini DATETIME NULL, fi DATETIME NULL, treb INT NULL, treb_nom VARCHAR(40) NULL, val_nom VARCHAR(40) NULL, doc INT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     ex('CREATE TABLE IF NOT EXISTS recompte_lin (rec INT NOT NULL, art INT NOT NULL, ord INT NOT NULL DEFAULT 0, des VARCHAR(40) NULL, can1 DECIMAL(15,4) NULL, can DECIMAL(15,4) NULL, calc DECIMAL(15,4) NULL,
         cops INT NOT NULL DEFAULT 0, hora DATETIME NULL, dif DECIMAL(15,4) NULL, PRIMARY KEY (rec, art)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
-    $_SESSION['rec_tau'] = 1;
+    // 2.828: l'albarà de l'Oficina del recompte
+    if (!q1("SELECT 1 x FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'recompte' AND column_name = 'alb'")) ex('ALTER TABLE recompte ADD COLUMN IF NOT EXISTS alb VARCHAR(12) NULL');
+    $_SESSION['rec_tau2'] = 1;
 }
 /** Botigues: [codi => nom]. */
 function rec_botigues(): array { $o = []; foreach (q('SELECT em_cod, em_nom FROM t49ten ORDER BY em_cod') as $r) $o[(int)$r['em_cod']] = trim((string)$r['em_nom']); return $o; }
@@ -145,6 +148,22 @@ function rec_desa(int $id, int $tie, int $num, string $nom, float $pct, array $a
         db()->commit(); return $id;
     } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); throw $e; }
 }
+/** El client de la botiga a l'Oficina (t49ten.em_cli), o 0 si no en té o no existeix. */
+function rec_client(int $tie): int { return (int)(q1('SELECT c.cli_cod FROM t49ten t JOIN clients c ON c.cli_cod = t.em_cli WHERE t.em_cod = ? AND t.em_cli > 0', [$tie])['cli_cod'] ?? 0); }
+/** 2.828 ALBARÀ DE REGULARITZACIÓ (sèrie G) al client de la botiga: $ls = [[article, descripció, diferència], ...]; positiu = n'hi havia més, negatiu = en faltaven.
+ *  Sense preu (no canvia vendes ni cobraments) i sense magatzem (lin_alm): no treu res del central. lin_artp = 0: no és gènere per fabricar (inc/enc_hores.php).
+ *  L'estoc de la Caixa ja l'ha posat rec_acaba: aquest albarà no l'ha de tornar a moure. Dins d'una transacció. Torna la clau, o null si no hi ha client o diferències. */
+function rec_albara(int $tie, int $rec, string $nom, string $fec, array $ls): ?string {
+    $ls = array_values(array_filter($ls, fn($l) => abs($l[2]) > 0.00005)); $cli = rec_client($tie); if (!$ls || !$cli) return null;
+    $any = (int)substr($fec, 0, 4); $s = SERIE_REGUL;
+    $num = (int)(q1('SELECT COALESCE(MAX(alb_num), 0) + 1 n FROM albcab WHERE `any` = ? AND alb_serie = ? FOR UPDATE', [$any, $s])['n'] ?? 1); $k = $s . $num;
+    ex("INSERT INTO albcab (`any`, alb_clave, alb_num, alb_serie, alb_cli, alb_fec, alb_tip, alb_abo, alb_dto, alb_des, alb_pts, alb_ref) VALUES (?,?,?,?,?,?, 'T', ?, 0, 0, 0, ?)",
+       [$any, $k, $num, $s, $cli, $fec, $fec, mb_substr('REGULARITZAR STOCK ' . $rec . ' ' . $nom, 0, 40)]);
+    foreach ($ls as $i => [$art, $des, $dif])
+        ex("INSERT INTO alblin (`any`, lin_clave, lin_num, lin_serie, lin_doc, lin_art, lin_des, lin_can, lin_can1, lin_dev, lin_pre, lin_iva, lin_dto, lin_imp, lin_imp1, lin_fec, lin_cli, lin_abo, lin_artp, lin_car, lin_env, lin_enc, lin_st)
+            VALUES (?,?,?,?,?,?,?,?,?, 0, 0, 0, 0, 0, 0, ?,?,?, 0, 'N', 'N', 'N', 1)", [$any, $k, $i + 1, $s, $num, $art, mb_substr($des, 0, 35), $dif, $dif, $fec, $cli, $fec]);
+    return $k;
+}
 /** Acaba el recompte: l'estoc de la Caixa queda com s'ha comptat. $valida = nom de qui ha validat les diferències grans (null = ningú). Torna quants articles. */
 function rec_acaba(int $rec, int $tie, ?string $valida): int {
     db()->beginTransaction();
@@ -162,6 +181,7 @@ function rec_acaba(int $rec, int $tie, ?string $valida): int {
         $ara = date('Y-m-d H:i:s'); $avui = substr($ara, 0, 10); $any = (int)substr($ara, 0, 4);
         $doc = (int)(q1('SELECT COALESCE(MAX(tpv_doc), 0) + 1 n FROM t73alb WHERE tienda = ? AND `any` = ?', [$tie, $any])['n'] ?? 1);
         ex("INSERT INTO t73alb (tienda, `any`, tpv_doc, tpv_fec, tpv_nom, tpv_ser, tpv_reg, tpv_ref) VALUES (?,?,?,?,?,1,'S',?)", [$tie, $any, $doc, $avui, mb_substr((string)$r['treb_nom'], 0, 25), mb_substr('RECOMPTE ' . $r['nom'], 0, 25)]);
+        $difs = [];
         foreach ($ls as $i => $l) {
             $art = (int)$l['art']; $can = (float)$l['can']; $calc = (float)($l['calc'] ?? 0);
             // el mateix article en una altra fitxa acabada després de comptar-lo aquí: aquella diferència ja és a l'estoc
@@ -169,10 +189,11 @@ function rec_acaba(int $rec, int $tie, ?string $valida): int {
             $dif = round($can - $calc - $ja, 4);
             ex('INSERT INTO t80alm (tienda, tpv_art, tpv_des, tpv_can) VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE tpv_can = COALESCE(tpv_can, 0) + VALUES(tpv_can)', [$tie, $art, mb_substr((string)$l['des'], 0, 25), $dif]);
             ex("INSERT INTO t73albl (tienda, `any`, tpv_doc, tpv_num, tpv_fec, tpv_art, tpv_des, tpv_can, tpv_reg, tpv_can1, tpv_pre1) VALUES (?,?,?,?,?,?,?,?,'S',?,?)", [$tie, $any, $doc, $i + 1, $avui, $art, mb_substr((string)$l['des'], 0, 27), $dif, $can, $calc + $ja]);
-            ex('UPDATE recompte_lin SET dif = ? WHERE rec = ? AND art = ?', [$dif, $rec, $art]);
+            ex('UPDATE recompte_lin SET dif = ? WHERE rec = ? AND art = ?', [$dif, $rec, $art]); $difs[] = [$art, (string)$l['des'], $dif];
             ex('UPDATE articles SET art_st = 1 WHERE COALESCE(art_st, 0) = 0 AND art_tie = 1 AND art_cod = ?', [$art]);   // 2.826: com regul_guardar de la Caixa; sense Control Stock, en vendre'l no baixaria mai
         }
-        ex("UPDATE recompte SET estat = 'T', fi = ?, val_nom = ?, doc = ? WHERE id = ?", [$ara, $valida !== null ? mb_substr($valida, 0, 40) : null, $doc, $rec]);
+        $alb = rec_albara($tie, $rec, (string)$r['nom'], $avui, $difs);   // 2.828
+        ex("UPDATE recompte SET estat = 'T', fi = ?, val_nom = ?, doc = ?, alb = ? WHERE id = ?", [$ara, $valida !== null ? mb_substr($valida, 0, 40) : null, $doc, $alb, $rec]);
         db()->commit(); return count($ls);
     } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); throw $e; }
 }
