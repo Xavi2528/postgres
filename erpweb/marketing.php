@@ -165,7 +165,7 @@ finestra($TIT, 'tresoreria', array_merge($m === 'camp' ? [['desar', 'Desar', 'su
    <div class="fotos"><?php for ($n = 1; $n <= AM_FOTOS; $n++): $te = in_array($n, $fotos, true); ?>
     <div class="foto"><?= $te ? '<img id="fv' . $n . '" src="amics_web.php?f=foto&amp;n=' . $n . '&amp;prova=1&amp;c=' . $cid . '&amp;t=' . time() . '" alt="Foto ' . $n . '">' : '<div class="buit" id="fb' . $n . '">📷</div><img id="fv' . $n . '" alt="" hidden>' ?>
      <input type="file" accept="image/*" data-n="<?= $n ?>" class="ffit"><input type="hidden" name="foto[<?= $n ?>]" id="fd<?= $n ?>">
-     <?php if ($te): ?><label class="mut"><input type="checkbox" name="fora_foto[<?= $n ?>]" value="1"> treure-la</label><?php endif; ?></div>
+     <input type="hidden" name="fora_foto[<?= $n ?>]" id="ff<?= $n ?>" value=""><button type="button" class="bt ftreu" data-n="<?= $n ?>"<?= $te ? '' : ' hidden' ?>>🗑 Treure la foto</button></div>
    <?php endfor; ?></div></div>
   <div class="mkc"><h3>🏪 Botigues on es recull <small class="mut">(cap marcada = totes)</small></h3>
    <div class="quadres"><?php foreach ($totes as $k => $n) echo '<label class="quadre"><input type="checkbox" name="bot[]" value="' . $k . '"' . (in_array($k, $tri, true) ? ' checked' : '') . '> ' . h($k . ' · ' . $n) . '</label>'; ?></div></div>
@@ -213,7 +213,7 @@ finestra($TIT, 'tresoreria', array_merge($m === 'camp' ? [['desar', 'Desar', 'su
     inp.onchange = function () { var f = inp.files && inp.files[0]; if (!f) return; var n = inp.dataset.n, r = new FileReader();
       r.onload = function () { var im = new Image(); im.onload = function () { var k = Math.min(1, 1200 / Math.max(im.width, im.height)), cv = document.createElement('canvas');
         cv.width = Math.round(im.width * k); cv.height = Math.round(im.height * k); cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
-        var d = cv.toDataURL('image/jpeg', 0.84); $('fd' + n).value = d; var v = $('fv' + n); v.src = d; v.hidden = false; if ($('fb' + n)) $('fb' + n).hidden = true; }; im.src = r.result; };
+        var d = cv.toDataURL('image/jpeg', 0.84); $('fd' + n).value = d; $('ff' + n).value = ''; var tb = inp.parentNode.querySelector('.ftreu'); if (tb) tb.hidden = false; var v = $('fv' + n); v.src = d; v.hidden = false; if ($('fb' + n)) $('fb' + n).hidden = true; }; im.src = r.result; };
       r.readAsDataURL(f); };
   });
   if ($('art')) $('art').addEventListener('change', function () { var v = +$('art').value; if (!v) { $('artn').textContent = ''; return; } fetch('marketing.php?artnom=' + v, {credentials: 'same-origin'}).then(function (r) { return r.text(); }).then(function (x) { $('artn').textContent = x || 'no existeix'; }); });
@@ -232,6 +232,10 @@ finestra($TIT, 'tresoreria', array_merge($m === 'camp' ? [['desar', 'Desar', 'su
     $('calS').onclick = function () { m = new Date(m.getFullYear(), m.getMonth() + 1, 1); pinta(); };
     $('calB').onclick = function () { sel = {}; pinta(); };
     pinta(); })();
+  // 2.794 (l'usuari: «para quitar una foto no me la has puesto»): botó a cada foto; es treu en desar
+  Array.prototype.forEach.call(document.querySelectorAll('.ftreu'), function (b) { b.onclick = function () { var n = b.dataset.n, v = $('fv' + n);
+    $('fd' + n).value = ''; $('ff' + n).value = '1'; v.hidden = true; v.removeAttribute('src'); if ($('fb' + n)) $('fb' + n).hidden = false; else { var e = document.createElement('div'); e.className = 'buit'; e.id = 'fb' + n; e.textContent = '📷'; v.parentNode.insertBefore(e, v); }
+    var fi = b.parentNode.querySelector('.ffit'); if (fi) fi.value = ''; b.hidden = true; }; });
   // amics: cerca, lletres i fitxa
   var ll = '';
   function filtra() { var t = ($('mkcerca').value || '').trim().toLowerCase();
