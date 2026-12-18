@@ -76,6 +76,10 @@ function am_dies(array $c, bool $web = false): array {
 function am_fotos(int $camp): array {
     try { return array_map(fn($r) => (int)$r['n'], q('SELECT n FROM mkt_foto WHERE camp = ? ORDER BY n', [$camp])); } catch (Throwable $e) { return []; }
 }
+/** 2.815: marca de la foto per a l'adreça (el mòbil la guarda un dia: si es canvia, l'adreça canvia i surt la nova). */
+function am_foto_v(int $camp, int $n): int {
+    try { return (int)strtotime((string)(q1('SELECT canvi FROM mkt_foto WHERE camp = ? AND n = ?', [$camp, $n])['canvi'] ?? '')); } catch (Throwable $e) { return 0; }
+}
 function am_foto(int $camp, int $n): ?array {
     try { $r = q1('SELECT dada FROM mkt_foto WHERE camp = ? AND n = ?', [$camp, $n]); } catch (Throwable $e) { return null; }
     if (!$r || !preg_match('#^data:(image/(?:jpeg|png|webp));base64,(.+)$#s', (string)$r['dada'], $m)) return null;
