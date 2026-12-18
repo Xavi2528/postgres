@@ -70,7 +70,9 @@ $avis = ($msg ? '<span class="okmsg">' . h($msg) . '</span>' : '') . ($err ? '<s
 finestra('Entrada Fórmula', 'article', [
     ['nou', 'Copiar d\'una altra fórmula', 'id:bcopia'], ['menys', 'Esborrar línia (F8)', 'id:bf8'], ['mes', 'Inserir línia (Ins)', 'id:bins'], '|',
     ['eines', 'Recalcular totes les fórmules', 'id:brecalc'], ['imprimir', 'Imprimir', $existeix ? 'pdf:formula_imp.php?m=for&for_i=' . $fc($cab['for_cod']) . '&for_f=' . $fc($cab['for_cod']) : 'href:formula_llistat.php'],   // 2.514
-    ['esborrar', 'Esborrar la fórmula', $existeix ? 'id:besb' : null],
+    ['esborrar', 'Esborrar la fórmula', $existeix ? 'id:besb' : null], '|',
+    // 2.821 (l'usuari: «poner el icono de artículos en la pantalla de fórmulas en la cabecera»): amb el cursor en una línia obre aquell article (formula.js); en sortir torna a la fórmula
+    ...(pot_entrar('articles.php') ? [['article', 'Articles', 'href:articles.php' . ($existeix ? '?torna=' . rawurlencode('formula.php?c=' . $fc($cab['for_cod'])) : ''), 'nav'], '|'] : []),
     ['desar', 'Desar (Ctrl+S)', 'submit:desar'], ['cercar', 'Cercar (F2)', 'id:bcerca'], ['sortir', 'Sortir', 'href:inici.php'],
 ], $avis);
 finestra_cerca('Cercar fórmula', 'api.php?f=formules', 'formula.php?c=', 'Codi o nom de la fórmula...');
