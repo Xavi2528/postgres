@@ -8,11 +8,12 @@
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/qr.php';
 require_login();
-$url = 'https://' . preg_replace('/[^A-Za-z0-9.:-]/', '', (string)($_SERVER['HTTP_HOST'] ?? '')) . '/encarrecs' . empw_w();
+$amics = ($_GET['web'] ?? '') === 'amics';   // 2.791: el QR de la web dels amics (Marketing · Amics)
+$url = 'https://' . preg_replace('/[^A-Za-z0-9.:-]/', '', (string)($_SERVER['HTTP_HOST'] ?? '')) . ($amics ? '/amics' : '/encarrecs') . empw_w();
 $art = (int)($_GET['art'] ?? 0); $nom = '';
 if ($art) { try { $nom = trim((string)(q1('SELECT art_des FROM articles WHERE art_cod = ?', [$art])['art_des'] ?? '')); } catch (Throwable $e) {} }
 $empresa = ''; try { $empresa = trim((string)(q1('SELECT em_nom FROM empresa WHERE em_cod = ? ORDER BY em_any DESC LIMIT 1', [empresa_actual()])['em_nom'] ?? '')); } catch (Throwable $e) {}
-$titol = trim((string)($_GET['t'] ?? '')) ?: ($nom !== '' ? 'Encarrega el teu ' . mb_strtolower($nom) : 'Fes el teu encàrrec');
+$titol = trim((string)($_GET['t'] ?? '')) ?: ($amics ? 'Fes-te amic de ' . ($empresa ?: 'nosaltres') . ' i emporta\'t un obsequi' : ($nom !== '' ? 'Encarrega el teu ' . mb_strtolower($nom) : 'Fes el teu encàrrec'));
 $titol = mb_substr($titol, 0, 60);
 $svg = qr_svg($url, 420);
 $fitxer = 'qr-encarrecs-' . preg_replace('/[^a-z0-9]+/', '-', strtolower((string)($_SERVER['HTTP_HOST'] ?? 'web')));
@@ -47,7 +48,7 @@ body{margin:0;font:16px/1.4 system-ui,"Segoe UI",sans-serif;background:#eee;colo
  <div class="qr" id="qr"><?= $svg ?></div>
  <div class="pas">📱 <?= h(t('Escaneja el codi amb el mòbil')) ?></div>
  <div class="url"><?= h(preg_replace('~^https://~', '', $url)) ?></div>
- <div class="biz"><?= h(t('Tria la botiga, el dia i el que vols. Pagament per Bizum.')) ?></div>
+ <div class="biz"><?= h($amics ? 'Posa les teves dades, tria la botiga i el dia, i passa a recollir el teu obsequi.' : t('Tria la botiga, el dia i el que vols. Pagament per Bizum.')) ?></div>
 </div>
 <script>
 (function () {

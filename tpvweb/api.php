@@ -1517,7 +1517,7 @@ if ($a === 'enc_cerca') {
     if ($cod) { $w .= ' OR (e.tpv_doc = ? AND COALESCE(@any, 0) = ?)'; array_push($p, (int)$cod[2], (int)$cod[1]); }
     if (ctype_digit($s)) { $w .= ' OR e.tpv_doc = ? OR e.tpv_cli = ?'; array_push($p, (int)$s, (int)$s); }
     $p[] = date('Y-m-d', strtotime('-7 days'));
-    json_out(array_slice(enc_ordena(enc_anys(fn() => q("SELECT e.tpv_doc doc, e.tpv_fec f, e.tpv_hor h, e.tpv_nomc n, e.tpv_tel tel, e.tpv_tot t, e.tpv_efe efe, (CASE WHEN e.tpv_win = 'WEB' THEN 1 ELSE 0 END) wb FROM t71enc e
+    json_out(array_slice(enc_ordena(enc_anys(fn() => q("SELECT e.tpv_doc doc, e.tpv_fec f, e.tpv_hor h, e.tpv_nomc n, e.tpv_tel tel, e.tpv_tot t, e.tpv_efe efe, (CASE WHEN e.tpv_win = 'WEB' THEN 1 ELSE 0 END) wb, (CASE WHEN e.tpv_win = 'OBS' THEN 1 ELSE 0 END) ob FROM t71enc e
                 WHERE ($w) AND (e.tpv_tic IS NULL OR e.tpv_tic = '') AND e.tpv_fec >= ? ORDER BY e.tpv_fec, e.tpv_hor, e.tpv_doc LIMIT 40", $p)), ['f', 'h']), 0, 40));
 }
 // ENCÀRRECS WEB D'ALTRES BOTIGUES (TPV 4.03, 05/12/2026). L'usuari: «si hi ha alguna modificació, passa per qualsevol botiga
@@ -1680,7 +1680,7 @@ if ($a === 'enc_dia') {
     enc_nota_tabla(); $prep = '0';
     try { db()->query('SELECT 1 FROM tpw_encnotes LIMIT 1'); $prep = "(SELECT COUNT(*) FROM tpw_encnotes p WHERE p.tienda = COALESCE(@tienda, 0) AND p.`any` = COALESCE(@any, 0) AND p.tpv_doc = e.tpv_doc AND p.tpv_num = -1)"; } catch (Throwable $x) {}
     // pl = 1: encàrrec generat de la plantilla (tpv_dia 'SI', com el tpvwin) → surt d'un altre color
-    json_out(['f' => $f, 'doc' => $cod, 'l' => enc_ordena(enc_anys(fn() => q("SELECT e.tpv_doc doc, e.tpv_nom caj, e.tpv_cli cli, e.tpv_nomc n, e.tpv_tot t, e.tpv_efe efe, e.tpv_hor h, e.tpv_tel tel, e.tpv_per per, e.tpv_tic tic, e.tpv_fec f, (CASE WHEN e.tpv_dia = 'SI' THEN 1 ELSE 0 END) pl, (CASE WHEN e.tpv_win = 'WEB' THEN 1 ELSE 0 END) wb, $prep prep, " . ENC_OBS . " obs, " . ENC_OBSL . " ol FROM t71enc e WHERE e.tpv_fec = ?$w ORDER BY e.tpv_nomc, e.tpv_doc", [$f])), ['n'])]);
+    json_out(['f' => $f, 'doc' => $cod, 'l' => enc_ordena(enc_anys(fn() => q("SELECT e.tpv_doc doc, e.tpv_nom caj, e.tpv_cli cli, e.tpv_nomc n, e.tpv_tot t, e.tpv_efe efe, e.tpv_hor h, e.tpv_tel tel, e.tpv_per per, e.tpv_tic tic, e.tpv_fec f, (CASE WHEN e.tpv_dia = 'SI' THEN 1 ELSE 0 END) pl, (CASE WHEN e.tpv_win = 'WEB' THEN 1 ELSE 0 END) wb, (CASE WHEN e.tpv_win = 'OBS' THEN 1 ELSE 0 END) ob, $prep prep, " . ENC_OBS . " obs, " . ENC_OBSL . " ol FROM t71enc e WHERE e.tpv_fec = ?$w ORDER BY e.tpv_nomc, e.tpv_doc", [$f])), ['n'])]);
 }
 if ($a === 'enc_lin') { $d = enc_doc($_GET['doc'] ?? ''); json_out(enc_lin_notas($d, q('SELECT tpv_art art, tpv_des d, tpv_can can, tpv_pre pre, tpv_imp imp FROM t71encl WHERE tpv_doc = ? ORDER BY tpv_num', [$d]))); }
 if ($a === 'enc_servit' && $_SERVER['REQUEST_METHOD'] === 'POST') {          // MARCAR SERVIT: como el tpvwin, TPV_TIC = 'SI' en cabecera y líneas
