@@ -2458,7 +2458,12 @@ $('parkJunta').onclick = async () => {
 $('parkList').onclick = async e => {
   const b = e.target.closest('[data-z]'); if (!b || parkJoc) return;
   if (b.dataset.marca || (parkSel.size && !b.dataset.del)) { const k = b.dataset.z + '|' + b.dataset.d; if (!parkSel.delete(k)) parkSel.add(k); pintaParkSel(); return; }   // amb algun de marcat, tocar el tiquet també el marca
-  if (b.dataset.del) { if (!await siNo('¿Eliminar el ticket aparcado nº ' + b.dataset.d + '?')) return; await apiPost('parking_borrar', {z: +b.dataset.z, doc: +b.dataset.d}); listaParking('Eliminado.'); return; }
+  if (b.dataset.del) {   // 5.69 (l'usuari: «al eliminar un ticket que estaba aparcado, has de pedir la contraseña de la dependienta»)
+    if (!cajero) { abreCajeros(true); return; }
+    const clave = ((await demana('Eliminar el ticket aparcado nº ' + b.dataset.d + '.\nContraseña de ' + cajero.n + ':', '', 'password')) || '').trim(); if (!clave) return;
+    const j = await apiPost('parking_borrar', {z: +b.dataset.z, doc: +b.dataset.d, cajero: cajero.c, clave});
+    if (j.error) { await avis(j.error); return; }
+    listaParking('Eliminado.'); return; }
   if (await parkObre(+b.dataset.z, +b.dataset.d)) toast('Ticket recuperado. Cóbralo o vuelve a aparcarlo.');
 };
 async function parkObre(z, doc, junts) {
