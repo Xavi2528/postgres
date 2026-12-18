@@ -344,9 +344,20 @@ body.it{min-height:100vh;margin:0;display:flex;align-items:center;justify-conten
    <input name="ter_g" class="cod" inputmode="numeric" autocomplete="off" autofocus value="<?= h((string)preg_replace('/\D/', '', (string)($_POST['ter_g'] ?? ''))) ?>" style="width:8ch"></label>
   <label class="c">Clave del terminal
    <input name="clau_g" class="cod pwd" type="text" inputmode="numeric" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore style="width:10ch"></label>
+  <?php // 2.790.10 (l'usuari: «cuando hablamos de caja, son pantallas táctiles»): teclat de números a la pantalla, per al camp tocat ?>
+  <div id="itTec" style="display:grid;grid-template-columns:repeat(3,70px);gap:6px;margin:8px 0">
+   <?php foreach (['1','2','3','4','5','6','7','8','9','⌫','0','C'] as $k) echo '<button type="button" data-k="' . $k . '" style="font:700 26px Segoe UI,Arial;height:56px;border-radius:10px;border:2px solid #7bb77b;background:#fff;color:#000;cursor:pointer">' . $k . '</button>'; ?>
+  </div>
   <button class="ok">✔ Entrar como este terminal</button>
-  <p class="mut" style="margin:6px 0 0">Si no sabes el número, debajo se pide uno nuevo (el siguiente).</p>
+  <p class="mut" style="margin:6px 0 0">Si no sabes el número, debajo se pide uno nuevo (el siguiente). En la clave también vale la llave maestra.</p>
  </form>
+ <script>(function () {
+   var f = document.getElementById('itTec').closest('form'), act = f.ter_g;
+   [f.ter_g, f.clau_g].forEach(function (i) { i.addEventListener('focus', function () { act = i; }); });
+   document.getElementById('itTec').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; var k = b.dataset.k;
+     if (k === '⌫') act.value = act.value.slice(0, -1); else if (k === 'C') act.value = ''; else act.value += k;
+     f.ter_g.style.outline = act === f.ter_g ? '3px solid #2a8a2a' : ''; f.clau_g.style.outline = act === f.clau_g ? '3px solid #2a8a2a' : ''; });
+ })();</script>
  <form method="post" autocomplete="off" id="itF">
   <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="pc" value="<?= h($pc) ?>"><input type="hidden" name="a" value="demanar" id="itA">
   <p style="font-weight:700;font-size:18px;margin:12px 0 0">¿Dónde entra?</p>
