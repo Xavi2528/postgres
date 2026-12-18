@@ -45,7 +45,7 @@ $obert = $c && $clauOk && ($prova || (int)$c['actiu'] === 1) && am_dies($c) && (
 $regal = $c ? am_art_nom((int)$c['art']) : '';
 $fotos = $c ? am_fotos((int)$c['id']) : [];
 $bots = []; $dies = [];
-if ($obert) { foreach (am_botigues($c) as $bk => $bn) $bots[] = ['c' => $bk, 'n' => $bn];   // 2.802: abans $k trepitjava la clau del QR (fotos sense veure's) foreach (am_dies($c) as $d) $dies[] = ['d' => $d, 't' => am_dm($d)]; }
+if ($obert) { foreach (am_botigues($c) as $bk => $bn) $bots[] = ['c' => $bk, 'n' => $bn]; /* 2.802: abans $k trepitjava la clau del QR */ foreach (am_dies($c) as $d) $dies[] = ['d' => $d, 't' => am_dm($d)]; }
 $q = $prova && $c ? '&prova=1&c=' . (int)$c['id'] : ($k !== '' ? '&k=' . $k : '');
 header('Cache-Control: no-store');
 ?><!DOCTYPE html>
