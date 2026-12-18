@@ -22,8 +22,9 @@ try {
 $ok = (string)($_SESSION['ea_ok'] ?? ''); unset($_SESSION['ea_ok']);
 $nq = fn($v): string => rtrim(rtrim(number_format((float)$v, 3, ',', ''), '0'), ',');
 $dia = fn($d): string => date('d/m/Y', strtotime((string)$d));
-$cab = null; $ls = []; $reb = null; $llista = []; $noD = '';
+$cab = null; $ls = []; $reb = null; $llista = []; $noD = ''; $ini = null;
 try {
+    $ini = ea_inici();
     if ($k !== '') $cab = ea_cab($any, $k);
     if ($cab) { $reb = ea_rebut($any, $k); if ($reb) { $ls = ea_rebut_linies($any, $k); $noD = ea_no_desfer($reb, $ls); } else $ls = ea_linies($cab); }
     else $llista = ea_llista();
@@ -52,7 +53,8 @@ if (!$cab) {
         echo '<a class="alb' . ($f ? ' fet' : '') . '" href="entrar_alb.php?any=' . (int)$a['any'] . '&amp;k=' . h(rawurlencode((string)$a['alb_clave'])) . '"><b>' . h($a['alb_serie'] . '-' . $a['alb_num']) . '</b><span><b>' . h($dia($a['alb_fec'])) . '</b>'
            . (trim((string)$a['alb_via']) !== '' ? ' · ' . h(tr('Viatge') . ' ' . $a['alb_via']) : '') . '<small>' . (int)$a['n'] . ' ' . h(tr('línies')) . (trim((string)$a['alb_ref']) !== '' ? ' · ' . h($a['alb_ref']) : '') . '</small></span><i>'
            . ($f ? '✔ ' . h(tr('REBUT') . ' ' . date('d/m H:i', strtotime((string)$a['hora']))) . '<small>' . h((string)$a['treb_nom']) . '</small>' : h(tr('PER REBRE')) . ' ▸') . '</i></a>'; }
-    if (!$llista && $err === '') echo '<div class="av1">' . h(tr('No hi ha cap albarà de l\'Oficina en els últims 7 dies.')) . '</div>';
+    if ($ini === null && $err === '') echo '<div class="av1">' . h(tr('Primer cal regularitzar l\'estoc d\'aquesta botiga. Els albarans surten a partir del dia del primer recompte.')) . '</div>';
+    elseif (!$llista && $err === '') echo '<div class="av1">' . h(tr('No hi ha cap albarà de l\'Oficina en els últims 7 dies.')) . '</div>';
 } elseif ($reb) {
     echo '<div class="ok1">✔ ' . h($cab['alb_serie'] . '-' . $cab['alb_num'] . ' · ' . $dia($cab['alb_fec']) . ' · ' . tr('REBUT') . ' ' . date('d/m/Y H:i', strtotime((string)$reb['hora'])) . ' · ' . $reb['treb_nom']) . '</div>'
        . '<table class="tl"><tr><th>' . h(tr('Article')) . '</th><th>' . h(tr('Albarà')) . '</th><th>' . h(tr('Ha arribat')) . '</th><th>' . h(tr('Suma')) . '</th></tr>';
