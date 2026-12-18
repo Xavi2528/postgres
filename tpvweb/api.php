@@ -2098,13 +2098,13 @@ if ($a === 'plan_previ') {                                                    //
     json_out(['f' => $f, 'dia' => $dia, 'sem' => $sem, 'clients' => count($cl), 'ja' => $ja]);
 }
 // 5.52 (15/12/2026, l'usuari: «marcar en un calendario los días»; «una P conforme ya se han hecho las plantillas y una M si ya hay encargos manuales»):
-// per a cada dia del calendari, quants encàrrecs hi ha de plantilla (tpv_dia = 'SI') i quants fets a mà. 5.57.4 (16/12/2026, l'usuari: «una W en medio de la M y la P, para tener controlados los encargos de web»): els d'internet (tpv_win = 'WEB') a part
+// per a cada dia del calendari, quants encàrrecs hi ha de plantilla (tpv_dia = 'SI') i quants fets a mà. 5.57.4 (16/12/2026, l'usuari: «una W en medio de la M y la P, para tener controlados los encargos de web»): els d'internet (tpv_win = 'WEB') a part. 5.74 (18/12/2026, l'usuari: «con las 4 letras»): i els obsequis dels Amics (tpv_win = 'OBS'), amb una A
 if ($a === 'plan_cal') {
     $f1 = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_GET['f'] ?? '')) ? (string)$_GET['f'] : date('Y-m-d');
     $n = max(1, min(120, (int)($_GET['n'] ?? 28))); $f2 = date('Y-m-d', strtotime($f1 . ' +' . ($n - 1) . ' days'));
     $d = [];
-    foreach (enc_anys(fn() => q("SELECT tpv_fec f, SUM(CASE WHEN tpv_dia = 'SI' AND COALESCE(tpv_win, '') <> 'WEB' THEN 1 ELSE 0 END) p, SUM(CASE WHEN tpv_dia = 'SI' OR tpv_win = 'WEB' THEN 0 ELSE 1 END) m, SUM(CASE WHEN tpv_win = 'WEB' THEN 1 ELSE 0 END) w FROM t71enc WHERE tpv_fec BETWEEN ? AND ? GROUP BY tpv_fec", [$f1, $f2])) as $r) {
-        $k = substr((string)$r['f'], 0, 10); $d[$k] = [($d[$k][0] ?? 0) + (int)$r['p'], ($d[$k][1] ?? 0) + (int)$r['m'], ($d[$k][2] ?? 0) + (int)$r['w']];
+    foreach (enc_anys(fn() => q("SELECT tpv_fec f, SUM(CASE WHEN tpv_dia = 'SI' AND COALESCE(tpv_win, '') NOT IN ('WEB', 'OBS') THEN 1 ELSE 0 END) p, SUM(CASE WHEN tpv_dia = 'SI' OR tpv_win IN ('WEB', 'OBS') THEN 0 ELSE 1 END) m, SUM(CASE WHEN tpv_win = 'OBS' THEN 1 ELSE 0 END) o, SUM(CASE WHEN tpv_win = 'WEB' THEN 1 ELSE 0 END) w FROM t71enc WHERE tpv_fec BETWEEN ? AND ? GROUP BY tpv_fec", [$f1, $f2])) as $r) {
+        $k = substr((string)$r['f'], 0, 10); $d[$k] = [($d[$k][0] ?? 0) + (int)$r['p'], ($d[$k][1] ?? 0) + (int)$r['m'], ($d[$k][2] ?? 0) + (int)$r['w'], ($d[$k][3] ?? 0) + (int)$r['o']];
     }
     json_out(['avui' => date('Y-m-d'), 'd' => (object)$d]);
 }
