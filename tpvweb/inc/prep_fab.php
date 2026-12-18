@@ -16,17 +16,31 @@ function prepfab_arts(): array {
     try { return $r = array_fill_keys(array_map('intval', array_column(q("SELECT art_cod FROM `$B`.articles WHERE art_pfab = 1"), 'art_cod')), true); }
     catch (Throwable $e) { return $r = []; }
 }
+/** 5.75 (18/12/2026, l'usuari: «todas las medidas se pasan a gramos para hacer los cálculos»): matèries d'una fórmula, com erpweb/inc/formula.php.
+ *  Cada línia té la seva mesura (el nom lin_med mana sobre el codi lin_codm, que a FACWIN a vegades és equivocat; si no en té, la de l'article). 'can' = quantitat en la unitat d'estoc i de preu: quilos (7 grams = 0,007), o unitats si la
+ *  mesura va per unitats (gmed.g_uni: ous). Torna [línies, quilos de tota la fórmula]. Les 'G' són despeses. */
+function fab_formula(callable $q, float $for): array {
+    $kg = 0.0; $out = []; $ms = []; $nom = [];
+    foreach ($q('SELECT g_cod, g_des, COALESCE(g_med, 0) eq, COALESCE(g_uni, 0) uni FROM gmed') as $m) { $ms[(int)$m['g_cod']] = $m; $nom[mb_strtoupper(trim((string)$m['g_des']))] = (int)$m['g_cod']; }
+    $ls = $q("SELECT l.lin_art a, COALESCE(l.lin_can, 0) can, l.lin_med, l.lin_codm, m.art_cod, m.art_med, m.art_des d, m.art_gru gru, COALESCE(m.art_pcom, 0) pcom, COALESCE(m.art_cos, 0) cos, TRIM(COALESCE(m.art_ctai, '')) ctai
+              FROM forlin l LEFT JOIN articles m ON m.art_cod = l.lin_art WHERE l.lin_for = ? AND COALESCE(l.lin_car, '') <> 'G'", [round($for, 2)]);
+    foreach ($ls as $l) {
+        $n = mb_strtoupper(trim((string)$l['lin_med']));
+        $m = $ms[$nom[$n] ?? 0] ?? $ms[(int)$l['lin_codm']] ?? $ms[(int)$l['art_med']] ?? ['eq' => 1, 'uni' => 0];
+        $k = (float)$l['can'] * ((float)$m['eq'] ?: 1.0); $kg += $k;   // el pes compta encara que la línia no tingui article; gastar, només els articles
+        if ($l['art_cod'] !== null) $out[] = ['can' => (int)$m['uni'] ? (float)$l['can'] : $k] + $l;
+    }
+    return [$out, $kg];
+}
 /** Matèries que gasten els productes $prod [article => quantitat]: [article => ['a','d','can','pre','gru']].
  *  Amb «Pes art. fórmula» (art_pf), la part de la fórmula que pesa la peça; sense, la fórmula és d'una peça (com el cost, erpweb/inc/formula.php). Les 'G' són despeses. */
 function prepfab_materies(callable $q, array $prod): array {
     $mat = [];
     foreach ($prod as $p) {
         if ($p['ctai'] === '' || $p['can'] <= 0) continue;
-        $ls = $q("SELECT l.lin_art a, COALESCE(l.lin_can, 0) can, m.art_des d, CASE WHEN TRIM(COALESCE(m.art_ctai, '')) <> '' THEN COALESCE(m.art_cos, 0) ELSE COALESCE(m.art_pcom, 0) END pre, m.art_gru gru
-                  FROM forlin l JOIN articles m ON m.art_cod = l.lin_art WHERE l.lin_for = ? AND COALESCE(l.lin_car, '') <> 'G'", [round((float)str_replace(',', '.', $p['ctai']), 2)]);
-        $tot = array_sum(array_map(fn($l) => (float)$l['can'], $ls)); $k = $p['pf'] > 0 && $tot > 0 ? $p['pf'] / $tot : 1.0;
+        [$ls, $tot] = fab_formula($q, (float)str_replace(',', '.', $p['ctai'])); $k = $p['pf'] > 0 && $tot > 0 ? $p['pf'] / $tot : 1.0;
         foreach ($ls as $l) {
-            $a = (int)$l['a']; $mat[$a] ??= ['a' => $a, 'd' => (string)$l['d'], 'can' => 0.0, 'pre' => (float)$l['pre'], 'gru' => $l['gru']];
+            $a = (int)$l['a']; $mat[$a] ??= ['a' => $a, 'd' => (string)$l['d'], 'can' => 0.0, 'pre' => $l['ctai'] !== '' ? (float)$l['cos'] : (float)$l['pcom'], 'gru' => $l['gru']];
             $mat[$a]['can'] += $p['can'] * $k * (float)$l['can'];
         }
     }

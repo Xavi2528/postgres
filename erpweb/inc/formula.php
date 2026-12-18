@@ -14,6 +14,11 @@ function for_mesures(): array {
     foreach (q('SELECT g_cod, g_des, g_med, g_uni FROM gmed ORDER BY g_cod') as $r) $m[(int)$r['g_cod']] = ['des' => trim((string)$r['g_des']), 'eq' => (float)($r['g_med'] ?? 0) ?: 1.0, 'uni' => !empty($r['g_uni']) ? 1 : 0];
     return $m;
 }
+/** 2.824: mesura d'una línia desada. Mana el NOM (lin_med): FACWIN a vegades hi té el codi (lin_codm) equivocat (fórmula 33: SAL, «GRAMOS» amb el codi de LITROS). null = la de l'article. */
+function for_mesura_linia(?string $med, $codm): ?int {
+    $n = mb_strtoupper(trim((string)$med)); if ($n !== '') foreach (for_mesures() as $c => $m) if (mb_strtoupper($m['des']) === $n) return $c;
+    return $codm !== null && isset(for_mesures()[(int)$codm]) ? (int)$codm : null;
+}
 /** Posa la mesura $cod a una línia (nom, equivalència i si va per unitats). */
 function for_posa_mesura(array $l, ?int $cod): array { $m = for_mesures()[$cod ?? 0] ?? null; return ['codm' => $m ? $cod : null, 'med' => $m['des'] ?? '', 'eq' => $m['eq'] ?? 1.0, 'uni' => $m['uni'] ?? 0] + $l; }
 /** Quantitat d'una línia en la unitat d'estoc i de preu: quilos, o unitats si la mesura va per unitats. */
@@ -62,7 +67,7 @@ function for_linies(float $cod, bool $actualitza = true): array {
     foreach (q('SELECT * FROM forlin WHERE lin_for = ? ORDER BY lin_num', [$cod]) as $r) {
         $g = strtoupper((string)$r['lin_car']) === 'G';
         $l = ['art' => $r['lin_art'] !== null ? (int)$r['lin_art'] : null, 'des' => (string)$r['lin_des'], 'pre' => (float)$r['lin_pre'], 'can' => (float)$r['lin_can'], 'dto' => (float)($r['lin_dto'] ?? 0),
-              'g' => $g, 'med' => (string)($r['lin_med'] ?? ''), 'eq' => $r['lin_eq'] !== null ? (float)$r['lin_eq'] : 1.0, 'codm' => $r['lin_codm'] !== null ? (int)$r['lin_codm'] : null, 'uni' => 0, 'base' => false, 'fix' => false];
+              'g' => $g, 'med' => (string)($r['lin_med'] ?? ''), 'eq' => $r['lin_eq'] !== null ? (float)$r['lin_eq'] : 1.0, 'codm' => $g ? null : for_mesura_linia($r['lin_med'], $r['lin_codm']), 'uni' => 0, 'base' => false, 'fix' => false];
         if (!$g && $l['codm'] !== null) $l = for_posa_mesura($l, $l['codm']);   // la mesura de la línia mana sobre la de l'article (SAL: 60 GRAMS aquí, en KILOS a la fitxa)
         if ($actualitza && $l['art']) {
             if ($g) { $d = for_despesa($l['art']); if ($d) { $l['des'] = $d['des']; if ($d['pre'] !== null && $l['dto'] == 0) $l['pre'] = $d['pre']; $l['base'] = $d['base']; $l['fix'] = $d['fix']; } }

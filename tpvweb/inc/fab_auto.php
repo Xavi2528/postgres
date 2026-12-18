@@ -44,11 +44,11 @@ function fabauto_fer(int $art, float $can): string {
                ORDER BY (COALESCE(g_alm, 0) = ?) DESC, g_cod LIMIT 1", [$alm]);
     if (!$pr) throw new RuntimeException('A l\'Oficina no hi ha cap obrador (proveïdor amb Obrador i sèrie F).');
     $prov = (int)$pr['g_cod']; $alm = $alm ?: (int)($pr['g_alm'] ?? 0) ?: ((int)$a['art_alm'] ?: 1);
-    // matèries de la fórmula (com FACWIN: pes total = peces × pes art. fórmula; cada matèria = pes × % / 100); les 'G' són despeses
+    // matèries de la fórmula (com FACWIN: pes total = peces × pes art. fórmula; cada matèria = la seva part del pes de la fórmula); les 'G' són despeses. 5.75: en quilos, o unitats els ous
     $pes = $can * (float)$a['pf']; $mat = [];
-    foreach ($q("SELECT l.lin_art a, COALESCE(l.lin_can2, 0) pct, m.art_des d, COALESCE(m.art_pcom, 0) pcom, m.art_gru gru FROM forlin l JOIN articles m ON m.art_cod = l.lin_art
-                 WHERE l.lin_for = ? AND COALESCE(l.lin_car, '') <> 'G'", [$fc['for_cod']]) as $l) {
-        $qm = round($pes * (float)$l['pct'] / 100, 4); if ($qm <= 0) continue;
+    require_once __DIR__ . '/prep_fab.php'; [$fls, $fkg] = fab_formula($q, (float)$fc['for_cod']);
+    foreach ($fkg > 0 ? $fls : [] as $l) {
+        $qm = round($pes / $fkg * (float)$l['can'], 4); if ($qm <= 0) continue;
         $k = (int)$l['a']; $mat[$k] ??= ['a' => $k, 'd' => (string)$l['d'], 'can' => 0.0, 'pre' => (float)$l['pcom'], 'gru' => $l['gru']]; $mat[$k]['can'] += $qm;
     }
     // taula de fabricacions de l'Oficina (la mateixa que erpweb/obfab.php), abans de la transacció (CREATE fa commit)
@@ -70,7 +70,7 @@ function fabauto_fer(int $art, float $can): string {
         $doc($k, $num, [['a' => (int)$a['art_cod'], 'd' => (string)$a['art_des'], 'can' => $can, 'pre' => (float)$a['cos'], 'gru' => $a['art_gru']]], $kc);
         if ($mat) $doc($kc, $num + 1, array_map(fn($m) => ['can' => -round($m['can'], 4)] + $m, array_values($mat)), $k);
         $ex('INSERT INTO fabricacio (`any`, fab_clave, cons_clave, ref, for_cod, for_des, hora, masses, acabat, creat) VALUES (?,?,?,?,?,?,?,?,NOW(),NOW())',
-            [$any, $k, $kc ?: null, $ref, $fc['for_cod'], $fc['for_des'], date('G:i'), (float)$fc['tcan'] > 0 ? round($pes / (float)$fc['tcan'], 4) : 1]);
+            [$any, $k, $kc ?: null, $ref, $fc['for_cod'], $fc['for_des'], date('G:i'), $fkg > 0 ? round($pes / $fkg, 4) : 1]);
         $pd->commit();
     } catch (Throwable $e) { if ($pd->inTransaction()) $pd->rollBack(); throw $e; }
     // estoc del TPV de la botiga: + el producte (el porta l'article d'Equiv. Stock, si en té); − les matèries que ja hi són
