@@ -88,7 +88,7 @@ main{padding-bottom:110px}
     <div class="camps"><label class="cmp ple"><span>👤 Nom</span><input id="nom" maxlength="40" autocomplete="name" autocapitalize="words"></label>
     <label class="cmp ple"><span>📞 Telèfon</span><input id="tel" type="tel" inputmode="tel" maxlength="15" autocomplete="tel"></label>
     <label class="cmp ple"><span>🏘️ Població</span><input id="pob" maxlength="40" autocomplete="address-level2" autocapitalize="words"></label>
-    <label class="cmp ple"><span>✉️ Email <small>(no cal)</small></span><input id="email" type="email" inputmode="email" maxlength="80" autocomplete="email" autocapitalize="off" spellcheck="false"></label></div>
+    <label class="cmp ple"><span>✉️ Email</span><input id="email" type="email" inputmode="email" maxlength="80" autocomplete="email" autocapitalize="off" spellcheck="false"></label></div>
     <p style="font-weight:700;margin:12px 0 4px">🎂 Edat <small class="mut">(no cal)</small></p><div class="opc" id="edat"><?php foreach (AM_EDATS as $k => $t) echo '<button type="button" data-v="' . $k . '">' . h($t) . '</button>'; ?></div>
     <p style="font-weight:700;margin:4px 0 4px">🙂 Ets… <small class="mut">(no cal)</small></p><div class="opc" id="sexe"><?php foreach (AM_SEXES as $k => $t) echo '<button type="button" data-v="' . $k . '">' . h($t) . '</button>'; ?></div>
     <input class="parany" id="web" tabindex="-1" autocomplete="off" aria-hidden="true">
