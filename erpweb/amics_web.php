@@ -86,7 +86,7 @@ main{padding-bottom:110px}
   </section>
   <section class="pas" data-p="2" hidden><h2><span class="num">👤</span>Les teves dades</h2>
     <div class="camps"><label class="cmp ple"><span>👤 Nom</span><input id="nom" maxlength="40" autocomplete="name" autocapitalize="words"></label>
-    <label class="cmp ple"><span>📞 Telèfon</span><input id="tel" type="tel" inputmode="tel" maxlength="15" autocomplete="tel"></label>
+    <label class="cmp ple"><span>📱 Telèfon mòbil</span><input id="tel" type="tel" inputmode="tel" maxlength="15" autocomplete="tel"></label>
     <label class="cmp ple"><span>🏘️ Població</span><input id="pob" maxlength="40" autocomplete="address-level2" autocapitalize="words"></label>
     <label class="cmp ple"><span>✉️ Email</span><input id="email" type="email" inputmode="email" maxlength="80" autocomplete="email" autocapitalize="off" spellcheck="false"></label></div>
     <p style="font-weight:700;margin:12px 0 4px">🎂 Edat <small class="mut">(no cal)</small></p><div class="opc" id="edat"><?php foreach (AM_EDATS as $k => $t) echo '<button type="button" data-v="' . $k . '">' . h($t) . '</button>'; ?></div>
@@ -122,7 +122,7 @@ main{padding-bottom:110px}
   function dades() { return {tel: $('tel').value, nom: $('nom').value, pob: $('pob').value, email: $('email').value.trim(), edat: est.edat, sexe: est.sexe, accepto: $('accepto').checked ? 1 : 0, botiga: est.bot, dia: est.dia, web: $('web').value}; }
   function mira(p) {
     if (p === 2) { var d = dades(), t = d.tel.replace(/\D/g, '').replace(/^34(?=\d{9}$)/, '');
-      if (d.nom.trim().length < 2) return 'Escriu el teu nom.'; if (!/^[6789]\d{8}$/.test(t)) return 'Escriu el telèfon (9 xifres).';
+      if (d.nom.trim().length < 2) return 'Escriu el teu nom.'; if (!/^[67]\d{8}$/.test(t)) return 'Escriu el teu telèfon mòbil (9 xifres, comença per 6 o 7).';
       if (d.pob.trim().length < 2) return 'Escriu la teva població.'; if (d.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.email)) return 'L\'email no és correcte (o deixa\'l buit).';
       if (!d.accepto) return 'Has d\'acceptar que guardem les teves dades.'; }
     if (p === 3 && !est.bot) return 'Tria la botiga.';

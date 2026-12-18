@@ -91,7 +91,7 @@ function am_gravar(array $in, bool $prova = false, ?array $cc = null): array {
     $c = $prova && $cc ? $cc : am_camp_oberta();   // la DEMO de l'Oficina: la campanya triada, encara que no sigui activa
     if (!$c) throw new RuntimeException('Ara mateix no hi ha cap obsequi per recollir.');
     $tel = am_tel((string)($in['tel'] ?? ''));
-    if (!preg_match('/^[6789]\d{8}$/', $tel)) throw new RuntimeException('Escriu el telèfon (9 xifres).');
+    if (!preg_match('/^[67]\d{8}$/', $tel)) throw new RuntimeException('Escriu el teu telèfon mòbil (9 xifres, comença per 6 o 7).');   // 2.799 (l'usuari): mòbil
     $tx = fn($k, $n) => mb_substr(trim(preg_replace('/\s+/u', ' ', (string)($in[$k] ?? ''))), 0, $n);
     $nom = $tx('nom', 40); if (mb_strlen($nom) < 2) throw new RuntimeException('Escriu el teu nom.');
     $pob = $tx('pob', 40); if (mb_strlen($pob) < 2) throw new RuntimeException('Escriu la teva població.');
