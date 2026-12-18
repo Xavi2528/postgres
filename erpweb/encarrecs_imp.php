@@ -1,7 +1,7 @@
 <?php
 // LLISTAT D'ENCÀRRECS amb condicions (ERP 2.405, 05/12/2026). L'usuari: «en els encàrrecs ha d'haver-hi un llistat amb les condicions
 // entre dates, per botigues i si són normal, plantilla o web, no recollits».
-// ?des=&fin= (dia d'entrega) · bot[]= botigues (cap = totes) · tip[]= n (normal, fets a mà) / p (plantilla) / w (web) (cap = tots)
+// ?des=&fin= (dia d'entrega) · bot[]= botigues (cap = totes) · tip[]= n (normal, fets a mà) / p (plantilla) / w (web) / a (obsequis dels Amics, 2.816) (cap = tots)
 // · est = pen (no recollits, per defecte) / ser (recollits) / tots. Agrupat per botiga i dia, amb el total, el pagat a compte i el que falta.
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/llistat.php';
@@ -14,9 +14,9 @@ if ($fin < $des) [$des, $fin] = [$fin, $des];
 $totes = botigues_enc();
 $bots = array_values(array_filter(array_map('intval', (array)($g['bot'] ?? [])), fn($b) => isset($totes[$b])));
 if (!$bots) $bots = array_keys($totes);
-$tips = array_values(array_intersect(['n', 'p', 'w'], (array)($g['tip'] ?? []))); if (!$tips) $tips = ['n', 'p', 'w'];
+$tips = array_values(array_intersect(['n', 'p', 'w', 'a'], (array)($g['tip'] ?? []))); if (!$tips) $tips = ['n', 'p', 'w', 'a'];
 $est = in_array($g['est'] ?? '', ['pen', 'ser', 'tots'], true) ? (string)$g['est'] : 'pen';
-const ENCI_TIP = "(CASE WHEN e.tpv_win = 'WEB' THEN 'w' WHEN e.tpv_dia = 'SI' THEN 'p' ELSE 'n' END)";
+const ENCI_TIP = "(CASE WHEN e.tpv_win = 'WEB' THEN 'w' WHEN e.tpv_win = 'OBS' THEN 'a' WHEN e.tpv_dia = 'SI' THEN 'p' ELSE 'n' END)";
 $err = ''; $rs = []; $lins = []; $notes = [];
 if ($bots) {
     $w = ['e.tpv_fec BETWEEN ? AND ?', 'e.tienda IN (' . implode(',', array_fill(0, count($bots), '?')) . ')', ENCI_TIP . ' IN (' . implode(',', array_fill(0, count($tips), '?')) . ')'];
@@ -36,10 +36,10 @@ if ($bots) {
 }
 $emp = ficha_empresa(); $en = fn($x) => number_format((float)$x, 2, ',', '.');
 $dia = fn($d) => date('d/m/Y', strtotime($d)) . ' ' . t(['Diumenge', 'Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres', 'Dissabte'][(int)date('w', strtotime($d))]);
-$nomTip = ['n' => t('Normal'), 'p' => t('Plantilla'), 'w' => 'WEB'];
+$nomTip = ['n' => t('Normal'), 'p' => t('Plantilla'), 'w' => 'WEB', 'a' => 'Amics'];
 $titol = t('Llistat Encàrrecs') . ($est === 'pen' ? ' - ' . t('No recollits') : ($est === 'ser' ? ' - ' . t('Recollits') : ''));
 $cond = t('Botigues') . ': ' . (count($bots) === count($totes) ? t('Totes') : implode(', ', array_map(fn($b) => $b . ' ' . $totes[$b], $bots)))
-      . ' · ' . t('Tipus') . ': ' . (count($tips) === 3 ? t('Tots') : implode(', ', array_map(fn($x) => $nomTip[$x], $tips)));
+      . ' · ' . t('Tipus') . ': ' . (count($tips) === 4 ? t('Tots') : implode(', ', array_map(fn($x) => $nomTip[$x], $tips)));
 // 2.406 (l'usuari: «als encàrrecs s'ha de posar quan s'han fet i per quan són»): columnes «Fet el» i «Per al» (full apaïsat)
 $cols = '<colgroup><col style="width:25mm"><col style="width:25mm"><col style="width:13mm"><col style="width:17mm"><col><col style="width:24mm"><col style="width:20mm"><col style="width:20mm"><col style="width:20mm"><col style="width:18mm"></colgroup>'
       . '<thead><tr><th>' . h(t('Fet el')) . '</th><th>' . h(t('Per al')) . '</th><th class="n">' . h(t('Núm.')) . '</th><th>' . h(t('Tipus')) . '</th><th>' . h(t('Client')) . '</th><th>' . h(t('Telèfon')) . '</th>'
@@ -82,5 +82,5 @@ $blocs = [[]]; foreach ($files as $f) { if ($f === '__SALT__') { $blocs[] = []; 
 $pagines = []; foreach ($blocs as $b) foreach (llistat_pagines(fn($k) => $cap(count($pagines) + $k), $b, 34) as $pg) $pagines[] = $pg;
 if ($err) $pagines = ['<div class="lfull"><p>' . h($err) . '</p></div>'];
 elseif (!$rs) $pagines = ['<div class="lfull">' . $cap(1) . '<tr><td colspan="10">' . h(t('No hi ha Dades entre aquests valors')) . '</td></tr></tbody></table></div>'];
-llistat_sortida($pagines, $titol, '.ll tr.tw td:nth-child(4){font-weight:700;color:#0057b8}.ll tr.tp td:nth-child(4){color:#7b1fa2}.ll tr.t' . 'n td,.ll tr.tp td,.ll tr.tw td{border-top:.2mm solid #999;font-weight:700}.ll tr.llin td{font-size:8pt;height:3.9mm}.ll tr.lfi td{height:1.2mm;padding:0;border-bottom:.2mm dashed #777}.ll tr.thl th{font-weight:400;font-style:italic;border-bottom:.2mm solid #999;font-size:7.8pt}'
-  . '.ll tr.tn td,.ll tr.tp td,.ll tr.tw td{border-top:0}.ll tr.lobs td{font-size:7.8pt;font-style:italic;color:#444;white-space:normal}', 297, 210);
+llistat_sortida($pagines, $titol, '.ll tr.tw td:nth-child(4){font-weight:700;color:#0057b8}.ll tr.tp td:nth-child(4){color:#7b1fa2}.ll tr.t' . 'n td,.ll tr.tp td,.ll tr.ta td,.ll tr.tw td{border-top:.2mm solid #999;font-weight:700}.ll tr.llin td{font-size:8pt;height:3.9mm}.ll tr.lfi td{height:1.2mm;padding:0;border-bottom:.2mm dashed #777}.ll tr.thl th{font-weight:400;font-style:italic;border-bottom:.2mm solid #999;font-size:7.8pt}'
+  . '.ll tr.tn td,.ll tr.tp td,.ll tr.ta td,.ll tr.tw td{border-top:0}.ll tr.lobs td{font-size:7.8pt;font-style:italic;color:#444;white-space:normal}', 297, 210);

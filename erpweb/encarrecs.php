@@ -22,10 +22,13 @@ if ($api) {
             $tots = ($_GET['data'] ?? '') === 'tots';
             $f = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_GET['data'] ?? '')) ? (string)$_GET['data'] : date('Y-m-d');
             $w = 'e.tienda IN (' . implode(',', array_fill(0, count($bs), '?')) . ')' . ($tots ? '' : ' AND e.tpv_fec = ?');
+            // 2.816 (l'usuari: «els encàrrecs dels Amics, quan busques tots, no em surten»): amb tots els dies el filtre es fa a la consulta, abans del tall de 3000
+            if ($tots) $w .= ['pen' => " AND COALESCE(e.tpv_tic,'') = ''", 'ser' => " AND COALESCE(e.tpv_tic,'') <> ''", 'web' => " AND e.tpv_win = 'WEB'", 'ami' => " AND e.tpv_win = 'OBS'",
+                              'man' => " AND COALESCE(e.tpv_dia,'') <> 'SI' AND COALESCE(e.tpv_win,'') NOT IN ('WEB','OBS')"][(string)($_GET['fl'] ?? '')] ?? '';
             $l = q("SELECT e.tienda tda, e.tpv_fec f, e.`any` y, e.tpv_doc doc, e.tpv_hor h, e.tpv_nomc n, e.tpv_tel tel, e.tpv_cli cli, COALESCE(e.tpv_tot,0) t, COALESCE(e.tpv_efe,0) efe, e.tpv_nom caj,
                            (CASE WHEN e.tpv_dia = 'SI' THEN 1 ELSE 0 END) pl, (CASE WHEN e.tpv_win = 'WEB' THEN 1 ELSE 0 END) wb, (CASE WHEN e.tpv_win = 'OBS' THEN 1 ELSE 0 END) ob,(CASE WHEN COALESCE(e.tpv_tic,'') <> '' THEN 1 ELSE 0 END) ser
                     FROM t71enc e WHERE $w ORDER BY " . ($tots ? 'e.tpv_fec DESC, ' : '') . 'e.tpv_hor IS NULL, e.tpv_hor, e.tienda, e.tpv_nomc, e.tpv_doc' . ($tots ? ' LIMIT 3000' : ''), $tots ? $bs : array_merge($bs, [$f]));
-            json_out(['ok' => 1, 'data' => $tots ? 'tots' : $f, 'l' => $l]);
+            json_out(['ok' => 1, 'data' => $tots ? 'tots' : $f, 'tall' => $tots && count($l) >= 3000 ? 1 : 0, 'l' => $l]);
         }
         if (!isset(botigues_enc()[$tda])) json_out(['error' => t('Aquesta botiga no té dades.')]);
         if ($_GET['f'] === 'lin') {
@@ -140,13 +143,14 @@ finestra('Encàrrecs Botigues', 'tresoreria', [['refrescar', 'Refrescar', 'id:br
     var n = ++req; $('derr').textContent = '';
     try { localStorage.setItem('erp_encb_t', tda); } catch (e) {}
     $('encb').classList.toggle('vbot', tda === 0);
-    get('f=dia&tienda=' + tda + '&data=' + (totsDies ? 'tots' : encodeURIComponent($('ddia').value))).then(function (j) {
+    get('f=dia&tienda=' + tda + '&data=' + (totsDies ? 'tots&fl=' + encodeURIComponent(fl) : encodeURIComponent($('ddia').value))).then(function (j) {
       if (n !== req) return;
       if (j.error) { $('derr').textContent = j.error; return; }
+      if (+j.tall) $('derr').textContent = 'Només es veuen els 3.000 encàrrecs de data més llunyana: tria un dia, una botiga o un filtre.';
       tots = j.l; encs = filtra();
       // 2.427: obert des de l'avís d'encàrrec web (?t=&d=&doc=): es tria aquest encàrrec (si el filtre l'amaga, es posa «Tots»)
       if (obrir) { var k = encs.findIndex(function (e) { return +e.doc === obrir; });
-        if (k < 0 && fl !== 'tots') { fl = 'tots'; marcaFl(); encs = filtra(); k = encs.findIndex(function (e) { return +e.doc === obrir; }); }
+        if (k < 0 && fl !== 'tots') { fl = 'tots'; marcaFl(); if (totsDies) { carrega(); return; } encs = filtra(); k = encs.findIndex(function (e) { return +e.doc === obrir; }); }
         if (k >= 0) sel = k; obrir = 0; }
       pinta();
       if (encs.length) tria(Math.max(0, Math.min(sel, encs.length - 1))); else { sel = -1; $('ddet').innerHTML = '<p class="mut">' + esc(TX.cap) + '</p>'; $('dnum').textContent = ''; }
@@ -157,11 +161,14 @@ finestra('Encàrrecs Botigues', 'tresoreria', [['refrescar', 'Refrescar', 'id:br
   try { fl = localStorage.getItem('erp_encb_fl') || 'tots'; } catch (e) {}
   function filtra() { return tots.filter(function (e) { return fl === 'pen' ? !+e.ser : fl === 'ser' ? !!+e.ser : fl === 'man' ? !+e.pl && !+e.wb && !+e.ob : fl === 'web' ? !!+e.wb : fl === 'ami' ? !!+e.ob : true; }); }
   // 2.405: llistat amb condicions (dates, botigues, tipus, no recollits) → encarrecs_llistat.php, a partir del dia que es veu
-  $('bllc').onclick = function () { location = 'encarrecs_llistat.php?d=' + encodeURIComponent($('ddia').value); };
+  $('bllc').onclick = function () { var d = $('ddia').value, f = d;
+    if (fl === 'ami' && totsDies && encs.length) { var ds = encs.map(function (e) { return String(e.f).slice(0, 10); }).sort(); d = ds[0]; f = ds[ds.length - 1]; }
+    location = 'encarrecs_llistat.php?d=' + encodeURIComponent(d) + '&fin=' + encodeURIComponent(f) + (fl === 'ami' ? '&tip=a' : ''); };
   function marcaFl() { document.querySelectorAll('#dfilt button').forEach(function (b) { b.classList.toggle('on', b.dataset.fl === fl); }); }
   marcaFl();
   $('dfilt').addEventListener('click', function (ev) { var b = ev.target.closest('button[data-fl]'); if (!b) return; fl = b.dataset.fl; marcaFl();
     try { localStorage.setItem('erp_encb_fl', fl); } catch (e) {}
+    if (totsDies) { sel = 0; carrega(); return; }
     encs = filtra(); sel = -1; pinta();
     if (encs.length) tria(0); else { $('ddet').innerHTML = '<p class="mut">' + esc(TX.cap) + '</p>'; $('dnum').textContent = ''; } });
   function pinta() {
