@@ -17,6 +17,7 @@ require __DIR__ . '/inc/form.php';
 require __DIR__ . '/inc/obrador.php';   // proveïdors d'obrador: sèrie F obligatòria, sense factures, magatzem
 require __DIR__ . '/inc/botiga_pont.php';   // des de la caixa (TPV): magatzem i stock de la botiga
 require __DIR__ . '/inc/envas.php';         // 1.97: ACABAR per envasos (safates, caixes...) i consum dels envasos de compra
+require_once __DIR__ . '/inc/formula.php';  // 2.822: mesures de les línies
 require_once __DIR__ . '/inc/lots.php';     // 2.628: sacs actius i lots de cada fabricació
 require_login();
 prov_alm_columna();
@@ -88,9 +89,10 @@ function fab_env(int $art): float { return (float)(q1('SELECT MAX(COALESCE(art_c
 /** Matèries d'una fórmula per a N masses (les línies 'G' són despeses i no consumeixen). */
 function fab_materies(float $for, float $masses): array {
     $o = [];
-    foreach (q("SELECT l.lin_art, l.lin_des, COALESCE(l.lin_can, 0) can, a.art_cod, a.art_des FROM forlin l LEFT JOIN articles a ON a.art_cod = l.lin_art
+    foreach (q("SELECT l.lin_art, l.lin_des, COALESCE(l.lin_can, 0) can, COALESCE(l.lin_codm, a.art_med) codm, a.art_cod, a.art_des FROM forlin l LEFT JOIN articles a ON a.art_cod = l.lin_art
                 WHERE l.lin_for = ? AND COALESCE(l.lin_car, '') <> 'G' AND l.lin_art IS NOT NULL ORDER BY l.lin_num", [$for]) as $l) {
-        $can = round((float)$l['can'] * $masses, 4); if (abs($can) < 0.00001) continue;
+        $can = round(for_kg(for_posa_mesura([], $l['codm'] !== null ? (int)$l['codm'] : null), (float)$l['can']) * $masses, 4);   // 2.822: en quilos (60 grams = 0,06), com l'estoc i el preu; ous i altres, per unitats
+         if (abs($can) < 0.00001) continue;
         $o[] = ['a' => (int)$l['lin_art'], 'd' => trim((string)($l['art_des'] ?? $l['lin_des'])), 'can' => $can, 'env' => fab_env((int)$l['lin_art']), 'ok' => $l['art_cod'] !== null ? 1 : 0];
     }
     return $o;

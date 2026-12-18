@@ -18,23 +18,26 @@
   function tipus(tr) {
     var g = esG(tr), pc = g && num(q(tr, 'dto').value) !== 0;
     tr.className = g ? (pc ? 'gpc' : 'gfix') : ''; q(tr, 'dto').disabled = !g; q(tr, 'art').dataset.cerca = g ? 'despeses' : 'articles';
-    if (g) q(tr, 'med').textContent = '';
+    q(tr, 'codm').disabled = g;
   }
+  // 2.822: cada línia té la seva mesura; tot es passa a GRAMS (equivalència en quilos × 1000). El preu és per quilo, o per unitat si la mesura va per unitats
+  function mesura(tr) { var o = q(tr, 'codm').selectedOptions[0]; return { eq: o ? num(o.dataset.eq) || 1 : 1, uni: !!o && o.dataset.uni === '1' }; }
+  function grams(tr) { return num(q(tr, 'can').value) * mesura(tr).eq * 1000; }
   // Càlculs com FACWIN: Base = articles; Despeses Fixes = despeses sense %; Despeses = % sobre la Base i/o les Fixes
   function calcula() {
-    var files = Array.prototype.slice.call(tbody.rows), sCan = 0, s1 = 0, s2 = 0, s3 = 0;
+    var files = Array.prototype.slice.call(tbody.rows), sGr = 0, s1 = 0, s2 = 0, s3 = 0;
     files.forEach(function (tr) {
       if (buida(tr)) { q(tr, 'imp').textContent = ''; return; }
       var can = num(q(tr, 'can').value), imp = num(q(tr, 'pre').value) * can;
-      if (!esG(tr)) { sCan += can; s1 += Math.round(imp * 100) / 100; q(tr, 'imp').textContent = f2(imp); }
+      if (!esG(tr)) { var m = mesura(tr); if (!m.uni) imp *= m.eq; sGr += grams(tr); s1 += Math.round(imp * 100) / 100; q(tr, 'imp').textContent = f2(imp); }
       else if (num(q(tr, 'dto').value) === 0) { s2 += Math.round(imp * 100) / 100; q(tr, 'imp').textContent = f2(imp); }
     });
     s1 = Math.round(s1 * 100) / 100; s2 = Math.round(s2 * 100) / 100;
     files.forEach(function (tr) {
       if (buida(tr)) { q(tr, 'can2').textContent = ''; q(tr, 'cme').textContent = ''; return; }
-      var can = num(q(tr, 'can').value), d = num(q(tr, 'dto').value);
-      if (!esG(tr)) { q(tr, 'can2').textContent = sCan ? fn(can * 100 / sCan, 2) : '0'; q(tr, 'cme').textContent = fn(can * num(tr.dataset.eq || 1), 3); return; }
-      q(tr, 'can2').textContent = ''; q(tr, 'cme').textContent = d === 0 ? fn(can, 3) : '';
+      var d = num(q(tr, 'dto').value);
+      if (!esG(tr)) { q(tr, 'can2').textContent = sGr ? fn(grams(tr) * 100 / sGr, 2) : '0'; q(tr, 'cme').textContent = fn(grams(tr), 2); return; }
+      q(tr, 'can2').textContent = ''; q(tr, 'cme').textContent = '';
       if (d !== 0) { var x = 0; if (tr.dataset.base === '1') x += Math.round(s1 * d) / 100; if (tr.dataset.fix === '1') x += Math.round(s2 * d) / 100; s3 += x; q(tr, 'imp').textContent = f2(x); }
     });
     s3 = Math.round(s3 * 100) / 100; var pts = s1 + s2 + s3;
@@ -42,8 +45,10 @@
     document.getElementById('t1').textContent = f2(s1); document.getElementById('p1').textContent = p(s1);
     document.getElementById('t2').textContent = f2(s2); document.getElementById('p2').textContent = p(s2);
     document.getElementById('t3').textContent = f2(s3); document.getElementById('p3').textContent = p(s3);
-    document.getElementById('tpts').textContent = f2(pts); document.getElementById('tcan').textContent = f2(sCan);
+    document.getElementById('tpts').textContent = f2(pts); document.getElementById('tcan').textContent = fn(sGr / 1000, 3);
   }
+  var dd = document.getElementById('ddesp'), ddFila = null;
+  function obreDesp(tr) { ddFila = tr && tbody.contains(tr) && buida(tr) ? tr : null; if (dd && !dd.open) dd.showModal(); }
   // Codi + Enter: obre la fórmula o pregunta si es dona d'alta
   codi.addEventListener('keydown', function (ev) {
     if (ev.key !== 'Enter') return; ev.preventDefault(); ev.stopPropagation();
@@ -59,16 +64,23 @@
   // Article o despesa: descripció, preu, mesura; si no existeix, avís i s'esborra
   tbody.addEventListener('change', function (ev) {
     var i = ev.target, tr = i.closest('tr'); if (!tr) return;
-    if (i.classList.contains('g')) { tipus(tr); if (q(tr, 'art').value.trim()) q(tr, 'art').dispatchEvent(new Event('change', { bubbles: true })); calcula(); return; }
+    if (i.classList.contains('g')) {   // 2.822: canviar el tipus de la línia. Buida: surten els conceptes. Amb codi: el codi ja no val (article i concepte són llistes diferents), es pregunta
+      if (!q(tr, 'art').value.trim()) { tipus(tr); if (i.checked && buida(tr)) obreDesp(tr); else calcula(); return; }
+      var g1 = i.checked; i.checked = !g1;
+      pregunta(form.dataset.msgTipus.replace('%s', (q(tr, 'art').value + ' ' + q(tr, 'des').value).trim())).then(function (si) { if (!si) return;
+        ['art', 'des', 'pre', 'can', 'dto', 'codm'].forEach(function (c) { q(tr, c).value = ''; }); i.checked = g1; tipus(tr); calcula(); if (g1) obreDesp(tr); else enfoca(tr); });
+      return;
+    }
     if (!i.classList.contains('art')) return;
-    var v = i.value.trim(); if (!v) return;
+    var v = i.value.trim(), mg = /^g\s*(\d*)$/i.exec(v); if (!v) return;
+    if (mg) { q(tr, 'g').checked = true; tipus(tr); i.value = v = mg[1]; if (!v) { obreDesp(tr); return; } }   // 2.822: «G» = llista de conceptes, «G6» = el concepte 6
     api('f=' + (esG(tr) ? 'despesa' : 'formart') + '&c=' + encodeURIComponent(v)).then(function (d) {
       if (d.error) { pregunta(d.error, true).then(function () { i.value = ''; i.focus(); }); return; }
       q(tr, 'des').value = d.des;
       if (esG(tr)) { tr.dataset.base = d.base ? '1' : '0'; tr.dataset.fix = d.fix ? '1' : '0'; if (d.pre !== null) q(tr, 'pre').value = d.pre.toFixed(2); else if (!q(tr, 'pre').value) q(tr, 'pre').value = '0.00';
-        if (d.pre === null && d.dto) q(tr, 'dto').value = d.dto; }
-      else { q(tr, 'pre').value = d.pre.toFixed(2); q(tr, 'med').textContent = d.med || ''; tr.dataset.eq = d.eq; }
-      tipus(tr); calcula(); enfoca(tr, 'can');
+        if (!d.pre && d.dto) q(tr, 'dto').value = d.dto; }
+      else { q(tr, 'pre').value = d.pre.toFixed(2); q(tr, 'codm').value = d.codm || ''; }
+      tipus(tr); calcula(); enfoca(tr, esG(tr) && num(q(tr, 'dto').value) !== 0 ? 'dto' : 'can');
     });
   });
   tbody.addEventListener('input', function (ev) { var tr = ev.target.closest('tr'); if (ev.target.classList.contains('dto')) tipus(tr); calcula(); if (tr === tbody.lastElementChild && !buida(tr)) afegeix(); });
@@ -86,18 +98,18 @@
     var tr = ev.target.closest('tr'); if (!tr) return;
     if (ev.key === 'Enter') {
       ev.preventDefault(); ev.stopPropagation(); var c = ev.target.classList;
-      if (c.contains('art')) { if (!ev.target.value.trim()) enfoca(tr, 'des'); else enfoca(tr, 'can'); return; }
+      if (c.contains('art')) { if (!ev.target.value.trim()) enfoca(tr, 'des'); else enfoca(tr, esG(tr) && num(q(tr, 'dto').value) !== 0 ? 'dto' : 'can'); return; }
       if (c.contains('des')) { enfoca(tr, 'pre'); return; }
       if (c.contains('pre')) { enfoca(tr, 'can'); return; }
       if (c.contains('can') && esG(tr)) { enfoca(tr, 'dto'); return; }
       if (buida(tr)) return; var d = tr.nextElementSibling || afegeix(); enfoca(d); return;
     }
-    if (ev.key !== 'ArrowDown' && ev.key !== 'ArrowUp') return; ev.preventDefault();
+    if ((ev.key !== 'ArrowDown' && ev.key !== 'ArrowUp') || ev.target.classList.contains('codm')) return; ev.preventDefault();
     var d2 = ev.key === 'ArrowDown' ? tr.nextElementSibling : tr.previousElementSibling; if (!d2 && ev.key === 'ArrowDown') { if (buida(tr)) return; d2 = afegeix(); } enfoca(d2);
   });
   function esborra() { var tr = actual; if (!tr || !tbody.contains(tr) || buida(tr)) return;
     pregunta(form.dataset.msgTreu.replace('%s', (q(tr, 'art').value + ' ' + q(tr, 'des').value).trim())).then(function (si) { if (!si) return;
-      if (tr === tbody.lastElementChild) { tr.querySelectorAll('input').forEach(function (x) { if (x.type === 'checkbox') x.checked = false; else x.value = ''; }); tipus(tr); } else tr.remove();
+      if (tr === tbody.lastElementChild) { tr.querySelectorAll('input').forEach(function (x) { if (x.type === 'checkbox') x.checked = false; else x.value = ''; }); q(tr, 'codm').value = ''; tipus(tr); } else tr.remove();
       actual = null; calcula(); enfoca(tbody.lastElementChild); }); }
   function insereix() { var tr = actual && tbody.contains(actual) ? actual : null; var h = plantilla.innerHTML.replace(/\[9999\]/g, '[' + (nfila++) + ']');
     if (tr) tr.insertAdjacentHTML('beforebegin', h); else tbody.insertAdjacentHTML('beforeend', h); enfoca(tr ? tr.previousElementSibling : tbody.lastElementChild); }
@@ -115,5 +127,19 @@
     window.erpDemana(form.dataset.msgCopia, '').then(function (v) { v = String(v || '').trim().replace(',', '.'); if (!/^\d+(\.\d{1,2})?$/.test(v)) return;
       location = 'formula.php?' + (form.dataset.cod ? 'c=' + encodeURIComponent(form.dataset.cod) + '&' : 'nou=1&') + 'copia=' + encodeURIComponent(v); });
   });
+  // 2.822: conceptes de despeses: el que es toca va a la primera línia buida, marcada G (el preu o el % els posa el mateix «change» de l'article)
+  if (dd && (b = document.getElementById('bdesp'))) {
+    b.addEventListener('click', function () { obreDesp(actual); });
+    dd.addEventListener('close', function () { if (ddFila && buida(ddFila)) { q(ddFila, 'g').checked = false; tipus(ddFila); enfoca(ddFila); } ddFila = null; });   // tancada sense triar: la línia torna a ser d'article
+    dd.addEventListener('click', function (ev) {
+      if (ev.target === dd) { dd.close(); return; }
+      var x = ev.target.closest('[data-d]'); if (!x) return; var tr = ddFila; ddFila = null; dd.close();
+      if (!tr) { tr = tbody.lastElementChild; if (!tr || !buida(tr)) tr = afegeix(); }
+      q(tr, 'g').checked = true; tipus(tr); q(tr, 'art').value = x.dataset.d; if (tr === tbody.lastElementChild) afegeix(); q(tr, 'art').dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    var df = document.getElementById('despfit');   // a la fitxa de conceptes: si hi ha canvis sense desar, abans pregunta
+    if (df) df.addEventListener('click', function (ev) { if (!window.erpCanvis || !window.erpCanvis()) return; ev.preventDefault(); dd.close();
+      window.erpPregunta(form.dataset.msgPerd).then(function (si) { if (si) location = df.getAttribute('href'); }); });
+  }
   Array.prototype.forEach.call(tbody.rows, tipus); calcula();
 })();

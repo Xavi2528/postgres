@@ -1,17 +1,29 @@
 <?php
 // Fórmules (escandalls) com FACWIN (formula.pas): capçalera forcab, línies forlin.
-//   Línia d'article: Cost = Preu x Quantitat; % Quan = Quantitat x 100 / suma de quantitats; Eq. Mesura = Quantitat x factor de la mesura (gmed).
+//   2.822 (l'usuari: «si gramos es uno, kg es mil, todas las medidas se pasan a gramos para hacer los cálculos»; comprovat amb les 221 fórmules de FACWIN):
+//   Grams = Quantitat x factor de la mesura (gmed, en quilos) x 1000; % Quan = grams x 100 / suma de grams; Quantitat Total (for_tcan) = suma en QUILOS.
+//   Línia d'article: Cost = Preu (per quilo) x quilos; si la mesura va per unitats (gmed.g_uni: ous...), Preu x Quantitat. Cada línia té la SEVA mesura (lin_codm).
 //   Línia de despesa (lin_car = 'G', taula fordes): sense % → despesa fixa (Preu x Quantitat);
 //   amb % → despesa percentual: % sobre la Base (art_base) i/o sobre les Despeses Fixes (art_fijo).
 //   Totals: Base (for_tot1), Despeses Fixes (for_tot2), Despeses (for_tot3), Cost Fabricació (for_pts) i Quantitat Total (for_tcan).
 declare(strict_types=1);
 
+/** Mesures (gmed): [codi => [des, eq (quilos d'una unitat), uni (1 = el preu va per unitat)]]. */
+function for_mesures(): array {
+    static $m = null; if ($m !== null) return $m; $m = [];
+    foreach (q('SELECT g_cod, g_des, g_med, g_uni FROM gmed ORDER BY g_cod') as $r) $m[(int)$r['g_cod']] = ['des' => trim((string)$r['g_des']), 'eq' => (float)($r['g_med'] ?? 0) ?: 1.0, 'uni' => !empty($r['g_uni']) ? 1 : 0];
+    return $m;
+}
+/** Posa la mesura $cod a una línia (nom, equivalència i si va per unitats). */
+function for_posa_mesura(array $l, ?int $cod): array { $m = for_mesures()[$cod ?? 0] ?? null; return ['codm' => $m ? $cod : null, 'med' => $m['des'] ?? '', 'eq' => $m['eq'] ?? 1.0, 'uni' => $m['uni'] ?? 0] + $l; }
+/** Quantitat d'una línia en la unitat d'estoc i de preu: quilos, o unitats si la mesura va per unitats. */
+function for_kg(array $l, float $can): float { return !empty($l['uni']) ? $can : $can * (float)($l['eq'] ?? 1); }
 /** Preu actual d'un article per a la fórmula: si té fórmula (art_ctai), el cost de fabricació; si no, el preu de compra. Amb la mesura. */
 function for_article(int $art): ?array {
-    $a = q1('SELECT a.art_cod, a.art_des, a.art_cos, a.art_pcom, a.art_ctai, a.art_med, m.g_des med, m.g_med eq FROM articles a LEFT JOIN gmed m ON m.g_cod = a.art_med WHERE a.art_cod = ?', [$art]);
+    $a = q1('SELECT a.art_cod, a.art_des, a.art_cos, a.art_pcom, a.art_ctai, a.art_med FROM articles a WHERE a.art_cod = ?', [$art]);
     if (!$a) return null;
     $pre = trim((string)$a['art_ctai']) !== '' ? (float)$a['art_cos'] : (float)$a['art_pcom'];
-    return ['des' => (string)$a['art_des'], 'pre' => round($pre, 4), 'med' => (string)($a['med'] ?? ''), 'eq' => $a['eq'] !== null ? (float)$a['eq'] : 1.0, 'codm' => $a['art_med'] !== null ? (int)$a['art_med'] : null];
+    return for_posa_mesura(['des' => (string)$a['art_des'], 'pre' => round($pre, 4)], $a['art_med'] !== null ? (int)$a['art_med'] : null);
 }
 /** Despesa (fordes). */
 function for_despesa(int $cod): ?array {
@@ -20,18 +32,18 @@ function for_despesa(int $cod): ?array {
     return ['des' => (string)$d['art_des'], 'pre' => $d['pvc'] !== null ? (float)$d['pvc'] : null, 'dto' => $d['dto'] !== null ? (float)$d['dto'] : null, 'base' => !empty($d['art_base']), 'fix' => !empty($d['art_fijo'])];
 }
 /**
- * Calcula les línies i els totals. $ls: [art, des, pre, can, dto, g (bool), med, eq, codm]. Torna [línies amb imp/can2/cme, totals].
+ * Calcula les línies i els totals. $ls: [art, des, pre, can, dto, g (bool), med, eq, codm, uni]. Torna [línies amb imp/can2/cme, totals].
  */
 function for_calcula(array $ls): array {
-    $sCan = 0.0; $s1 = 0.0; $s2 = 0.0; $s3 = 0.0;
+    $sGr = 0.0; $s1 = 0.0; $s2 = 0.0; $s3 = 0.0;
     foreach ($ls as &$l) {
         $l['dto'] = (float)($l['dto'] ?? 0); $l['imp'] = 0.0;
-        if (!$l['g']) { $l['imp'] = round((float)$l['pre'] * (float)$l['can'], 2); $sCan += (float)$l['can']; $s1 += $l['imp']; }
+        if (!$l['g']) { $l['gr'] = (float)$l['can'] * (float)($l['eq'] ?? 1) * 1000; $l['imp'] = round((float)$l['pre'] * for_kg($l, (float)$l['can']), 2); $sGr += $l['gr']; $s1 += $l['imp']; }
         elseif ($l['dto'] == 0) { $l['imp'] = round((float)$l['pre'] * (float)$l['can'], 2); $s2 += $l['imp']; }
     }
     unset($l); $s1 = round($s1, 2); $s2 = round($s2, 2);
     foreach ($ls as &$l) {
-        $l['can2'] = (!$l['g'] && $sCan != 0) ? round((float)$l['can'] * 100 / $sCan, 2) : 0.0;
+        $l['can2'] = (!$l['g'] && $sGr != 0) ? round($l['gr'] * 100 / $sGr, 2) : 0.0;
         $l['cme'] = $l['g'] ? ($l['dto'] == 0 ? (float)$l['can'] : null) : round((float)$l['can'] * (float)($l['eq'] ?? 1), 6);
         if ($l['g'] && $l['dto'] != 0) {
             $d = $l['art'] ? for_despesa((int)$l['art']) : null; $x = 0.0;
@@ -42,7 +54,7 @@ function for_calcula(array $ls): array {
     }
     unset($l); $s3 = round($s3, 2); $pts = round($s1 + $s2 + $s3, 2);
     $por = fn($x) => ($x != 0 && $pts != 0) ? round($x * 100 / $pts, 2) : null;
-    return [$ls, ['for_tot1' => $s1, 'for_tot2' => $s2, 'for_tot3' => $s3, 'for_pts' => $pts, 'for_tcan' => round($sCan, 6), 'for_por1' => $por($s1), 'for_por2' => $por($s2), 'for_por3' => $por($s3)]];
+    return [$ls, ['for_tot1' => $s1, 'for_tot2' => $s2, 'for_tot3' => $s3, 'for_pts' => $pts, 'for_tcan' => round($sGr / 1000, 6), 'for_por1' => $por($s1), 'for_por2' => $por($s2), 'for_por3' => $por($s3)]];
 }
 /** Línies desades d'una fórmula, amb la descripció i el preu actuals dels articles i despeses (com FACWIN en obrir-la). */
 function for_linies(float $cod, bool $actualitza = true): array {
@@ -50,10 +62,11 @@ function for_linies(float $cod, bool $actualitza = true): array {
     foreach (q('SELECT * FROM forlin WHERE lin_for = ? ORDER BY lin_num', [$cod]) as $r) {
         $g = strtoupper((string)$r['lin_car']) === 'G';
         $l = ['art' => $r['lin_art'] !== null ? (int)$r['lin_art'] : null, 'des' => (string)$r['lin_des'], 'pre' => (float)$r['lin_pre'], 'can' => (float)$r['lin_can'], 'dto' => (float)($r['lin_dto'] ?? 0),
-              'g' => $g, 'med' => (string)($r['lin_med'] ?? ''), 'eq' => $r['lin_eq'] !== null ? (float)$r['lin_eq'] : 1.0, 'codm' => $r['lin_codm'] !== null ? (int)$r['lin_codm'] : null, 'base' => false, 'fix' => false];
+              'g' => $g, 'med' => (string)($r['lin_med'] ?? ''), 'eq' => $r['lin_eq'] !== null ? (float)$r['lin_eq'] : 1.0, 'codm' => $r['lin_codm'] !== null ? (int)$r['lin_codm'] : null, 'uni' => 0, 'base' => false, 'fix' => false];
+        if (!$g && $l['codm'] !== null) $l = for_posa_mesura($l, $l['codm']);   // la mesura de la línia mana sobre la de l'article (SAL: 60 GRAMS aquí, en KILOS a la fitxa)
         if ($actualitza && $l['art']) {
             if ($g) { $d = for_despesa($l['art']); if ($d) { $l['des'] = $d['des']; if ($d['pre'] !== null && $l['dto'] == 0) $l['pre'] = $d['pre']; $l['base'] = $d['base']; $l['fix'] = $d['fix']; } }
-            else { $a = for_article($l['art']); if ($a) { $l['des'] = $a['des']; $l['pre'] = $a['pre']; $l['med'] = $a['med']; $l['eq'] = $a['eq']; $l['codm'] = $a['codm']; } }
+            else { $a = for_article($l['art']); if ($a) { $l['des'] = $a['des']; $l['pre'] = $a['pre']; if ($l['codm'] === null) $l = for_posa_mesura($l, $a['codm']); } }
         }
         $ls[] = $l;
     }

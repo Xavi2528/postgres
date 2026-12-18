@@ -195,7 +195,11 @@ try {
 head($F['titol']);
 $avis = ($msg ? '<span class="okmsg">' . h($msg) . '</span>' : '') . ($err ? '<span class="err">' . h(t($err)) . '</span>' : '');
 $torna = !empty($F['pag']) ? 'inici.php' : 'fitxes_tpv.php';   // 2.525: totes tornen a Arxius Generals (el menú Taules ja no hi és)
-finestra($F['titol'], 'eines', [['desar', 'Gravar (Ctrl+S)', 'submit:desar'], ['sortir', 'Sortir', 'href:' . $torna]], $avis);   // 1.56: sense rètols de text a la barra (Sortir ja hi torna)
+finestra($F['titol'], 'eines', [['desar', 'Gravar (Ctrl+S)', 'submit:desar'], ['sortir', 'Sortir', 'href:' . $torna]], $avis);
+if ($F['grup'] === 'for'): // 2.822: oberta des d'una fórmula (icones Despeses i Mesures), el Sortir torna a la fórmula ?>
+<script>document.addEventListener('DOMContentLoaded', function () { try { var p = JSON.parse(sessionStorage.getItem('erp_pila') || '[]'), s = location.pathname.split('/').pop(), i = p.length - 1; while (i >= 0 && p[i].u.split('?')[0] === s) i--;
+  if (i >= 0 && /^formula\.php(\?|$)/.test(p[i].u)) document.querySelectorAll('.finestra .feines a.fsortir, .finestra .ftancar').forEach(function (a) { a.setAttribute('href', p[i].u); }); } catch (e) {} });</script>
+<?php endif;   // 1.56: sense rètols de text a la barra (Sortir ja hi torna)
 $opPassar = ''; foreach ($ls as $k => $r) if (count($F['clau']) === 1) $opPassar .= '<option value="' . (int)$k . '">' . (int)$k . ' - ' . h(trim((string)($r[$nomC] ?? ''))) . '</option>';
 // 1.51: les ACTIVES (en ús) d'una fitxa bloquejada, només per mirar
 $actius = []; if (!empty($F['bloc'])) foreach ($ls as $k => $r) { $u = ft_usos($F['usos'], (int)$k); if ($u) $actius[$k] = $u; }
