@@ -52,8 +52,8 @@ function rec_equiv(array $arts): array {
         $o[(int)$r['art_cod']] = [(int)$r['eq'], (string)$r['art_des'], !empty($r['art_st'])];
     return $o;
 }
-/** Hi ha més diferència de la permesa? Un article sense estoc anterior no es pot comparar: el primer recompte val. */
-function rec_massa(float $can, ?float $calc, float $pct): bool { return $calc !== null && abs($can - $calc) > abs($calc) * $pct / 100 + 0.00005; }
+/** Hi ha més diferència de la permesa? Un article sense estoc anterior, o amb l'estoc en negatiu (2.827, l'usuari: «sí, que valga»), no es pot comparar: el primer recompte val. */
+function rec_massa(float $can, ?float $calc, float $pct): bool { return $calc !== null && $calc >= 0 && abs($can - $calc) > abs($calc) * $pct / 100 + 0.00005; }
 /** Estat d'una línia: '' sense comptar · R cal tornar-lo a comptar · V cal validar-lo amb contrasenya · K bé. */
 function rec_estat(array $l, float $pct): string {
     if ($l['can'] === null) return (int)$l['cops'] > 0 ? 'R' : '';
