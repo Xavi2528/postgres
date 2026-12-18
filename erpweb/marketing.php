@@ -172,7 +172,7 @@ finestra($TIT, 'tresoreria', array_merge($m === 'camp' ? [['desar', 'Desar', 'su
   <div class="mkc">
    <label class="obrir"><input type="checkbox" name="actiu" value="1"<?= (int)$c['actiu'] ? ' checked' : '' ?>> 🟢 Campanya activa a la web</label>
    <p>Adreça: <span class="url"><?= h($host) ?></span>
-   <?php if ($cid): ?> · <a class="bt" href="amics_web.php?prova=1&amp;c=<?= $cid ?>" target="_blank" rel="noopener">🧪 Provar la web</a> · <a class="bt" href="qr_cartell.php?web=amics&amp;k=<?= h((string)($c['clau'] ?? '')) ?>" target="_blank" rel="noopener">📱 Cartell amb QR</a><?php endif; ?></p>
+   <?php if ($cid): ?> · <a class="bt" href="amics_web.php?prova=1&amp;c=<?= $cid ?>" target="_blank" rel="noopener">🧪 Provar la web</a> · <a class="bt" href="qr_cartell.php?web=amics&amp;c=<?= $cid ?>&amp;k=<?= h((string)($c['clau'] ?? '')) ?>" target="_blank" rel="noopener">📱 Cartell amb QR</a><?php endif; ?></p>
    <?php if ($cid): ?><p class="mut">🔒 L'adreça porta una clau de 14 lletres: només s'hi entra amb el <b>QR</b> (escriure-la a mà costa molt). <label><input type="checkbox" name="clau_nova" value="1"> Fer una clau nova</label> (el QR d'abans deixarà de funcionar)</p><?php endif; ?>
    <input type="hidden" name="desar" value="1">
   </div>

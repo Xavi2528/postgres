@@ -16,6 +16,11 @@ if ($art) { try { $nom = trim((string)(q1('SELECT art_des FROM articles WHERE ar
 $empresa = ''; try { $empresa = trim((string)(q1('SELECT em_nom FROM empresa WHERE em_cod = ? ORDER BY em_any DESC LIMIT 1', [empresa_actual()])['em_nom'] ?? '')); } catch (Throwable $e) {}
 $titol = trim((string)($_GET['t'] ?? '')) ?: ($amics ? 'Fes-te amic de ' . ($empresa ?: 'nosaltres') . ' i emporta\'t un obsequi' : ($nom !== '' ? 'Encarrega el teu ' . mb_strtolower($nom) : 'Fes el teu encàrrec'));
 $titol = mb_substr($titol, 0, 60);
+// 2.803 (l'usuari: «el cartel QR con el nombre de la campaña y las tiendas, para enviar a la empresa que lo ha de llevar»)
+$cam = null;
+if ($amics) { require_once __DIR__ . '/inc/amics.php'; try { am_taules(); $cam = am_camp((int)($_GET['c'] ?? 0)) ?: am_camp_oberta(); } catch (Throwable $e) {}
+    $empresa = am_empresa() ?: $empresa;
+    if (!trim((string)($_GET['t'] ?? ''))) $titol = mb_substr('Fes-te amic de ' . ($empresa ?: 'nosaltres') . ' i emporta\'t un obsequi', 0, 60); }
 $svg = qr_svg($url, 420);
 $fitxer = 'qr-encarrecs-' . preg_replace('/[^a-z0-9]+/', '-', strtolower((string)($_SERVER['HTTP_HOST'] ?? 'web')));
 ?><!DOCTYPE html>
@@ -29,7 +34,7 @@ body{margin:0;font:16px/1.4 system-ui,"Segoe UI",sans-serif;background:#eee;colo
 .full{width:190mm;min-height:260mm;margin:14px auto;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.15);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:16mm 12mm;box-sizing:border-box}
 .full .emp{font-size:20pt;font-weight:700}.full h1{font-size:34pt;margin:6mm 0 4mm;line-height:1.1}
 .full .qr svg{width:120mm;height:120mm}.full .pas{font-size:18pt;margin:6mm 0 2mm}.full .url{font:700 16pt Consolas,monospace}
-.full .biz{margin-top:6mm;font-size:14pt;color:#333}
+.full .biz{margin-top:6mm;font-size:14pt;color:#333}.full .camp{margin-top:5mm;font-size:15pt;line-height:1.5}
 /* a la pantalla: el QR fins a on arriba l'alçada (o l'amplada, al mòbil) */
 @media screen{.full{width:auto;max-width:1400px;min-height:0;margin:10px;padding:12px}.full .emp{font-size:18px}.full h1{font-size:30px;margin:2px 0 4px}.full .qr svg{display:block;width:min(92vw,max(340px,calc(100vh - 235px)));height:min(92vw,max(340px,calc(100vh - 235px)))}.full .pas{font-size:20px;margin:4px 0 0}.full .url{font-size:20px}.full .biz{display:none}}
 @media print{@page{size:A4;margin:10mm}body{background:#fff}.barra{display:none}.full{box-shadow:none;margin:0;width:auto;min-height:0;height:270mm}}
@@ -49,6 +54,9 @@ body{margin:0;font:16px/1.4 system-ui,"Segoe UI",sans-serif;background:#eee;colo
  <div class="qr" id="qr"><?= $svg ?></div>
  <div class="pas">📱 <?= h(t('Escaneja el codi amb el mòbil')) ?></div>
  <div class="url"><?= h(preg_replace('~^https://~', '', $url)) ?></div>
+ <?php if ($cam): $dd = am_dies($cam); ?><div class="camp"><div><b>🎁 <?= h((string)$cam['nom']) ?></b> · <?= h(am_art_nom((int)$cam['art'])) ?></div>
+  <?php if ($dd): ?><div>📅 Recollida: <?= h(implode(', ', array_map(fn($d) => date('d/m', strtotime($d)), $dd))) ?></div><?php endif; ?>
+  <div>🏪 <?= h(implode(' · ', am_botigues($cam))) ?></div></div><?php endif; ?>
  <div class="biz"><?= h($amics ? 'Posa les teves dades, tria la botiga i el dia, i passa a recollir el teu obsequi.' : t('Tria la botiga, el dia i el que vols. Pagament per Bizum.')) ?></div>
 </div>
 <script>
