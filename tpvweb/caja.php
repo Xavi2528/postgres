@@ -2163,7 +2163,8 @@ async function abreCajeros(obligatorio) {
   try { const r = await fetch('api.php?a=presencia'); if (r.ok) D.cajeros = await r.json(); } catch (e) {}
   $('cajTit').textContent = obligatorio ? '¿Quién atiende?' : 'Cambiar de dependienta';
   // Si nadie sabe el código, siempre se puede salir: obligatorio = SORTIR DEL TPV (cierra la sesión); si no, solo cierra la ventana
-  const bs = $('cajCerrar').querySelector('button');
+  // 5.68 (18/12/2026): el botó de tancar, no el primer (des de la 5.24 el primer és EXTERNS i es tornava un segon «SORTIR»)
+  const bs = $('cajCerrar').querySelector('button[data-close]');
   bs.textContent = obligatorio ? '🚪 SORTIR DE LA CAIXA' : '🚪 SORTIR';
   bs.onclick = obligatorio ? async () => { if (await siNo('Sortir de la Caixa?')) { shut('mCaj'); finSortir(); } } : () => shut('mCaj');
   const lista = D.presencia ? D.cajeros.filter(c => c.a) : D.cajeros.filter(c => c.b || c.a);   // sense presència: les de la fitxa de la botiga (+ «Todas»)
