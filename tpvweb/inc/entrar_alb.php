@@ -22,9 +22,16 @@ function ea_taules(): void {
     $_SESSION['ea_tau'] = base_empresa();
 }
 function ea_client(): int { return (int)(botiga_oficina()['em_cli'] ?? 0); }
+/** 5.78 (19/12/2026, l'usuari: «regularizamos al primer día que conectamos el stock» · «solo los del mismo día que empecemos»): el dia del primer recompte de la botiga, o null si
+ *  encara no ha comptat. Els albarans d'abans no surten: aquell gènere ja és al recompte. Els recomptes d'abans del 19/12/2026 (tpvwin, còpies importades) no compten. */
+function ea_inici(): ?string {
+    static $d = false; if ($d !== false) return $d; $B = base_empresa();
+    $m = q1("SELECT MIN(tpv_fec) d FROM `$B`.t73alb WHERE tienda = ? AND tpv_reg = 'S' AND tpv_fec >= '2026-12-19'", [(int)$_SESSION['tienda_cod']])['d'] ?? null;
+    return $d = $m ? substr((string)$m, 0, 10) : null;
+}
 /** Els albarans dels últims dies, amb el que s'ha rebut. */
 function ea_llista(): array {
-    $B = base_empresa(); $des = date('Y-m-d', strtotime('-' . EA_DIES . ' days'));
+    $B = base_empresa(); $ini = ea_inici(); if ($ini === null) return []; $des = max($ini, date('Y-m-d', strtotime('-' . EA_DIES . ' days')));
     return q("SELECT a.`any`, a.alb_clave, a.alb_serie, a.alb_num, a.alb_fec, a.alb_via, a.alb_ref, r.hora, r.treb_nom,
                 (SELECT COUNT(*) FROM `$B`.alblin l WHERE l.`any` = a.`any` AND l.lin_clave = a.alb_clave AND COALESCE(l.lin_can, 0) <> 0) n
               FROM `$B`.albcab a LEFT JOIN `$B`.alb_rebut r ON r.`any` = a.`any` AND r.alb_clave = a.alb_clave
@@ -32,8 +39,8 @@ function ea_llista(): array {
 }
 /** Un albarà d'aquesta botiga, o null. */
 function ea_cab(int $any, string $k, bool $pany = false): ?array {
-    $B = base_empresa();
-    return q1("SELECT * FROM `$B`.albcab WHERE `any` = ? AND alb_clave = ? AND alb_cli = ? AND alb_fec <= ? AND COALESCE(alb_serie, '') <> 'G'" . ($pany ? ' FOR UPDATE' : ''), [$any, $k, ea_client(), date('Y-m-d')]);
+    $B = base_empresa(); $ini = ea_inici(); if ($ini === null) return null;
+    return q1("SELECT * FROM `$B`.albcab WHERE `any` = ? AND alb_clave = ? AND alb_cli = ? AND alb_fec >= ? AND alb_fec <= ? AND COALESCE(alb_serie, '') <> 'G'" . ($pany ? ' FOR UPDATE' : ''), [$any, $k, ea_client(), $ini, date('Y-m-d')]);
 }
 function ea_rebut(int $any, string $k): ?array { $B = base_empresa(); return q1("SELECT * FROM `$B`.alb_rebut WHERE `any` = ? AND alb_clave = ?", [$any, $k]); }
 /** Articles (dels $arts) comptats a la botiga el dia $des o després: [article => true]. Els recomptes acabats, l'ARTICLE SOLT i el que hi ha a mitges. */

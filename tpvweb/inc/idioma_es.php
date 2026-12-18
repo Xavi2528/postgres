@@ -776,4 +776,5 @@ return [
     'Viatge' => 'Viaje',
     'Article' => 'Artículo',
     'Albarà' => 'Albarán',
+    'Primer cal regularitzar l\'estoc d\'aquesta botiga. Els albarans surten a partir del dia del primer recompte.' => 'Primero hay que regularizar el stock de esta tienda. Los albaranes salen a partir del día del primer recuento.',
 ];
