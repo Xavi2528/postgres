@@ -60,6 +60,8 @@ try {
         }
         require_once __DIR__ . '/inc/vf_docs.php'; $bons = vf_treu_registrades(db(), (string)$q, $bons);   // 2.546: VeriFactu (apagat)
         $entrades = 0; $actualitzades = 0;
+        // 2.817: abans d'entrar els encàrrecs del tpvwin, els de la web i els obsequis dels Amics que tinguin el mateix número canvien de número (si no, es trepitjaven)
+        if (($q === 't71enc' || $q === 't71encl') && $bons) { require_once __DIR__ . '/inc/botigaweb.php'; bw_aparta_web($bot, $any, array_column($bons, 'tpv_doc')); }
         // 2.789.7: un crèdit que es cobra al tpvwin ja no entra com una fila nova (la pendent s'hi quedava): actualitza la que hi ha
         if ($q === 't44cre') { [$falten, $can] = cre_separa($bot, $bons); $actualitzades = cre_canvia($bot, $can); }
         else $falten = $bons ? fw_falten($dst, $bons) : [];

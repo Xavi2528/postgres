@@ -36,12 +36,13 @@ if ($bots) {
 }
 $emp = ficha_empresa(); $en = fn($x) => number_format((float)$x, 2, ',', '.');
 $dia = fn($d) => date('d/m/Y', strtotime($d)) . ' ' . t(['Diumenge', 'Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres', 'Dissabte'][(int)date('w', strtotime($d))]);
-$nomTip = ['n' => t('Normal'), 'p' => t('Plantilla'), 'w' => 'WEB', 'a' => 'Amics'];
+$lle = ['n' => 'M', 'p' => 'P', 'w' => 'W', 'a' => 'A'];   // 2.817 (l'usuari: «ha de tenir una lletra davant»)
+$nomTip = ['n' => t('Manual'), 'p' => t('Plantilla'), 'w' => 'WEB', 'a' => 'Amics'];
 $titol = t('Llistat Encàrrecs') . ($est === 'pen' ? ' - ' . t('No recollits') : ($est === 'ser' ? ' - ' . t('Recollits') : ''));
 $cond = t('Botigues') . ': ' . (count($bots) === count($totes) ? t('Totes') : implode(', ', array_map(fn($b) => $b . ' ' . $totes[$b], $bots)))
       . ' · ' . t('Tipus') . ': ' . (count($tips) === 4 ? t('Tots') : implode(', ', array_map(fn($x) => $nomTip[$x], $tips)));
 // 2.406 (l'usuari: «als encàrrecs s'ha de posar quan s'han fet i per quan són»): columnes «Fet el» i «Per al» (full apaïsat)
-$cols = '<colgroup><col style="width:25mm"><col style="width:25mm"><col style="width:13mm"><col style="width:17mm"><col><col style="width:24mm"><col style="width:20mm"><col style="width:20mm"><col style="width:20mm"><col style="width:18mm"></colgroup>'
+$cols = '<colgroup><col style="width:25mm"><col style="width:25mm"><col style="width:24mm"><col style="width:17mm"><col><col style="width:24mm"><col style="width:20mm"><col style="width:20mm"><col style="width:20mm"><col style="width:18mm"></colgroup>'
       . '<thead><tr><th>' . h(t('Fet el')) . '</th><th>' . h(t('Per al')) . '</th><th class="n">' . h(t('Núm.')) . '</th><th>' . h(t('Tipus')) . '</th><th>' . h(t('Client')) . '</th><th>' . h(t('Telèfon')) . '</th>'
       . '<th class="n">' . h(t('Total')) . '</th><th class="n">' . h(t('A compte')) . '</th><th class="n">' . h(t('Falta')) . '</th><th>' . h(t('Estat')) . '</th></tr>'
       // 2.408 (l'usuari: «cada encàrrec amb el que demanen, com si fos un tiquet de la botiga, però amb llistat»): a sota, les línies
@@ -64,7 +65,7 @@ foreach ($rs as $r) {
     if ($r['tip'] === 'w' && str_starts_with((string)$r['tpv_des1'], 'WEB · PAGAT')) $c = $t;   // Bizum rebut (Botiga web) o pagat en una altra botiga
     $fet = $r['tpv_fecc'] ? date('d/m/y', strtotime((string)$r['tpv_fecc'])) . ' ' . (string)($r['tpv_horc'] ?? '') : '';   // els d'abans de la caixa 4.05 no ho porten
     $per = date('d/m/y', strtotime($d)) . ($r['tpv_hor'] ? ' ' . (string)$r['tpv_hor'] : '');
-    $files[] = '<tr class="t' . h($r['tip']) . '"><td>' . h(trim($fet)) . '</td><td><b>' . h($per) . '</b></td><td class="n">' . (int)$r['y'] . '-' . (int)$r['tpv_doc'] . '</td><td>' . h($nomTip[$r['tip']] ?? '') . '</td><td>' . h((string)$r['tpv_nomc']) . '</td><td>' . h((string)($r['tpv_tel'] ?? '')) . '</td>'
+    $files[] = '<tr class="t' . h($r['tip']) . '"><td>' . h(trim($fet)) . '</td><td><b>' . h($per) . '</b></td><td class="n">' . ($lle[$r['tip']] ?? '') . ' ' . (int)$r['y'] . '-' . (int)$r['tpv_doc'] . '</td><td>' . h($nomTip[$r['tip']] ?? '') . '</td><td>' . h((string)$r['tpv_nomc']) . '</td><td>' . h((string)($r['tpv_tel'] ?? '')) . '</td>'
              . '<td class="n">' . $en($t) . '</td><td class="n">' . ($c > 0 ? $en($c) : '') . '</td><td class="n">' . ($t - $c > 0.004 ? $en($t - $c) : '') . '</td><td>' . h((int)$r['ser'] ? t('Recollit') : t('Pendent')) . '</td></tr>';
     $k = $r['tienda'] . '-' . $r['y'] . '-' . $r['tpv_doc'];
     foreach ($lins[$k] ?? [] as $i => $l) {

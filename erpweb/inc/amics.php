@@ -96,6 +96,49 @@ function am_ja(int $camp, string $tel): ?array {
     return ['botiga' => $b[(int)$r['tienda']] ?? ('Botiga ' . (int)$r['tienda']), 'dia' => am_dm((string)$r['dia']), 'doc' => $r['any'] . '-' . $r['tpv_doc']];
 }
 
+/** Les 12 línies de text de l'encàrrec de l'obsequi. */
+function am_enc_textos(string $camp, string $pob, string $email): array {
+    return array_slice(array_pad(array_filter([
+        mb_substr('OBSEQUI · ' . $camp, 0, 36), mb_substr('AMIC · ' . $pob, 0, 36), $email !== '' ? mb_substr('EMAIL ' . $email, 0, 36) : null,
+    ]), 12, null), 0, 12);
+}
+/** L'encàrrec a 0 € de l'obsequi (capçalera i línia). Dins d'una transacció. */
+function am_enc_posa(int $t, int $any, int $doc, string $dia, string $nom, string $tel, array $des, int $art, string $artNom, int $gru): void {
+    ex('INSERT INTO t71enc (tienda, `any`, tpv_doc, tpv_cli, tpv_fec, tpv_cai, tpv_nom, tpv_nomc, tpv_tot, tpv_efe, tpv_dia, tpv_des1, tpv_des2, tpv_des3, tpv_des4, tpv_des5, tpv_des6, tpv_des7, tpv_des8, tpv_des9, tpv_des10, tpv_des11, tpv_des12, tpv_win, tpv_hor, tpv_tel, tpv_ob, tpv_fecc, tpv_horc)
+        VALUES (' . implode(',', array_fill(0, 29, '?')) . ')',
+       array_merge([$t, $any, $doc, 1, $dia, 0, 'OBS', mb_substr($nom, 0, 25), 0, null, 'N'], $des, ['OBS', null, $tel, 0, date('Y-m-d'), date('H:i')]));
+    ex('INSERT INTO t71encl (tienda, `any`, tpv_doc, tpv_num, tpv_fec, tpv_art, tpv_des, tpv_can, tpv_pre, tpv_imp, tpv_tar, tpv_cli, tpv_hor, tpv_gru) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+       [$t, $any, $doc, 1, $dia, $art, mb_substr($artNom, 0, 30), 1, 0, 0, '1', 1, null, $gru]);
+}
+/** 2.817: obsequis per recollir (avui o després) que el tpvwin ha trepitjat: al seu número hi ha l'encàrrec d'un altre client. */
+function am_trepitjats(): array {
+    return q("SELECT o.*, a.nom, a.pob, a.email, c.nom camp_nom, c.art FROM mkt_obs o JOIN mkt_amic a ON a.id = o.amic JOIN mkt_camp c ON c.id = o.camp
+              JOIN t71enc e ON e.tienda = o.tienda AND e.`any` = o.`any` AND e.tpv_doc = o.tpv_doc
+              WHERE COALESCE(e.tpv_win, '') <> 'OBS' AND o.dia >= ? ORDER BY o.dia, o.id", [date('Y-m-d')]);
+}
+/** Torna a posar a Encàrrecs els obsequis trepitjats, amb un número nou. L'encàrrec de l'altre client no es toca. */
+function am_recupera(): int {
+    $n = 0;
+    foreach (am_trepitjats() as $o) {
+        $t = (int)$o['tienda']; $dia = substr((string)$o['dia'], 0, 10); $any = (int)$o['any']; $art = (int)$o['art']; $artNom = am_art_nom($art);
+        // portat a una altra botiga des de la Caixa: l'obsequi hi és, només s'ha de tornar a lligar
+        $ja = q1("SELECT tienda, `any` a, tpv_doc FROM t71enc WHERE tpv_win = 'OBS' AND tpv_tel = ? AND tpv_fec = ? LIMIT 1", [(string)$o['tel'], $dia]);
+        if ($ja) { ex('UPDATE mkt_obs SET tienda = ?, `any` = ?, tpv_doc = ? WHERE id = ?', [(int)$ja['tienda'], (int)$ja['a'], (int)$ja['tpv_doc'], (int)$o['id']]); $n++; continue; }
+        if ($artNom === '') throw new RuntimeException("L'article $art de la campanya no existeix.");
+        $gru = 0; try { $gru = (int)(q1('SELECT art_gru FROM articles WHERE art_cod = ?', [$art])['art_gru'] ?? 0); } catch (Throwable $e) {}
+        $pdo = db(); $pdo->beginTransaction();
+        try {
+            $doc = bw_doc_nou($t, $any, true);
+            am_enc_posa($t, $any, $doc, $dia, (string)$o['nom'], (string)$o['tel'], am_enc_textos((string)$o['camp_nom'], (string)$o['pob'], (string)$o['email']), $art, $artNom, $gru);
+            ex('UPDATE web_enc SET tpv_doc = ? WHERE tienda = ? AND `any` = ? AND tpv_doc = ? AND tel = ?', [$doc, $t, $any, (int)$o['tpv_doc'], (string)$o['tel']]);
+            ex('UPDATE mkt_obs SET tpv_doc = ? WHERE id = ?', [$doc, (int)$o['id']]);
+            $pdo->commit(); $n++;
+        } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
+        registre('amic_recuperat', "botiga $t · nº $any-" . (int)$o['tpv_doc'] . " → $any-$doc");
+    }
+    return $n;
+}
+
 /** Grava l'amic i la seva recollida (encàrrec de la botiga, marca OBS, a 0 €). $in: tel, nom, pob, email, edat, sexe, botiga, dia, accepto. */
 function am_gravar(array $in, bool $prova = false, ?array $cc = null): array {
     $c = $prova && $cc ? $cc : am_camp_oberta();   // la DEMO de l'Oficina: la campanya triada, encara que no sigui activa
@@ -122,10 +165,8 @@ function am_gravar(array $in, bool $prova = false, ?array $cc = null): array {
         throw new RuntimeException('Ja s\'han apuntat moltes persones des d\'aquí. Torna-ho a provar d\'aquí a una estona.');
     $gru = 0; try { $gru = (int)(q1('SELECT art_gru FROM articles WHERE art_cod = ?', [$art])['art_gru'] ?? 0); } catch (Throwable $e) {}
     $ara = date('Y-m-d H:i:s'); $any = (int)date('Y');
-    $des = array_slice(array_pad(array_filter([
-        mb_substr('OBSEQUI · ' . $c['nom'], 0, 36), mb_substr('AMIC · ' . $pob, 0, 36), $email !== '' ? mb_substr('EMAIL ' . $email, 0, 36) : null,
-    ]), 12, null), 0, 12);
-    $pdo = db();
+    $des = am_enc_textos((string)$c['nom'], $pob, $email);
+    $pdo = db(); $alt = bw_amb_tpvwin($t);   // 2.817
     for ($try = 0; $try < 5; $try++) {
         $pdo->beginTransaction();
         try {
@@ -133,12 +174,8 @@ function am_gravar(array $in, bool $prova = false, ?array $cc = null): array {
             if ($a) { $aid = (int)$a['id']; ex('UPDATE mkt_amic SET nom = ?, pob = ?, email = ?, edat = ?, sexe = ?, promo = ?, canvi = ? WHERE id = ?', [$nom, $pob, $email !== '' ? $email : null, $edat, $sexe, $promo, $ara, $aid]); }
             else { ex('INSERT INTO mkt_amic (tel, nom, pob, email, edat, sexe, promo, creat, canvi) VALUES (?,?,?,?,?,?,?,?,?)', [$tel, $nom, $pob, $email !== '' ? $email : null, $edat, $sexe, $promo, $ara, $ara]);
                    $aid = (int)(q1('SELECT id FROM mkt_amic WHERE tel = ?', [$tel])['id'] ?? 0); }
-            $doc = (int)(q1('SELECT MAX(tpv_doc) m FROM t71enc WHERE tienda = ? AND `any` = ? FOR UPDATE', [$t, $any])['m'] ?? 0) + 1;
-            ex('INSERT INTO t71enc (tienda, `any`, tpv_doc, tpv_cli, tpv_fec, tpv_cai, tpv_nom, tpv_nomc, tpv_tot, tpv_efe, tpv_dia, tpv_des1, tpv_des2, tpv_des3, tpv_des4, tpv_des5, tpv_des6, tpv_des7, tpv_des8, tpv_des9, tpv_des10, tpv_des11, tpv_des12, tpv_win, tpv_hor, tpv_tel, tpv_ob, tpv_fecc, tpv_horc)
-                VALUES (' . implode(',', array_fill(0, 29, '?')) . ')',
-               array_merge([$t, $any, $doc, 1, $dia, 0, 'OBS', mb_substr($nom, 0, 25), 0, null, 'N'], $des, ['OBS', null, $tel, 0, date('Y-m-d'), date('H:i')]));
-            ex('INSERT INTO t71encl (tienda, `any`, tpv_doc, tpv_num, tpv_fec, tpv_art, tpv_des, tpv_can, tpv_pre, tpv_imp, tpv_tar, tpv_cli, tpv_hor, tpv_gru) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-               [$t, $any, $doc, 1, $dia, $art, mb_substr($artNom, 0, 30), 1, 0, 0, '1', 1, null, $gru]);
+            $doc = bw_doc_nou($t, $any, $alt);
+            am_enc_posa($t, $any, $doc, $dia, $nom, $tel, $des, $art, $artNom, $gru);
             ex('INSERT INTO mkt_obs (camp, amic, tel, tienda, `any`, tpv_doc, dia, creat, ip) VALUES (?,?,?,?,?,?,?,?,?)', [(int)$c['id'], $aid, $tel, $t, $any, $doc, $dia, $ara, $ip]);
             $pdo->commit();
             // 2.805 (l'usuari: «no es entrar el encargo, lo tiene que avisar»): el mateix avís que els encàrrecs web, a l'Oficina i a la botiga (parpelleja fins que el miren)
