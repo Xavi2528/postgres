@@ -92,7 +92,8 @@ main{padding-bottom:110px}
     <p style="font-weight:700;margin:12px 0 4px">🎂 Edat <small class="mut">(no cal)</small></p><div class="opc" id="edat"><?php foreach (AM_EDATS as $k => $t) echo '<button type="button" data-v="' . $k . '">' . h($t) . '</button>'; ?></div>
     <p style="font-weight:700;margin:4px 0 4px">🙂 Ets… <small class="mut">(no cal)</small></p><div class="opc" id="sexe"><?php foreach (AM_SEXES as $k => $t) echo '<button type="button" data-v="' . $k . '">' . h($t) . '</button>'; ?></div>
     <input class="parany" id="web" tabindex="-1" autocomplete="off" aria-hidden="true">
-    <label class="acc"><input type="checkbox" id="accepto"><span>Accepto que <?= h($empresa) ?> guardi les meves dades per enviar-me les seves promocions. Pots demanar que les esborrem quan vulguis a qualsevol de les nostres botigues.</span></label>
+    <label class="acc"><input type="checkbox" id="accepto"><span><b>Accepto la política de privacitat:</b> <?= h($empresa) ?> guarda les meves dades per a aquest obsequi. Pots demanar que les esborrem quan vulguis a qualsevol de les nostres botigues.</span></label>
+  <label class="acc"><input type="checkbox" id="promo"><span>Vols que <?= h($empresa) ?> t'enviï les seves promocions? <small>(no cal)</small></span></label>
     <div class="nota"><p>📞 Amb el telèfon et reconeixem: <b>un obsequi per persona</b>.</p><p>✉️ Si poses l'email, t'hi enviarem el dia i la botiga.</p></div></section>
   <section class="pas" data-p="3" hidden><h2><span class="num">📍</span>On el recolliràs?</h2><div class="rajoles" id="bots"></div></section>
   <section class="pas" data-p="4" hidden><h2><span class="num">📅</span>Quin dia el recolliràs?</h2><div class="rajoles dies" id="dies"></div></section>
@@ -119,12 +120,12 @@ main{padding-bottom:110px}
   $('bots').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; est.bot = +b.dataset.b; marca(); pinta(); });
   $('dies').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; est.dia = b.dataset.d; marca(); pinta(); });
   function err(t) { $('err').textContent = t || ''; }
-  function dades() { return {tel: $('tel').value, nom: $('nom').value, pob: $('pob').value, email: $('email').value.trim(), edat: est.edat, sexe: est.sexe, accepto: $('accepto').checked ? 1 : 0, botiga: est.bot, dia: est.dia, web: $('web').value}; }
+  function dades() { return {tel: $('tel').value, nom: $('nom').value, pob: $('pob').value, email: $('email').value.trim(), edat: est.edat, sexe: est.sexe, accepto: $('accepto').checked ? 1 : 0, promo: $('promo').checked ? 1 : 0, botiga: est.bot, dia: est.dia, web: $('web').value}; }
   function mira(p) {
     if (p === 2) { var d = dades(), t = d.tel.replace(/\D/g, '').replace(/^34(?=\d{9}$)/, '');
       if (d.nom.trim().length < 2) return 'Escriu el teu nom.'; if (!/^[67]\d{8}$/.test(t)) return 'Escriu el teu telèfon mòbil (9 xifres, comença per 6 o 7).';
       if (d.pob.trim().length < 2) return 'Escriu la teva població.'; if (d.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.email)) return 'L\'email no és correcte (o deixa\'l buit).';
-      if (!d.accepto) return 'Has d\'acceptar que guardem les teves dades.'; }
+      if (!d.accepto) return 'Has d\'acceptar la política de privacitat.'; }
     if (p === 3 && !est.bot) return 'Tria la botiga.';
     if (p === 4 && !est.dia) return 'Tria el dia.';
     return '';

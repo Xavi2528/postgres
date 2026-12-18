@@ -205,7 +205,7 @@ finestra($TIT, 'tresoreria', array_merge($m === 'camp' ? [['desar', 'Desar', 'su
 (function () {
   'use strict';
   var A = <?= json_encode(array_map(fn($a) => ['id' => (int)$a['id'], 'nom' => $a['nom'], 'tel' => $a['tel'], 'pob' => (string)$a['pob'], 'email' => (string)$a['email'],
-      'edat' => AM_EDATS[(string)$a['edat']] ?? '', 'sexe' => AM_SEXES[(string)$a['sexe']] ?? '', 'alta' => date('d/m/Y', strtotime((string)$a['creat'])),
+      'edat' => AM_EDATS[(string)$a['edat']] ?? '', 'sexe' => AM_SEXES[(string)$a['sexe']] ?? '', 'promo' => (int)($a['promo'] ?? 0), 'alta' => date('d/m/Y', strtotime((string)$a['creat'])),
       'r' => array_map(fn($r) => ['c' => $campNom[(int)$r['camp']] ?? ('Campanya ' . (int)$r['camp']), 'b' => $totes[(int)$r['tienda']] ?? ('Botiga ' . (int)$r['tienda']), 'd' => date('d/m/Y', strtotime((string)$r['dia'])), 'doc' => $r['any'] . '-' . $r['tpv_doc'], 'fet' => (int)$r['fet'], 'sense' => (int)$r['sense']], $rec[(int)$a['id']] ?? [])], $amics), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?>;
   var $ = function (i) { return document.getElementById(i); };
   var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); };
@@ -247,7 +247,7 @@ finestra($TIT, 'tresoreria', array_merge($m === 'camp' ? [['desar', 'Desar', 'su
   $('mkgr').onclick = function (e) { var b = e.target.closest('.amic'); if (!b) return; var a = A.filter(function (x) { return x.id === +b.dataset.id; })[0]; if (!a) return;
     Array.prototype.forEach.call($('mkgr').children, function (x) { x.classList.toggle('on', x === b); });
     $('mkdet').hidden = false;
-    $('mkdet').innerHTML = '<h3>👤 ' + esc(a.nom) + '</h3><p>📞 ' + esc(a.tel) + ' · 🏘️ ' + esc(a.pob) + (a.email ? ' · ✉️ ' + esc(a.email) : '') + (a.edat ? ' · 🎂 ' + esc(a.edat) : '') + (a.sexe ? ' · ' + esc(a.sexe) : '') + ' · amic des del ' + esc(a.alta) + '</p>'
+    $('mkdet').innerHTML = '<h3>👤 ' + esc(a.nom) + '</h3><p>📞 ' + esc(a.tel) + ' · 🏘️ ' + esc(a.pob) + (a.email ? ' · ✉️ ' + esc(a.email) : '') + (a.edat ? ' · 🎂 ' + esc(a.edat) : '') + (a.sexe ? ' · ' + esc(a.sexe) : '') + (a.promo ? ' · 📣 vol promocions' : ' · 🚫 sense promocions') + ' · amic des del ' + esc(a.alta) + '</p>'
       + (a.r.length ? '<table><tr><th>Campanya</th><th>Botiga</th><th>Dia</th><th>Encàrrec</th><th>Estat</th></tr>' + a.r.map(function (r) { return '<tr><td>' + esc(r.c) + '</td><td>' + esc(r.b) + '</td><td>' + esc(r.d) + '</td><td>' + esc(r.doc) + '</td><td>' + (r.fet ? '✅ Recollit' : r.sense ? '— (encàrrec esborrat)' : '⏳ Per recollir') + '</td></tr>'; }).join('') + '</table>' : '')
       + '<p><button type="button" class="bt" id="mkesb">🗑 Esborrar aquest amic</button> <small class="mut">(també els obsequis que encara no ha recollit)</small></p>';
     $('mkesb').onclick = function () { $('esbid').value = a.id; $('fesb').requestSubmit ? $('fesb').requestSubmit() : $('fesb').submit(); };

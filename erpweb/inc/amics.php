@@ -30,6 +30,7 @@ function am_taules(): void {
     try { ex('ALTER TABLE mkt_camp ADD COLUMN IF NOT EXISTS clau VARCHAR(20) NULL'); } catch (Throwable $e) { error_log('amics clau: ' . $e->getMessage()); }
     // 2.793: dies de recollida marcats al calendari (sense els festius), separats per comes
     try { ex('ALTER TABLE mkt_camp ADD COLUMN IF NOT EXISTS dies TEXT NULL'); } catch (Throwable $e) { error_log('amics dies: ' . $e->getMessage()); }
+    try { ex('ALTER TABLE mkt_amic ADD COLUMN IF NOT EXISTS promo TINYINT(1) NOT NULL DEFAULT 0'); } catch (Throwable $e) { error_log('amics promo: ' . $e->getMessage()); }
 }
 /** Clau nova: 14 lletres i xifres que no es confonen (sense 0/O, 1/l/I). */
 function am_clau_nova(): string { $a = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'; $o = ''; for ($i = 0; $i < 14; $i++) $o .= $a[random_int(0, strlen($a) - 1)]; return $o; }
@@ -99,7 +100,8 @@ function am_gravar(array $in, bool $prova = false, ?array $cc = null): array {
     if ($email !== '' && (mb_strlen($email) > 80 || !filter_var($email, FILTER_VALIDATE_EMAIL) || preg_match('/[\r\n]/', $email))) throw new RuntimeException('L\'email no és correcte (o deixa\'l buit).');
     $edat = array_key_exists((string)($in['edat'] ?? ''), AM_EDATS) ? (string)$in['edat'] : null;
     $sexe = array_key_exists((string)($in['sexe'] ?? ''), AM_SEXES) ? (string)$in['sexe'] : null;
-    if (empty($in['accepto'])) throw new RuntimeException('Has d\'acceptar que guardem les teves dades.');
+    if (empty($in['accepto'])) throw new RuntimeException('Has d\'acceptar la política de privacitat.');
+    $promo = empty($in['promo']) ? 0 : 1;   // 2.810 (l'usuari: «una és obligatori marcar i l'altra no»): vol rebre promocions
     $bots = am_botigues($c); $t = (int)($in['botiga'] ?? 0);
     if (!isset($bots[$t])) throw new RuntimeException('Tria la botiga on el recolliràs.');
     $dia = (string)($in['dia'] ?? ''); if (!in_array($dia, am_dies($c), true)) throw new RuntimeException('Tria el dia que el recolliràs.');
@@ -119,8 +121,8 @@ function am_gravar(array $in, bool $prova = false, ?array $cc = null): array {
         $pdo->beginTransaction();
         try {
             $a = q1('SELECT id FROM mkt_amic WHERE tel = ? FOR UPDATE', [$tel]);
-            if ($a) { $aid = (int)$a['id']; ex('UPDATE mkt_amic SET nom = ?, pob = ?, email = ?, edat = ?, sexe = ?, canvi = ? WHERE id = ?', [$nom, $pob, $email !== '' ? $email : null, $edat, $sexe, $ara, $aid]); }
-            else { ex('INSERT INTO mkt_amic (tel, nom, pob, email, edat, sexe, creat, canvi) VALUES (?,?,?,?,?,?,?,?)', [$tel, $nom, $pob, $email !== '' ? $email : null, $edat, $sexe, $ara, $ara]);
+            if ($a) { $aid = (int)$a['id']; ex('UPDATE mkt_amic SET nom = ?, pob = ?, email = ?, edat = ?, sexe = ?, promo = ?, canvi = ? WHERE id = ?', [$nom, $pob, $email !== '' ? $email : null, $edat, $sexe, $promo, $ara, $aid]); }
+            else { ex('INSERT INTO mkt_amic (tel, nom, pob, email, edat, sexe, promo, creat, canvi) VALUES (?,?,?,?,?,?,?,?,?)', [$tel, $nom, $pob, $email !== '' ? $email : null, $edat, $sexe, $promo, $ara, $ara]);
                    $aid = (int)(q1('SELECT id FROM mkt_amic WHERE tel = ?', [$tel])['id'] ?? 0); }
             $doc = (int)(q1('SELECT MAX(tpv_doc) m FROM t71enc WHERE tienda = ? AND `any` = ? FOR UPDATE', [$t, $any])['m'] ?? 0) + 1;
             ex('INSERT INTO t71enc (tienda, `any`, tpv_doc, tpv_cli, tpv_fec, tpv_cai, tpv_nom, tpv_nomc, tpv_tot, tpv_efe, tpv_dia, tpv_des1, tpv_des2, tpv_des3, tpv_des4, tpv_des5, tpv_des6, tpv_des7, tpv_des8, tpv_des9, tpv_des10, tpv_des11, tpv_des12, tpv_win, tpv_hor, tpv_tel, tpv_ob, tpv_fecc, tpv_horc)
