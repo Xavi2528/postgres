@@ -80,7 +80,7 @@ main{padding-bottom:110px}
     <p class="obs">🎁 <?= h(trim((string)$c['titol']) !== '' ? $c['titol'] : 'Un obsequi de ' . $empresa . ' per als seus amics') ?></p>
     <div class="cap1"><?php if ($fotos): ?><img src="<?= h($api) ?>?f=foto&amp;n=<?= $fotos[0] . h($q) ?>" alt="<?= h($regal) ?>"><?php endif; ?>
      <div><p class="aq">Aquest és l'obsequi:</p><p class="regal"><?= h($regal) ?></p></div></div>
-    <?php if (count($fotos) > 1): ?><div class="fotos n<?= count($fotos) - 1 ?>"><?php foreach (array_slice($fotos, 1) as $n) echo '<img src="' . h($api) . '?f=foto&amp;n=' . $n . h($q) . '" alt="' . h($regal) . '" loading="lazy">'; ?></div><?php endif; ?>
+    <?php // 2.804 (l'usuari: «solo iba una foto en la primera pantalla»): les altres fotos ja no hi surten ?>
     <?php if (trim((string)$c['txt']) !== ''): ?><p class="benv"><?= nl2br(h($c['txt'])) ?></p><?php endif; ?>
     <p class="benv">Fes-te <b>amic de <?= h($empresa) ?></b> i passa a recollir el teu obsequi a la botiga que vulguis, el dia que triïs. És gratuït.</p>
   </section>
