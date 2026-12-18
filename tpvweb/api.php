@@ -704,6 +704,18 @@ if ($a === 'parking_junta' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 if ($a === 'parking_borrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check(); $in = json_decode(file_get_contents('php://input'), true) ?: [];
+    // 5.69 (18/12/2026, l'usuari: «al eliminar un ticket que estaba aparcado, has de pedir la contraseña de la dependienta»): la contrasenya
+    // de la dependenta que hi ha a la caixa (la Clau de la seva fitxa) o la llave maestra, com els altres esborrats (norma 2.513)
+    $clau = trim((string)($in['clave'] ?? ''));
+    if (freno_bloqueado('cod') && !desbloquear_maestra($clau)) json_out(['error' => 'Demasiados intentos. Espera 15 minutos o escribe la llave maestra.'], 429);
+    if (!es_maestra($clau)) {
+        $t = q1('SELECT g_cod, g_des, g_cla FROM t13tra WHERE g_cod = ? AND g_baja IS NULL', [(int)($in['cajero'] ?? 0)]);
+        if (!$t) json_out(['error' => 'Elige primero la dependienta.'], 400);
+        $code = trim((string)($t['g_cla'] ?? ''));
+        if (directa_oficina() && ($B = base_empresa()) !== '') { try { $w = q1("SELECT g_cla FROM `$B`.trabajo WHERE g_cod = ?", [(int)$t['g_cod']]); if ($w) $code = trim((string)$w['g_cla']); } catch (Throwable $e) {} }
+        if ($code === '') json_out(['error' => $t['g_des'] . ' no tiene contraseña: ponla en la Oficina (Treballadors › Dades › Clau).'], 403);
+        if (!preg_match('/^\d{4,9}$/', $clau) || !seg_clau_treb((int)$t['g_cod'], $code, $clau)) { freno_fallo('cod'); usleep(700000); json_out(['error' => 'Contraseña incorrecta.'], 403); }
+    }
     ex('DELETE FROM t22plin WHERE tpv_z = ? AND tpv_doc = ?', [(int)($in['z'] ?? 0), (int)($in['doc'] ?? 0)]);
     ex('DELETE FROM t22pcab WHERE tpv_z = ? AND tpv_doc = ?', [(int)($in['z'] ?? 0), (int)($in['doc'] ?? 0)]);
     if (($B = feina_base()) !== '') tb_com_tanca($B, (int)($_SESSION['tienda_cod'] ?? 0), (int)($in['z'] ?? 0), (int)($in['doc'] ?? 0), true);
