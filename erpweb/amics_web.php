@@ -78,7 +78,7 @@ main{padding-bottom:110px}
   <section class="pas" data-p="1">
     <?php // 2.798 (l'usuari: «la primera fotografia més petita, i al costat "obsequi de Can Girabent pels seus amics"») ?>
     <p class="obs">🎁 <?= h(trim((string)$c['titol']) !== '' ? $c['titol'] : 'Un obsequi de ' . $empresa . ' per als seus amics') ?></p>
-    <div class="cap1"><?php if ($fotos): ?><img src="<?= h($api) ?>?f=foto&amp;n=<?= $fotos[0] . h($q) ?>" alt="<?= h($regal) ?>"><?php endif; ?>
+    <div class="cap1"><?php if ($fotos): ?><img src="<?= h($api) ?>?f=foto&amp;n=<?= $fotos[0] . h($q) ?>&amp;v=<?= (int)($c['id'] ?? 0) . '-' . am_foto_v((int)($c['id'] ?? 0), $fotos[0]) ?>" alt="<?= h($regal) ?>"><?php endif; ?>
      <div><p class="aq">Aquest és l'obsequi:</p><p class="regal"><?= h($regal) ?></p></div></div>
     <?php // 2.804 (l'usuari: «solo iba una foto en la primera pantalla»): les altres fotos ja no hi surten ?>
     <?php if (trim((string)$c['txt']) !== ''): ?><p class="benv"><?= nl2br(h($c['txt'])) ?></p><?php endif; ?>
