@@ -30,6 +30,7 @@ function am_taules(): void {
     try { ex('ALTER TABLE mkt_camp ADD COLUMN IF NOT EXISTS clau VARCHAR(20) NULL'); } catch (Throwable $e) { error_log('amics clau: ' . $e->getMessage()); }
     // 2.793: dies de recollida marcats al calendari (sense els festius), separats per comes
     try { ex('ALTER TABLE mkt_camp ADD COLUMN IF NOT EXISTS dies TEXT NULL'); } catch (Throwable $e) { error_log('amics dies: ' . $e->getMessage()); }
+    try { ex('ALTER TABLE mkt_camp ADD COLUMN IF NOT EXISTS hores INT NOT NULL DEFAULT 24'); } catch (Throwable $e) { error_log('amics hores: ' . $e->getMessage()); }
     try { ex('ALTER TABLE mkt_amic ADD COLUMN IF NOT EXISTS promo TINYINT(1) NOT NULL DEFAULT 0'); } catch (Throwable $e) { error_log('amics promo: ' . $e->getMessage()); }
 }
 /** Clau nova: 14 lletres i xifres que no es confonen (sense 0/O, 1/l/I). */
@@ -58,12 +59,16 @@ function am_botigues(array $c): array {
     return $tri ? array_intersect_key($tot, array_flip($tri)) : $tot;
 }
 /** Dies de recollida que encara es poden triar (avui o després), com a molt 60. */
-function am_dies(array $c): array {
+function am_dies(array $c, bool $web = false): array {
+    // 2.814 (l'usuari: «24 hores: el 21 ho han d'encarregar el dia 19»): a la web, entre el dia que s'apunten i el de recollir hi ha d'haver un dia sencer
+    // (hores = 24 → com a molt d'hora, demà passat). Fora de la web (cartell, Oficina) surten tots els dies d'avui endavant.
+    $ho = max(0, (int)($c['hores'] ?? 24));
+    $h = $web && $ho > 0 ? date('Y-m-d', strtotime('+' . (intdiv($ho + 23, 24) + 1) . ' days')) : date('Y-m-d');
     if (trim((string)($c['dies'] ?? '')) !== '') {   // 2.793: els dies marcats al calendari
-        $h = date('Y-m-d'); $o = array_values(array_filter(explode(',', (string)$c['dies']), fn($d) => preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) && $d >= $h)); sort($o);
+        $o = array_values(array_filter(explode(',', (string)$c['dies']), fn($d) => preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) && $d >= $h)); sort($o);
         return array_slice($o, 0, 60);
     }
-    $o = []; $d = max((string)($c['rec1'] ?: date('Y-m-d')), date('Y-m-d')); $fi = (string)($c['rec2'] ?: date('Y-m-d', strtotime('+30 days')));
+    $o = []; $d = max((string)($c['rec1'] ?: date('Y-m-d')), $h); $fi = (string)($c['rec2'] ?: date('Y-m-d', strtotime('+30 days')));
     for (; $d <= $fi && count($o) < 60; $d = date('Y-m-d', strtotime($d . ' +1 day'))) $o[] = $d;
     return $o;
 }
@@ -104,7 +109,7 @@ function am_gravar(array $in, bool $prova = false, ?array $cc = null): array {
     $promo = empty($in['promo']) ? 0 : 1;   // 2.810 (l'usuari: «una és obligatori marcar i l'altra no»): vol rebre promocions
     $bots = am_botigues($c); $t = (int)($in['botiga'] ?? 0);
     if (!isset($bots[$t])) throw new RuntimeException('Tria la botiga on el recolliràs.');
-    $dia = (string)($in['dia'] ?? ''); if (!in_array($dia, am_dies($c), true)) throw new RuntimeException('Tria el dia que el recolliràs.');
+    $dia = (string)($in['dia'] ?? ''); if (!in_array($dia, am_dies($c, true), true)) throw new RuntimeException('Tria el dia que el recolliràs.');
     $art = (int)$c['art']; $artNom = am_art_nom($art);
     if ($art < 1 || $artNom === '') throw new RuntimeException('Aquest obsequi encara no està a punt. Torna-ho a provar més tard.');
     if ($ja = am_ja((int)$c['id'], $tel)) return ['ja' => 1] + $ja;

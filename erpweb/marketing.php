@@ -40,6 +40,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && !$err) {
             // 2.793 (l'usuari: «me tenías de poner un calendario y yo apuntaría, porque hay días de fiesta por en medio»): dies marcats un a un
             $dl = array_values(array_unique(array_filter(explode(',', (string)($_POST['dies'] ?? '')), fn($x) => (bool)preg_match('/^\d{4}-\d{2}-\d{2}$/', $x)))); sort($dl);
             if (count($dl) > 90) throw new RuntimeException('Com a molt 90 dies de recollida.');
+            $hores = (int)($_POST['hores'] ?? 24); if ($hores < 0 || $hores > 720) throw new RuntimeException('Hores d\'antelació: de 0 a 720.');   // 2.814
             $r1 = $dl[0] ?? null; $r2 = $dl ? end($dl) : null; $diesS = implode(',', $dl) ?: null;
             $bots = array_filter(array_map('intval', (array)($_POST['bot'] ?? []))); $totes = array_keys(bw_botigues(false));
             $botS = !$bots || !array_diff($totes, $bots) ? '' : implode(',', $bots);
@@ -48,8 +49,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && !$err) {
             if ($clau === '' || !empty($_POST['clau_nova'])) $clau = am_clau_nova();
             if ($actiu && ($art < 1 || !$r1 || !$r2)) throw new RuntimeException('Per activar-la cal l\'article del regal i els dies de recollida.');
             $vals = [$nom, $art, mb_substr(trim((string)($_POST['titol'] ?? '')), 0, 120) ?: null, mb_substr(trim((string)($_POST['txt'] ?? '')), 0, 2000) ?: null, $r1, $r2, $botS ?: null, $actiu];
-            if ($cid > 0 && am_camp($cid)) ex('UPDATE mkt_camp SET nom = ?, art = ?, titol = ?, txt = ?, rec1 = ?, rec2 = ?, botigues = ?, actiu = ?, clau = ?, dies = ? WHERE id = ?', array_merge($vals, [$clau, $diesS, $cid]));
-            else { ex('INSERT INTO mkt_camp (nom, art, titol, txt, rec1, rec2, botigues, actiu, creat, clau, dies) VALUES (?,?,?,?,?,?,?,?,?,?,?)', array_merge($vals, [date('Y-m-d H:i:s'), $clau, $diesS]));
+            if ($cid > 0 && am_camp($cid)) ex('UPDATE mkt_camp SET nom = ?, art = ?, titol = ?, txt = ?, rec1 = ?, rec2 = ?, botigues = ?, actiu = ?, clau = ?, dies = ?, hores = ? WHERE id = ?', array_merge($vals, [$clau, $diesS, $hores, $cid]));
+            else { ex('INSERT INTO mkt_camp (nom, art, titol, txt, rec1, rec2, botigues, actiu, creat, clau, dies, hores) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)', array_merge($vals, [date('Y-m-d H:i:s'), $clau, $diesS, $hores]));
                    $cid = (int)(q1('SELECT MAX(id) m FROM mkt_camp')['m'] ?? 0); }
             if ($actiu) ex('UPDATE mkt_camp SET actiu = 0 WHERE id <> ?', [$cid]);   // només una campanya oberta a la web
             for ($n = 1; $n <= AM_FOTOS; $n++) {
@@ -69,9 +70,9 @@ if (isset($_GET['ok'])) $msg = 'Desat.';
 $camps = []; try { $camps = q('SELECT id, nom, actiu, rec1, rec2 FROM mkt_camp ORDER BY id DESC'); } catch (Throwable $e) {}
 if (!$cid && !isset($_GET['nova']) && $camps) $cid = (int)$camps[0]['id'];
 $c = $cid ? am_camp($cid) : null;
-if (!$c) { $cid = 0; $c = ['id' => 0, 'nom' => '', 'art' => 0, 'titol' => '', 'txt' => '', 'rec1' => null, 'rec2' => null, 'dies' => '', 'botigues' => '', 'actiu' => 0]; }
+if (!$c) { $cid = 0; $c = ['id' => 0, 'nom' => '', 'art' => 0, 'titol' => '', 'txt' => '', 'rec1' => null, 'rec2' => null, 'dies' => '', 'botigues' => '', 'actiu' => 0, 'hores' => 24]; }
 // 2.809 (l'usuari: «no me entra… posa un nom a la campanya, ya la he puesto»): si no s'ha pogut desar, no es perd el que s'havia escrit
-if ($err && isset($_POST['desar'])) { foreach (['nom', 'titol', 'txt'] as $kk) $c[$kk] = (string)($_POST[$kk] ?? ''); $c['art'] = (int)($_POST['art'] ?? 0); $c['dies'] = (string)($_POST['dies'] ?? ''); $c['actiu'] = !empty($_POST['actiu']) ? 1 : 0; }
+if ($err && isset($_POST['desar'])) { foreach (['nom', 'titol', 'txt'] as $kk) $c[$kk] = (string)($_POST[$kk] ?? ''); $c['art'] = (int)($_POST['art'] ?? 0); $c['dies'] = (string)($_POST['dies'] ?? ''); $c['hores'] = (int)($_POST['hores'] ?? 24); $c['actiu'] = !empty($_POST['actiu']) ? 1 : 0; }
 if ($err && isset($_POST['desar'])) foreach (['nom', 'art', 'titol', 'txt', 'dies'] as $k) $c[$k] = $_POST[$k] ?? $c[$k];
 $fotos = $cid ? am_fotos($cid) : [];
 $totes = bw_botigues(false); $tri = array_filter(array_map('intval', explode(',', (string)$c['botigues'])));
@@ -159,7 +160,8 @@ finestra($TIT, 'tresoreria', array_merge($m === 'camp' ? [['desar', 'Desar', 'su
    <label class="c"><span>Text <small class="mut">(no cal)</small></span><textarea name="txt" maxlength="2000"><?= h((string)$c['txt']) ?></textarea></label>
   </div>
   <div class="mkc"><h3>📅 Dies de recollida <small class="mut">(toca els dies que es pot recollir; els festius, deixa'ls sense marcar)</small></h3>
-   <input type="hidden" name="dies" id="mkdies" value="<?= h((string)($c['dies'] ?? '')) ?>">
+   <label class="c"><span>Antelació (hores)</span><span><input name="hores" inputmode="numeric" value="<?= (int)($c['hores'] ?? 24) ?>" style="width:7ch" class="n"> <span class="mut">24 = el dia 21 s'ha d'encarregar com a molt tard el 19 (0 = fins al mateix dia)</span></span></label>
+  <input type="hidden" name="dies" id="mkdies" value="<?= h((string)($c['dies'] ?? '')) ?>">
    <p><button type="button" class="bt" id="calA">◀</button> <b id="calN" style="display:inline-block;min-width:12em;text-align:center;font-size:18px"></b> <button type="button" class="bt" id="calS">▶</button> · <b id="calQ"></b> dies marcats <button type="button" class="bt" id="calB">Treure'ls tots</button></p>
    <div class="cal" id="cal"></div>
   </div>
