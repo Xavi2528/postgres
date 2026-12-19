@@ -230,6 +230,7 @@ return [
     'ENCÀRREC del' => 'ENCARGO del',
     'Encàrrec no disponible (ja servit o anul·lat).' => 'Encargo no disponible (ya servido o anulado).',
     'Encàrrec no vàlid.' => 'Encargo no válido.',
+    'encàrrecs pendents de servir' => 'encargos pendientes de servir',
     'ENCÀRREC Nº' => 'ENCARGO Nº',
     'Encàrrec nº' => 'Encargo nº',
     'Encàrrecs' => 'Encargos',

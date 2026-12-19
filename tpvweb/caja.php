@@ -1648,7 +1648,7 @@ function barresSvg(txt) {
 }
 // 4.17 (l'usuari: «en la impressió del client, entre el total i el rètol, s'han de posar les observacions»): primer les observacions,
 // en un paràgraf, i després el rètol (encàrrec web: WEB · BIZUM PENDENT / EMAIL / PAGAR ABANS DEL, cadascun en la seva fila)
-function encObsImp(e) {
+function encObsTros(e) {
   const ls = e.ol != null ? String(e.ol).split('\n') : String(e.obs || '').split(' / ');
   let ret = [], obs = [];
   if (+e.wb) {
@@ -1657,22 +1657,75 @@ function encObsImp(e) {
     // l'email llarg va en més d'una línia: es torna a ajuntar
     const r2 = []; ret.forEach(x => { x = x.trim(); if (!x) return; if (r2.length && /^EMAIL /.test(r2[r2.length - 1]) && !/^(PAGAR ABANS|WEB ·)/.test(x)) r2[r2.length - 1] += x; else r2.push(x); }); ret = r2;
   } else obs = ls;
-  const o = obs.join(e.ol != null ? '' : ' ').trim();   // les línies són trossos de 36 lletres d'un sol text
+  return {o: obs.join(e.ol != null ? '' : ' ').trim(), ret};   // les línies són trossos de 36 lletres d'un sol text
+}
+function encObsImp(e) {
+  const {o, ret} = encObsTros(e);
   return (o ? `<p style="border-top:1px dashed #000;border-bottom:1px dashed #000;padding:4px 0"><b>OBSERVACIONS:</b><br>${esc(o)}</p>` : '')
        + (ret.length ? '<p>' + ret.map(esc).join('<br>') + '</p>' : '');
 }
 /** El paper d'un encàrrec (el mateix per a la impressora i per a la pantalla). */
-async function encPaper(d, tit) {
-  let e = encL.find(x => String(x.doc) === String(d)); if (!e) { const j = await api('enc_dia', '&doc=' + d); e = j && j.l ? j.l.find(x => String(x.doc) === String(j.doc || d)) : null; }
-  const l = await api('enc_lin', '&doc=' + d); if (!e || !l) return '';
+async function encPaper(d, tit) { const r = await encDades(d); return r ? encPaperH(r.e, r.l, tit) : ''; }
+function encPaperH(e, l, tit) {
   return `<div class="t"><h3>${tit ? tit + ' · ' : ''}ENCÀRREC Nº ${e.doc}</h3>${barresSvg(encBarres(e.doc))}<p><b>${esc(e.n || '')}</b>${e.tel ? '<br>Tel. ' + esc(e.tel) : ''}<br>${esc((e.f || encF).split('-').reverse().join('/'))}${e.h ? ' · ' + esc(e.h) : ''}${+e.per ? ' · ' + +e.per + ' pers.' : ''}</p><table>${l.map(x => `<tr><td>${+x.can}</td><td>${esc(x.d || '')}</td><td style="text-align:right">${es(+x.imp)}</td></tr>` + (x.nota ? `<tr><td></td><td colspan="2"><b>** ${esc(x.nota)}</b></td></tr>` : '')).join('')}</table><p><b>TOTAL ${es(+e.t)} €</b>${+e.efe > 0 ? '<br>A compte ' + es(+e.efe) + ' €' : ''}</p>${encObsImp(e)}<p><small>Caixer/a: ${esc(e.caj || '')}</small></p></div>`;
+}
+// 5.81 (19/12/2026, l'usuari: «la impresión de encargos sale muy mal, mira la letra y la impresora de tickets»): la impressora de tiquets va en mode
+// text i agafava el text de la pantalla (columnes barrejades, tot a doble alt i el codi de barres perdut). Ara el paper es fa per a ella, com el
+// tiquet (ticket.php): 48 lletres, ordres ESC/POS dins del text i el codi de barres de debò. No obre el calaix (f360nocal).
+const impNet = s => String(s ?? '').replace(/[\x00-\x1f]+/g, ' ').replace(/[–—]/g, '-').replace(/[‘’]/g, "'").replace(/[^\x20-\xff€]/g, '').replace(/\s+/g, ' ').trim();
+const impTr = s => window.trCx ? window.trCx(s) : s;              // la Caixa en castellà
+function impParteix(s, a) {                                        // en línies de «a» lletres com a molt, per paraules
+  const o = []; let l = '';
+  for (let p of impNet(s).split(' ')) {
+    while (p.length > a) { if (l) { o.push(l); l = ''; } o.push(p.slice(0, a)); p = p.slice(a); }
+    if (l && l.length + 1 + p.length > a) { o.push(l); l = p; } else l = l ? l + ' ' + p : p;
+  }
+  if (l) o.push(l); return o;
+}
+const IMPA = 48, IMPR = '@@N ' + '-'.repeat(IMPA);
+const impMida = (o, s) => '@@N \x1b!' + String.fromCharCode(0x40 | o) + s + '\x1b!\x40';   // 8 = negreta · 0x10 = doble alt · 0x20 = doble ample
+const impCen = (o, s) => { const a = o & 0x20 ? IMPA / 2 : IMPA; return impParteix(s, a).map(x => impMida(o, ' '.repeat((a - x.length) >> 1) + x)); };
+const impLin = (can, des, dre) => {                                // quantitat · article (en més d'una línia si cal) · import
+  const c = impNet(can).padEnd(6), r = dre ? impNet(dre).padStart(10) : '', a = IMPA - c.length - r.length, d = impParteix(des, a - 1);
+  return (d.length ? d : ['']).map((x, i) => impMida(8, (i ? ' '.repeat(c.length) : c) + x.padEnd(a) + (i ? '' : r)));
+};
+function impBarres(cod) {                                          // Code 128 de la impressora, centrat, amb el número a sota
+  const d = '{B' + cod; return '@@N \x1ba1\x1dhP\x1dw\x02\x1dH\x02\x1dkI' + String.fromCharCode(d.length) + d + '\n@@N \x1ba0';
+}
+/** El text d'un encàrrec per a la impressora de tiquets. */
+function encText(e, l, tit) {
+  const x = [...impCen(0x18, (tit ? tit + ' · ' : '') + impTr('ENCÀRREC Nº') + ' ' + e.doc)];
+  const m = /^ENC(\d+)$/.exec(encBarres(e.doc)); if (m) x.push(impBarres('ENC' + m[1].padStart(6, '0')));
+  x.push(...impCen(0x38, e.n || ''));
+  x.push(...impCen(0x18, (e.f || encF).split('-').reverse().join('/') + (e.h ? ' · ' + e.h : '')));
+  if (e.tel || +e.per) x.push(...impCen(0, [e.tel ? 'Tel. ' + e.tel : '', +e.per ? +e.per + ' pers.' : ''].filter(Boolean).join(' · ')));
+  x.push(IMPR);
+  l.forEach(r => { x.push(...impLin(nq(r.can), r.d, es(+r.imp))); if (r.nota) impParteix('** ' + r.nota, IMPA - 6).forEach(n => x.push(impMida(0, '      ' + n))); });
+  x.push(IMPR, 'TOTAL\t' + es(+e.t) + ' €');
+  if (+e.efe > 0) x.push('@@N ' + impTr('A compte') + '\t' + es(+e.efe));
+  const {o, ret} = encObsTros(e);
+  if (o) { x.push(IMPR, impMida(8, impTr('OBSERVACIONS:'))); impParteix(o, IMPA).forEach(s => x.push(impMida(0x10, s))); }
+  if (ret.length) { x.push(IMPR); ret.forEach(s => impParteix(s, IMPA).forEach(y => x.push('@@N ' + y))); }
+  x.push(IMPR, '@@N ' + impTr('Caixer/a:') + ' ' + impNet(e.caj)); return x.join('\n');
+}
+/** Obre el paper i l'imprimeix a la impressora de tiquets: h = com es veu (impressora normal o navegador), txt = per a la de tiquets. */
+function encEnvia(w, titol, h, txt) {
+  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><meta name="f360nocal" content="1"><title>${titol}</title><style>body{font:14px/1.35 "Courier New",monospace;width:72mm;margin:6px auto;color:#000}.t{page-break-after:always}.t:last-of-type{page-break-after:auto}h3{margin:4px 0;font-size:17px;text-align:center}table{width:100%;border-collapse:collapse}td{vertical-align:top;padding:1px 0}td+td{padding-left:6px}</style></head><body>${h}<pre id="f360text" hidden></pre><script>onload=()=>{print();if(!frameElement)setTimeout(close,4000)}<\/script></body></html>`);
+  w.document.getElementById('f360text').textContent = txt;         // després d'escriure: el traductor no hi ha de tocar els noms ni les columnes
+  w.document.close();
+}
+async function encDades(d) {
+  let e = encL.find(x => String(x.doc) === String(d)); if (!e) { const j = await api('enc_dia', '&doc=' + d); e = j && j.l ? j.l.find(x => String(x.doc) === String(j.doc || d)) : null; }
+  const l = await api('enc_lin', '&doc=' + d); return e && Array.isArray(l) ? {e, l} : null;
 }
 async function encImprimir(docs, tit) {
   docs = docs.filter(Boolean); if (!docs.length) return;
   const w = window.open('', '_blank', 'width=420,height=640'); if (!w) { toast('Permet les finestres emergents per imprimir'); return; }
-  let h = '';
-  for (const d of docs) h += await encPaper(d, tit);
-  w.document.write(`<!doctype html><meta charset="utf-8"><title>Encàrrecs</title><style>body{font:14px monospace;width:72mm;margin:0}.t{page-break-after:always;padding:4px}h3{margin:4px 0}table{width:100%;border-collapse:collapse}</style>${h}<script>onload=()=>{print();setTimeout(close,500)}<\/script>`); w.document.close();
+  const h = [], tx = [], mal = [];
+  for (const d of docs) { const r = await encDades(d); if (!r) { mal.push(d); continue; } h.push(encPaperH(r.e, r.l, tit)); tx.push(encText(r.e, r.l, tit)); }
+  if (mal.length) toast('No s\'ha pogut llegir l\'encàrrec nº ' + mal.join(', ') + ': torna-ho a provar', 6000);
+  if (!h.length) { w.close(); return; }
+  encEnvia(w, 'Encàrrecs', h.join(''), tx.join('\n\n\n\n\n\x1dVB\x01\n'));   // un paper tallat per a cada encàrrec
 }
 // 4.97 (l'usuari: «imprimir tots o selecció és lo mateix, només una icona, i demana que surti de client a client per pantalla o impressora»):
 // un sol botó 🖨 IMPRIMIR → PER PANTALLA (un client rere l'altre, amb ◀ ▶, començant pel marcat) o PER IMPRESSORA (tots els de la llista)
@@ -1716,7 +1769,9 @@ async function encTotArticles(l) {
   document.addEventListener('keydown', tecla, true); document.body.appendChild(c);
   c.onclick = ev => { const b = ev.target.closest('[data-a]'); if (!b) return; if (b.dataset.a === 'x') { tanca(); return; }
     const w = window.open('', '_blank', 'width=420,height=640'); if (!w) { toast('Permet les finestres emergents per imprimir'); return; }
-    w.document.write(`<!doctype html><meta charset="utf-8"><title>Total d'articles</title><style>body{font:14px monospace;width:72mm;margin:0}.t{padding:4px}h3{margin:4px 0}</style>${paper}<script>onload=()=>{print();setTimeout(close,500)}<\/script>`); w.document.close(); };
+    const x = [...impCen(0x18, impTr('TOTAL D\'ARTICLES')), ...impCen(0x18, fDMY(dia)), ...impCen(0, l.length + ' ' + impTr('encàrrecs pendents de servir')), ...impCen(0, impNet(filtre.replace(/<[^>]*>/g, ' '))), IMPR];
+    files.forEach(f => { x.push(...impLin(nq(f.can), f.d, '')); f.notes.forEach(n => impParteix('** ' + n, IMPA - 6).forEach(s => x.push(impMida(0, '      ' + s)))); });
+    x.push(IMPR); encEnvia(w, 'Total d\'articles', paper, x.join('\n')); };
 }
 $('encImp').onclick = async () => {
   // 5.80 (l'usuari: «tiene de salir lo que queda pendiente de servir»): els ja servits no s'imprimeixen (PREPARAT encara és pendent)
