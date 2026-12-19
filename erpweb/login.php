@@ -9,7 +9,9 @@ $m = in_array($_REQUEST['m'] ?? '', ['oficina', 'obrador'], true) ? (string)$_RE
 // quan està activada (Empresa › Terminal › icona de la clau: «Entrada per número de terminal obligatòria»)
 require_once __DIR__ . '/inc/entrada.php';
 // 2.393: l'entrada sap on es vol anar (?vol=obr|ofi): un ordinador fix d'un altre lloc demana el terminal nou (instal_term.php)
-if (!in_array(ent_pas(), ['obr', 'ofi', 'adm'], true) && ent_obligatoria()) { header('Location: entrada.php' . ($m === 'obrador' ? '?vol=obr' : ($m === 'oficina' ? '?vol=ofi' : ''))); exit; }
+// 2.843 (19/12/2026, l'usuari: «esta no es la entrada al programa, lo tendrías de eliminar»): un aparell que encara no és cap terminal no veu mai aquesta pantalla
+// (usuari i clau amb la sol·licitud d'alta): va a l'entrada per terminal, encara que no sigui obligatòria. Els que ja són terminals hi entren com sempre.
+if (!in_array(ent_pas(), ['obr', 'ofi', 'adm'], true) && (ent_obligatoria() || (!ent_sense_terminals() && !terminal_aparell_oficina()))) { header('Location: entrada.php' . ($m === 'obrador' ? '?vol=obr' : ($m === 'oficina' ? '?vol=ofi' : ''))); exit; }
 $obs = []; if ($m === 'obrador') { try { $obs = prov_obradors(); } catch (Throwable $e) { $obs = []; } }
 $obrTriat = (int)($_POST['obr'] ?? 0); if (!array_filter($obs, fn($o) => $o['c'] === $obrTriat)) $obrTriat = count($obs) === 1 ? $obs[0]['c'] : 0;
 // Terminal = AQUEST aparell (20/11/2026): només entra un aparell autoritzat a la fitxa de terminals (Oficina o obrador).
