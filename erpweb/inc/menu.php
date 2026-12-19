@@ -37,7 +37,7 @@ const MENUS = [
                        ['Utilitats', [['Dia a dia Botigues', 'botigues.php', 'nova'], ['Encàrrecs Botigues', 'encarrecs.php', 'nova'], ['Display Encàrrecs', 'encarrecs_display.php', 'nova'],
                                       ['Cobraments Botigues', 'cobbotigues.php', 'nova'], '-',   // 2.527 (l'usuari): fora Previsió Botigues, repetida (és Llistat Previsió-Comanda)
                                       ['Botigues Tresoreria', 'tresoreria.php'], ['Botigues Desquadrament', 'tresoreria.php?m=des']], 'nova'], '-',
-                       ['Clients', null, 'nova'], ['Enviar Albarans (Previsió Forn)', null, 'nova'], ['Enviar Dades Facturació', null, 'nova'],
+                       ['Clients de les botigues', 'clients_botiga.php', 'nova'], ['Enviar Albarans (Previsió Forn)', null, 'nova'], ['Enviar Dades Facturació', null, 'nova'],
                        ['Promocions Caixa', null, 'nova']],
     // 2.360: Llistat de Producció obre l'Ordre de producció; el llistat d'abans és la icona Estadística (amb dos períodes)
     // 2.361 (l'usuari: «es pot anul·lar llistat d'estadístiques»): Estadística Producció (fabricacio.php?m=est) treta del menú
