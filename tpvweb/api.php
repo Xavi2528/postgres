@@ -1216,9 +1216,10 @@ if ($a === 'ultim_tiquet') {
 // 5.60: els cobraments i devolucions amb el datàfon dels últims 40 dies (pedido → tiquet), per a la llista de TORNAR A LA TARGETA
 if ($a === 'df_tiquets') {
     if (!tic_df_tabla()) json_out(['ok' => true, 'l' => []]);
-    $l = q('SELECT pedido, tpv_z, tpv_doc, tipus, imp FROM tpw_tic_targeta WHERE tienda = ? AND creat >= ? AND pedido IS NOT NULL ORDER BY creat DESC',
+    $l = q('SELECT pedido, tpv_z, tpv_doc, tipus, imp, rts, targeta, fec_op, terminal, creat FROM tpw_tic_targeta WHERE tienda = ? AND creat >= ? AND pedido IS NOT NULL ORDER BY creat DESC',
            [!empty($_SESSION['en_empresa']) ? (int)($_SESSION['tienda_cod'] ?? 0) : 0, date('Y-m-d H:i:s', time() - 40 * 86400)]);
-    json_out(['ok' => true, 'l' => array_map(fn($r) => ['p' => (string)$r['pedido'], 'z' => (int)$r['tpv_z'] % 100000, 'doc' => (int)$r['tpv_doc'], 't' => (string)$r['tipus'], 'imp' => (float)$r['imp']], $l)]);
+    json_out(['ok' => true, 'l' => array_map(fn($r) => ['p' => (string)$r['pedido'], 'z' => (int)$r['tpv_z'] % 100000, 'doc' => (int)$r['tpv_doc'], 't' => (string)$r['tipus'], 'imp' => (float)$r['imp'],
+        'rts' => (string)$r['rts'], 'tar' => (string)$r['targeta'], 'ter' => (string)$r['terminal'], 'data' => substr((string)($r['fec_op'] ?: $r['creat']), 0, 16)], $l)]);   // 5.84: la llista surt d'aquí, sense preguntar al banc
 }
 if ($a === 'cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();

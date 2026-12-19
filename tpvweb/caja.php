@@ -3436,6 +3436,9 @@ $('devOk').onclick = () => devFes(false); $('devImpB').onclick = () => devFes(tr
 // Si el tiquet no es pot gravar, la devolució feta es guarda (dfDevJa) i no es torna a fer.
 let dfDevJa = null;
 function devDfForma() { return (window.Datafon && Datafon.actiu) ? (D.cobros || []).find(c => dfUsa(c) && +c.val !== 1 && +c.c !== 1) || null : null; }
+// 5.84: els cobraments guardats, amb la forma que donava el banc; només els d'aquest terminal de Redsys i no els del datàfon de mentida
+const dfOpsTic = tics => tics.filter(t => t.t === 'P' && t.p && !/^PROVA/.test(t.rts || '') && (!t.ter || !Datafon.terminal || t.ter === Datafon.terminal))
+  .map(t => ({pedido: t.p, rts: t.rts || '', import: String(Math.abs(t.imp)), targeta: t.tar || '', data: t.data || ''}));
 function triaCobDf(imp, ops, tics) {
   return new Promise(res => {
     const fet = Datafon.tornats(), tq = {}, srv = {};
@@ -3453,7 +3456,7 @@ function triaCobDf(imp, ops, tics) {
     };
     m.innerHTML = '<div class="box" style="max-width:640px;color:#000"><h2 style="margin-top:0">💳 TORNAR ' + esc(es(imp)) + ' € A LA TARGETA</h2><p>Toca el cobrament que es torna (el de la targeta del client):</p>'
       + '<input id="dfCerca" placeholder="Busca: import o últimes xifres de la targeta" style="width:100%;font-size:19px;padding:8px;box-sizing:border-box">'
-      + '<div id="dfOps" style="max-height:55vh;overflow:auto;margin-top:6px">' + (ops.length ? ops.map(fila).join('') : '<p>No hi ha cap cobrament amb targeta els últims 31 dies.</p>') + '</div>'
+      + '<div id="dfOps" style="max-height:55vh;overflow:auto;margin-top:6px">' + (ops.length ? ops.map(fila).join('') : '<p>No hi ha cap cobrament amb targeta per tornar aquest import.</p>') + '</div>'
       + '<p><button type="button" class="sec" data-x="1" style="font-size:18px;padding:10px 18px">CANCEL·LAR</button></p></div>';
     document.body.appendChild(m);
     const q = m.querySelector('#dfCerca');
@@ -3470,10 +3473,14 @@ $('devDf').onclick = async () => {
   if (ja && !await siNo('Ja s\'han tornat ' + es(ja.imp) + ' € a la targeta (pedido ' + ja.ped + ') sense gravar el tiquet.\n\nÉs aquesta devolució?')) ja = null;
   if (!ja) {
     $('devErr').textContent = '💳 Buscant els cobraments del datàfon…';
-    cobrant = true; const l = await Datafon.ops(31); cobrant = false;
+    // 5.84 (19/12/2026, l'usuari: «en devoluciones no hace nada y nos echa del programa»): el programa del banc (fnDllOperConsulta) cau i tanca
+    // fleca360 quan hi ha molts cobraments. La llista surt dels cobraments que la Caixa ja guarda amb cada tiquet (tpw_tic_targeta)
+    cobrant = true; let tics = null; try { const j = await fetchT('api.php?a=df_tiquets', {}, 10000).then(x => x.json()); if (j && j.ok) tics = j.l || []; } catch (e) {} cobrant = false;
     $('devErr').textContent = '';
+    if (!tics) { $('devErr').textContent = '💳 No es poden llegir els cobraments amb targeta (sense connexió). Torna-ho a provar.'; return; }
+    let l = {ok: 1, ops: dfOpsTic(tics)};
+    if (Datafon.prova || !tics.length) { cobrant = true; l = await Datafon.ops(31); cobrant = false; }   // datàfon de mentida, o cap cobrament guardat encara
     if (!l || !l.ok) { $('devErr').textContent = '💳 ' + ((l && l.error) || 'No es poden llegir els cobraments del datàfon.'); return; }
-    let tics = []; try { const j = await fetchT('api.php?a=df_tiquets', {}, 6000).then(x => x.json()); tics = (j && j.l) || []; } catch (e) {}   // 5.60
     const o = await triaCobDf(imp, l.ops || [], tics); if (!o) return;
     // 5.62 (17/12/2026, l'usuari: «cuando haces la devolución ya no ha de preguntar sí o no»): tocar el cobrament de la llista ja torna
     cobrant = true; const r = await Datafon.torna(imp, o.pedido, o.rts, 'D' + (D.term || 0) + '-' + Date.now().toString(36).toUpperCase()); cobrant = false;
