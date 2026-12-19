@@ -2010,6 +2010,10 @@ $('gnRes').onclick = e => { const b = e.target.closest('[data-gf]'); if (!b) ret
 setTimeout(async () => { try { const l = await (await fetch('api.php?a=enc_lista')).json(); const hoy = new Date().toISOString().slice(0, 10); const n = l.filter(e => e.f <= hoy).length; $('encN').textContent = n ? ' ' + n : ''; } catch (e) {} }, 1200);
 
 // ---------- Sortir: pregunta si las dependientas en activo siguen; a las que ya no están se les cierra la ficha ----------
+// 5.83 (19/12/2026, l'usuari: «quiero salir y solo me sale una dependienta cuando yo soy el activo»): plega qui està ACTIU a dalt de la Caixa;
+// si no n'hi ha cap, qui va obrir la sessió (D.jo). Abans manava sempre qui havia obert la sessió i es demanava la seva contrasenya
+const quiPlega = () => cajero ? cajero.c : (D.jo || 0);
+const quiPlegaNom = () => esc((D.cajeros.find(c => c.c === quiPlega()) || {}).n || '');
 async function abreSortir() {
   if (planRef) { toast('Estàs fent una plantilla: prem el TOTAL per desar-la o sortir sense desar'); return; }
   if (lines.length) { toast(encRef ? 'Hi ha un encàrrec a mig fer: cobra\'l, desa\'l o buida el tiquet abans de sortir' : 'Hi ha un tiquet a mig fer: cobra\'l, aparca\'l o buida\'l abans de sortir'); return; }
@@ -2032,20 +2036,20 @@ async function abreSortir() {
         + (ta.l && ta.l.length ? '<p style="margin:0 0 4px">En este terminal' + (ta.ter ? ' (' + ta.ter + ')' : '') + ' también hay:</p>'
             + ta.l.map(c => `<div class="mrow" style="display:flex;gap:8px"><b style="flex:1">👤 ${esc(c.n)}</b><small>desde las ${esc(c.h)}</small></div>`).join('') : '')
         + '<p style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">'
-        + '<button type="button" id="sorNoT" style="font-size:19px;padding:14px 20px;background:#c8efc9;color:#000;border:2px solid #2e9d3a;border-radius:8px">🚪 Salir solo</button>'
+        + '<button type="button" id="sorNoT" style="font-size:19px;padding:14px 20px;background:#c8efc9;color:#000;border:2px solid #2e9d3a;border-radius:8px">🚪 Salir solo' + (!sorObl && quiPlegaNom() ? ' ' + quiPlegaNom() : '') + '</button>'
         + '<button type="button" id="sorTanT" style="font-size:19px;padding:14px 20px;background:#fde7e5;color:#000;border:2px solid #b3261e;border-radius:8px">🔒 Cerrar el terminal' + (ta.l && ta.l.length ? ' (sacar a todos)' : '') + '</button></p>'
         + '<p class="mut" style="font-size:13px">Salir solo: sales tú y el terminal sigue abierto para los demás. Cerrar terminal: salen todas las dependientas de este terminal y se les ficha la salida ahora.</p>';
       open('mSor'); return;
     }
   }
   if (sorObl) { finSortir(); return; }   // des de «¿Quién atiende?» sempre es pot sortir, sense contrasenya
-  // Qui plega (qui ha entrat al TPV) surt sense passar per la presència: se li tanca la fitxa sola; només es pregunta per les altres
-  const jo = D.jo || (cajero ? cajero.c : 0);
+  // Qui plega (qui està actiu, quiPlega) surt sense passar per la presència: se li tanca la fitxa sola; només es pregunta per les altres
+  const jo = quiPlega();
   const l = await (await fetch('api.php?a=presencia')).json(); D.cajeros = l;
   const act = l.filter(c => c.a && c.c !== jo);
   if (!act.length) { await tancaJo(); finSortir(); return; }
   // Qui plega: si encara hi ha gent fitxada, «¿Han salido todas?» → Sí: les tanca totes (les que no s'han acomiadat queden al registre per control)
-  $('sorBody').innerHTML = '<p style="font-size:19px"><b>¿Han salido todas?</b> Aún hay dependientas con la entrada fichada:</p>'
+  $('sorBody').innerHTML = (quiPlegaNom() ? '<p style="font-size:20px;margin:0 0 8px">Sales tú: <b>👤 ' + quiPlegaNom() + '</b></p>' : '') + '<p style="font-size:19px"><b>¿Han salido todas?</b> Aún hay dependientas con la entrada fichada:</p>'
     + act.map(c => `<div class="mrow" style="display:flex;gap:8px;align-items:center"><b style="flex:1">🟢 ${esc(c.n)}</b><small>desde las ${esc(c.h)}</small><button type="button" class="bad" data-v="${c.c}">Ya no está · cerrar ficha</button></div>`).join('')
     + '<p style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px"><button type="button" id="sorTotes" class="bad" style="font-size:18px;padding:12px 18px">Sí, han salido todas: cerrarlas</button>'
     + '<button type="button" id="sorSigue" class="sec" style="font-size:18px;padding:12px 18px">No, sigue alguien: solo salir</button></p>'
@@ -2057,7 +2061,7 @@ $('btnSor').onclick = () => { sorTermVist = false; sorQueden = false; sorObl = f
 // Qui plega fitxa la sortida amb la seva contrasenya i després surt (si tanca el quadre sense posar-la, no surt)
 let fichaDesp = null;
 function tancaJo() {
-  const jo = D.jo || (cajero ? cajero.c : 0), c = D.cajeros.find(x => x.c === jo && x.a);
+  const jo = quiPlega(), c = D.cajeros.find(x => x.c === jo && x.a);
   if (!c) return Promise.resolve();
   return new Promise(res => {
     shut('mSor'); ficha = c; fichaDesp = res;
@@ -2068,14 +2072,14 @@ function tancaJo() {
 $('sorBody').onclick = async e => {
   if (e.target.id === 'sorNoT') { sorQueden = sorAltres; shut('mSor'); abreSortir(); return; }   // 3.80 · 3.81: si queden sessions al terminal, el terminal segueix
   if (e.target.id === 'sorTanT') {
-    const j = await apiPost('tancar_terminal', {jo: sorObl ? 0 : (D.jo || (cajero ? cajero.c : 0))});
+    const j = await apiPost('tancar_terminal', {jo: sorObl ? 0 : (quiPlega())});
     if (j.error) { toast(j.error, 5000); return; }
     if (j.tancats && j.tancats.length) toast('🔒 Terminal cerrado: ' + j.tancats.join(', '), 4000);
     shut('mSor'); abreSortir(); return;
   }
   if (e.target.id === 'sorSigue') { await tancaJo(); finSortir(); return; }
   if (e.target.id === 'sorTotes') {
-    const jo = D.jo || (cajero ? cajero.c : 0);
+    const jo = quiPlega();
     const j = await apiPost('tancar_totes', {cajero: jo, excepte: jo});   // les altres; qui plega fitxa amb la seva contrasenya
     if (j.error) { toast(j.error); return; }
     if (j.tancades && j.tancades.length) toast('⚠️ No se han despedido: ' + j.tancades.join(', ') + ' (anotado para control)', 5000);
@@ -2360,7 +2364,7 @@ async function abrePres(msg) {
   const r = await fetch('api.php?a=presencia'); if (r.ok) D.cajeros = await r.json();
   $('presMsg').textContent = msg || '';
   const bas = D.cajeros.filter(c => c.b || c.a);   // les de la fitxa de la botiga (i les que ja són en actiu); les altres amb «Todas»
-  const jo = D.jo || (cajero ? cajero.c : 0), altresAct = D.cajeros.filter(c => c.a && c.c !== jo), joN = (D.cajeros.find(c => c.c === jo) || {}).n || '';
+  const jo = quiPlega(), altresAct = D.cajeros.filter(c => c.a && c.c !== jo), joN = (D.cajeros.find(c => c.c === jo) || {}).n || '';
   // 3.69 (30/11/2026, l'usuari: «en la pantalla presencia en TPV no salen los trabajadores como los clientes»): NORMA GENERAL, el quadre de noms
   // per ordre alfabètic amb el buscador a dalt (teclat de lletres als tàctils); en verd les que són en actiu
   const ord = bas.slice().sort((x, y) => String(x.n).localeCompare(String(y.n), 'es', {sensitivity: 'base'}));
