@@ -155,7 +155,8 @@
     });
   })(0);
   // Caixa 4.96: el tiquet amb nocal=1 a l'adreça no obre el calaix (cobrat sense efectiu, o ja obert en donar el canvi)
-  function nocal(w) { try { return /[?&]nocal=1/.test(w.location.search) || !!w.document.querySelector('meta[name=f360nocal]'); } catch (e) { return false; } }   // 5.33: la Z ho diu amb <meta name="f360nocal">
+  // Caixa 5.82 (19/12/2026, l'usuari: «cuando salen listados por impresora de tickets la caja no se ha de abrir»): el calaix només l'obre el tiquet de venda
+  function nocal(w) { try { return docDe(w) !== 'tpv_tiquet' || /[?&]nocal=1/.test(w.location.search) || !!w.document.querySelector('meta[name=f360nocal]'); } catch (e) { return false; } }   // 5.33: la Z ho diu amb <meta name="f360nocal">
   // Caixa 5.13: una pàgina pot demanar les seves còpies (la Z: Configuració Tiquet › Còpies de la Z) amb <meta name="f360copies">
   function copiesPag(w) { try { var c = w.document.querySelector('meta[name=f360copies]'); return c ? Math.max(1, Math.min(9, parseInt(c.content, 10) || 1)) : 0; } catch (e) { return 0; } }
   function local(w, doc, m) {
@@ -390,7 +391,7 @@
     return local(w, doc, m).then(function (fet) {
       if (fet) return { estat: 'F', on: on };
       if (!+m.connectat) return { estat: 'E', on: on, error: (document.documentElement.lang === 'es' ? 'el ordenador de la impresora no está conectado' : 'l\'ordinador de la impressora no està connectat') };
-      var fd = new FormData(); fd.append('a', 'envia'); fd.append('doc', doc); fd.append('titol', w.document.title || ''); fd.append('html', html(w)); fd.append('text', text(w)); fd.append('qui', ''); if (m.ag) { fd.append('xarxa', 1); fd.append('ag', m.ag); fd.append('impr', m.imp); }
+      var fd = new FormData(); fd.append('a', 'envia'); fd.append('doc', doc); fd.append('titol', w.document.title || ''); fd.append('html', html(w)); fd.append('text', text(w)); fd.append('qui', ''); if (nocal(w)) fd.append('nocal', 1); if (m.ag) { fd.append('xarxa', 1); fd.append('ag', m.ag); fd.append('impr', m.imp); }
       return fetch(API, { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (r) {
         if (!r.ok) return { estat: 'E', on: on, error: r.error || 'error' };
         return new Promise(function (ok) { var n = 0; (function torna() {
