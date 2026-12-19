@@ -1057,4 +1057,6 @@ return [
     'En groc, quan el mateix codi és d\'un altre client a la Caixa: només és un avís, no es toca.' => 'En amarillo, cuando el mismo código es de otro cliente en la Caja: solo es un aviso, no se toca.',
     'Si al programa vell n\'hi ha de més nous, tria el fitxer T12CLI.DB: és a la carpeta C:\\tpvwin de l\'ordinador de la caixa d\'aquella botiga.' => 'Si en el programa antiguo los hay más nuevos, elige el archivo T12CLI.DB: está en la carpeta C:\\tpvwin del ordenador de la caja de esa tienda.',
     'Fitxa nova amb un grup sencer' => 'Ficha nueva con un grupo entero',
+    'Festes locals' => 'Fiestas locales', 'Festes locals: no s\'entén' => 'Fiestas locales: no se entiende', 'Escriu-les així: 20/01/2026, o 20/01/2026 5 per a la botiga 5.' => 'Escríbelas así: 20/01/2026, o 20/01/2026 5 para la tienda 5.',
+    'Les festes no hi compten, i una festa entre setmana es compara amb les últimes festes entre setmana. Les festes de Catalunya ja hi són; aquí escriu les locals, una per línia: 20/01/2026 per a totes les botigues, o 20/01/2026 5 només per a la botiga 5.' => 'Las fiestas no cuentan, y una fiesta entre semana se compara con las últimas fiestas entre semana. Las fiestas de Cataluña ya están; aquí escribe las locales, una por línea: 20/01/2026 para todas las tiendas, o 20/01/2026 5 solo para la tienda 5.',
 ];

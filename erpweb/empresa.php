@@ -29,7 +29,8 @@ catch (Throwable $e) { error_log('erpweb empresa em_verif: ' . $e->getMessage())
 try { if (!q1("SELECT 1 x FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'empresa' AND column_name = 'em_calen'")) ex('ALTER TABLE empresa ADD COLUMN IF NOT EXISTS em_calen TINYINT(1) NULL'); }
 catch (Throwable $e) { error_log('erpweb empresa em_calen: ' . $e->getMessage()); }
 // 2.492 (l'usuari: «comparativa de caixa»): setmanes que compara la Pantalla dia a dia (1 = el mateix dia de la setmana passada)
-try { if (!q1("SELECT 1 x FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'empresa' AND column_name = 'em_comp'")) ex('ALTER TABLE empresa ADD COLUMN IF NOT EXISTS em_comp TINYINT NULL'); }
+// 2.832: em_compm (de serie 4 setmanes); em_comp era el camp d'abans, que de serie desava un 1
+try { foreach (['em_comp', 'em_compm', 'em_festes'] as $cc) if (!q1("SELECT 1 x FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'empresa' AND column_name = '$cc'")) ex("ALTER TABLE empresa ADD COLUMN IF NOT EXISTS $cc " . ($cc === 'em_festes' ? 'TEXT' : 'TINYINT') . ' NULL'); }
 catch (Throwable $e) { error_log('erpweb empresa em_comp: ' . $e->getMessage()); }
 // 2.509 (l'usuari: «a comparativa caixa posa els camps per a la proposta, seran mesos, tres quantitats»): mesos de les columnes de la Previsió
 try { if (!q1("SELECT 1 x FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'empresa' AND column_name = 'em_prv1'")) ex('ALTER TABLE empresa ADD COLUMN IF NOT EXISTS em_prv1 TINYINT NULL, ADD COLUMN IF NOT EXISTS em_prv2 TINYINT NULL, ADD COLUMN IF NOT EXISTS em_prv3 TINYINT NULL'); }
@@ -72,7 +73,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['desar'])) {
         if (isset($_POST['em_calen']) && $_POST['em_calen'] !== '') ex('UPDATE empresa SET em_calen = ? WHERE em_cod = ?', [(int)$_POST['em_calen'], $emp]);
         // 2.492: la comparativa de caixa també val per a tots els anys
         if (isset($_POST['em_prv1'])) { $pm = fn($k) => ($v = (int)($_POST[$k] ?? 0)) > 0 ? min(36, $v) : null; ex('UPDATE empresa SET em_prv1 = ?, em_prv2 = ?, em_prv3 = ? WHERE em_cod = ?', [$pm('em_prv1') ?? 6, $pm('em_prv2'), $pm('em_prv3'), $emp]); }
-        if (isset($_POST['em_comp'])) ex('UPDATE empresa SET em_comp = ? WHERE em_cod = ?', [max(1, min(12, (int)$_POST['em_comp'] ?: 1)), $emp]);
+        if (isset($_POST['em_comp'])) ex('UPDATE empresa SET em_compm = ? WHERE em_cod = ?', [max(1, min(12, (int)$_POST['em_comp'] ?: 4)), $emp]);
+        if (isset($_POST['em_festes'])) {   // 2.832: festes locals (inc/festes.php)
+            require_once __DIR__ . '/inc/festes.php'; $mal = []; festes_llegeix((string)$_POST['em_festes'], $mal);
+            ex('UPDATE empresa SET em_festes = ? WHERE em_cod = ?', [mb_substr(trim((string)$_POST['em_festes']), 0, 4000), $emp]);
+            if ($mal) $err = t('Festes locals: no s\'entén') . ' «' . implode('», «', array_slice($mal, 0, 5)) . '». ' . t('Escriu-les així: 20/01/2026, o 20/01/2026 5 per a la botiga 5.');
+        }
     } catch (Throwable $e) { error_log('erpweb empresa: ' . $e->getMessage()); $err = $e instanceof PDOException ? 'Error de la base de dades (detall al registre del servidor).' : $e->getMessage(); }
 }
 // Esborrar una empresa de la llista (21/11/2026, demanat per l'usuari: en surten que no existeixen). Només treu les seves fitxes
@@ -394,9 +400,11 @@ finestra('Empresa', 'clients', [
     <div><?= chk('em_dev', 'Devolucions', $f) ?><?= chk('em_fac', 'Tiquet Client Facturació', $f) ?><?= chk('em_com', 'Albarans Magatzem', $f) ?><?= chk('em_real', 'Revisar Albarà Quantitat real', $f) ?></div>
   </div>
   <fieldset class="caixeta"><legend><b><?= h(t('Comparativa de caixa')) ?></b></legend>
-    <?php $cn = max(1, min(12, (int)($f['em_comp'] ?? 1) ?: 1)); ?>
+    <?php $cn = (int)($f['em_compm'] ?? 0) ?: ((int)($f['em_comp'] ?? 0) > 1 ? (int)$f['em_comp'] : 4); $cn = max(1, min(12, $cn)); ?>
     <label class="c"><span><?= h(t('Comparar amb')) ?></span><span><select name="em_comp"><?php for ($i = 1; $i <= 12; $i++) echo '<option value="' . $i . '"' . ($i === $cn ? ' selected' : '') . '>' . $i . '</option>'; ?></select> <?= h(t('setmanes')) ?></span></label>
     <p class="mut"><?= h(t('Pantalla dia a dia: 1 = el mateix dia de la setmana passada. 4 o 6 = la mitjana dels últims 4 o 6 mateixos dies de la setmana (per exemple, els últims 4 dilluns), fins a la mateixa hora.')) ?></p>
+    <p class="mut"><?= h(t('Les festes no hi compten, i una festa entre setmana es compara amb les últimes festes entre setmana. Les festes de Catalunya ja hi són; aquí escriu les locals, una per línia: 20/01/2026 per a totes les botigues, o 20/01/2026 5 només per a la botiga 5.')) ?></p>
+    <label class="c"><span><?= h(t('Festes locals')) ?></span><textarea name="em_festes" rows="4" cols="24"><?= h((string)($f['em_festes'] ?? '')) ?></textarea></label>
   </fieldset>
   <fieldset class="caixeta"><legend><b><?= h(t('Proposta de previsió')) ?></b></legend>
     <?php $pv = fn($k, $d) => ($x = (int)($f[$k] ?? 0)) > 0 ? $x : $d; ?>

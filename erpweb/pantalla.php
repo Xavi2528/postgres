@@ -10,6 +10,7 @@
 //   - Es refresca sola cada minut (?f=dades torna el JSON; ?f=tiq i ?f=enc el detall).
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/artcontrol.php';
+require __DIR__ . '/inc/festes.php';
 
 const PANTALLES = ['oficina' => 'Oficina'];
 const PT_CONC = ['urg' => ['Urgent', '#ffd6d6', '#c00'], 'imp' => ['Important', '#ffe4c4', '#e07b00'], 'avis' => ['Avís', '#fff6c2', '#c9a400'], 'inf' => ['Informe', '#dcebfb', '#3a78c2']];
@@ -32,11 +33,14 @@ function pt_dades(): array {
     $avui = date('Y-m-d'); $dema = date('Y-m-d', strtotime('+1 day')); $ahir = date('Y-m-d', strtotime('-1 day'));
     // (l'usuari: «cangirabent solo trabaja recibiendo datos») si avui no hi ha cap tiquet, vendes i tiquets del DARRER DIA que en té
     $dv = $avui; try { $dv = (string)(q1('SELECT MAX(tpv_fec) f FROM t21cab WHERE tienda > 0 AND tpv_fec <= ?', [$avui])['f'] ?? '') ?: $avui; } catch (Throwable $x) {}
-    $set = date('Y-m-d', strtotime($dv . ' -7 days'));
     // 2.492 (l'usuari: «la comparativa ho podem posar a l'empresa: 1 = el mateix dia de la setmana passada; 4 o 6 = la mitjana dels
     // últims 4 o 6 mateixos dies de la setmana») → Empresa › Caixa › Comparativa de caixa (em_comp, 1–12)
-    $nComp = 1; try { $nComp = max(1, min(12, (int)(q1('SELECT em_comp FROM empresa WHERE em_cod = ? ORDER BY em_any DESC LIMIT 1', [(string)(cfg('empresa') ?? '1')])['em_comp'] ?? 1) ?: 1)); } catch (Throwable $x) {}
-    $setsC = []; for ($k = 1; $k <= $nComp; $k++) $setsC[] = date('Y-m-d', strtotime($dv . ' -' . (7 * $k) . ' days'));
+    // 2.832 (19/12/2026, usuari: "la media de las cuatro ultimas semanas"): de serie 4. em_compm = el que es tria a Empresa; em_comp (abans, de serie 1) nomes val si era mes gran que 1
+    $nComp = 0; foreach (['em_compm' => 1, 'em_comp' => 2] as $k => $min) if (!$nComp) try { $v = (int)(q1("SELECT $k v FROM empresa WHERE em_cod = ? ORDER BY em_any DESC LIMIT 1", [(string)(cfg('empresa') ?? '1')])['v'] ?? 0); if ($v >= $min) $nComp = min(12, $v); } catch (Throwable $x) {}
+    $nComp = $nComp ?: 4;
+    // 2.832: les festes no compten; i si avui és festa entre setmana, es compara amb les darreres festes entre setmana (inc/festes.php)
+    $loc = []; try { $loc = festes_llegeix((string)(q1('SELECT em_festes v FROM empresa WHERE em_cod = ? ORDER BY em_any DESC LIMIT 1', [(string)(cfg('empresa') ?? '1')])['v'] ?? '')); } catch (Throwable $x) {}
+    $fesAvui = es_festa_setmana($dv, 0, $loc);
     $ara = $dv === $avui ? (int)date('G') * 60 + (int)date('i') : 24 * 60;   // un dia passat es compara sencer
     $tTiq = (int)($_GET['tt'] ?? 0); $tEnc = (int)($_GET['te'] ?? 0); $man = ($_GET['man'] ?? '') === '1'; $deO = ($_GET['de'] ?? '') === 'dema' ? 1 : max(-60, min(60, (int)($_GET['de'] ?? 0))); $dEnc = date('Y-m-d', strtotime($deO . ' days'));   // 2.482: fletxes ◀ ▶ (dies des d'avui)
 
@@ -57,9 +61,13 @@ function pt_dades(): array {
             $ts = time() - (int)$r['fa']; $ven[$t]['con'] = date(date('Y-m-d', $ts) === $avui ? 'H:i:s' : 'd/m H:i', $ts); $ven[$t]['off'] = (int)$r['fa'] > 90 ? 1 : 0; } }
         catch (Throwable $x) {}
         // mateix dia de la setmana passada (o la mitjana dels últims N), fins a la mateixa hora
-        foreach (q('SELECT tienda, tpv_hor h, ' . tic_tot() . ' t FROM t21cab WHERE tpv_fec IN (' . implode(',', array_fill(0, count($setsC), '?')) . ') AND tienda > 0', $setsC) as $r) {
-            $t = (int)$r['tienda']; if (!isset($ven[$t])) continue;
-            $m = pt_min((string)$r['h']); if ($m !== null && $m <= $ara) $ven[$t]['ant'] += (float)$r['t'] / $nComp;
+        // 2.832: per a cada botiga, els $nComp darrers dies bons en què va vendre (un dia tancat o sense dades no compta)
+        $cand = []; $tots = []; foreach (array_keys($ven) as $t) { $cand[$t] = festes_candidats($dv, (int)$t, $loc, $nComp); foreach ($cand[$t] as $x) $tots[$x] = true; }
+        $hi = []; if ($tots) foreach (q('SELECT tienda, tpv_fec f FROM t21cab WHERE tpv_fec IN (' . implode(',', array_fill(0, count($tots), '?')) . ') AND tienda > 0 GROUP BY tienda, tpv_fec', array_keys($tots)) as $r) $hi[(int)$r['tienda']][substr((string)$r['f'], 0, 10)] = true;
+        $tri = []; $dies4 = []; foreach ($cand as $t => $ds) { $tri[$t] = array_slice(array_values(array_filter($ds, fn($x) => isset($hi[$t][$x]))), 0, $nComp); foreach ($tri[$t] as $x) $dies4[$x] = true; $ven[$t]['cf'] = es_festa_setmana($dv, (int)$t, $loc) ? 1 : 0; $ven[$t]['cn'] = count($tri[$t]); $ven[$t]['cd'] = implode(', ', array_map(fn($x) => date('d/m/y', strtotime($x)), $tri[$t])); }
+        if ($dies4) foreach (q('SELECT tienda, tpv_fec f, tpv_hor h, ' . tic_tot() . ' t FROM t21cab WHERE tpv_fec IN (' . implode(',', array_fill(0, count($dies4), '?')) . ') AND tienda > 0', array_keys($dies4)) as $r) {
+            $t = (int)$r['tienda']; if (!in_array(substr((string)$r['f'], 0, 10), $tri[$t] ?? [], true)) continue;
+            $m = pt_min((string)$r['h']); if ($m !== null && $m <= $ara) $ven[$t]['ant'] += (float)$r['t'] / count($tri[$t]);
         }
     } catch (Throwable $x) { error_log('pantalla vendes: ' . $x->getMessage()); }
     ksort($ven);
@@ -86,7 +94,7 @@ function pt_dades(): array {
         // 2.479/2.481 (l'usuari: «si no té dades no compta ni a la suma total» · «han de sortir les botigues encara que no tinguin dades, en taronja»)
         $buida = (int)$r['tiq'] === 0;
         if (!$buida) { $tot['imp'] += $r['imp']; $tot['tiq'] += $r['tiq']; $tot['ant'] += $r['ant']; }
-        $vo[] = ['t' => $r['t'], 'n' => $r['n'], 'imp' => pt_e2($r['imp']), 'tiq' => $r['tiq'], 'ult' => $r['ult'], 'con' => $r['con'] ?? '', 'off' => $r['off'] ?? 0, 'tz' => $r['tz'] ?? 0, 'z' => $r['z'] ?? 0, 'zd' => $r['zd'] ?? 0, 'zk' => $r['zk'] ?? '', 'bu' => $buida ? 1 : 0, 'ant' => pt_e2($r['ant']), 'pc' => $pc($r['imp'], $r['ant'])];
+        $vo[] = ['t' => $r['t'], 'n' => $r['n'], 'imp' => pt_e2($r['imp']), 'tiq' => $r['tiq'], 'ult' => $r['ult'], 'con' => $r['con'] ?? '', 'off' => $r['off'] ?? 0, 'tz' => $r['tz'] ?? 0, 'z' => $r['z'] ?? 0, 'zd' => $r['zd'] ?? 0, 'zk' => $r['zk'] ?? '', 'bu' => $buida ? 1 : 0, 'cf' => $r['cf'] ?? 0, 'cn' => $r['cn'] ?? 0, 'cd' => $r['cd'] ?? '', 'ant' => pt_e2($r['ant']), 'pc' => $pc($r['imp'], $r['ant'])];
     }
     $to = ['imp' => pt_e2($tot['imp']), 'tiq' => $tot['tiq'], 'ant' => pt_e2($tot['ant']), 'pc' => $pc($tot['imp'], $tot['ant'])];
 
@@ -181,7 +189,7 @@ function pt_dades(): array {
     foreach (array_keys($bots) as $k) $bl[$k] ??= pt_nomB($k);
     ksort($bl);
     $wd = (int)date('w', strtotime($dv));
-    return ['ok' => 1, 'ara' => date('H:i:s'), 'avui' => $dies[(int)date('w')] . ' ' . date('d/m/Y'), 'setd' => $nComp > 1 ? 'la mitjana dels últims ' . $nComp . ' ' . $dies[$wd] . 's (' . date('d/m', strtotime(end($setsC))) . '–' . date('d/m', strtotime($set)) . ')' : $dies[$wd] . ' ' . date('d/m', strtotime($set)), 'compn' => $nComp,
+    return ['ok' => 1, 'ara' => date('H:i:s'), 'avui' => $dies[(int)date('w')] . ' ' . date('d/m/Y'), 'setd' => ($fesAvui ? 'la mitjana de les últimes ' . $nComp . ' festes entre setmana' : 'la mitjana dels últims ' . $nComp . ' ' . $dies[$wd] . ($wd === 0 || $wd === 6 ? 's' : '') . ' (sense les festes)'), 'compn' => $nComp, 'compf' => $fesAvui ? 1 : 0,
             'vdia' => $dv === $avui ? '' : $dies[$wd] . ' ' . date('d/m/Y', strtotime($dv)), 'fins' => $dv === $avui ? date('H:i') : '',
             'bots' => array_map(fn($k, $n) => ['t' => $k, 'n' => $n], array_keys($bl), array_values($bl)),
             'v' => $vo, 'vt' => $to, 'tq' => $tq, 'e' => $enc, 'ec' => $ecomp, 'edia' => ['Dg', 'Dl', 'Dt', 'Dc', 'Dj', 'Dv', 'Ds'][(int)date('w', strtotime($dEnc))] . ' ' . date('d/m', strtotime($dEnc)) . ($deO === 0 ? ' · avui' : ($deO === 1 ? ' · demà' : ($deO === -1 ? ' · ahir' : ''))), 'i' => $inc, 'av' => $av];
@@ -479,7 +487,7 @@ dialog[open]{display:block;position:fixed;top:6vh;left:0;right:0;margin:0 auto;z
 <dialog id="dbot"><div class="dcap"><h3><?= h(t('Tria la botiga')) ?></h3></div><div class="dcos"><div class="bots" id="lbots"></div></div></dialog>
 <dialog id="ddet"><div class="dcap"><h3 id="dtit"></h3><button type="button" id="dtan"><?= h(t('✖ Tancar')) ?></button></div><div class="dcos" id="dcos"></div></dialog>
 <dialog id="dinf"><div class="dcap"><h3>Pantalla <?= h(PANTALLES[$v]) ?></h3><button type="button" onclick="this.closest('dialog').close()"><?= h(t('✖ Tancar')) ?></button></div><div class="dcos">
- <p><b>Vendes d'avui</b> (a dalt): el que porta venut cada botiga, tiquets i hora de l'últim; el % compara amb el mateix dia de la setmana passada <b>fins a la mateixa hora</b>; a Empresa › Caixa › <b>Comparativa de caixa</b> es pot posar la mitjana dels últims 4, 6… mateixos dies de la setmana.</p>
+ <p><b>Vendes d'avui</b> (a dalt): el que porta venut cada botiga, tiquets i hora de l'últim; el % compara amb la mitjana dels últims 4 mateixos dies de la setmana (els últims 4 dissabtes, per exemple) <b>fins a la mateixa hora</b>; els dies de festa i els que la botiga no va vendre no hi compten. Si avui és festa entre setmana, es compara amb les últimes 4 festes entre setmana. Amb el ratolí a sobre de «mitjana» es veuen els dies. A Empresa › Caixa › <b>Comparativa de caixa</b> es pot canviar el nombre de setmanes.</p>
  <p><b>Colors dels quadres</b>: clica el quadre d'una botiga (o TOTAL) i a l'esquerra surten els seus tiquets. Verd fort = la botiga activa · meitat verd i meitat vermell = avui ja ha fet la Z (només el mateix dia): suau a totes i amb el color fort a l'activa.</p>
  <p><b>Tiquets</b> (esquerra): en obrir surt la primera botiga; la botiga (o totes) es tria clicant el quadre o amb el botó 🏪 de dalt. Clica un tiquet per veure'n la capçalera i les línies. Quan es tanca una Z surt una línia grisa <b>🔒 Z tancada</b> (hora, tiquets i total) a sobre de l'últim tiquet d'aquella Z; els tiquets nous van sortint a sobre. Clica-la per veure la Z sencera: saldo anterior, efectiu, cada moviment de caixa, total, sortida, canvi i el desquadrament si n'hi ha.</p>
  <p><b>Incidències</b> (al mig): les obertes de Treballadors › Incidències, amb el nom, la botiga i el color (vermell urgent, taronja important, groc avís, blau informe). A sota, els avisos automàtics (Z d'ahir que no consta, diades i ofertes). Clica-les per veure la descripció.</p>
@@ -540,7 +548,7 @@ Array.prototype.forEach.call(document.getElementsByTagName('dialog'), function (
     $('vtit').textContent = d.vdia ? 'Vendes del ' + d.vdia + ' (darrer dia amb tiquets)' : "Vendes d'avui";
     $('ttit').textContent = '🧾 ' + (d.vdia ? 'Tiquets del ' + d.vdia : "Tiquets d'avui");
     $('vsub').textContent = '· comparat amb ' + d.setd + (d.fins ? ' fins a les ' + d.fins : ' (dia sencer)');
-    var compT = d.compn > 1 ? 'mitjana ' + d.compn + ' setm.' : 'setm. passada';   // 2.492: Empresa › Caixa › Comparativa de caixa
+    var compT = function (n, f) { return f ? 'mitjana ' + n + (n === 1 ? ' festa' : ' festes') : 'mitjana ' + n + (n === 1 ? ' dia' : ' dies'); };   // 2.492: Empresa › Caixa › Comparativa de caixa · 2.832: festes
     selectors(d.bots);
     darrersBots = d.bots; darrersV = d.v || []; $('nbot').textContent = nomBot(est.tt);
     var h = '';
@@ -550,9 +558,9 @@ Array.prototype.forEach.call(document.getElementsByTagName('dialog'), function (
          + (b.z ? '<div class="zq">Z ' + b.z + (b.tz ? ' 🔒 tancada' : '') + ' · ' + b.tiq + ' tiquets</div>' : '<div class="zq">' + b.tiq + ' tiquets</div>') + '<div class="imp">' + esc(b.imp) + ' €</div>'
          + (b.ult ? '<div class="det">últim ' + esc(b.ult) + '</div>' : '')
          + (b.con ? '<div class="det"' + (b.off ? ' style="background:#ffcdd2;color:#000;font-weight:700;border-radius:4px;padding:0 3px"' : '') + '>' + (b.off ? '⚠ tpvwin sense connexió · ' : '📡 tpvwin ') + esc(b.con) + '</div>' : '')
-         + '<div class="det">' + compT + ' ' + esc(b.ant) + ' €' + pc(b.pc) + '</div></div>';
+         + (b.cn ? '<div class="det" title="' + esc(b.cd) + '">' + compT(b.cn, b.cf) + ' ' + esc(b.ant) + ' €' + pc(b.pc) + '</div>' : '<div class="det">sense dies per comparar</div>') + '</div>';
     });
-    if (d.v.length > 1) h += '<div class="tile tot' + (String(est.tt) === '0' ? ' sel' : '') + '" data-tile="0"><div class="bn">TOTAL</div><div class="imp">' + esc(d.vt.imp) + ' €</div><div class="det">' + d.vt.tiq + ' tiquets</div><div class="det">' + compT + ' ' + esc(d.vt.ant) + ' €' + pc(d.vt.pc) + '</div></div>';
+    if (d.v.length > 1) h += '<div class="tile tot' + (String(est.tt) === '0' ? ' sel' : '') + '" data-tile="0"><div class="bn">TOTAL</div><div class="imp">' + esc(d.vt.imp) + ' €</div><div class="det">' + d.vt.tiq + ' tiquets</div><div class="det">' + compT(d.compn, d.compf) + ' ' + esc(d.vt.ant) + ' €' + pc(d.vt.pc) + '</div></div>';
     $('ven').innerHTML = h || '<p class="buit">Cap botiga amb vendes aquests dies.</p>';
     // tiquets
     $('tiq').innerHTML = d.tq.length ? d.tq.map(function (t) {
