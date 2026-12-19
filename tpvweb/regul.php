@@ -10,6 +10,8 @@ if (!puede($pDev)) { header('Location: funciones.php?no=' . $pDev); exit; }
 $dev = ($_GET['m'] ?? '') === 'dev';
 require_once __DIR__ . '/inc/ajustes.php';
 $sinStock = empty(ajustes()['stock']);
+// 5.86: FER LLISTA › ＋ o una fitxa: es fa amb la pantalla de venda (caja.php, fitRef) i s'acaba amb el TOTAL
+if (!$dev && isset($_GET['fitxa']) && directa_oficina()) { $_SESSION['fit_ed'] = ['id' => max(0, (int)$_GET['fitxa']), 'tie' => (int)($_SESSION['tienda_cod'] ?? 0), 'ts' => time()]; header('Location: caja.php?fitxa=1'); exit; }
 // 5.76 (18/12/2026, l'usuari: «en el icono de regularizar se tendrá de poner icono de hacer lista, y otro de regularizar»): botiga directa amb l'Oficina:
 // les fitxes i el recompte són erpweb/recompte_fer.php (la mateixa pantalla que al mòbil); la d'ara, tocant els botons dels articles, és ?art=1
 if (!$dev && !isset($_GET['art']) && directa_oficina()) {

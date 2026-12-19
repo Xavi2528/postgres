@@ -932,6 +932,34 @@ if ($a === 'cli_varis' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 }
+// 5.86 (19/12/2026): FITXA de regularitzar stock feta amb la pantalla de venda (caja.php fitRef). Quina és i el permís (35) ho deixa dit regul.php?fitxa=N a la
+// sessió. Les taules són de l'Oficina (erpweb/inc/recompte.php): rec_fitxa i rec_fart. Tot per la connexió de l'empresa (pdo_mysql).
+if ($a === 'fitxa_get' || ($a === 'fitxa_desa' && $_SERVER['REQUEST_METHOD'] === 'POST')) {
+    $F = $_SESSION['fit_ed'] ?? null; $tie = (int)($_SESSION['tienda_cod'] ?? 0);
+    if (!$F || (int)$F['tie'] !== $tie || $tie < 1 || time() - (int)$F['ts'] > 4 * 3600 || !directa_oficina()) json_out(['error' => 'Torna a obrir la fitxa: Funcions › Regularitzar magatzem › FER LLISTA.'], 400);
+    $pd = pdo_mysql(base_empresa()); $fila = function (string $s, array $p = []) use ($pd): array { $x = $pd->prepare($s); $x->execute($p); return $x->fetchAll(PDO::FETCH_ASSOC); };
+    try {
+        $id = (int)$F['id']; $f = $id ? ($fila('SELECT id, num, nom FROM rec_fitxa WHERE id = ? AND tie = ? AND baixa IS NULL', [$id, $tie])[0] ?? null) : null;
+        if ($id && !$f) json_out(['error' => 'Aquesta fitxa no existeix.'], 404);
+        $num = $f ? (int)$f['num'] : (int)($fila('SELECT COALESCE(MAX(num), 0) + 1 n FROM rec_fitxa WHERE tie = ? AND baixa IS NULL', [$tie])[0]['n'] ?? 1);
+        if ($a === 'fitxa_get') json_out(['id' => $id, 'num' => $num, 'nom' => trim((string)($f['nom'] ?? '')), 'l' => !$id ? [] : array_map(fn($r) => ['art' => (int)$r['art_cod'], 'd' => trim((string)$r['art_des'])],
+            $fila('SELECT m.art_cod, m.art_des FROM rec_fart a JOIN articles m ON m.art_cod = a.art WHERE a.fit = ? ORDER BY a.ord, a.art', [$id]))]);
+        csrf_check(); $in = json_decode(file_get_contents('php://input'), true) ?: [];
+        $nom = mb_substr(trim((string)($in['nom'] ?? '')), 0, 40); if ($nom === '') json_out(['error' => 'Posa el nom de la fitxa.'], 400);
+        $as = array_slice(array_values(array_unique(array_filter(array_map('intval', (array)($in['arts'] ?? [])), fn($x) => $x > 0))), 0, 1000); if (!$as) json_out(['error' => 'Afegeix algun article a la fitxa.'], 400);
+        $pd->beginTransaction();
+        if ($id) $pd->prepare('UPDATE rec_fitxa SET nom = ? WHERE id = ?')->execute([$nom, $id]);
+        else {
+            $pd->prepare('INSERT INTO rec_fitxa (tie, num, nom, pct) VALUES (?,?,?,5)')->execute([$tie, $num, $nom]);
+            $id = (int)$fila('SELECT MAX(id) m FROM rec_fitxa WHERE tie = ? AND num = ? AND nom = ?', [$tie, $num, $nom])[0]['m'];
+        }
+        $pd->prepare('DELETE FROM rec_fart WHERE fit = ?')->execute([$id]);
+        $x = $pd->prepare('INSERT INTO rec_fart (fit, art, ord) VALUES (?,?,?)'); foreach ($as as $k => $art) $x->execute([$id, $art, $k + 1]);
+        $pd->commit(); unset($_SESSION['fit_ed']); json_out(['ok' => true, 'id' => $id, 'n' => count($as)]);
+    } catch (Throwable $e) {
+        if ($pd->inTransaction()) $pd->rollBack(); error_log('tpvweb fitxa: ' . $e->getMessage()); json_out(['error' => 'No s\'ha pogut desar o llegir la fitxa: ' . err_msg($e)], 500);
+    }
+}
 // 5.57.2 (16/12/2026, l'usuari: «generar un cliente de la tienda para hacer sus plantillas de trabajo» · «la encargada tendría que tener el permiso»):
 // client nou de la botiga des de PLANTILLA ENCARRECS. Permís «MODIFICAR CLIENTES» (nº 12) de qui atén; si no el té, la contrasenya d'algú que el tingui.
 if ($a === 'plan_cli_nou' && $_SERVER['REQUEST_METHOD'] === 'POST') {

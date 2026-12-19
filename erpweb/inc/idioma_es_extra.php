@@ -1056,4 +1056,5 @@ return [
     'En vermell, els que falten a la Caixa. El botó verd els afegeix tots de cop. No es canvia ni s\'esborra cap client dels que ja hi són.' => 'En rojo, los que faltan en la Caja. El botón verde los añade todos de golpe. No se cambia ni se borra ningún cliente de los que ya están.',
     'En groc, quan el mateix codi és d\'un altre client a la Caixa: només és un avís, no es toca.' => 'En amarillo, cuando el mismo código es de otro cliente en la Caja: solo es un aviso, no se toca.',
     'Si al programa vell n\'hi ha de més nous, tria el fitxer T12CLI.DB: és a la carpeta C:\\tpvwin de l\'ordinador de la caixa d\'aquella botiga.' => 'Si en el programa antiguo los hay más nuevos, elige el archivo T12CLI.DB: está en la carpeta C:\\tpvwin del ordenador de la caja de esa tienda.',
+    'Fitxa nova amb un grup sencer' => 'Ficha nueva con un grupo entero',
 ];

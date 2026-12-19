@@ -144,8 +144,8 @@ main.amb{padding-bottom:320px}@media (max-height:600px){.tk button{min-height:40
  <button class="bt verd">✔ <?= h(t('Desar')) ?></button></form>
 <script src="assets/recompte.js?v=<?= h(rawurlencode(ERP_VERSION)) ?>"></script>
 <?php } elseif (!$rec && $ll !== null) { ?>
-<b>📝 <?= h(t('Fer llista')) ?></b><div class="quad"><?php foreach ($fs as $f) echo '<a class="raj" href="recompte_fer.php?ll=' . (int)$f['id'] . '"><i>' . (int)$f['num'] . '</i>' . h((string)$f['nom']) . '<small>' . (int)$f['n'] . ' ' . h(t('articles')) . '</small></a>'; ?>
- <a class="raj" href="recompte_fer.php?ll=0" style="border-style:dashed"><i>＋</i><?= h(t('Nova fitxa')) ?></a></div>
+<b>📝 <?= h(t('Fer llista')) ?></b><div class="quad"><?php foreach ($fs as $f) echo '<a class="raj" href="' . ($caixa ? '../tpvweb/regul.php?fitxa=' : 'recompte_fer.php?ll=') . (int)$f['id'] . '"><i>' . (int)$f['num'] . '</i>' . h((string)$f['nom']) . '<small>' . (int)$f['n'] . ' ' . h(t('articles')) . '</small></a>'; ?>
+ <a class="raj" href="<?= $caixa ? '../tpvweb/regul.php?fitxa=0' : 'recompte_fer.php?ll=0' ?>" style="border-style:dashed"><i>＋</i><?= h(t('Nova fitxa')) ?></a></div><?php if ($caixa) { /* 2.831: grups sencers, com abans */ ?><a class="bt" href="recompte_fer.php?ll=0">📚 <?= h(t('Fitxa nova amb un grup sencer')) ?></a><?php } ?>
 <?php } elseif (!$rec && !isset($_GET['c']) && !$caixa) { ?>
 <div class="quad"><a class="raj gr" href="recompte_fer.php?c=1"><i>📋</i><?= h(t('Regularitzar')) ?></a><?php if ($pot) { ?><a class="raj gr" href="recompte_fer.php?ll="><i>📝</i><?= h(t('Fer llista')) ?></a><?php } ?></div>
 <a class="bt" href="recompte_fer.php?t=0">🏪 <?= h(t('Canviar de botiga')) ?></a>

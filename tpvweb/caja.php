@@ -954,11 +954,12 @@ function pintaTicket() {
   const t = aPagar(); $('btnTotal').textContent = t === 0 && !lines.length ? '0' : es(t);
   if (encModo()) $('btnTotal').innerHTML = '<small class="encl">ENCÀRREC</small>' + es(total());
   if (planRef) $('btnTotal').innerHTML = '<small class="encl plan">' + PDIES[planRef.dia] + '</small>' + es(total());
+  if (fitRef) $('btnTotal').innerHTML = '<small class="encl plan">FITXA</small>' + lines.length;
   const cont = document.querySelector('.tkt'); cont.scrollTop = cont.scrollHeight;
   $('buf').textContent = buf; $('bandLbl').textContent = buf ? 'cantidad / importe' : '';
-  $('bandLbl').classList.toggle('plband', !buf && !!planRef);                // la barra groga diu de qui i de quin dia és la plantilla
-  if (!buf && planRef) $('bandLbl').textContent = '📅 PLANTILLA · ' + planRef.n + ' · ' + PDIES[planRef.dia];
-  visorTicket(); setTimeout(feNomObre, 0);   // 4.38
+  $('bandLbl').classList.toggle('plband', !buf && !!(planRef || fitRef));                // la barra groga diu de qui i de quin dia és la plantilla
+  if (!buf && planRef) $('bandLbl').textContent = '📅 PLANTILLA · ' + planRef.n + ' · ' + PDIES[planRef.dia];  if (!buf && fitRef) $('bandLbl').textContent = '📋 FITXA ' + fitRef.num + (fitRef.nom ? ' · ' + fitRef.nom : '');
+  if (!fitRef) { visorTicket(); setTimeout(feNomObre, 0); }   // 4.38
 }
 // 4.54 (l'usuari: «se pesa todo bien; si se paga con tarjeta u otra forma de pago es ticket entero; cuando lo hace con la CashDro, en ese momento
 // redondeas» · «si cobramos alguna deuda o crédito con CashDro redondearemos al múltiplo de 5» · «los demás casos se hace el ticket que salga»):
@@ -983,7 +984,7 @@ function pintaTarifa() {
   const t = D.tarifas.find(x => x.c === tarifa);
   $('tarNom').textContent = t ? t.d : 'Tarifa ' + tarifa;
   $('info').textContent = (cli ? (cli.ext && cli.ext.o === 'T' ? 'Trabajador: ' : 'Cliente: ') + cli.n : 'Sin cliente') + ' · Tarifa ' + (t ? t.d : tarifa) + (encRef ? ' · ENCARGO nº ' + encRef.doc + (encRef.efe > 0 ? ' · a cuenta ' + es(encRef.efe) + ' €' : '') : '')
-    + (planRef ? ' · PLANTILLA ' + planRef.n + ' ' + PDIES[planRef.dia] : '');
+    + (planRef ? ' · PLANTILLA ' + planRef.n + ' ' + PDIES[planRef.dia] : '') + (fitRef ? ' · FITXA ' + fitRef.num : '');
   pintaGrid();
 }
 
@@ -1080,7 +1081,7 @@ async function horesOk(art, can) {
   return true;
 }
 function addArt(art, btnTar, etq) {   // etq: la 1a línia del QR de l'etiqueta de l'Obrador (4.22), per no posar la mateixa dues vegades
-  const A = D.arts[art]; if (!A) return;
+  const A = D.arts[art]; if (!A) return; if (fitRef) { if (fitRef.llest) fitArt(art, A[0]); return; }
   const tar = btnTar || tarifa;
   const push = async (can, pre, man) => { if (!(await horesOk(art, can)) || !(await oferOk(art, can))) { buf = ''; pintaTicket(); return; } lines.push({art, d: A[0], can, pre, tar, man: man ? 1 : 0, ...(btnTar ? {tb: 1} : {}), ...(etq ? {etq} : {})}); sel = lines.length - 1; buf = ''; pintaTicket(); if (can > 0) { fabComprova(art); packOmple(art, can, tar); } };
   const precio = precioArt(art, tar) || 0;
@@ -1157,7 +1158,7 @@ setTimeout(miraImpTiquet, 4000); setInterval(miraImpTiquet, 60000);
 
 // ---------- Parcial: cobrar solo parte del ticket y aparcar el resto ----------
 let parcU = [];
-$('btnParcial').onclick = () => {
+$('btnParcial').onclick = () => { if (fitAvisa()) return;
   if (!cajero) { abreCajeros(true); return; }
   if (!lines.length) { toast('No hay líneas en el ticket'); return; }
   if (planRef) { toast('Estàs fent una plantilla: prem el TOTAL per desar-la o sortir'); return; }
@@ -1341,7 +1342,7 @@ async function pintaEncDet() {
   $('encInf').innerHTML = (e.tic === 'SI' ? '<b style="color:#00b000">SERVIT</b><br>' : +e.prep ? '<b style="color:#e00000">PREPARAT</b><br>' : '') + (+e.wb ? '<span class="mwb">WEB</span>' : '') + (+e.ob ? '<span class="mob">A · AMICS 🎁</span>' : '') + `<b>Nº ${e.doc}</b> · ${esc(e.n || '')}` + (e.obs ? '<br>' + esc(e.obs) : '');
 }
 const encMou = n => { const d = new Date(encF + 'T12:00'); d.setDate(d.getDate() + n); encF = isoD(d); encSel = null; pintaEncLista(); };
-$('btnEnc').onclick = abreEnc;
+$('btnEnc').onclick = () => { if (!fitAvisa()) abreEnc(); };
 $('encLista').onclick = e => { const r = e.target.closest('[data-r]'); if (!r) return; encSel = r.dataset.r; pintaEncDet(); };
 // 5.00 (l'usuari: «si cliquem dues vegades un encàrrec ens demana, amb lila; un botó de PREPARAT posa les lletres blaves, i si el servim es posa verd»)
 $('encLista').ondblclick = async ev => {
@@ -1791,6 +1792,40 @@ $('encImp').onclick = async () => {
 // (rètol ** PLANTILLA DILLUNS **) i el TOTAL obre la fitxa: hora, festiu, extres per línia i copiar a altres dies.
 const PDIES = ['', 'DILLUNS', 'DIMARTS', 'DIMECRES', 'DIJOUS', 'DIVENDRES', 'DISSABTE', 'DIUMENGE', 'FESTIU 1', 'FESTIU 2'];
 let plC = null, plD = {}, planRef = null;
+// 5.86 (19/12/2026, l'usuari: «para hacer la ficha, cuando hacemos el + iremos a la pantalla general para rellenar lo que queremos y acabar con total
+// como los tickets y los encargos»): FITXA de regularitzar stock. regul.php?fitxa=N (0 = nova) comprova el permís i obre caja.php?fitxa=1; es toquen els
+// articles i el TOTAL demana el nom i la desa. Només compten els articles i el seu ordre: ni quantitats ni preus, i no es pot cobrar ni aparcar.
+let fitRef = new URLSearchParams(location.search).has('fitxa') ? {id: 0, num: '', nom: '', llest: false} : null;
+const fitAvisa = () => { if (fitRef) toast('Estàs fent una fitxa: prem el TOTAL per desar-la, o SORTIR'); return !!fitRef; };
+function fitArt(art, d) {
+  const j = lines.findIndex(l => +l.art === +art); buf = '';
+  if (j >= 0) { sel = j; toast(lines[j].d + ': ja és a la fitxa'); } else { lines.push({art: +art, d, can: 1, pre: 0, tar: tarifa, man: 1}); sel = lines.length - 1; }
+  pintaTicket();
+}
+async function fitInicia() {
+  if (!D || !D.arts) { setTimeout(fitInicia, 200); return; }
+  const j = await api('fitxa_get').catch(() => ({error: 'Sin conexión con el servidor.'})); if (!j) return;
+  if (j.error) { await avis(j.error); fitTorna(); return; }
+  fitRef = {id: j.id, num: j.num, nom: j.nom, llest: true}; lines = j.l.map(x => ({art: x.art, d: x.d, can: 1, pre: 0, tar: tarifa, man: 1})); sel = lines.length - 1;
+  try { history.replaceState(null, '', 'caja.php'); } catch (e) {}
+  pintaTicket(); pintaTarifa(); toast('FITXA ' + j.num + (j.nom ? ' · ' + j.nom : '') + ': toca els articles i prem el TOTAL per desar', 5000);
+}
+const fitTorna = () => { location.href = 'oficina.php?a=llis'; };
+let fitOc = false;
+async function fitDesa() {
+  if (!fitRef.llest || fitOc) return;
+  if (!lines.length) { toast('Toca algun article per posar-lo a la fitxa'); return; }
+  fitOc = true;
+  try {
+    let nom = fitRef.nom;
+    while (true) { nom = await demana('FITXA ' + fitRef.num + ' · ' + lines.length + ' articles\nNom de la fitxa (Begudes, Pastisseria...)', nom, 'text', 40); if (nom === null) return; nom = nom.trim(); if (nom) break; }
+    fitRef.nom = nom;
+    const j = await apiPost('fitxa_desa', {nom, arts: lines.map(l => +l.art)}); if (j.error) { await avis(j.error); return; }
+    lines = []; fitTorna();
+  } finally { fitOc = false; }
+}
+async function fitSurt() { if (!lines.length || await siNo('Sortir sense desar els canvis de la fitxa?')) { lines = []; fitTorna(); } }
+if (fitRef) setTimeout(fitInicia, 100);
 const fDM = d => d ? String(d).slice(8, 10) + '/' + String(d).slice(5, 7) : '';
 const fDMY = d => d ? String(d).slice(0, 10).split('-').reverse().join('/') : '';
 const nq = v => (+v).toLocaleString('es-ES', {maximumFractionDigits: 3});
@@ -2014,7 +2049,7 @@ setTimeout(async () => { try { const l = await (await fetch('api.php?a=enc_lista
 // si no n'hi ha cap, qui va obrir la sessió (D.jo). Abans manava sempre qui havia obert la sessió i es demanava la seva contrasenya
 const quiPlega = () => cajero ? cajero.c : (D.jo || 0);
 const quiPlegaNom = () => esc((D.cajeros.find(c => c.c === quiPlega()) || {}).n || '');
-async function abreSortir() {
+async function abreSortir() { if (fitRef) { fitSurt(); return; }
   if (planRef) { toast('Estàs fent una plantilla: prem el TOTAL per desar-la o sortir sense desar'); return; }
   if (lines.length) { toast(encRef ? 'Hi ha un encàrrec a mig fer: cobra\'l, desa\'l o buida el tiquet abans de sortir' : 'Hi ha un tiquet a mig fer: cobra\'l, aparca\'l o buida\'l abans de sortir'); return; }
   // Tiquets fets sense connexió encara per enviar (2.45): si hi ha connexió s'envien ara; si no, es pot sortir però s'avisa
@@ -2142,7 +2177,7 @@ document.addEventListener('keydown', e => {
 });
 // 4.13: codi de barres de l'encàrrec (ENC + número, el mateix al paper de la Caixa i al correu dels encàrrecs web) → 5.57: directament l'encàrrec sencer
 let encPend = 0, encPendT = 0;
-async function encObreDoc(n) {
+async function encObreDoc(n) { if (fitAvisa()) return;
   const f = $('encFit'); if (f) f.tanca();                         // ja n'hi havia un d'obert: es canvia pel nou
   const m = [...document.querySelectorAll('.modal.on')].filter(x => x.id !== 'mEnc');
   if (!cajero) { encPend = n; encPendT = Date.now(); if (!m.length) abreCajeros(true); return; }   // en triar qui atén, s'obre sol
@@ -2251,7 +2286,7 @@ $('btnDel').onclick = () => {                  // papelera: borra lo escrito; si
 };
 
 // ---------- cajero, tarifa, cliente, búsqueda ----------
-async function abreCajeros(obligatorio) {
+async function abreCajeros(obligatorio) { if (fitRef) return;   // 5.86: fent una fitxa no cal saber qui atén
   try { const r = await fetch('api.php?a=presencia'); if (r.ok) D.cajeros = await r.json(); } catch (e) {}
   $('cajTit').textContent = obligatorio ? '¿Quién atiende?' : 'Cambiar de dependienta';
   // Si nadie sabe el código, siempre se puede salir: obligatorio = SORTIR DEL TPV (cierra la sesión); si no, solo cierra la ventana
@@ -2391,7 +2426,7 @@ $('btnPres').onclick = () => abrePres();
 let parkRef = null;
 const apiPost = (a, body) => fetch('api.php?a=' + a, {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF': CSRF}, body: JSON.stringify(body)}).then(r => r.json()).catch(() => ({error: 'Sin conexión con el servidor.'}));
 async function refrescaParking() { try { const l = await (await fetch('api.php?a=parking')).json(); $('parkN').textContent = l.length ? l.length : ''; return l; } catch (e) { return []; } }
-$('btnPark').onclick = async () => {
+$('btnPark').onclick = async () => { if (fitAvisa()) return;
   if (!cajero) { abreCajeros(true); return; }
   if (lines.length && encRef) { toast('Un encargo no se puede aparcar: cóbralo o vacía el ticket'); return; }
   if (planRef) { toast('Estàs fent una plantilla: prem el TOTAL per desar-la o sortir'); return; }
@@ -2435,14 +2470,14 @@ setTimeout(feCarrega, 1200); setInterval(feCarrega, 60000);
 const VER = <?= json_encode(strtok(VERSION, ' ')) ?>; let verNova = '', tocT = Date.now();
 ['pointerdown', 'keydown'].forEach(n => document.addEventListener(n, () => { tocT = Date.now(); }, true));
 setInterval(() => {
-  if (!verNova || !D || senseXarxa || cobrant || lines.length || buf || cli || parkRef || encRef || encModo() || planRef || FL.oc || Date.now() - tocT < 10000 || document.querySelector('.modal.on')) return;
+  if (!verNova || !D || senseXarxa || cobrant || lines.length || buf || cli || parkRef || encRef || encModo() || planRef || fitRef || FL.oc || Date.now() - tocT < 10000 || document.querySelector('.modal.on')) return;
   let p = []; try { p = JSON.parse(sessionStorage.getItem('tpv_vernova') || '[]'); } catch (e) {}
   if (p[0] === verNova && Date.now() - p[1] < 600000) return;
   try { sessionStorage.setItem('tpv_vernova', JSON.stringify([verNova, Date.now()])); } catch (e) { return; }
   location.replace('caja.php');
 }, 3000);
 function fePors() {   // totes les parts que s'han de preparar d'aquest tiquet. El que ja era al tiquet aparcat ja es va enviar
-  if (!FEI || encRef || encModo() || planRef) { lines.forEach(l => { if (l.fe) l.fe = []; }); return []; }
+  if (!FEI || encRef || encModo() || planRef || fitRef) { lines.forEach(l => { if (l.fe) l.fe = []; }); return []; }
   const q = Object.assign({}, parkRef && parkEnv ? parkEnv.qt : {});
   return lines.flatMap(l => {
     const p = +FEI.arts[l.art] || 0; if (!p && !(l.fe && l.fe.length)) return [];
@@ -2499,7 +2534,7 @@ $('feNomI').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); feNo
 /** Falta triar on es prepara alguna cosa: obre la finestra i torna true. */
 function feTria() { fePors(); const l = lines.find(x => (x.fe || []).some(y => y.pos < 0)); if (l) feObre(l); return !!l; }
 function feObre(l) {
-  if (!FEI || !l || !l.fe || encRef || encModo() || planRef) return;
+  if (!FEI || !l || !l.fe || encRef || encModo() || planRef || fitRef) return;
   if (!l.fe.length) { if (FEI.arts[l.art] && l.can > 0) toast('Ya se ha pedido: las condiciones no se pueden cambiar'); return; }
   FE = {llocs: FEI.llocs, cond: FEI.cond, ls: l.fe, i: 0}; $('feTit').textContent = l.d; $('feNomL').value = FL.nom; $('feTaula').value = FL.taula || (parkRef && parkEnv ? parkEnv.taula : ''); pintaFe(); open('mFe');
 }
@@ -2827,7 +2862,7 @@ const tarDem = c => { const t = D.tarifas.find(x => x.c === c); return !!(t && (
 // Les línies ja marcades passen al preu de la tarifa del tiquet. No es toquen: preu escrit a mà, preu lliure, els de dins d'un compost (0 €),
 // els botons amb tarifa pròpia (tb), ni els encàrrecs i plantilles (preu pactat)
 function repreua() {
-  if (encRef || planRef) return; let n = 0;
+  if (encRef || planRef || fitRef) return; let n = 0;
   for (const l of lines) {
     const A = D.arts[l.art]; if (l.tar === tarifa || l.pk || l.tb || !A || A[2]) continue;
     if (l.man && Math.abs((precioArt(l.art, l.tar) ?? -1) - l.pre) > 0.0001) continue;   // man: a mà, o un tiquet aparcat que es recupera (amb el preu de tarifa)
@@ -3019,7 +3054,7 @@ $('busF').onsubmit = e => {   // ENTER: l'article amb aquest codi exacte (o l'ú
 $('busRes').onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; shut('mBus'); tocaArt(+b.dataset.a, 0); };
 
 // ---------- cobro ----------
-$('btnTotal').onclick = () => {
+$('btnTotal').onclick = () => { if (fitRef) { fitDesa(); return; }   // 5.86: fitxa de regularitzar
   if (planRef) { abrePlanForm(); return; }                    // plantilla: el TOTAL obre la fitxa del dia (també buit, per esborrar-lo)
   if (!lines.length) return;
   cliCobro = null;
@@ -3513,7 +3548,7 @@ function nouUuid() {
 function cosTicket(cobro, efectivo, extra) {   // 4.51: el tiquet de la pantalla, per enviar-lo (també des de la cua del CashDro)
   return Object.assign({cajero: cajero.c, cliente: cli && !cli.ext ? cli.c : null, cliext: cli && cli.ext ? cli.ext : null, tarifa, cobro, efectivo, parking: parkRef, enc: encRef ? encRef.doc : null, clave_ofer: ofertaClau || '', lineas: lines.map(l => ({art: l.art, can: l.can, pre: l.pre, tar: l.tar, man: l.man}))}, extra || {});
 }
-async function cobraTicket(cobro, efectivo, imp, extra, w0) {
+async function cobraTicket(cobro, efectivo, imp, extra, w0) { if (fitRef) return 'Estàs fent una fitxa: no es pot cobrar.';
   const w = w0 || (imp ? window.open('', '_blank') : null);   // s'obre ara, amb el clic (si s'obre després d'esperar el servidor, el navegador la bloqueja)
   const body = cosTicket(cobro, efectivo, extra);
   const sig = JSON.stringify([body.cliente, body.tarifa, body.cobro, body.parking, body.enc, body.lineas, body.devol || null]);   // l'efectiu entregat no compta: és el mateix tiquet

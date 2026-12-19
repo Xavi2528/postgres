@@ -785,4 +785,8 @@ return [
     'Article' => 'Artículo',
     'Albarà' => 'Albarán',
     'Primer cal regularitzar l\'estoc d\'aquesta botiga. Els albarans surten a partir del dia del primer recompte.' => 'Primero hay que regularizar el stock de esta tienda. Los albaranes salen a partir del día del primer recuento.',
+    // 5.84 - 5.86
+    'Estàs fent una fitxa: prem el TOTAL per desar-la, o SORTIR' => 'Estás haciendo una ficha: pulsa TOTAL para guardarla, o SALIR', 'Toca algun article per posar-lo a la fitxa' => 'Toca algún artículo para ponerlo en la ficha',
+    'Sortir sense desar els canvis de la fitxa?' => '¿Salir sin guardar los cambios de la ficha?', 'Posa el nom de la fitxa.' => 'Pon el nombre de la ficha.', 'Afegeix algun article a la fitxa.' => 'Añade algún artículo a la ficha.', 'Aquesta fitxa no existeix.' => 'Esta ficha no existe.',
+    'Torna a obrir la fitxa: Funcions › Regularitzar magatzem › FER LLISTA.' => 'Vuelve a abrir la ficha: Funciones › Regularizar almacén › HACER LISTA.', 'FITXA' => 'FICHA',
 ];
