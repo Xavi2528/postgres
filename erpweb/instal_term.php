@@ -68,7 +68,7 @@ if (isset($_REQUEST['treure'])) {
     }
     ?><!doctype html><html lang="es" translate="no" class="notranslate"><head><meta charset="utf-8"><meta name="google" content="notranslate"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Eliminar el programa - fleca360</title><link rel="stylesheet" href="assets/erp.css?v=<?= h(rawurlencode(ERP_VERSION)) ?>"><?= ERP_APP_HEAD ?>
-<style>body{min-height:100vh;margin:0;display:flex;align-items:center;justify-content:center;background:#f6f4ef;padding:14px;box-sizing:border-box;color:#000;font:18px Segoe UI,Arial,sans-serif}
+<style>body{height:auto;min-height:100vh;margin:0;display:flex;align-items:center;justify-content:center;background:#f6f4ef;padding:14px;box-sizing:border-box;color:#000;font:18px Segoe UI,Arial,sans-serif}
 .b{background:#fff;border:2px solid #e3d3b8;border-radius:12px;padding:18px 24px;width:min(680px,98vw);box-sizing:border-box}h1{margin:0 0 8px;font-size:26px;color:#c94a05}
 .b input{font-size:26px;padding:6px 10px;border:2px solid #9db6dc;border-radius:8px;width:16ch}.mut{color:#555;font-size:15px}
 .bt{display:block;width:100%;font:700 21px Segoe UI,Arial;padding:14px;border-radius:10px;cursor:pointer;color:#000;margin-top:10px}
@@ -248,7 +248,9 @@ if ($espera && $prog === '') { $u = sol_usos($sol); $prog = in_array('TPV', $u, 
 ?><!doctype html><html lang="es" translate="no" class="notranslate"><head><meta charset="utf-8"><meta name="google" content="notranslate"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Instalar el terminal - fleca360</title><link rel="stylesheet" href="assets/erp.css?v=<?= h(rawurlencode(ERP_VERSION)) ?>"><?= ERP_APP_HEAD ?>
 <style>
-body.it{min-height:100vh;margin:0;display:flex;align-items:center;justify-content:center;background:#f6f4ef;padding:14px;box-sizing:border-box;color:#000}
+/* 2.841: height:auto (erp.css posa 100%), que si no el que no hi cap surt per dalt i no s'hi pot pujar: no es veia el número de terminal */
+.itnum{display:flex;flex-wrap:wrap;gap:0 40px;align-items:center;justify-content:center}.itnum label.c{margin:6px 0 12px}
+body.it{height:auto;min-height:100vh;margin:0;display:flex;align-items:center;justify-content:center;background:#f6f4ef;padding:14px;box-sizing:border-box;color:#000}
 .itb{background:#fff;border:2px solid #e3d3b8;border-radius:12px;box-shadow:0 8px 26px rgba(120,70,10,.15);padding:18px 24px;width:min(760px,98vw);box-sizing:border-box}
 .itb h1{margin:0 0 6px;font-size:26px;color:#c94a05}.mut{color:#555;font-size:15px}
 .itb label.c{display:flex;flex-direction:column;gap:4px;font-weight:700;font-size:18px;margin:12px 0}
@@ -340,14 +342,16 @@ body.it{min-height:100vh;margin:0;display:flex;align-items:center;justify-conten
  <form method="post" autocomplete="off" style="background:#eef7ee;border:2px solid #7bb77b;border-radius:10px;padding:10px 14px;margin:10px 0 14px">
   <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="pc" value="<?= h($pc) ?>"><input type="hidden" name="prog" value="<?= h($prog) ?>"><input type="hidden" name="a" value="num">
   <p style="font-weight:700;font-size:20px;margin:0 0 6px">¿Qué terminal es? (ya creado en la Oficina)</p>
+  <div class="itnum"><div>
   <label class="c">Número de terminal
    <input name="ter_g" class="cod" inputmode="numeric" autocomplete="off" autofocus value="<?= h((string)preg_replace('/\D/', '', (string)($_POST['ter_g'] ?? ''))) ?>" style="width:8ch"></label>
   <label class="c">Clave del terminal
    <input name="clau_g" class="cod pwd" type="text" inputmode="numeric" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore style="width:10ch"></label>
+  </div>
   <?php // 2.790.10 (l'usuari: «cuando hablamos de caja, son pantallas táctiles»): teclat de números a la pantalla, per al camp tocat ?>
   <div id="itTec" style="display:grid;grid-template-columns:repeat(3,70px);gap:6px;margin:8px 0">
    <?php foreach (['1','2','3','4','5','6','7','8','9','⌫','0','C'] as $k) echo '<button type="button" data-k="' . $k . '" style="font:700 26px Segoe UI,Arial;height:56px;border-radius:10px;border:2px solid #7bb77b;background:#fff;color:#000;cursor:pointer">' . $k . '</button>'; ?>
-  </div>
+  </div></div>
   <button class="ok">✔ Entrar como este terminal</button>
   <p class="mut" style="margin:6px 0 0">Si no sabes el número, debajo se pide uno nuevo (el siguiente). En la clave también vale la llave maestra.</p>
  </form>
