@@ -1002,6 +1002,13 @@ if ($a === 'treb_tots') json_out(array_map(fn($x) => ['c' => (int)$x['c'], 'n' =
 if ($a === 'clientes') {
     $s = trim((string)($_GET['q'] ?? ''));
     // 3.46 (l'usuari: «pantalla de búsqueda con tres iconos: por lista, por iconos o por teclado»): tots els clients de la botiga
+    // 5.90 (19/12/2026, l'usuari: «los clientes de facturación han de pasar a ser clientes de la ficha de albaranes»): Cobros › ALBARANS, tots els de facturació
+    if (!empty($_GET['tots']) && ($_GET['o'] ?? '') === 'F') {
+        $B = base_empresa(); if ($B === '' || !nombre_base_ok($B)) json_out(['error' => 'Esta tienda no trabaja con la Oficina.'], 400);
+        try { $rows = q("SELECT cli_cod c, COALESCE(NULLIF(TRIM(cli_raz), ''), cli_nom) n, cli_te1 tel, cli_pob pob FROM `$B`.clients WHERE cli_baj IS NULL AND cli_cod > 0 ORDER BY n LIMIT 1500"); }
+        catch (Throwable $e) { error_log('tpvweb clientes F tots: ' . $e->getMessage()); json_out(['error' => 'No se pudo leer la Oficina.'], 500); }
+        json_out(array_map(fn($r) => ['c' => 0, 'n' => trim((string)$r['n']), 't' => 1, 'tel' => $r['tel'], 'pob' => $r['pob'], 'pl' => 0, 'ext' => ['o' => 'F', 'c' => (int)$r['c'], 'tie' => 0]], $rows));
+    }
     if (!empty($_GET['tots'])) {
         try { $rows = q("SELECT cli_cod c, cli_nom n, cli_tarf t, cli_te1 tel, cli_pob pob FROM t12cli WHERE NOT (COALESCE(cli_rdif, '') = '" . CLI_VARIS . "' AND cli_fecb IS NOT NULL) ORDER BY cli_nom LIMIT 3000"); }
         catch (Throwable $e) { error_log('tpvweb clientes tots: ' . $e->getMessage()); json_out([]); }

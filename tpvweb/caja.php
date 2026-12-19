@@ -2628,7 +2628,11 @@ function creDemanaCli() {   // el client (tiquets: d'aquesta botiga · albarans 
   cliDeu = creK === 'T' ? [] : null;   // 3.01 (l'usuari): la llista dels que deuen, només als tiquets (albarans i factures: com abans)
   cliAbre(creK === 'T' ? 'Cobros · tiquets · client' : 'Cobros · ' + (creK === 'A' ? 'albarans' : 'factures') + ' · client de facturació', creK === 'T' ? 'B' : 'F', true);
   setTimeout(() => cliModo(true), 80);   // 5.07 (l'usuari: «le das al buscar y no se abre el teclado»): el teclat sencer (també té els números)
-  if (creK !== 'T') return;
+  if (creK !== 'T') {   // 5.90 (l'usuari): ALBARANS obre ja amb tots els clients de facturació de l'Oficina, sense escriure res
+    const n = cliObert; $('cliRes').innerHTML = '<p class="mut">Buscant els clients de facturació…</p>';
+    api('clientes', '&tots=1&o=F').then(l => { if (n !== cliObert || creK === 'T') return; cliFac = Array.isArray(l) ? l : []; if (!$('cliQ').value.trim()) cliPintaFac(); }).catch(() => {});
+    return;
+  }
   $('cliRes').innerHTML = '<p class="mut">Buscant els clients amb saldo…</p>';
   api('cob_deutors', '').then(l => { if (cliDeu === null) return; cliDeu = Array.isArray(l) ? l : []; if (!$('cliQ').value.trim()) cliPintaDeu(); }).catch(() => {});
 }
@@ -2881,6 +2885,12 @@ const cliRef = c => c.ext ? (c.ext.o === 'T' ? 'treb. #' : c.ext.o === 'F' ? 'fa
 let cliPerMov = null;   // 2.93: la cerca de clients, oberta des de Moviments (client de facturació o proveïdor): en triar-ne un, es crida això
 // 3.01 (l'usuari): des de Cobros, sense res escrit, surten tots els clients que DEUEN (amb el saldo): es toca i passa a cobrar
 let cliDeu = null;
+let cliFac = null;   // 5.90: els clients de facturació, a Cobros › ALBARANS
+function cliPintaFac() {
+  cliL = []; $('cliRes').innerHTML = cliFac && cliFac.length
+    ? '<div class="cliG">' + cliFac.map(c => `<button type="button" class="cliT" data-c="${esc(JSON.stringify(c))}"><b>${esc(c.n)}</b><small>(${esc(cliRef(c))})${c.tel ? ' · ' + esc(c.tel) : ''}</small></button>`).join('') + '</div>'
+    : '<p class="mut">No hay ningún cliente de facturación en la Oficina. Escribe el nombre, el teléfono o el código.</p>';
+}
 // 5.19 (l'usuari: «podrían salir los créditos en iconos, como las esperas de cafetería, cuatro por línea?»): fitxes, 4 per fila
 const deuFitxes = l => '<div class="deuG">' + l.map(c => `<button type="button" class="mrow deuF" data-c="${esc(JSON.stringify(c))}"><b class="dn">${esc(c.n)}</b><small>(${esc(cliRef(c))}) · ${c.k} doc.</small><b class="ds">${es(c.s)} €</b></button>`).join('') + '</div>';
 function cliPintaDeu() {
@@ -2897,7 +2907,7 @@ async function cliSeus() {
     + (r.length > 400 ? '<p class="mut">+ ' + (r.length - 400) + ' · 🔍</p>' : '');
 }
 async function cliBusca() {
-  const q = $('cliQ').value.trim(); if (!q) { if (cliDeu) { cliPintaDeu(); return; }
+  const q = $('cliQ').value.trim(); if (!q) { if (cliDeu) { cliPintaDeu(); return; } if (cliFac) { cliPintaFac(); return; }
   }
   // 5.18 (l'usuari: «ahora se pierde y no encuentra nada»): a Cobros es busca primer entre els que deuen (nom, telèfon, codi, DNI), a l'instant
   if (q && cliDeu && cliDeu.length) {
@@ -2951,7 +2961,7 @@ $('cliTec').addEventListener('pointerdown', () => { if ($('mCli').classList.cont
 let cliObert = 0;
 let cliNumPrimer = false;   // 3.01: Cobros: primer el teclat numèric; diu si existeix; si no, teclat sencer
 function cliAbre(tit, forca, num) {   // forca (2.93): 'F' clients de facturació o 'P' proveïdors, sense les pestanyes (des de Moviments) · num (3.01): primer el numèric
-  cliNumPrimer = !!num; if (!num) cliDeu = null; cliObert = Date.now(); $('mCli').classList.toggle('cobk', !!num);   // 5.18: Cobros, teclat fix a baix
+  cliNumPrimer = !!num; if (!num) cliDeu = null; cliFac = null; cliObert = Date.now(); $('mCli').classList.toggle('cobk', !!num);   // 5.18: Cobros, teclat fix a baix
   document.querySelector('#mCli h2').textContent = tit; $('cliQ').value = ''; cliL = []; if (!forca) cliPerMov = null;
   cliOrig = forca || 'B'; $('cliOrig').querySelectorAll('[data-o]').forEach(x => x.classList.toggle('on', x.dataset.o === cliOrig));   // cada vegada comença per aquesta botiga
   $('cliOrig').style.display = cliCobro || forca ? 'none' : 'flex';   // per fiar només serveixen els d'aquesta botiga
