@@ -404,7 +404,7 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
         ['PRESENCIA', 24], ['PREVISIÓ OFICINA', 33]];
   $G = [['CONFIGURACIO PROGRAMA', 1], ['CONFIGURACIO TICKET', 2], ['GRUPS', 7], ['TARIFES', 7], ['ARTICLES', 8], ["LLISTAT D'ARTICLES / CANVI PREUS", 9], ['CONFIGURACIO PANTALLA', 10],
         ['TREBALLADORS', 11], ['TAULA', 25], ['TEXTES', 15], ['TEXTES ENCARRECS', 15], ['TIPUS MOVIMENTS', 14], ['UTILITATS', 27], ["CANVI D'ANY", 16], ['RESTAURAR COPIA', 13]];
-  $G2 = [['CAIXA PARCIAL', 17], ['TERMINALS', 1], ['FITXA BOTIGA', 2], ['COMPROVAR DADES TPVWIN', 27]];
+  $G2 = [['CAIXA PARCIAL', 17], ['TERMINALS', 1], ['FITXA BOTIGA', 2], ['COMPROVAR', 27]];
   $nodes = [['Pantalla de venda', null, 0], ['ANUL·LAR ENCÀRRECS / ESBORRAR LÍNIES CRÈDIT', 30, 1], ['Funcions', null, 0]];
   foreach ($FUN as [$tx, $pp]) $nodes[] = [$tx, $pp, 1, 'f'];
   $nodes[] = ['Gestió', null, 0];

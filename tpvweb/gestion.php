@@ -12,7 +12,7 @@ $tiles = [
     ['TAULA', '🧑‍🍳', 'tabla.php?t=mesas', 25], ['TEXTES', '💬', 'tabla.php?t=textos', 15], ['TEXTES ENCARRECS', '📝', 'tabla.php?t=textosenc', 15], ['TIPUS MOVIMENTS', '👛', 'tabla.php?t=tipos', 14],
     ['UTILITATS', '🛠️', 'utilidades.php', 27], ["CANVI D'ANY", '📂', count(cfg('years')) > 1 ? '#any' : null, 16], ['RESTAURAR COPIA', '🗄️', null, 13], ['INFORMES VENDES', '🗒️', 'ventas.php', 18],
     ['CAIXA PARCIAL', '💰', 'parcial.php', 17], ['TERMINALS', '🖥️', 'terminals.php', 1], directa_oficina() ? ['FITXA BOTIGA', '🏪', 'botiga.php', 2] : null,
-    ['COMPROVAR TERMINAL', '🩺', 'comprovar.php', 0], ['COMPROVAR DADES TPVWIN', '🔎', 'comprova.php', 27],   // 4.88 (l'usuari): C:\tpvwin\<any> amb l'Oficina   // 4.65 (l'usuari: «el programa se pierde con los terminales y sus impresoras»)
+    ['COMPROVAR TERMINAL', '🩺', 'comprovar.php', 0], ['COMPROVAR', '🔎', 'comprova.php', 27],   // 4.88 (l'usuari): C:\tpvwin\<any> amb l'Oficina   // 4.65 (l'usuari: «el programa se pierde con los terminales y sus impresoras»)
     null, null, 'SORTIR',   // 4.88: un forat menys (hi ha COMPROVAR DADES TPVWIN): SORTIR al mateix lloc   // 4.75: CONNEXIÓ AMB FACWIN passa a Configuració programa › Comunicacions
 ];
 echo MENU_CSS;

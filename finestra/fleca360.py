@@ -15,7 +15,7 @@ import ctypes
 import os
 import sys
 
-VERSIO = '1.45'   # 1.45: datàfon, el programa del banc ja no pot obrir el Bloc de notes per imprimir la còpia del comerç (paper llarg)   # 1.44: datàfon, si hi ha la impressora «SIN PAPEL», mentre parla el banc és la predeterminada (el banc no imprimeix res)   # 1.43: datàfon, mentre cobra mira les finestres del banc cada 0,05 s (el letrero gairebé no es veu)   # 1.42: 1.42: datàfon, el letrero «Revise pantalla pinpad» es tapa (DWM) encara que el fil del banc estigui bloquejat; el text es llegeix sense missatges   # 1.41: 1.41: datàfon, també s'amaga la finestra del banc si és d'un altre programa seu o .NET; al registre, les finestres noves durant el cobrament   # 1.40: datàfon, la finestra del programa del banc s'amaga mentre la Caixa cobra i el seu text i botons surten a la Caixa i al visor   # 1.39: tocar dues vegades la icona no l'obre dues vegades (UNIC)   # 1.38: datàfon, llista de cobraments (fnDllOperConsulta) per a les devolucions a la targeta des de la Caixa   # 1.37: datàfon, l'inici des de la carpeta del banc, registre del que s'envia (clau tapada) i reintent amb el terminal a 3 xifres   # 1.36: 1.36: Ctrl+B, ull per veure la clau de firma mentre s'escriu   # 1.35: 1.35: Ctrl+B accepta el terminal 001 i espais; caselles del número de sèrie del datàfon i del número d'ingrés del banc; diu quina casella està malament   # 1.34: 1.34: finestra Ctrl+B: si el programa no contesta ho diu, versió a baix, registre a datafon.log   # 1.33: 1.33: datàfon Redsys (TPV-PC Implantado Slim Pack): la Caixa cobra la targeta amb el datàfon d'aquest ordinador, Ctrl+B per configurar-lo   # 1.32: Comprovar dades també des del marc de tpv.html · 1.31: Comprovar dades: el programa llegeix la taula Paradox i passa només les columnes · 1.30: Funcions › Gestió › Comprovar dades: dona les taules de C:\tpvwin a la pàgina comprova.php   # 1.29: l'instal·lador de botiga es diu instalarcaixa_<web>_b5_t5.exe (l'usuari: «se puede llamar instalarcaixa»)   # 1.28: instal·lador de botiga: va directe a la pantalla del terminal (número, clau del terminal, llave maestra), sense preguntar   # 1.27: l'instal·lador es diu instalador_acces_fleca360_<web>.exe (l'usuari: «el programa se puede decir instalador_acces_fleca360»)   # 1.26: l'instal·lador de botiga diu a la web l'últim terminal que recorda l'ordinador (el reaprofita)   # 1.25: instal·lador d'una botiga i un terminal (fleca360_<web>_b2_t3_tpv.exe): només demana la llave maestra   # 1.24: guarda el terminal a C:\ProgramData\fleca360 i el recupera sol en tornar a instal·lar   # 1.23: fa també de «fleca360 Impressió» (cua del servidor): un sol programa per ordinador   # 1.22: «@@CALAIX» només obre el calaix, sense imprimir   # 1.21: CashDro, el menú de Funcions › CASHDRO: comptar (nivells), avisos, pagar, carregar canvi i retirar   # 1.20: pont del CashDro dins del programa (com el de fleca360 Impressió) i Ctrl+D per configurar-lo   # 1.19: un accés directe per cada empresa (entrades separades, cada una amb la seva web, terminal, llave i galetes)   # 1.18: imprimir a doble cara (el document ho diu: doble=1; ERP 2.466)   # 1.17: si no sap quin terminal és, ho pregunta a la web (i demana la llave a l'Oficina); la pàgina d'instal·lar espera el programa   # 1.16: SEGURETAT: llave pròpia de l'ordinador (xifrada amb el Windows), huella de l'ordinador i pase del dia per entrar sol (erpweb/term_pase.php)   # 1.15: les descàrregues de la web (imatge del QR...) van a la carpeta Descàrregues (abans el pywebview les cancel·lava)   # 1.14: en instal·lar, fora les còpies descarregades (i el descarregat en tancar-se)   # 1.13: «Volver al inicio» i «Salir» a totes les pantalles d'instal·lar   # 1.12: en instal·lar, fora els accessos directes d'abans (només queda el nou)   # 1.11: en eliminar, també els fleca360_<web>.exe descarregats   # 1.10: «Eliminar el programa» esborra també el terminal (web, llau mestra) i sense finestra negra   # 1.9: en instal·lar-se, demana el codi de l'Oficina (o la llau mestra) i la botiga: crea el terminal i l'ordinador hi entra sol   # 1.8: s'instal·la sol (web + TPV/Obrador/Oficina, accés directe a l'escriptori) i dona d'alta les impressores de l'ordinador   # 1.7: 1.7: imprimeix ell mateix a les impressores d'aquest ordinador (més de pressa) i sap on treballa (Ctrl+I)   # 1.6: visor de client a la pantalla HDMI (api.visor), a pantalla completa al 2n monitor   # 1.5: la pantalla de sortida es veu 3 s abans de tancar   # 1.4: arreglat l'error «no s'ha pogut engegar el WebView2» de la 1.3   # 1.3: en sortir (adeu.php) el programa es tanca sol; F11 també dins del marc del TPV   # 1.2: la finestra ja no és dins de l'Api (es penjava a l'entrada)   # 1.1: les peticions de la pàgina ja no passen pel Python (anava lent i es penjava)
+VERSIO = '1.46'   # 1.46: COMPROVAR de la Caixa pot recollir del tpvwin el que falta a l'Oficina (tpvwin_files, tpvwin_linies)   # 1.45: datàfon, el programa del banc ja no pot obrir el Bloc de notes per imprimir la còpia del comerç (paper llarg)   # 1.44: datàfon, si hi ha la impressora «SIN PAPEL», mentre parla el banc és la predeterminada (el banc no imprimeix res)   # 1.43: datàfon, mentre cobra mira les finestres del banc cada 0,05 s (el letrero gairebé no es veu)   # 1.42: 1.42: datàfon, el letrero «Revise pantalla pinpad» es tapa (DWM) encara que el fil del banc estigui bloquejat; el text es llegeix sense missatges   # 1.41: 1.41: datàfon, també s'amaga la finestra del banc si és d'un altre programa seu o .NET; al registre, les finestres noves durant el cobrament   # 1.40: datàfon, la finestra del programa del banc s'amaga mentre la Caixa cobra i el seu text i botons surten a la Caixa i al visor   # 1.39: tocar dues vegades la icona no l'obre dues vegades (UNIC)   # 1.38: datàfon, llista de cobraments (fnDllOperConsulta) per a les devolucions a la targeta des de la Caixa   # 1.37: datàfon, l'inici des de la carpeta del banc, registre del que s'envia (clau tapada) i reintent amb el terminal a 3 xifres   # 1.36: 1.36: Ctrl+B, ull per veure la clau de firma mentre s'escriu   # 1.35: 1.35: Ctrl+B accepta el terminal 001 i espais; caselles del número de sèrie del datàfon i del número d'ingrés del banc; diu quina casella està malament   # 1.34: 1.34: finestra Ctrl+B: si el programa no contesta ho diu, versió a baix, registre a datafon.log   # 1.33: 1.33: datàfon Redsys (TPV-PC Implantado Slim Pack): la Caixa cobra la targeta amb el datàfon d'aquest ordinador, Ctrl+B per configurar-lo   # 1.32: Comprovar dades també des del marc de tpv.html · 1.31: Comprovar dades: el programa llegeix la taula Paradox i passa només les columnes · 1.30: Funcions › Gestió › Comprovar dades: dona les taules de C:\tpvwin a la pàgina comprova.php   # 1.29: l'instal·lador de botiga es diu instalarcaixa_<web>_b5_t5.exe (l'usuari: «se puede llamar instalarcaixa»)   # 1.28: instal·lador de botiga: va directe a la pantalla del terminal (número, clau del terminal, llave maestra), sense preguntar   # 1.27: l'instal·lador es diu instalador_acces_fleca360_<web>.exe (l'usuari: «el programa se puede decir instalador_acces_fleca360»)   # 1.26: l'instal·lador de botiga diu a la web l'últim terminal que recorda l'ordinador (el reaprofita)   # 1.25: instal·lador d'una botiga i un terminal (fleca360_<web>_b2_t3_tpv.exe): només demana la llave maestra   # 1.24: guarda el terminal a C:\ProgramData\fleca360 i el recupera sol en tornar a instal·lar   # 1.23: fa també de «fleca360 Impressió» (cua del servidor): un sol programa per ordinador   # 1.22: «@@CALAIX» només obre el calaix, sense imprimir   # 1.21: CashDro, el menú de Funcions › CASHDRO: comptar (nivells), avisos, pagar, carregar canvi i retirar   # 1.20: pont del CashDro dins del programa (com el de fleca360 Impressió) i Ctrl+D per configurar-lo   # 1.19: un accés directe per cada empresa (entrades separades, cada una amb la seva web, terminal, llave i galetes)   # 1.18: imprimir a doble cara (el document ho diu: doble=1; ERP 2.466)   # 1.17: si no sap quin terminal és, ho pregunta a la web (i demana la llave a l'Oficina); la pàgina d'instal·lar espera el programa   # 1.16: SEGURETAT: llave pròpia de l'ordinador (xifrada amb el Windows), huella de l'ordinador i pase del dia per entrar sol (erpweb/term_pase.php)   # 1.15: les descàrregues de la web (imatge del QR...) van a la carpeta Descàrregues (abans el pywebview les cancel·lava)   # 1.14: en instal·lar, fora les còpies descarregades (i el descarregat en tancar-se)   # 1.13: «Volver al inicio» i «Salir» a totes les pantalles d'instal·lar   # 1.12: en instal·lar, fora els accessos directes d'abans (només queda el nou)   # 1.11: en eliminar, també els fleca360_<web>.exe descarregats   # 1.10: «Eliminar el programa» esborra també el terminal (web, llau mestra) i sense finestra negra   # 1.9: en instal·lar-se, demana el codi de l'Oficina (o la llau mestra) i la botiga: crea el terminal i l'ordinador hi entra sol   # 1.8: s'instal·la sol (web + TPV/Obrador/Oficina, accés directe a l'escriptori) i dona d'alta les impressores de l'ordinador   # 1.7: 1.7: imprimeix ell mateix a les impressores d'aquest ordinador (més de pressa) i sap on treballa (Ctrl+I)   # 1.6: visor de client a la pantalla HDMI (api.visor), a pantalla completa al 2n monitor   # 1.5: la pantalla de sortida es veu 3 s abans de tancar   # 1.4: arreglat l'error «no s'ha pogut engegar el WebView2» de la 1.3   # 1.3: en sortir (adeu.php) el programa es tanca sol; F11 també dins del marc del TPV   # 1.2: la finestra ja no és dins de l'Api (es penjava a l'entrada)   # 1.1: les peticions de la pàgina ja no passen pel Python (anava lent i es penjava)
 WEB = 'https://fleca360.com/'
 BASE = os.path.join(os.environ.get('LOCALAPPDATA') or os.path.expanduser('~'), 'fleca360-finestra')
 # 1.19 (06/12/2026, l'usuari: «¿no puede haber un acceso directo por cada empresa?»): la primera entrada és a BASE, com sempre (id ''); les
@@ -157,7 +157,21 @@ ESBORRA_EN_SORTIR = False   # 1.14: el programa descarregat s'esborra de Descàr
 FINESTRA = None   # 1.2: fora de l'Api (el pywebview recorre tots els atributs de l'Api per passar-los a la pàgina: amb la finestra a dins es penjava)
 
 
-def paradox_llegir(b, cols=None):
+def clau_txt(v):
+    """1.46: un valor de la clau en text, com cp_norm de tpvweb/comprova.php."""
+    if v is None:
+        return ''
+    if isinstance(v, (int, float)):
+        s = '%.4f' % float(v)
+        return s.rstrip('0').rstrip('.')
+    s = str(v).strip()
+    try:
+        return clau_txt(float(s)) if s else ''
+    except ValueError:
+        return s.upper()
+
+
+def paradox_llegir(b, cols=None, filtre=None):
     """1.31: llegeix una taula Paradox del tpvwin (com tpvweb/inc/recibir.php px_leer). cols = noms de columna a donar (buit = totes).
     Torna (noms, files): files = llistes de valors (text, número, data 'AAAA-MM-DD', hora 'HH:MM:SS' o None)."""
     import struct
@@ -203,6 +217,7 @@ def paradox_llegir(b, cols=None):
             return raw[0] & 0x7F
         return None
     files, vistos = [], set()
+    fsel = [pos[c] for c in filtre[0]] if filtre else []   # 1.46: només les files amb aquestes claus
     blk = struct.unpack_from('<H', b, 0x0E)[0]
     while blk and blk not in vistos and hs + (blk - 1) * bs + 6 <= len(b):
         vistos.add(blk)
@@ -211,6 +226,8 @@ def paradox_llegir(b, cols=None):
         nreg = add // rs + 1 if add >= 0 else 0
         for i in range(nreg):
             r0 = o + 6 + i * rs
+            if filtre and '|'.join(clau_txt(valor(t, b[r0 + of:r0 + of + sz])) for (of, t, sz) in fsel) not in filtre[1]:
+                continue
             files.append([valor(t, b[r0 + of:r0 + of + sz]) for (of, t, sz) in sel])
         blk = nxt
     return noms, files
@@ -425,6 +442,54 @@ class Api:
             return {'error': str(e) or e.__class__.__name__}
 
     # ---- 1.16 (05/12/2026, l'usuari: «el programa en python que controle los terminales, para tener más seguridad» → «1, 2 i 4 adelante»)
+    def _tpvwin_llegir(self, nom, any_, cols, filtre=None):
+        """1.46: una taula de C:\\tpvwin\\<any> (només des de la Caixa, i només les taules que es comproven)."""
+        try:
+            p = urllib.parse.urlsplit(FINESTRA.get_current_url() or '').path.lower()
+        except Exception:
+            p = ''
+        if not (p.endswith('/tpvweb/comprova.php') or p.endswith('/tpvweb/tpv.html')):
+            raise ValueError('Només des de Comprovar.')
+        nom = str(nom or '').upper()
+        if nom not in ('T21CAB', 'T21LIN', 'T42MOV', 'T44CRE', 'T71ENC', 'T71ENCL', 'T72PED', 'T24CIE'):
+            raise ValueError('Taula no permesa.')
+        for d in (os.path.join(r'C:\tpvwin', str(int(any_))), r'C:\tpvwin'):
+            if not os.path.isdir(d):
+                continue
+            for f in os.listdir(d):
+                if f.upper() == nom + '.DB':
+                    ruta = os.path.join(d, f)
+                    with open(ruta, 'rb') as fh:
+                        return paradox_llegir(fh.read(), cols, filtre) + (ruta,)
+        raise ValueError('No hay ' + nom + '.DB en C:\\tpvwin\\' + str(int(any_)) + '.')
+
+    def tpvwin_files(self, nom, any_, cols_clau, claus):
+        """1.46 (l'usuari: «y recoger lo que no está para hacer el cambio»): les files senceres amb aquestes claus, per entrar-les a l'Oficina. Només llegeix."""
+        try:
+            cc = [str(c).upper() for c in (cols_clau or [])][:4]
+            ks = set(str(k) for k in (claus or [])[:1000])
+            if not cc or not ks:
+                return {'error': 'Falten les claus.'}
+            noms, files, _r = self._tpvwin_llegir(nom, any_, None, (cc, ks))
+            return {'ok': 1, 'cols': noms, 'files': files}
+        except Exception as e:
+            return {'error': str(e)[:150]}
+
+    def tpvwin_linies(self, any_):
+        """1.46: de cada tiquet, quantes línies té i quant sumen (T21LIN sencera és massa grossa per passar-la a la pàgina)."""
+        try:
+            noms, files, ruta = self._tpvwin_llegir('T21LIN', any_, ['TPV_Z', 'TPV_DOC', 'TPV_FEC', 'TPV_IMP'])
+            t = {}
+            for z, d, f, i in files:
+                x = t.setdefault((z, d, (f or '')[:4]), [z, d, f, 0, 0.0])
+                x[3] += 1
+                x[4] += i or 0
+                if f and (not x[2] or f < x[2]):
+                    x[2] = f
+            return {'ok': 1, 'cols': ['TPV_Z', 'TPV_DOC', 'TPV_FEC', 'N', 'TPV_IMP'], 'files': [[a, b, c, n, round(s, 4)] for a, b, c, n, s in t.values()], 'ruta': ruta}
+        except Exception as e:
+            return {'error': str(e)[:150]}
+
     def tpvwin_fitxer(self, nom, any_=None, cols=None):
         """1.30 (l'usuari: «en TPV Funciones, un icono comprobar datos de C:\\tpvwin\\2026 con tu terminal: tickets, encargos, plantillas,
         movimientos, créditos»): dona a la pàgina tpvweb/comprova.php (només a ella) una taula del tpvwin d'aquest ordinador.
