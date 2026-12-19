@@ -685,6 +685,8 @@ return [
     '🔴 Sortida de' => '🔴 Salida de',
     '🕘 Presència' => '🕘 Presencia',
     '🖥 PER PANTALLA (de client a client)' => '🖥 POR PANTALLA (de cliente a cliente)',
+    '🖨 Encàrrecs pendents de servir (' => '🖨 Encargos pendientes de servir (',
+    'No queda cap encàrrec pendent de servir' => 'No queda ningún encargo pendiente de servir',
     '🖨 Encàrrecs de la llista (' => '🖨 Encargos de la lista (',
     '🖨 IMPRIMIR AQUEST' => '🖨 IMPRIMIR ESTE',
     '🖨 IMPRIMIR-LO?' => '🖨 ¿IMPRIMIRLO?',
