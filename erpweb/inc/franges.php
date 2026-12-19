@@ -41,7 +41,7 @@ const FRANGES = [
         'Grup' => ['holding_ops.php', 'holding_grup.php']],   // 2.627: només surt a una societat holding
     'Estadística' => [
         'Vendes' => ['resum.php', 'costos.php?m=ll', 'costos.php?m=res', 'infanu.php'],
-        'Botigues' => ['informes_vendes.php?inf=art', 'informes_vendes.php?inf=artdia', 'informes_vendes.php?inf=hor', 'informes_vendes.php?inf=horset', 'informes_vendes.php?inf=ben', 'informes_vendes.php?inf=anual', 'vendev.php', 'informes_vendes.php?inf=esttiq', 'informes_vendes.php?inf=caixer'],
+        'Botigues' => ['informes_vendes.php?inf=art', 'informes_vendes.php?inf=artdia', 'informes_vendes.php?inf=hor', 'informes_vendes.php?inf=horset', 'informes_vendes.php?inf=ben', 'informes_vendes.php?inf=anual', 'vendev.php', 'informes_vendes.php?inf=esttiq', 'informes_vendes.php?inf=caixer', 'informes_vendes.php?inf=horart'],   // 2.834: horari per article, al final (no canvien les dreceres)
         'Compres' => ['compranu.php'],
         'Producció' => ['setmana.php', 'formula_est.php']],
     'General' => [

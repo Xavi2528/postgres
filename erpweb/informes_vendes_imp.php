@@ -8,7 +8,7 @@ require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/llistat.php';
 require_login();
 @set_time_limit(120);
-$TIT = ['art' => 'Informe Articles', 'artdia' => 'Informe Articles per dia', 'hor' => 'Informe Horari', 'horset' => 'Informe Horari Setmanal', 'caixa' => 'Informe Caixa',
+$TIT = ['art' => 'Informe Articles', 'artdia' => 'Informe Articles per dia', 'hor' => 'Informe Horari', 'horset' => 'Informe Horari Setmanal', 'horart' => 'Horari per article', 'caixa' => 'Informe Caixa',
         'iva' => 'Llistat d\'IVA', 'mov' => 'Informe Moviments Caixa', 'ben' => 'Informe Benefici', 'anual' => 'Informe Anual Venda', 'tiq' => 'Imprimir Tiquets',
         'esttiq' => 'Estadística Tiquets', 'caixer' => 'Informe Caixer/a',
         // 2.195: presència (t60pres), stock de cada botiga (t80alm), albarans del magatzem (t73alb/t73albl), Z i comanda del forn (t24cie/t72ped)
@@ -96,6 +96,67 @@ try {
         }
         if ($clau !== null) { $files[] = $fila([$td(''), $td(t('Subtotal')), $td($q3($acc[0]), true), $td($e2($acc[1]), true)], 'lsub');
             $files[] = $fila([$td(''), $td(t('TOTAL')), $td($q3($tot[0]), true), $td($e2($tot[1]), true)], 'ltot'); }
+        break;
+
+    // ============ HORARI PER ARTICLE ============
+    // 2.834 (19/12/2026, l'usuari: «un llistat que digui a quina hora s'ha venut l'article, quants se n'han venut, quants han sobrat i a quina hora
+    // s'ha venut l'últim»): una taula per dia i botiga. HA ARRIBAT = full de comanda servit + entrades - sortides de magatzem (com Venda-Devolucions);
+    // si la botiga no té ni full ni entrades, els albarans de l'Oficina. HA SOBRAT = la devolució apuntada; si no n'hi ha, arribat - venut (amb *).
+    case 'horart':
+        $suma = []; $cliB = []; foreach (q('SELECT em_cod, em_cli, em_ten1 FROM t49ten') as $r) { $cliB[(int)$r['em_cod']] = (int)$r['em_cli']; $suma[(int)$r['em_cod']] = (int)$r['em_ten1']; }
+        $junt = !empty($g['junt']); $grup = function (int $t) use ($suma, $tdas, $junt): int { if ($junt) return 0; $s = $suma[$t] ?? 0; return $s && $s !== $t && (!$tdas || in_array($s, $tdas, true)) ? $s : $t; };   // «suma a» una altra botiga marcada
+        $D = []; $des0 = ['d' => '', 'h' => [], 'ven' => 0.0, 'ult' => '', 'rea' => 0.0, 'mag' => 0.0, 'alb' => [], 'dev' => 0.0]; $full = [];
+        // les caselles de la pantalla Horari de FACWIN: Z, caixer/a, torn, amb PVP a 0 i 30 minuts. Amb Z, caixer/a o torn només és una part del dia: no es pot dir què ha sobrat
+        $int = (int)($g['int'] ?? 60) === 30 ? 30 : 60; $vw = empty($g['pvp0']) ? ' AND COALESCE(l.tpv_imp, 0) <> 0' : ''; $vp = []; $parc = false;
+        foreach (['z_i' => 'l.tpv_z >= ?', 'z_f' => 'l.tpv_z <= ?', 'caj' => 'l.tpv_cai = ?', 'tur' => 'l.tpv_tur = ?'] as $k => $c) if (ctype_digit(trim((string)($g[$k] ?? '')))) { $vw .= " AND $c"; $vp[] = (int)$g[$k]; $parc = true; }
+        $posa = function ($f, $t, $a, $nom) use (&$D, $grup, $des0): ?array { $a = trim((string)$a); if ($a === '' || $a === '0') return null;
+            $k = [substr((string)$f, 0, 10) . '|' . sprintf('%05d', $grup((int)$t)), $a]; $D[$k[0]][$a] ??= $des0; if ($D[$k[0]][$a]['d'] === '') $D[$k[0]][$a]['d'] = trim((string)$nom); return $k; };
+        $awp = str_replace('l.tpv_art', 'l.lin_art', $aw); $par = array_merge([$des, $fin], $ap);
+        foreach (q('SELECT l.tpv_fec f, l.tienda t, l.tpv_art a, l.tpv_des d, a.art_des da, COALESCE(l.tpv_can, 0) q, l.tpv_hor h, c.tpv_hor hc FROM t21lin l
+                    LEFT JOIN t21cab c ON c.tienda = l.tienda AND c.`any` = l.`any` AND c.tpv_z = l.tpv_z AND c.tpv_doc = l.tpv_doc
+                    LEFT JOIN articles a ON a.art_cod = l.tpv_art WHERE ' . $bwl . ' AND l.tpv_fec BETWEEN ? AND ?' . $aw . $vw, array_merge($par, $vp)) as $r) {
+            if (!($k = $posa($r['f'], $r['t'], $r['a'], $r['da'] ?: $r['d']))) continue;
+            $x = &$D[$k[0]][$k[1]]; $x['ven'] += (float)$r['q'];
+            foreach ([$r['h'], $r['hc']] as $hh) if (preg_match('/^\s*(\d{1,2}):(\d{2})/', (string)$hh, $m) && (int)$m[1] < 24) {
+                $fr = intdiv((int)$m[1] * 60 + (int)$m[2], $int) * $int; $x['h'][$fr] = ($x['h'][$fr] ?? 0.0) + (float)$r['q'];
+                if ((float)$r['q'] > 0) $x['ult'] = max($x['ult'], sprintf('%02d:%s', $m[1], $m[2])); break; }
+            unset($x);
+        }
+        if (!$parc) foreach (q('SELECT l.lin_fec f, l.tienda t, l.lin_art a, MAX(l.lin_des) d, MAX(a.art_des) da, SUM(COALESCE(l.lin_ser, 0)) q FROM t72ped l LEFT JOIN articles a ON a.art_cod = l.lin_art
+                    WHERE ' . $bwl . ' AND l.lin_fec BETWEEN ? AND ?' . $awp . ' GROUP BY l.lin_fec, l.tienda, l.lin_art', $par) as $r)
+            if ((float)$r['q'] != 0.0 && ($k = $posa($r['f'], $r['t'], $r['a'], $r['da'] ?: $r['d']))) { $D[$k[0]][$k[1]]['rea'] += (float)$r['q']; $full[substr((string)$r['f'], 0, 10) . '|' . (int)$r['t']] = 1; }
+        if (!$parc) foreach (q('SELECT l.tpv_fec f, l.tienda t, l.tpv_art a, MAX(l.tpv_des) d, MAX(a.art_des) da, SUM(CASE WHEN l.tpv_cli = -1 THEN l.tpv_can ELSE 0 END) dv, SUM(CASE WHEN COALESCE(l.tpv_cli, 0) <> -1 THEN l.tpv_can ELSE 0 END) mg
+                    FROM t73albl l LEFT JOIN articles a ON a.art_cod = l.tpv_art WHERE ' . $bwl . ' AND l.tpv_fec BETWEEN ? AND ?' . $aw . ' GROUP BY l.tpv_fec, l.tienda, l.tpv_art', $par) as $r)
+            if (((float)$r['dv'] != 0.0 || (float)$r['mg'] != 0.0) && ($k = $posa($r['f'], $r['t'], $r['a'], $r['da'] ?: $r['d']))) { $D[$k[0]][$k[1]]['dev'] += (float)$r['dv']; $D[$k[0]][$k[1]]['mag'] += (float)$r['mg']; if ((float)$r['mg'] > 0) $full[substr((string)$r['f'], 0, 10) . '|' . (int)$r['t']] = 1; }
+        $cb = []; foreach ($cliB as $t => $c) if ($c > 0 && (!$tdas || in_array($t, $tdas, true))) $cb[$c] ??= $t;
+        if ($cb && !$parc) foreach (q('SELECT l.lin_fec f, l.lin_cli c, l.lin_art a, MAX(l.lin_des) d, MAX(a.art_des) da, SUM(COALESCE(l.lin_can, 0)) q FROM alblin l LEFT JOIN articles a ON a.art_cod = l.lin_art
+                    WHERE l.`any` BETWEEN ? AND ? AND l.lin_cli IN (' . implode(',', array_keys($cb)) . ") AND COALESCE(l.lin_enc, '') <> 'S' AND COALESCE(l.lin_serie, '') <> 'G' AND l.lin_fec BETWEEN ? AND ?" . $awp . ' GROUP BY l.lin_fec, l.lin_cli, l.lin_art',
+                    array_merge([(int)substr($des, 0, 4), (int)substr($fin, 0, 4)], $par)) as $r)
+            if ((float)$r['q'] != 0.0 && empty($full[$kb = substr((string)$r['f'], 0, 10) . '|' . $cb[(int)$r['c']]]) && ($k = $posa($r['f'], $cb[(int)$r['c']], $r['a'], $r['da'] ?: $r['d']))) $D[$k[0]][$k[1]]['alb'][$kb] = (float)$r['q'];
+        ksort($D); $nomes = !empty($g['arr']); $hs = []; $ord = (string)($g['ord'] ?? 'cod');
+        foreach ($D as $k => $as) {
+            foreach ($as as $a => $x) {
+                $x['arr'] = $x['rea'] + $x['mag'] + array_sum($x['alb']);
+                if (($nomes && abs($x['arr']) < 0.0005) || (abs($x['ven']) < 0.0005 && !$x['h'] && abs($x['arr']) < 0.0005 && abs($x['dev']) < 0.0005)) { unset($D[$k][$a]); continue; }
+                $x['sob'] = abs($x['dev']) >= 0.0005 ? $x['dev'] : (abs($x['arr']) >= 0.0005 ? $x['arr'] - $x['ven'] : null); $x['cal'] = abs($x['dev']) < 0.0005;
+                foreach ($x['h'] as $h => $v) $hs[$h] = 1; $D[$k][$a] = $x;
+            }
+            if (!$D[$k]) { unset($D[$k]); continue; }
+            uksort($D[$k], fn($p, $s) => match ($ord) { 'des' => strcasecmp($D[$k][$p]['d'], $D[$k][$s]['d']), 'can' => $D[$k][$s]['ven'] <=> $D[$k][$p]['ven'],
+                'sob' => ($D[$k][$s]['sob'] ?? -1e9) <=> ($D[$k][$p]['sob'] ?? -1e9), 'ult' => strcmp($D[$k][$p]['ult'] ?: '99', $D[$k][$s]['ult'] ?: '99'), default => 0 } ?: (int)$p <=> (int)$s);
+        }
+        $land = true; $hs = $hs ? range(min(array_keys($hs)), max(array_keys($hs)), $int) : []; $petit = count($hs) > 18;
+        $hd = ['ART.' => 12, 'DESCRIPCIÓ' => 0]; foreach ($hs as $h) $hd[$int === 30 ? intdiv($h, 60) . ':' . sprintf('%02d', $h % 60) : intdiv($h, 60) . ' h'] = round(min(11, 150 / max(1, count($hs))), 1); $hd += ['ARRIBAT' => 17, 'VENUT' => 16, 'SOBRAT' => 17, 'ÚLTIMA' => 16];
+        $sub .= ' · ' . ($parc ? t('Amb Z, caixer/a o torn no es diu què ha sobrat: només és una part del dia') : t('SOBRAT: la devolució apuntada; amb * és arribat menys venut')); $qb = fn($v) => abs((float)$v) < 0.0005 ? '' : $q3(round((float)$v, 3));
+        foreach ($D as $k => $as) {
+            [$f, $t] = explode('|', $k); $files[] = $fila(['<td colspan="' . count($hd) . '">' . h($dm($f) . ' ' . $diaNom($f) . ' · ' . ($junt ? t('Totes les botigues juntes') : $nomB((int)$t))) . '</td>'], 'lgrup'); $T = ['h' => [], 'arr' => 0.0, 'ven' => 0.0, 'sob' => 0.0, 'ult' => ''];
+            foreach ($as as $a => $x) {
+                $c = [$td($a), $td($x['d'])]; foreach ($hs as $h) { $v = $x['h'][$h] ?? 0.0; $c[] = $td($qb($v), true); $T['h'][$h] = ($T['h'][$h] ?? 0.0) + $v; }
+                $c[] = $td($qb($x['arr']), true); $c[] = '<td class="n"><b>' . h($q3(round($x['ven'], 3))) . '</b></td>'; $c[] = $td($x['sob'] === null ? '' : $q3(round($x['sob'], 3)) . ($x['cal'] ? '*' : ''), true); $c[] = $td($x['ult'] ?: '-', true); $files[] = $fila($c);
+                $T['arr'] += $x['arr']; $T['ven'] += $x['ven']; $T['sob'] += (float)$x['sob']; $T['ult'] = max($T['ult'], $x['ult']);
+            }
+            $c = [$td(''), $td(t('TOTAL'))]; foreach ($hs as $h) $c[] = $td($qb($T['h'][$h] ?? 0), true); $files[] = $fila(array_merge($c, [$td($qb($T['arr']), true), $td($qb($T['ven']), true), $td($qb($T['sob']), true), $td($T['ult'], true)]), 'lsub');
+        }
         break;
 
     // ============ HORARI ============
@@ -421,4 +482,4 @@ $cap = fn(int $n) => '<div class="lcap"><h1>' . h($titol) . '</h1></div><div cla
 $pagines = llistat_pagines($cap, $files, $land ? 34 : 52);
 if ($err) $pagines = ['<div class="lfull"><p>' . h($err) . '</p></div>'];
 elseif (!$files) $pagines = ['<div class="lfull">' . $cap(1) . '<tr><td colspan="' . max(1, $ncol) . '">' . h(t('No hi ha Dades entre aquests valors')) . '</td></tr></tbody></table></div>'];
-llistat_sortida($pagines, $titol, '.ll td,.ll th{font-size:8pt}', $land ? 297 : 210, $land ? 210 : 297);
+llistat_sortida($pagines, $titol, '.ll td,.ll th{font-size:8pt}' . (!empty($petit) ? '.ll td,.ll th{font-size:6.4pt;padding-left:.2mm;padding-right:.3mm}' : ''), $land ? 297 : 210, $land ? 210 : 297);
