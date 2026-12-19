@@ -133,7 +133,7 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
 <div class="modal" id="mCre"><div class="box" style="width:min(900px,96vw);max-width:none"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div><h2>Cobros</h2>
   <?php // 3.01 (l'usuari, amb fotos): 1) les tres icones · 2) el client (teclat numèric; si no existeix, el sencer) · 3) com Moviments: el client,
         //    «Pendiente de cobro · marca lo que paga», l'import amb el teclat numèric i les formes de cobrament ?>
-  <div class="cretip" id="creTip"><button type="button" data-k="T">🎫<b>TIQUETS</b></button><button type="button" data-k="A">📄<b>ALBARANS</b></button><button type="button" data-k="F">🧾<b>FACTURES</b></button></div>
+  <div class="cretip" id="creTip"><button type="button" data-k="T">🎫<b>TIQUETS</b></button><button type="button" data-k="A">📄<b>ALBARANS</b></button></div><?php // 5.89 (l'usuari: «en cobros has de sacar el icono de facturas»): les factures es cobren a l'Oficina ?>
   <div id="creV2" style="display:none">
     <div style="margin:0 0 8px"><button type="button" id="creCliBtn" class="sec" style="font-size:18px;padding:10px 16px">🔍 Buscar cliente</button> <b id="creNom" style="font-size:18px"></b></div>
     <p style="margin:6px 0 2px"><b>Pendiente de cobro</b> · marca lo que paga:</p>
