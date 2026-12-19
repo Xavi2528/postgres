@@ -578,7 +578,7 @@ tr.wnou td{background:#c8f7d0!important;font-weight:800}
 <script src="assets/teclado.js"></script>
 <script src="assets/cashdro.js?v=4.51"></script>
 <script src="assets/datafon.js?v=5.65"></script>
-<script src="assets/balanza.js?v=2"></script>
+<script src="assets/balanza.js?v=3"></script>
 <script src="assets/incid.js?v=<?= rawurlencode(VERSION) ?>"></script>
 <div class="modal" id="mSor"><div class="box"><h2>Sortir</h2><div id="sorBody"></div><p id="sorFin" style="display:none"></p><p><button class="sec" type="button" data-close>Volver a la caja</button></p></div></div>
 <div class="toast" id="toast"></div>
@@ -1115,7 +1115,7 @@ async function tocaArt(art, tar) {
 let balOcupada = false;
 async function pideKg(titol, cb) {
   const B = D.balanza || {};
-  if (B.on && 'serial' in navigator && !balOcupada) {
+  if (B.on && 'serial' in navigator && !balOcupada && !BAL.fora('bal')) {   // 5.79: desconnectada a mà (Gestió › Balances) → es tecleja
     balOcupada = true; toast('⚖️ Leyendo la balanza…', 1500);
     try {
       const {kg} = await BAL.pes(B.cfg || {}, true);
@@ -1694,9 +1694,37 @@ async function encPantalla(docs, i) {
     if (a === 'x') tanca(); else if (a === 'imp') encImprimir([docs[i]]); else if (a === 'ant' && i > 0) { i--; mostra(); } else if (a === 'seg' && i < docs.length - 1) { i++; mostra(); } };
   await mostra();
 }
+// 5.79: TOTAL D'ARTICLES dels encàrrecs que hi ha a la llista (amb el filtre de VEURE i la cerca): quantitats sumades per article, amb les notes a sota
+async function encTotArticles(l) {
+  const dia = encF, m = new Map();
+  for (const e of l) {
+    const ls = await api('enc_lin', '&doc=' + e.doc);
+    if (!Array.isArray(ls)) { toast('No s\'ha pogut llegir l\'encàrrec nº ' + e.doc + ': torna-ho a provar', 5000); return; }   // mai un total incomplet
+    ls.forEach(x => { const d = String(x.d || '').trim(), k = x.art + '|' + d; if (!m.has(k)) m.set(k, {d, can: 0, notes: []});
+      const r = m.get(k); r.can += +x.can || 0; if (x.nota) r.notes.push(nq(x.can) + ' × ' + x.nota + ' (' + (e.n || e.doc) + ')'); });
+  }
+  const files = [...m.values()].sort((a, b) => a.d.localeCompare(b.d, 'es', {sensitivity: 'base'}));
+  if (!files.length) { toast('Aquests encàrrecs no tenen cap article'); return; }
+  const filtre = encFil || $('encQ').value.trim() ? '<br>' + esc([encFil ? $('encFil').textContent : '', $('encQ').value.trim()].filter(Boolean).join(' · ')) : '';
+  const paper = `<div class="t"><h3>TOTAL D'ARTICLES</h3><p><b>${esc(fDMY(dia))}</b> · ${l.length} encàrrecs${filtre}</p><table style="width:100%;border-collapse:collapse">`
+    + files.map(x => `<tr style="border-bottom:1px dotted #999"><td style="text-align:right;padding:2px 8px 2px 0;vertical-align:top"><b>${nq(x.can)}</b></td><td style="width:100%">${esc(x.d)}${x.notes.map(n => '<br><b>** ' + esc(n) + '</b>').join('')}</td></tr>`).join('') + '</table></div>';
+  const c = document.createElement('div'); c.className = 'modal on'; c.style.zIndex = '60';
+  c.innerHTML = '<div class="box" style="max-width:520px"><h2 style="margin-top:0">TOTAL D\'ARTICLES</h2><div style="font:16px monospace;background:#fff;color:#000;border:1px solid #bbb;padding:8px;max-height:60vh;overflow:auto">' + paper + '</div>'
+    + '<p style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" data-a="imp" style="font-size:20px;padding:10px 18px;color:#000">🖨 IMPRIMIR</button><button type="button" class="sec" data-a="x" style="font-size:18px;padding:10px 18px;color:#000">🚪 TANCAR</button></p></div>';
+  const tecla = ev => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); tanca(); } };
+  const tanca = () => { document.removeEventListener('keydown', tecla, true); c.remove(); };
+  document.addEventListener('keydown', tecla, true); document.body.appendChild(c);
+  c.onclick = ev => { const b = ev.target.closest('[data-a]'); if (!b) return; if (b.dataset.a === 'x') { tanca(); return; }
+    const w = window.open('', '_blank', 'width=420,height=640'); if (!w) { toast('Permet les finestres emergents per imprimir'); return; }
+    w.document.write(`<!doctype html><meta charset="utf-8"><title>Total d'articles</title><style>body{font:14px monospace;width:72mm;margin:0}.t{padding:4px}h3{margin:4px 0}</style>${paper}<script>onload=()=>{print();setTimeout(close,500)}<\/script>`); w.document.close(); };
+}
 $('encImp').onclick = async () => {
   const docs = encL.map(e => String(e.doc)).filter(Boolean); if (!docs.length) { toast('No hi ha encàrrecs a la llista'); return; }
-  const op = await triaOp('🖨 Encàrrecs de la llista (' + docs.length + ')', [{c: 1, d: '🖥 PER PANTALLA (de client a client)'}, {c: 2, d: '🖨 PER IMPRESSORA (tots)'}]);
+  // 5.79 (19/12/2026, l'usuari: «en encargos hay impresión, se ha de pedir de cliente o total de artículos»)
+  const que = await triaOp('🖨 Encàrrecs de la llista (' + docs.length + ')', [{c: 1, d: '👤 PER CLIENT (cada encàrrec)'}, {c: 2, d: '🥖 TOTAL D\'ARTICLES (tots sumats)'}]);
+  if (!que) return;
+  if (que === 2) { encTotArticles(encL.slice()); return; }
+  const op = await triaOp('👤 PER CLIENT', [{c: 1, d: '🖥 PER PANTALLA (de client a client)'}, {c: 2, d: '🖨 PER IMPRESSORA (tots)'}]);
   if (op === 1) encPantalla(docs, Math.max(0, docs.indexOf(encSel)));
   else if (op === 2) encImprimir(docs);
 };
@@ -1940,8 +1968,8 @@ async function abreSortir() {
     let ta = null; try { ta = await (await fetch('api.php?a=term_actius')).json(); } catch (e) {}
     // (l'usuari: «preguntar salir trabajador o cerrar terminal»): sempre que no sigui el terminal mare
     sorAltres = !!(ta && ta.l && ta.l.length);
-    if (ta && ta.mare && sorAltres) sorQueden = true;   // 3.81: al terminal mare no es pregunta; si hi queda algú, el terminal segueix
-    if (ta && !ta.mare) {
+    // 5.79 (19/12/2026, l'usuari: «cuando se cierra el terminal tendría de cerrar todos los usuarios»): al terminal mare també, si hi queda algú
+    if (ta && (!ta.mare || sorAltres || sorObl)) {
       sorTermVist = true;
       $('sorBody').innerHTML = '<p style="font-size:20px;margin:0 0 8px"><b>¿Qué quieres hacer?</b></p>'
         + (ta.l && ta.l.length ? '<p style="margin:0 0 4px">En este terminal' + (ta.ter ? ' (' + ta.ter + ')' : '') + ' también hay:</p>'
@@ -1949,10 +1977,11 @@ async function abreSortir() {
         + '<p style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">'
         + '<button type="button" id="sorNoT" style="font-size:19px;padding:14px 20px;background:#c8efc9;color:#000;border:2px solid #2e9d3a;border-radius:8px">🚪 Salir solo</button>'
         + '<button type="button" id="sorTanT" style="font-size:19px;padding:14px 20px;background:#fde7e5;color:#000;border:2px solid #b3261e;border-radius:8px">🔒 Cerrar el terminal' + (ta.l && ta.l.length ? ' (sacar a todos)' : '') + '</button></p>'
-        + '<p class="mut" style="font-size:13px">Salir solo: sales tú y el terminal sigue abierto para los demás. Cerrar terminal: se cierran todas las sesiones de este terminal.</p>';
+        + '<p class="mut" style="font-size:13px">Salir solo: sales tú y el terminal sigue abierto para los demás. Cerrar terminal: salen todas las dependientas de este terminal y se les ficha la salida ahora.</p>';
       open('mSor'); return;
     }
   }
+  if (sorObl) { finSortir(); return; }   // des de «¿Quién atiende?» sempre es pot sortir, sense contrasenya
   // Qui plega (qui ha entrat al TPV) surt sense passar per la presència: se li tanca la fitxa sola; només es pregunta per les altres
   const jo = D.jo || (cajero ? cajero.c : 0);
   const l = await (await fetch('api.php?a=presencia')).json(); D.cajeros = l;
@@ -1966,8 +1995,8 @@ async function abreSortir() {
     + '<p class="mut" style="font-size:13px">Las que se cierran así quedan anotadas en el registro de la Oficina como «no se ha despedido».</p>';
   open('mSor');
 }
-let sorTermVist = false, sorAltres = false, sorQueden = false;   // 3.80: la pregunta de les sessions del terminal, un cop per sortida
-$('btnSor').onclick = () => { sorTermVist = false; sorQueden = false; abreSortir(); };
+let sorTermVist = false, sorAltres = false, sorQueden = false, sorObl = false;   // 3.80: la pregunta de les sessions del terminal, un cop per sortida · 5.79 sorObl: es ve de «¿Quién atiende?»
+$('btnSor').onclick = () => { sorTermVist = false; sorQueden = false; sorObl = false; abreSortir(); };
 // Qui plega fitxa la sortida amb la seva contrasenya i després surt (si tanca el quadre sense posar-la, no surt)
 let fichaDesp = null;
 function tancaJo() {
@@ -1982,7 +2011,7 @@ function tancaJo() {
 $('sorBody').onclick = async e => {
   if (e.target.id === 'sorNoT') { sorQueden = sorAltres; shut('mSor'); abreSortir(); return; }   // 3.80 · 3.81: si queden sessions al terminal, el terminal segueix
   if (e.target.id === 'sorTanT') {
-    const j = await apiPost('tancar_terminal', {});
+    const j = await apiPost('tancar_terminal', {jo: sorObl ? 0 : (D.jo || (cajero ? cajero.c : 0))});
     if (j.error) { toast(j.error, 5000); return; }
     if (j.tancats && j.tancats.length) toast('🔒 Terminal cerrado: ' + j.tancats.join(', '), 4000);
     shut('mSor'); abreSortir(); return;
@@ -2168,7 +2197,10 @@ async function abreCajeros(obligatorio) {
   // 5.68 (18/12/2026): el botó de tancar, no el primer (des de la 5.24 el primer és EXTERNS i es tornava un segon «SORTIR»)
   const bs = $('cajCerrar').querySelector('button[data-close]');
   bs.textContent = obligatorio ? '🚪 SORTIR DE LA CAIXA' : '🚪 SORTIR';
-  bs.onclick = obligatorio ? async () => { if (await siNo('Sortir de la Caixa?')) { shut('mCaj'); finSortir(); } } : () => shut('mCaj');
+  // 5.79: abans sortia sense tancar ningú i les dependentes quedaven dins; ara també pregunta «Salir solo / Cerrar el terminal»
+  bs.onclick = obligatorio ? () => {
+    if (lines.length || senseXarxa) { siNo('Sortir de la Caixa?').then(si => { if (si) { shut('mCaj'); finSortir(); } }); return; }
+    sorTermVist = false; sorQueden = false; sorObl = true; shut('mCaj'); abreSortir(); } : () => shut('mCaj');
   const lista = D.presencia ? D.cajeros.filter(c => c.a) : D.cajeros.filter(c => c.b || c.a);   // sense presència: les de la fitxa de la botiga (+ «Todas»)
   $('cajList').innerHTML = (lista.length ? '' : '<p>Nadie ha fichado todavía. Pulsa <b>Presència</b> para fichar la entrada.</p><p><button type="button" onclick="shut(\'mCaj\');abrePres()">🕘 Presència</button></p>') + (lista.length ? '<div class="cajicons">' + lista.map(c => `<button type="button" class="${cajero && c.c === cajero.c ? 'on' : ''}" data-c="${c.c}"><span class="ic">👤</span>${esc(c.n)}</button>`).join('') + '</div>' : '')   // icones amb el nom, com el tpvwin
     + (D.presencia ? '' : selTotes(lista, 'cajList'));
@@ -3652,6 +3684,12 @@ async function visorConnecta(demanar) {
     return true;
   } catch (e) { if (demanar && e.name !== 'NotFoundError') toast('Visor: ' + e.message, 5000); return false; }
 }
+// 5.79 (19/12/2026, l'usuari: «en los com han de poder desconectarse»): deixa anar el port i ja no s'hi torna a connectar sol
+async function visorDesconnecta() {
+  const w = VIS.w, p = VIS.port; VIS.w = null; VIS.port = null; VIS.txt = '';
+  if (w) { try { await w.write(new TextEncoder().encode('\x0c')); } catch (e) {} try { w.releaseLock(); } catch (e) {} }
+  try { await BAL.desconnecta('vis', p); toast('Visor desconectado', 2500); } catch (e) { toast('Visor: ' + e.message, 5000); }
+}
 if ('serial' in navigator) navigator.serial.addEventListener('disconnect', e => { if (e.target === VIS.port) { VIS.port = null; VIS.w = null; VIS.txt = ''; } });
 // Les dues línies del visor USB, a partir de l'estat
 function visorLinies(s) {
@@ -3729,7 +3767,7 @@ $('btnVisor').onclick = () => {
   let m = $('mVis');
   if (!m) {
     document.body.insertAdjacentHTML('beforeend', '<div class="modal" id="mVis"><div class="box" style="max-width:640px"><h2>Visor de cliente</h2>'
-      + '<p><b>Visor USB</b> (el pequeño de 2 líneas): <span id="visEst"></span><br><button type="button" id="visUsb" style="font-size:18px;padding:10px 16px;margin-top:6px">🔌 CONECTAR VISOR USB</button></p>'
+      + '<p><b>Visor USB</b> (el pequeño de 2 líneas): <span id="visEst"></span><br><button type="button" id="visUsb" style="font-size:18px;padding:10px 16px;margin-top:6px">🔌 CONECTAR VISOR USB</button> <button type="button" id="visUsbNo" style="font-size:18px;padding:10px 16px;margin-top:6px;background:#fde7e5;color:#000;border:2px solid #b3261e">✖ DESCONECTAR</button></p>'
       + '<p style="margin-top:14px"><b>Pantalla HDMI</b> (2º monitor conectado a este PC, pantalla extendida): <span id="visHdmiEst"></span><br>'
       + '<button type="button" id="visHdmi" style="font-size:18px;padding:10px 16px;margin-top:6px">🖥 ABRIR EN LA PANTALLA HDMI</button>'
       + ' <button type="button" id="visHdmiNo" class="sec" style="font-size:15px;padding:8px 12px">No abrirla sola</button></p>'
@@ -3739,6 +3777,7 @@ $('btnVisor').onclick = () => {
       + '<p><button type="button" class="sec" id="visTanca" style="font-size:18px;padding:10px 16px">Volver a la caja</button></p></div></div>');
     $('visTanca').onclick = () => shut('mVis');
     $('visUsb').onclick = async () => { await visorConnecta(true); pintaVis(); };
+    $('visUsbNo').onclick = async () => { await visorDesconnecta(); pintaVis(); };
     $('visObre').onclick = () => { window.open(visorUrl(), 'tpv_visor', 'width=1024,height=700'); setTimeout(visorEnvia, 1500); };
     $('visHdmi').onclick = async () => { const ok = await visorHdmi(true); if (ok) { try { localStorage.setItem('visor_hdmi', '1'); } catch (e) {} shut('mVis'); } pintaVis(); };
     $('visHdmiNo').onclick = () => { try { localStorage.removeItem('visor_hdmi'); } catch (e) {} toast('El visor HDMI ya no se abrirá solo en este PC'); pintaVis(); };
@@ -3749,7 +3788,7 @@ $('btnVisor').onclick = () => {
 function pintaVis() {
   const usb = 'serial' in navigator;
   $('visEst').textContent = !usb ? 'este navegador no puede (hace falta Chrome o Edge en el PC)' : VIS.w ? '✔ conectado (' + ((D.visor && D.visor.tipo) || 'POS') + ')' : (D.visor && D.visor.on ? 'no conectado' : 'no conectado · en Gestió no está marcado «Té Visor de Client»');
-  $('visUsb').disabled = !usb;
+  $('visUsb').disabled = !usb; $('visUsbNo').disabled = !usb || (!VIS.w && BAL.fora('vis'));
   $('visUrl').value = visorUrl();
   $('visHdmiEst').textContent = hdmiSol() ? '✔ se abre sola al entrar en la caja' : 'no se abre sola';
   // 3.86: si la caixa avisa el visor (si no, el visor diu «terminal apagado»)

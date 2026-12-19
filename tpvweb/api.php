@@ -318,8 +318,8 @@ if ($a === 'sortida_desti') {
 // altres sessions obertes a AQUEST terminal (taula actius) i si és el terminal mare; «tancar_terminal» les treu totes (no al terminal mare)
 $termAltres = function (): array {
     $T = actius_t(); $n = term_assignat(); if ($T === '' || !$n) return [];
-    $o = [];
-    foreach (q("SELECT clau, treb, usuari, entrada FROM $T WHERE app = 'TPV' AND tienda = ? AND terminal = ? AND clau <> ? AND ult >= DATE_SUB(NOW(), INTERVAL 16 HOUR)",
+    $o = [];   // 5.79: sense el límit de 16 hores (una sessió oblidada d'ahir també s'ha de poder treure)
+    foreach (q("SELECT clau, treb, usuari, entrada FROM $T WHERE app = 'TPV' AND tienda = ? AND terminal = ? AND clau <> ?",
                [(int)($_SESSION['tienda_cod'] ?? 0), $n, (string)($_SESSION['act_id'] ?? '')]) as $r) {
         $nom = trim((string)($r['usuari'] ?? '')); if ($nom === '' && $r['treb']) $nom = trim((string)(q1('SELECT g_des FROM t13tra WHERE g_cod = ?', [(int)$r['treb']])['g_des'] ?? ''));
         $o[] = ['clau' => (string)$r['clau'], 'n' => $nom !== '' ? $nom : '?', 'h' => date('H:i', strtotime((string)$r['entrada']))];
@@ -332,11 +332,35 @@ if ($a === 'term_actius') {
 }
 if ($a === 'tancar_terminal' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
-    if ((int)(term_actual()['ter_ser'] ?? 0) === 1) json_out(['error' => 'Es el terminal madre: no se cierra (las sesiones se cierran con el cierre de caja).'], 400);
-    $l = $termAltres(); $T = actius_t();
-    foreach ($l as $x) { try { ex("DELETE FROM $T WHERE clau = ?", [$x['clau']]); } catch (Throwable $e) {} }
-    if ($l) registre_tpv('tancar_terminal', 'terminal ' . term_assignat() . ': fora ' . implode(', ', array_column($l, 'n')));
-    json_out(['ok' => true, 'tancats' => array_column($l, 'n')]);
+    // 5.79 (19/12/2026, l'usuari: «me ha quedado una dependienta con sesión y no sale; cuando se cierra el terminal tendría de cerrar todos los
+    // usuarios»): també al terminal mare, i a més de les sessions se'ls fitxa la SORTIDA a totes. No es toquen les que són dins un ALTRE terminal
+    // de la botiga; si n'hi ha cap d'obert, les fitxades sense sessió pròpia poden ser allà: la caixa ho pregunta després («¿Han salido todas?»).
+    // jo = qui plega (fitxa ella mateixa amb la contrasenya); 0 = surt també (des de «¿Quién atiende?»).
+    $in = json_decode((string)file_get_contents('php://input'), true) ?: []; $jo = (int)($in['jo'] ?? 0);
+    try {
+        $l = $termAltres(); $T = actius_t(); $tie = (int)($_SESSION['tienda_cod'] ?? 0); $n = term_assignat();
+        $aqui = []; $fora = []; $altreObert = false;
+        if ($T !== '') foreach (q("SELECT treb, terminal, clau FROM $T WHERE app = 'TPV' AND tienda = ? AND (terminal = ? OR ult >= DATE_SUB(NOW(), INTERVAL 16 HOUR))", [$tie, $n]) as $r) {
+            if (($n && (int)$r['terminal'] === $n) || (string)$r['clau'] === (string)($_SESSION['act_id'] ?? '')) { if (!empty($r['treb'])) $aqui[(int)$r['treb']] = 1; }
+            else { $altreObert = true; if (!empty($r['treb'])) $fora[(int)$r['treb']] = 1; }
+        }
+        if (!empty($_SESSION['treb_cod'])) $aqui[(int)$_SESSION['treb_cod']] = 1;
+        foreach ($l as $x) ex("DELETE FROM $T WHERE clau = ?", [$x['clau']]);
+        $fit = [];
+        foreach (q('SELECT g_cod, g_des, g_tra, g_fec, g_hore FROM t13tra WHERE g_act = 1') as $t) {
+            $c = (int)$t['g_cod']; $avui = substr((string)$t['g_fec'], 0, 10) === date('Y-m-d');
+            if (($jo && $c === $jo) || isset($fora[$c]) || ($altreObert && !isset($aqui[$c]))) continue;
+            if ((int)$t['g_tra'] === 4 && !$avui) continue;             // extern d'un altre dia: «falta despedir-se» (5.27), ho tanca ell mateix
+            // entrada d'un altre dia: surt sense apuntar hores, com a l'Oficina (Usuaris actius)
+            if ($avui) ex('INSERT INTO t60pres (g_cod, g_des, g_fec, g_hore, g_hors) VALUES (?,?,?,?,?)', [$c, $t['g_des'], $t['g_fec'], $t['g_hore'], date('H:i:s')]);
+            ex('UPDATE t13tra SET g_act = 0 WHERE g_cod = ?', [$c]);
+            $fit[] = trim((string)$t['g_des']);
+            registre_tpv('presencia_sense_acomiadar', $c . ' ' . trim((string)$t['g_des']) . ': no ha fitxat la sortida; tancada a les ' . date('H:i') . ' en tancar el terminal' . ($avui ? '' : ' (entrada del ' . substr((string)$t['g_fec'], 0, 10) . ', sense hores)'));
+        }
+    } catch (Throwable $e) { error_log('tpvweb tancar_terminal: ' . $e->getMessage()); json_out(['error' => 'No se ha podido cerrar el terminal: ' . err_msg($e)], 500); }
+    $noms = array_values(array_unique(array_merge(array_column($l, 'n'), $fit)));
+    if ($noms) registre_tpv('tancar_terminal', 'terminal ' . $n . ': fora ' . implode(', ', $noms));
+    json_out(['ok' => true, 'tancats' => $noms]);
 }
 if ($a === 'ficha_cerrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {       // al salir del programa: la dependienta ya no está → se cierra su ficha sin pedir código
     csrf_check();
