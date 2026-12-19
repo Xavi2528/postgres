@@ -1706,7 +1706,7 @@ async function encTotArticles(l) {
   const files = [...m.values()].sort((a, b) => a.d.localeCompare(b.d, 'es', {sensitivity: 'base'}));
   if (!files.length) { toast('Aquests encàrrecs no tenen cap article'); return; }
   const filtre = encFil || $('encQ').value.trim() ? '<br>' + esc([encFil ? $('encFil').textContent : '', $('encQ').value.trim()].filter(Boolean).join(' · ')) : '';
-  const paper = `<div class="t"><h3>TOTAL D'ARTICLES</h3><p><b>${esc(fDMY(dia))}</b> · ${l.length} encàrrecs${filtre}</p><table style="width:100%;border-collapse:collapse">`
+  const paper = `<div class="t"><h3>TOTAL D'ARTICLES</h3><p><b>${esc(fDMY(dia))}</b> · ${l.length} encàrrecs pendents de servir${filtre}</p><table style="width:100%;border-collapse:collapse">`
     + files.map(x => `<tr style="border-bottom:1px dotted #999"><td style="text-align:right;padding:2px 8px 2px 0;vertical-align:top"><b>${nq(x.can)}</b></td><td style="width:100%">${esc(x.d)}${x.notes.map(n => '<br><b>** ' + esc(n) + '</b>').join('')}</td></tr>`).join('') + '</table></div>';
   const c = document.createElement('div'); c.className = 'modal on'; c.style.zIndex = '60';
   c.innerHTML = '<div class="box" style="max-width:520px"><h2 style="margin-top:0">TOTAL D\'ARTICLES</h2><div style="font:16px monospace;background:#fff;color:#000;border:1px solid #bbb;padding:8px;max-height:60vh;overflow:auto">' + paper + '</div>'
@@ -1719,11 +1719,13 @@ async function encTotArticles(l) {
     w.document.write(`<!doctype html><meta charset="utf-8"><title>Total d'articles</title><style>body{font:14px monospace;width:72mm;margin:0}.t{padding:4px}h3{margin:4px 0}</style>${paper}<script>onload=()=>{print();setTimeout(close,500)}<\/script>`); w.document.close(); };
 }
 $('encImp').onclick = async () => {
-  const docs = encL.map(e => String(e.doc)).filter(Boolean); if (!docs.length) { toast('No hi ha encàrrecs a la llista'); return; }
+  // 5.80 (l'usuari: «tiene de salir lo que queda pendiente de servir»): els ja servits no s'imprimeixen (PREPARAT encara és pendent)
+  const pend = encL.filter(e => String(e.tic || '').trim() === ''), docs = pend.map(e => String(e.doc)).filter(Boolean);
+  if (!docs.length) { toast(encL.length ? 'No queda cap encàrrec pendent de servir' : 'No hi ha encàrrecs a la llista'); return; }
   // 5.79 (19/12/2026, l'usuari: «en encargos hay impresión, se ha de pedir de cliente o total de artículos»)
-  const que = await triaOp('🖨 Encàrrecs de la llista (' + docs.length + ')', [{c: 1, d: '👤 PER CLIENT (cada encàrrec)'}, {c: 2, d: '🥖 TOTAL D\'ARTICLES (tots sumats)'}]);
+  const que = await triaOp('🖨 Encàrrecs pendents de servir (' + docs.length + ')', [{c: 1, d: '👤 PER CLIENT (cada encàrrec)'}, {c: 2, d: '🥖 TOTAL D\'ARTICLES (tots sumats)'}]);
   if (!que) return;
-  if (que === 2) { encTotArticles(encL.slice()); return; }
+  if (que === 2) { encTotArticles(pend); return; }
   const op = await triaOp('👤 PER CLIENT', [{c: 1, d: '🖥 PER PANTALLA (de client a client)'}, {c: 2, d: '🖨 PER IMPRESSORA (tots)'}]);
   if (op === 1) encPantalla(docs, Math.max(0, docs.indexOf(encSel)));
   else if (op === 2) encImprimir(docs);
