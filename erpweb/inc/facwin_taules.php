@@ -75,6 +75,42 @@ function fw_val($x): string {
     return $s;
 }
 
+/** 2.839 (19/12/2026, l'usuari: «al entrar decidir qué falta»): un valor del paquet i el de la base són el mateix? (buit = 0 = NULL; els decimals, amb els que guarda la base;
+ *  data sense hora; hora amb segons o sense). */
+function fw_igual($p, $b): bool {
+    $p = fw_val($p ?? ''); $c = is_bool($b) ? ($b ? '1' : '0') : rtrim((string)($b ?? ''), ' ');
+    $p = rtrim($p); if ($p === $c || fw_val($c) === $p) return true;
+    if (($p === '' || $p === '0') && ($c === '' || (is_numeric($c) && (float)$c == 0.0))) return true;
+    if (is_numeric($p) && is_numeric($c)) { $dec = ($i = strpos($c, '.')) === false ? 0 : strlen($c) - $i - 1; return abs((float)$p - (float)$c) <= 0.501 * 10 ** -$dec + 1e-9 && ($dec > 0 || abs((float)$p - (float)$c) < 1e-6); }
+    if (preg_match('/^\d{4}-\d{2}-\d{2}/', $p) && preg_match('/^\d{4}-\d{2}-\d{2}/', $c) && (strlen($p) === 10 || strlen($c) === 10)) return substr($p, 0, 10) === substr($c, 0, 10);
+    return (bool)(preg_match('/^\d{1,2}:\d{2}(:\d{2})?$/', $p) && preg_match('/^\d{1,2}:\d{2}(:\d{2})?$/', $c) && (strlen($p) < 6 || strlen($c) < 6) && substr($p, 0, 5) === substr($c, 0, 5));
+}
+/** 2.839: de les files del paquet que ja hi són, les que han CANVIAT de veritat: [clau => fila de la base]. Les que porten feina feta aquí no es toquen i es compten a part:
+ *  l'albarà amb les devolucions que hi ha posat la botiga (t73alb.tpv_nom, tpvweb dev_oficina) i el document facturat aquí i no a FACWIN. Torna [canviades, quantes d'aquí]. */
+function fw_canviades(array $d, array $files): array {
+    [$q, $cols, $pk] = $d; $can = []; $aqui = 0; if (!$pk || !$files) return [$can, 0];
+    $cs = array_values(array_diff(array_intersect(array_keys($files[0]), array_keys($cols)), $pk, FW_NO_MATXACAR[$q] ?? [])); if (!$cs) return [$can, 0];
+    $kAlb = ['albcab' => 'alb_clave', 'alblin' => 'lin_clave'][$q] ?? null;
+    $sel = implode(',', array_map(fn($c) => "`$c`", $pk)); $tot = implode(',', array_map(fn($c) => "`$c`", array_merge($pk, $cs)));
+    foreach (array_chunk($files, 300) as $bloc) {
+        $ks = []; $pp = []; $per = [];
+        foreach ($bloc as $f) { $k = fw_clau($f, $pk); if ($k === null) continue; $per[$k] = $f; $ks[] = '(' . implode(',', array_fill(0, count($pk), '?')) . ')'; foreach ($pk as $c) $pp[] = $f[$c]; }
+        if (!$ks) continue; $dif = [];
+        foreach (q("SELECT $tot FROM `$q` WHERE ($sel) IN (" . implode(',', $ks) . ')', $pp) as $r) {
+            $k = fw_clau($r, $pk); if (!isset($per[$k])) continue;
+            foreach ($cs as $c) if (!fw_igual($per[$k][$c] ?? null, $r[$c] ?? null)) { $dif[$k] = $r; break; }
+        }
+        if ($dif && in_array($q, ['albcab', 'albmc'], true)) foreach ($dif as $k => $r) if (trim((string)($r['alb_fact'] ?? '')) !== '' && trim((string)($per[$k]['alb_fact'] ?? '')) === '') { unset($dif[$k]); $aqui++; }
+        if ($dif && $kAlb) {
+            $cl = []; foreach ($dif as $k => $r) $cl[(string)$per[$k][$kAlb]] = true; $cl = array_map('strval', array_keys($cl)); $dev = [];
+            try { foreach (q('SELECT DISTINCT tpv_nom n FROM t73alb WHERE `any` = ? AND tpv_nom IN (' . implode(',', array_fill(0, count($cl), '?')) . ')', array_merge([$files[0]['any'] ?? 0], $cl)) as $r) $dev[trim((string)$r['n'])] = true; } catch (Throwable $e) {}
+            if ($dev) foreach ($dif as $k => $r) if (isset($dev[(string)$per[$k][$kAlb]])) { unset($dif[$k]); $aqui++; }
+        }
+        $can += $dif;
+    }
+    return [$can, $aqui];
+}
+
 /** Les files d'aquest tros que falten a la base (ja filtrades per data i amb l'any posat). */
 function fw_falten(array $d, array $files): array {
     [$q, $cols, $pk, $auto] = $d;

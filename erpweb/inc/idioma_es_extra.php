@@ -1068,4 +1068,9 @@ return [
     'Codi inicial' => 'Código inicial', 'Codi final' => 'Código final', 'Número inicial' => 'Número inicial', 'Número final' => 'Número final', 'Hora inicial' => 'Hora inicial', 'Hora final' => 'Hora final', 'Només amb observacions' => 'Solo con observaciones',
     'Mes anterior' => 'Mes anterior', 'Mes següent' => 'Mes siguiente', 'Posa les condicions i toca un dia: surt el llistat d\'aquell dia per imprimir. Les lletres són els encàrrecs que compleixen les condicions.' => 'Pon las condiciones y toca un día: sale el listado de ese día para imprimir. Las letras son los encargos que cumplen las condiciones.',
     '4 encàrrecs per pàgina (A4)' => '4 encargos por página (A4)', 'Continua al quadre següent' => 'Continúa en el cuadro siguiente', 'PAGAT' => 'PAGADO',
+    // 2.839 (Recollir de FACWIN per blocs)
+    'Albarans de venda' => 'Albaranes de venta', 'Factures de venda' => 'Facturas de venta', 'Compres: albarans i factures' => 'Compras: albaranes y facturas', 'Clients, proveïdors i articles' => 'Clientes, proveedores y artículos', 'Tota la resta' => 'Todo lo demás',
+    'Entrar el que falta' => 'Entrar lo que falta', 'Posar el que ha canviat a FACWIN' => 'Poner lo que ha cambiado en FACWIN', 'tocats aquí (devolucions de la botiga o ja facturats): es deixen com estan' => 'tocados aquí (devoluciones de la tienda o ya facturados): se dejan como están',
+    'Veure quins' => 'Ver cuáles', 'falta' => 'falta', 'canviat' => 'cambiado', 'ara aquí' => 'ahora aquí', 'encara no s\'ha mirat' => 'todavía no se ha mirado', 'Veure taula per taula' => 'Ver tabla por tabla', 'Marca el que vols entrar i prem Traspassar' => 'Marca lo que quieres entrar y pulsa Traspasar',
+    'i més' => 'y más', 'Tot igual' => 'Todo igual', 'S\'entraran %s files noves i es canviaran %c que ja hi són. Continuar?' => 'Se entrarán %s líneas nuevas y se cambiarán %c que ya están. ¿Continuar?',
 ];

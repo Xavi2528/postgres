@@ -603,7 +603,22 @@ if ($api) {
             }
             // 2.265 (30/11/2026, l'usuari: «si la informació està repetida preguntes si s'ha de matxacar o només dades noves»): les files que ja hi
             // són (mateixa clau) = repetides. Amb «Matxacar» (sobre=1) s'actualitzen amb les del paquet; si no, no es toquen. El diari, mai (números d'apunt).
-            $rep = ($q !== 'diario' && $pk) ? max(0, count($bons) - count($falten)) : 0; $actualitzades = 0;
+            // 2.839 (19/12/2026, l'usuari: «al entrar decidir qué falta»): «repetides» = només les que han CANVIAT de veritat (abans, totes les que ja hi eren);
+            // nous=0: només es posen les canviades, sense entrar les que falten. det = els documents (albarans, factures) que falten o han canviat, per veure quins són
+            $canvi = []; $aquiN = 0; $actualitzades = 0; $det = [];
+            if ($q !== 'diario' && $q !== 't44cre' && $pk && !$deNou && count($bons) > count($falten) && ($a === 'mirar' || !empty($_POST['sobre']))) [$canvi, $aquiN] = fw_canviades($d, $bons);
+            $rep = count($canvi);
+            if ($a === 'mirar' && isset($cols['alb_clave'], $cols['alb_fec'], $cols['alb_pts']) && isset($cols['any'])) {
+                $fd = fn(array $f, string $k, $abans) => [$k, (string)$f['alb_clave'], substr((string)($f['alb_fec'] ?? ''), 0, 10), (int)($f['alb_cli'] ?? 0), round((float)($f['alb_pts'] ?? 0), 2), $abans];
+                $vf = fn(array $f) => veu_serie() || (string)($f['alb_serie'] ?? '') !== SERIE_PRIVADA;
+                foreach ($falten as $f) if (count($det) < 300 && $vf($f)) $det[] = $fd($f, 'n', null);
+                foreach ($bons as $f) { $k = fw_clau($f, $pk); if ($k !== null && isset($canvi[$k]) && count($det) < 600 && $vf($f)) $det[] = $fd($f, 'c', round((float)($canvi[$k]['alb_pts'] ?? 0), 2)); }
+                $ids = array_values(array_unique(array_filter(array_column($det, 3)))); $noms = [];
+                [$tn, $cn, $rn] = str_contains($q, 'albm') || str_contains($q, 'facm') ? ['proveed', 'g_cod', 'g_des'] : ['clients', 'cli_cod', 'cli_raz'];
+                try { foreach (array_chunk($ids, 400) as $b) foreach (q("SELECT $cn c, $rn n FROM $tn WHERE $cn IN ("  . implode(',', array_fill(0, count($b), '?')) . ')', $b) as $r) $noms[(int)$r['c']] = trim((string)$r['n']); } catch (Throwable $e) { error_log('erpweb facwin det: ' . $e->getMessage()); }
+                foreach ($det as &$x) $x[6] = $noms[$x[3]] ?? ''; unset($x);
+            }
+            if ($a === 'entrar' && (string)($_POST['nous'] ?? '1') === '0') $falten = [];
             $sobre = $a === 'entrar' && !empty($_POST['sobre']) && $rep > 0;
             if (($a === 'entrar' && $falten) || $sobre) {
                 db()->beginTransaction();
@@ -616,9 +631,8 @@ if ($api) {
                         }
                     }
                     if ($sobre) {
-                        $nou = []; foreach ($falten as $fl) { $k = fw_clau($fl, $pk); if ($k !== null) $nou[$k] = true; }
                         foreach ($bons as $fl) {
-                            $k = fw_clau($fl, $pk); if ($k === null || isset($nou[$k])) continue;   // les noves ja han entrat
+                            $k = fw_clau($fl, $pk); if ($k === null || !isset($canvi[$k])) continue;   // només les que han canviat (2.839)
                             $set = array_values(array_diff(array_keys($fl), $pk, FW_NO_MATXACAR[$q] ?? [])); if (!$set) continue;
                             $pp = []; foreach ($set as $c) $pp[] = $fl[$c] ?? null; foreach ($pk as $c) $pp[] = $fl[$c];
                             $actualitzades += ex("UPDATE `$q` SET " . implode(', ', array_map(fn($c) => "`$c` = ?", $set)) . ' WHERE ' . implode(' AND ', array_map(fn($c) => "`$c` = ?", $pk)), $pp);
@@ -629,7 +643,7 @@ if ($api) {
             }
             $seg = $off + count($files);
             json_out(['ok' => 1, 'fi' => (count($files) < $tros || $seg >= $total) ? 1 : 0, 'off' => $seg, 'total' => $total,
-                      'llegides' => count($files), 'filtrades' => count($bons), 'falten' => count($falten), 'rep' => $rep, 'entrades' => $entrades, 'actualitzades' => $actualitzades, 'difk' => $difK]);
+                      'llegides' => count($files), 'filtrades' => count($bons), 'falten' => count($falten), 'rep' => $rep, 'entrades' => $entrades, 'actualitzades' => $actualitzades, 'difk' => $difK, 'aqui' => $aquiN, 'det' => $det]);
         }
         if ($a === 'fet') { registre('facwin_actualitzar', $nomP . ' · ' . mb_substr((string)($_POST['resum'] ?? ''), 0, 200)); json_out(['ok' => 1]); }
         throw new RuntimeException(t('Acció desconeguda.'));
@@ -1022,6 +1036,8 @@ $dema = date('Y-m-d', strtotime('+1 day'));
 <style>#fwsobra{color:#000}#fwsobra .fwsq{border:2px solid #b45309;border-radius:10px;background:#fffaf0;padding:8px 12px;margin:10px 0}#fwsobra h3{margin:0 0 4px}#fwsobra .fwsl{max-height:46vh;overflow:auto;margin:6px 0}
  #fwsobra table{border-collapse:collapse;width:100%;font-size:14px;background:#fff}#fwsobra td,#fwsobra th{border-bottom:1px solid #e6e1d8;padding:4px 8px;text-align:left;vertical-align:top;color:#000}#fwsobra tr.bloc td{background:#f3f0ea}#fwsobra td:first-child input{width:20px;height:20px}
  #fwsobra button{color:#000}#fwsobra .fwsesb{background:#ffd6d1;border:2px solid #b3261e;border-radius:8px;padding:6px 16px;font-weight:700;cursor:pointer}#fwsobra .fwsesb:disabled{opacity:.5;cursor:default}</style>
+<style>.fwbls{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0 10px}.fwbl{flex:1 1 300px;max-width:420px;border:2px solid #c9c2b2;border-radius:10px;background:#f6f4ef;color:#000;padding:8px 12px}.fwbl.on{border-color:#2e7d32;background:#eef8ee}
+ .fwbl h4{margin:0 0 6px;font-size:18px}.fwbl label{display:block;font-size:16px;margin:4px 0;cursor:pointer}.fwbl input{width:20px;height:20px;vertical-align:-4px}.fwbl small{display:block;margin:3px 0;font-size:13px}.fwbl button{margin-top:6px;color:#000}.fwblv h4{margin:6px 0;font-size:17px}</style>
 <div id="fwllista" class="fwllista"></div>
 </form>
 <script>
@@ -1029,8 +1045,34 @@ $dema = date('Y-m-d', strtotime('+1 day'));
   var f = document.getElementById('fitxa'), csrf = f.dataset.csrf, fit = document.getElementById('fwfit'), est = document.getElementById('fwestat'), ll = document.getElementById('fwllista');
   var paquets = [], nId = 0;   // [{nom, taules:[...]}]
   // 2.71 (l'usuari ha de poder deixar fora taules que ha tocat a fleca360: plantilles, predefinits...): casella per taula
-  ll.addEventListener('change', function (ev) { var c = ev.target.closest('.fwtria'); if (!c) return; paquets.forEach(function (p) { p.taules.forEach(function (t) { if (t.id === +c.dataset.id) t.no = !c.checked; }); }); pinta(); });
-  var T = <?= json_encode(['puja' => t('Pujant'), 'obre' => t('Obrint'), 'mira' => t('Mirant'), 'entra' => t('Entrant'), 'fet' => t('Fet'), 'cap' => t('Tria primer els paquets.'), 'aldia' => t('Al dia'), 'res' => t('No falta res.'), 'segur' => t('S\'entraran %s files que falten. Continuar?'), 'error' => t('Error'),
+  ll.addEventListener('change', function (ev) { var c = ev.target.closest('.fwtria'); if (!c) return; paquets.forEach(function (p) { p.taules.forEach(function (t) { if (t.id === +c.dataset.id) { t.no = !c.checked; if (c.checked && p.bl && !t.sn && !t.sob) t.sn = true; } }); }); pinta(); });
+  // 2.839 (l'usuari: «serían datos albaranes, facturas de venta y compra y contabilidad», «al entrar decidir qué falta»): el paquet de l'empresa surt per blocs;
+  // de cada un es tria si entra el que falta i si es posa el que ha canviat. Els altres fitxers, desmarcats (no es miren fins que es marquen)
+  var B = <?= json_encode([['ven', t('Albarans de venda'), ['albcab', 'alblin', 'albpag']], ['fac', t('Factures de venda'), ['faccabc', 'faclin', 'facrec', 'facrem']], ['com', t('Compres: albarans i factures'), ['albmc', 'albml', 'albmi', 'albmlp', 'albmped', 'facmc', 'facml']],
+            ['cpt', t('Comptabilitat'), ['diario', 'subcta', 'saldos']], ['fit', t('Clients, proveïdors i articles'), ['clients', 'proveed', 'articles']], ['res', t('Tota la resta'), []]], JSON_UNESCAPED_UNICODE) ?>;
+  var BT = <?= json_encode(['n' => t('Entrar el que falta'), 'c' => t('Posar el que ha canviat a FACWIN'), 'aqui' => t('tocats aquí (devolucions de la botiga o ja facturats): es deixen com estan'), 'quins' => t('Veure quins'), 'nou' => t('falta'), 'can' => t('canviat'), 'ara' => t('ara aquí'), 'mirar' => t('encara no s\'ha mirat'), 'taules' => t('Veure taula per taula'), 'tria' => t('Marca el que vols entrar i prem Traspassar'), 'mes' => t('i més'), 'bi' => t('Tot igual')], JSON_UNESCAPED_UNICODE) ?>;
+  var blDe = function (t) { for (var i = 0; i < 5; i++) if (B[i][2].indexOf(t.desti) >= 0) return B[i][0]; return 'res'; };
+  var posaBl = function (p) { p.taules.forEach(function (t) { var b = p.bl[blDe(t)]; t.sn = b.n; t.sob = b.c; t.no = !b.n && !b.c; }); };
+  function preparaBlocs() { paquets.forEach(function (p) { if (p.botiga != null || p.bl) return; p.bl = {}; B.forEach(function (b) { p.bl[b[0]] = { n: b[0] !== 'res', c: false }; });
+    if (!p.taules.some(function (t) { return t.desti && blDe(t) !== 'res' && blDe(t) !== 'fit'; })) p.bl.res.n = true; posaBl(p); }); }
+  function blocsHtml(p, ip) {
+    return '<p><b>' + esc(BT.tria) + '</b></p><div class="fwbls">' + B.map(function (b) {
+      var ts = p.taules.filter(function (t) { return t.desti && blDe(t) === b[0]; }); if (!ts.length) return '';
+      var e = p.bl[b[0]], mirat = ts.every(function (t) { return t.falten != null; }), su = function (c) { return ts.reduce(function (s, t) { return s + (t[c] || 0); }, 0); }, fa = su('falten'), re = su('rep'), da = su('difap'), aq = su('aqui'), en = su('entrades'), det = [];
+      ts.forEach(function (t) { (t.det || []).forEach(function (x) { det.push(x); }); });
+      var op = function (k, n, txt) { return '<label><input type="checkbox" class="fwblc" data-p="' + ip + '" data-b="' + b[0] + '" data-k="' + k + '"' + (e[k] ? ' checked' : '') + '> ' + esc(txt) + (mirat ? ': <b>' + n + '</b>' : '') + '</label>'; };
+      return '<div class="fwbl' + (e.n || e.c ? ' on' : '') + '"><h4>' + esc(b[1]) + '</h4>' + op('n', fa, BT.n) + op('c', re, BT.c) + (!mirat ? '<small>' + esc(BT.mirar) + '</small>' : !fa && !re && !da ? '<span class="fwok">✔ ' + esc(BT.bi) + '</span>' : '')
+        + (da ? '<small style="color:#b45309"><b>⚠ ' + da + ' ' + esc(T.difap) + '</b></small>' : '') + (aq ? '<small>🔒 ' + aq + ' ' + esc(BT.aqui) + '</small>' : '') + (en ? '<span class="fwok">⇄ ' + esc(T.fet) + ': ' + en + '</span>' : '')
+        + (det.length ? '<button type="button" class="boto fwblq" data-p="' + ip + '" data-b="' + b[0] + '">🔍 ' + esc(BT.quins) + ' (' + det.length + (det.length >= 1200 ? '+' : '') + ')</button>' : '') + '</div>'; }).join('') + '</div><div class="fwblv" id="fwblv' + ip + '">' + (p.veu ? quinsHtml(p) : '') + '</div>';
+  }
+  function quinsHtml(p) { var b = B.filter(function (x) { return x[0] === p.veu; })[0], eu = function (x) { return Number(x).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }, l = [];
+    p.taules.forEach(function (t) { if (t.desti && blDe(t) === p.veu) (t.det || []).forEach(function (x) { l.push([t.nom.replace(/\.db$/i, ''), x]); }); });
+    return '<h4>' + esc(b[1]) + '</h4><div class="rej" style="max-height:46vh;overflow:auto"><table><tbody>' + l.map(function (y) { var x = y[1]; return '<tr><td><b>' + esc(x[0] === 'n' ? BT.nou : BT.can) + '</b></td><td>' + esc(y[0]) + '</td><td><b>' + esc(x[1]) + '</b></td><td>' + esc(x[2].split('-').reverse().join('/')) + '</td><td>' + x[3] + ' ' + esc(x[6] || '') + '</td><td class="n">' + eu(x[4]) + '</td><td>' + (x[5] != null && x[5] !== x[4] ? '<b style="color:#b45309">' + esc(BT.ara) + ' ' + eu(x[5]) + '</b>' : '') + '</td></tr>'; }).join('') + '</tbody></table></div>'; }
+  ll.addEventListener('click', function (ev) { var c = ev.target.closest('.fwblq'); if (!c) return; var p = paquets[+c.dataset.p]; p.veu = p.veu === c.dataset.b ? '' : c.dataset.b; pinta(); });
+  ll.addEventListener('change', async function (ev) { var c = ev.target.closest('.fwblc'); if (!c) return; var p = paquets[+c.dataset.p]; p.bl[c.dataset.b][c.dataset.k] = c.checked; posaBl(p); pinta();
+    if (c.checked && pasAra >= 3 && p.taules.some(function (t) { return t.desti && !t.no && t.falten == null; })) { ocupat(true); try { await recorre('mirar', false, false, true); avisa(''); pas(3); } catch (e) { avisa(T.error + ': ' + e.message, true); } ocupat(false); }
+    else if (pasAra > 3) { pas(3); } });
+  var T = <?= json_encode(['puja' => t('Pujant'), 'obre' => t('Obrint'), 'mira' => t('Mirant'), 'entra' => t('Entrant'), 'fet' => t('Fet'), 'cap' => t('Tria primer els paquets.'), 'aldia' => t('Al dia'), 'res' => t('No falta res.'), 'segur' => t('S\'entraran %s files que falten. Continuar?'), 'segurC' => t('S\'entraran %s files noves i es canviaran %c que ja hi són. Continuar?'), 'error' => t('Error'),
             'difap' => t('apunts amb el mateix número i dades diferents'), 'apTit' => t('Apunts amb el mateix número i dades diferents'),
             'apExp' => t('Aquests apunts de FACWIN tenen un número que ja hi és, però les dades no són iguals. Mira\'ls i tria què se\'n fa.'), 'apAqui' => t('A fleca360 ara'), 'apFw' => t('A FACWIN'),
             'apCan' => t('Canviar-lo pel de FACWIN'), 'apAlt' => t('És un altre apunt: entrar-lo amb número nou'), 'apNo' => t('Deixar-lo com està'), 'apTan' => t('període tancat.'), 'apNum' => t('Apunt'),
@@ -1045,7 +1087,7 @@ $dema = date('Y-m-d', strtotime('+1 day'));
   var ocupat = function (b) {
     f.classList.toggle('fwocupat', b); est.classList.toggle('treballa', b);
     ['fwfit', 'fwdes', 'fwany', 'fwmirar', 'fwentrar', 'fwtraspas'].forEach(function (id) { var e = document.getElementById(id); if (e) e.disabled = b; });
-    ll.querySelectorAll('.fwtria').forEach(function (c) { c.disabled = b; });
+    ll.querySelectorAll('.fwtria,.fwblc').forEach(function (c) { c.disabled = b; });
     document.getElementById('fwtraspas').disabled = b || pasAra !== 3;   // només quan ja s'ha comprovat i falta alguna cosa
     document.querySelectorAll('.feines a.fb').forEach(function (a) { a.classList.toggle('fwbloc', b); });
   };
@@ -1058,14 +1100,16 @@ $dema = date('Y-m-d', strtotime('+1 day'));
     // i, plegades al final, les que no es passen
     var cap = '<thead><tr><th title="' + <?= json_encode(t('Entrar')) ?> + '">✓</th><th>Fitxer</th><th>Taula</th><th class="n">Al paquet</th><th class="n">Des de la data</th><th class="n">Falten</th><th class="n">Entrades</th><th>Estat</th></tr></thead>';
     var fila = function (t) { return '<tr class="' + (t.desti ? (t.falten ? 'fwfalta' : '') : 'fwsalta') + (t.no ? ' fwno' : '') + '"><td>' + (t.desti && (t.falten || t.difap || t.rep) ? '<input type="checkbox" class="fwtria" data-id="' + t.id + '"' + (t.no ? '' : ' checked') + ' title="' + <?= json_encode(t('Entrar aquesta taula')) ?> + '">' : '') + '</td><td>' + esc(t.nom) + '</td><td>' + esc(t.desti || '') + (t.doc ? ' <small>(doc.)</small>' : '') + '</td><td class="n">' + t.files + '</td><td class="n">' + (t.filtrades == null ? '' : t.filtrades) + '</td><td class="n"><b>' + (t.falten == null ? '' : t.falten) + '</b></td><td class="n">' + (t.entrades == null ? '' : t.entrades) + '</td><td>' + (!t.desti ? esc(t.motiu) : t.estat === 'fet' ? '<span class="fwok">⇄ ' + esc(T.fet) + '</span>' : t.estat === 'aldia' ? '<span class="fwok">✔ ' + esc(T.aldia) + '</span>' : esc(t.estat || '')) + (t.difap ? ' <b style="color:#b45309">⚠ ' + t.difap + ' ' + esc(T.difap) + '</b>' : '') + (t.rep ? ' <span style="color:#b45309">⟳ ' + t.rep + ' ' + esc(T.rep) + '</span>' : '') + '</td></tr>'; };
-    paquets.forEach(function (p) {
+    paquets.forEach(function (p, ip) {
       var bones = p.taules.filter(function (t) { return t.desti; }), salta = p.taules.filter(function (t) { return !t.desti; });
       var falta = bones.filter(function (t) { return t.falten; }).sort(function (a, b) { return b.falten - a.falten; });
       var resta = bones.filter(function (t) { return !t.falten; });
       var tot = falta.reduce(function (s, t) { return s + t.falten; }, 0), ent = bones.reduce(function (s, t) { return s + (t.entrades || 0); }, 0);
       h += '<h3>' + esc(p.nom) + (p.botiga != null ? ' · ' + <?= json_encode(t('Botiga')) ?> + ' ' + p.botiga : '') + (p.any ? ' · ' + <?= json_encode(t('Any')) ?> + ' ' + p.any : '') + '<small class="fwresum"> · ' + bones.length + ' ' + <?= json_encode(t('taules')) ?>
          + (falta.length ? ' · ' + <?= json_encode(t('falten')) ?> + ' ' + tot + ' ' + <?= json_encode(t('files en')) ?> + ' ' + falta.length : '') + (ent ? ' · ' + <?= json_encode(t('entrades')) ?> + ' ' + ent : '') + '</small></h3>';
+      if (p.bl) h += blocsHtml(p, ip) + '<details class="fwsaltades"><summary>' + esc(BT.taules) + '</summary>';
       h += '<div class="rej"><table>' + cap + '<tbody>' + falta.map(fila).join('') + resta.map(fila).join('') + '</tbody></table></div>';
+      if (p.bl) h += '</details>';
       if (salta.length) h += '<details class="fwsaltades"><summary>' + <?= json_encode(t('No es passen')) ?> + ' (' + salta.length + ')</summary><div class="rej"><table>' + cap + '<tbody>' + salta.map(fila).join('') + '</tbody></table></div></details>';
     });
     ll.innerHTML = h;
@@ -1157,6 +1201,10 @@ $dema = date('Y-m-d', strtotime('+1 day'));
         avisa(T.obre + ' ' + nom + '…');
         await post({ a: 'rec_agafar', nom: nom });
         var j = await post({ a: 'obrir', nom: nom });
+        if (j.pregunta) {   // 2.839: un paquet de l'empresa recollit de l'FTP i d'una altra empresa: també ho pregunta
+          ocupat(false); var si = window.erpPregunta ? await window.erpPregunta(j.pregunta) : false; ocupat(true); if (!si) continue;
+          j = await post({ a: 'obrir', nom: nom, forcar: 1 });
+        }
         document.getElementById('fwany').value = j.any;
         j.taules.forEach(function (t) { t.id = ++nId; }); paquets.push({ nom: nom, any: j.any, botiga: j.botiga, taules: j.taules, rebut: true }); pinta();
       }
@@ -1204,19 +1252,21 @@ $dema = date('Y-m-d', strtotime('+1 day'));
   });
   // 2 i 3. Mirar (no canvia res) o entrar el que falta, taula per taula i a trossos
   // 2.589: t.difk = apunts de FACWIN amb un número que ja hi és i dades diferents (t.difap = quants): es trien a triaApunts()
-  async function recorre(accio, sobre, tot) {   // tot (2.644): després d'esborrar, entren totes les taules sense comparar
+  async function recorre(accio, sobre, tot, pend) {   // pend (2.839): mirar només les taules marcades que encara no s'han mirat   // tot (2.644): després d'esborrar, entren totes les taules sense comparar
     if (!paquets.length) { avisa(T.cap, true); return 0; }
     var des = document.getElementById('fwdes').value, any = document.getElementById('fwany').value, suma = 0;
     var fets = document.getElementById('fwfets'); if (accio === 'entrar') fets.innerHTML = '';
     for (var p of paquets) { var sumaP = 0; for (var t of p.taules) {
       if (!t.desti) continue;
-      if (accio === 'entrar' && (t.no || (!tot && !t.falten && !(sobre && t.rep)))) continue;   // 2.71: les taules desmarcades no entren · 2.265: matxacar
-      var salta = JSON.stringify(t.difk || []); if (accio !== 'entrar') { t.difk = []; t.difap = 0; } t.filtrades = 0; t.falten = 0; t.rep = 0; if (accio === 'entrar') t.entrades = 0; t.estat = '…'; pinta();
+      var sob = p.bl ? t.sob : sobre, nous = !p.bl || t.sn;   // 2.839
+      if (accio === 'mirar' && ((p.bl && t.no) || (pend && t.falten != null))) continue;
+      if (accio === 'entrar' && (t.no || (!tot && !(nous && t.falten) && !(sob && t.rep)))) continue;   // 2.71: les taules desmarcades no entren · 2.265: matxacar
+      var salta = JSON.stringify(t.difk || []); if (accio !== 'entrar') { t.difk = []; t.difap = 0; t.aqui = 0; t.det = []; } t.filtrades = 0; t.falten = 0; t.rep = 0; if (accio === 'entrar') t.entrades = 0; t.estat = '…'; pinta();
       var off = 0, fi = false;
       while (!fi) {
         avisa((accio === 'entrar' ? T.entra : T.mira) + ' ' + t.nom + (off ? ' (' + off + ')' : '') + '…');
-        var j = await post({ a: accio, nom: p.nom, f: t.f, des: des, any: any, off: off, sobre: sobre ? 1 : 0, tot: tot ? 1 : 0, salta: accio === 'entrar' ? salta : '[]' });
-        t.filtrades += j.filtrades; t.falten += j.falten; t.rep += j.rep || 0; if (accio !== 'entrar') { (j.difk || []).forEach(function (k) { if (t.difk.indexOf(k) < 0) t.difk.push(k); }); t.difap = t.difk.length; } if (accio === 'entrar') t.entrades += j.entrades + (j.actualitzades || 0); off = j.off || 0; fi = !!j.fi;
+        var j = await post({ a: accio, nom: p.nom, f: t.f, des: des, any: any, off: off, sobre: sob ? 1 : 0, nous: nous ? 1 : 0, tot: tot ? 1 : 0, salta: accio === 'entrar' ? salta : '[]' });
+        t.filtrades += j.filtrades; t.falten += j.falten; t.rep += j.rep || 0; if (accio !== 'entrar') { (j.difk || []).forEach(function (k) { if (t.difk.indexOf(k) < 0) t.difk.push(k); }); t.difap = t.difk.length; t.aqui += j.aqui || 0; if (t.det.length < 1200) t.det = t.det.concat(j.det || []); } if (accio === 'entrar') t.entrades += j.entrades + (j.actualitzades || 0); off = j.off || 0; fi = !!j.fi;
       }
       t.estat = accio === 'entrar' ? 'fet' : (t.falten || t.difap || t.rep ? '' : 'aldia'); suma += accio === 'entrar' ? t.entrades : t.falten + (t.difap || 0) + (t.rep || 0); if (accio === 'entrar') sumaP += t.entrades; pinta();
     }
@@ -1292,7 +1342,7 @@ $dema = date('Y-m-d', strtotime('+1 day'));
   }
   async function desPas1() {
     var v = await triaEntrada();
-    if (v === 1) document.getElementById('fwmirar').click();
+    if (v === 1) { preparaBlocs(); pinta(); document.getElementById('fwmirar').click(); }
     else if (v === 2) await deNou();
   }
   async function deNou() {
@@ -1356,9 +1406,9 @@ $dema = date('Y-m-d', strtotime('+1 day'));
   document.getElementById('fwentrar').addEventListener('click', async function () {
     if (!paquets.length) { avisa(T.cap, true); return; } ocupat(true);
     try {
-      var s = 0, mirat = paquets.length && paquets.every(function (p) { return p.taules.every(function (t) { return !t.desti || t.falten != null; }); });
-      if (!mirat) { await recorre('mirar'); pas(3); }
-      var difAp = 0, rep = 0; paquets.forEach(function (p) { p.taules.forEach(function (t) { if (!t.no && t.desti) { s += t.falten || 0; difAp += t.difap || 0; rep += t.rep || 0; } }); });
+      var s = 0, mirat = paquets.length && paquets.every(function (p) { return p.taules.every(function (t) { return !t.desti || t.falten != null || (p.bl && t.no); }); });
+      if (!mirat) { await recorre('mirar', false, false, true); pas(3); }
+      var difAp = 0, rep = 0, canB = 0; paquets.forEach(function (p) { p.taules.forEach(function (t) { if (!t.no && t.desti) { if (!p.bl || t.sn) s += t.falten || 0; difAp += t.difap || 0; if (!p.bl) rep += t.rep || 0; else if (t.sob) { s += t.rep || 0; canB += t.rep || 0; } } }); });
       if (!s && !difAp && !rep) { avisa(T.res); pas(4); ocupat(false); return; }
       var pregunta = window.erpPregunta || function (x) { return Promise.resolve(confirm(x)); };
       ocupat(false);
@@ -1379,7 +1429,7 @@ $dema = date('Y-m-d', strtotime('+1 day'));
         sobre = r; if (sobre) s += rep;
       }
       if (!s && !nAp) { avisa(T.res); pas(4); return; }
-      if (!sobre && s) { var si = await pregunta(T.segur.replace('%s', s)); if (!si) return; }
+      if (!sobre && s) { var si = await pregunta(canB ? T.segurC.replace('%s', s - canB).replace('%c', canB) : T.segur.replace('%s', s)); if (!si) return; }
       ocupat(true);
       var e = s ? await recorre('entrar', sobre) : 0, apTx = '';
       // 2.589: els apunts triats, al final (així el número nou va darrere de tots els que acaben d'entrar)
