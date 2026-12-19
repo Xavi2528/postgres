@@ -108,7 +108,7 @@ try {
         $junt = !empty($g['junt']); $grup = function (int $t) use ($suma, $tdas, $junt): int { if ($junt) return 0; $s = $suma[$t] ?? 0; return $s && $s !== $t && (!$tdas || in_array($s, $tdas, true)) ? $s : $t; };   // «suma a» una altra botiga marcada
         $D = []; $des0 = ['d' => '', 'h' => [], 'ven' => 0.0, 'ult' => '', 'rea' => 0.0, 'mag' => 0.0, 'alb' => [], 'dev' => 0.0]; $full = []; $ambDev = [];
         // les caselles de la pantalla Horari de FACWIN: Z, caixer/a, torn, amb PVP a 0 i 30 minuts. Amb Z, caixer/a o torn només és una part del dia: no es pot dir què ha sobrat
-        $int = (int)($g['int'] ?? 60) === 30 ? 30 : 60; $vw = empty($g['pvp0']) ? ' AND COALESCE(l.tpv_imp, 0) <> 0' : ''; $vp = []; $parc = false;
+        $pas = in_array((int)($g['int'] ?? 120), [30, 60], true) ? (int)$g['int'] : 120; $int = min(60, $pas); $vw = empty($g['pvp0']) ? ' AND COALESCE(l.tpv_imp, 0) <> 0' : ''; $vp = []; $parc = false;
         foreach (['z_i' => 'l.tpv_z >= ?', 'z_f' => 'l.tpv_z <= ?', 'caj' => 'l.tpv_cai = ?', 'tur' => 'l.tpv_tur = ?'] as $k => $c) if (ctype_digit(trim((string)($g[$k] ?? '')))) { $vw .= " AND $c"; $vp[] = (int)$g[$k]; $parc = true; }
         $posa = function ($f, $t, $a, $nom) use (&$D, $grup, $des0): ?array { $a = trim((string)$a); if ($a === '' || $a === '0') return null;
             $k = [substr((string)$f, 0, 10) . '|' . sprintf('%05d', $grup((int)$t)), $a]; $D[$k[0]][$a] ??= $des0; if ($D[$k[0]][$a]['d'] === '') $D[$k[0]][$a]['d'] = trim((string)$nom); return $k; };
@@ -149,8 +149,10 @@ try {
             uksort($D[$k], fn($p, $s) => match ($ord) { 'des' => strcasecmp($D[$k][$p]['d'], $D[$k][$s]['d']), 'can' => $D[$k][$s]['ven'] <=> $D[$k][$p]['ven'],
                 'sob' => ($D[$k][$s]['sob'] ?? -1e9) <=> ($D[$k][$p]['sob'] ?? -1e9), 'ult' => strcmp($D[$k][$p]['ult'] ?: '99', $D[$k][$s]['ult'] ?: '99'), default => 0 } ?: (int)$p <=> (int)$s);
         }
-        $land = true; $hs = $hs ? range(min(array_keys($hs)), max(array_keys($hs)), $int) : []; $petit = count($hs) > 18;
-        $hd = ['ART.' => 12, 'DESCRIPCIÓ' => 0]; foreach ($hs as $h) $hd[$int === 30 ? intdiv($h, 60) . ':' . sprintf('%02d', $h % 60) : intdiv($h, 60) . ' h'] = round(min(11, 150 / max(1, count($hs))), 1); $hd += ['ARRIBAT' => 17, 'VENUT' => 16, 'SOBRAT' => 17, 'ÚLTIMA' => 16];
+        $land = true; $h0 = $hs ? min(array_keys($hs)) : 0; $hs = $hs ? range($h0, max($h0, $h0 + intdiv(max(array_keys($hs)) - $h0, $pas) * $pas), $pas) : []; $petit = count($hs) > 18;
+        // 2.837 (19/12/2026, l'usuari: «las horas de 2 en 2, el primero vendido es por la hora del ticket y después cada 2 horas, para que quepa mejor en el folio»)
+        if ($pas > $int) foreach ($D as $k => $as) foreach ($as as $a => $x) { $n = []; foreach ($x['h'] as $h => $v) { $b = $h0 + intdiv($h - $h0, $pas) * $pas; $n[$b] = ($n[$b] ?? 0.0) + $v; } $D[$k][$a]['h'] = $n; }
+        $hd = ['ART.' => 12, 'DESCRIPCIÓ' => 0]; foreach ($hs as $h) $hd[$pas === 120 ? intdiv($h, 60) . '-' . min(24, intdiv($h, 60) + 2) . ' h' : ($int === 30 ? intdiv($h, 60) . ':' . sprintf('%02d', $h % 60) : intdiv($h, 60) . ' h')] = round(min(17, 150 / max(1, count($hs))), 1); $hd += ['ARRIBAT' => 17, 'VENUT' => 16, 'SOBRAT' => 17, 'ÚLTIMA' => 16];
         $sub .= ' · ' . ($parc ? t('Amb Z, caixer/a o torn no es diu què ha sobrat: només és una part del dia') : t('SOBRAT: les devolucions de la botiga')); $qb = fn($v) => abs((float)$v) < 0.0005 ? '' : $q3(round((float)$v, 3));
         foreach ($D as $k => $as) {
             [$f, $t] = explode('|', $k); $files[] = $fila(['<td colspan="' . count($hd) . '">' . h($dm($f) . ' ' . $diaNom($f) . ' · ' . ($junt ? t('Totes les botigues juntes') : $nomB((int)$t))) . '</td>'], 'lgrup'); $T = ['h' => [], 'arr' => 0.0, 'ven' => 0.0, 'sob' => 0.0, 'ult' => ''];
