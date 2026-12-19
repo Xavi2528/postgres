@@ -12,14 +12,24 @@ const BAL = {
     if (!('serial' in navigator)) return null;
     const ports = await navigator.serial.getPorts(); if (!ports.length) return null;
     let g = null; try { g = JSON.parse(localStorage.getItem('port_' + rol) || 'null'); } catch (e) {}
-    if (!g) return null;
+    if (!g || g.off) return null;
     const mateixos = ports.filter(p => this.info(p) === g.info);
     if (mateixos.length === 1) return mateixos[0];
     return ports[g.i] && this.info(ports[g.i]) === g.info ? ports[g.i] : (mateixos[0] || null);
   },
+  // 5.79 (l'usuari: «en los com han de poder desconectarse»): desconnectat a mà; queda així en aquest PC fins que es torni a triar el port
+  fora(rol) { try { return !!(JSON.parse(localStorage.getItem('port_' + rol) || 'null') || {}).off; } catch (e) { return false; } },
+  async desconnecta(rol, obert) {
+    if (!('serial' in navigator)) return;
+    const p = obert || (rol === 'bal' ? this.port : null) || await this.guardat(rol), r2 = rol === 'bal' ? 'vis' : 'bal', altre = await this.guardat(r2);
+    if (p && (p.readable || p.writable)) await p.close();          // si s'està llegint, el navegador no deixa: surt l'error i no es canvia res
+    if (rol === 'bal') { this.port = null; this.obert = ''; }
+    try { localStorage.setItem('port_' + rol, JSON.stringify({off: 1})); } catch (e) {}
+    if (p && p !== altre && p.forget) { try { await p.forget(); } catch (e) {} if (altre) this.desa(r2, altre, await navigator.serial.getPorts()); }
+  },
   // port per a un paper que no tenia res desat (instal·lacions d'abans): el primer que no fa servir l'altre paper
   async lliure(rol) {
-    if (!('serial' in navigator)) return null;
+    if (!('serial' in navigator) || this.fora(rol)) return null;
     const altre = await this.guardat(rol === 'bal' ? 'vis' : 'bal');
     return (await navigator.serial.getPorts()).find(p => p !== altre) || null;
   },

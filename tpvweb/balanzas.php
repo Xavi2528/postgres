@@ -67,12 +67,12 @@ button{color:#111}
 <div class="tw"><table class="bl"><thead><tr><th>Nº</th><th>Model</th><th>Velocitat</th><th>Bits</th><th>Paritat</th><th>Stop</th><th>Envia</th><th>Pes des de</th><th>Llargada</th><th>Decimals</th><th>Nota</th><th></th></tr></thead>
 <tbody id="tb"><?php foreach ($l as $i => $b) echo $fila($i, $b); ?></tbody></table></div>
 <div class="res" id="res">Toca <b>⚖️ PROVAR</b> a la fila de la balança per llegir-ne el pes.</div>
-<div class="peu"><button type="button" class="ib" id="bAfe">➕ Afegir balança</button><button type="button" class="ib" id="bPort">🔌 Triar el port de la balança</button>
+<div class="peu"><button type="button" class="ib" id="bAfe">➕ Afegir balança</button><button type="button" class="ib" id="bPort">🔌 Triar el port de la balança</button><button type="button" class="ib" id="bPortNo" style="background:#fde7e5;border-color:#b3261e">✖ Desconnectar la balança</button>
   <span class="sp"></span><a class="gr" href="gestio.php?tab=comun"><span class="x">✖</span>CANCEL·LAR</a><button class="gr"><span class="v">✔</span>ACEPTAR</button></div>
 <div data-teclado></div>
 </form>
 <script src="assets/teclado.js"></script>
-<script src="assets/balanza.js?v=2"></script>
+<script src="assets/balanza.js?v=3"></script>
 <script>
 const NOVA = <?= json_encode($fila(999, balanza_neta(['nom' => '', 'envia' => '$', 'des' => 2, 'lon' => 6]))) ?>;
 const $ = id => document.getElementById(id);
@@ -87,6 +87,12 @@ $('bPort').onclick = async () => {
   if (!('serial' in navigator)) { $('res').innerHTML = '<span class="ko">Aquest navegador no pot: cal Chrome o Edge a l\'ordinador.</span>'; return; }
   try { await BAL.tria('bal'); $('res').textContent = 'Port triat. Ara toca ⚖️ PROVAR.'; } catch (e) { if (e.name !== 'NotFoundError') $('res').innerHTML = '<span class="ko">' + esc(e.message) + '</span>'; }
 };
+$('bPortNo').onclick = async () => {
+  if (!('serial' in navigator)) { $('res').innerHTML = '<span class="ko">Aquest navegador no pot: cal Chrome o Edge a l\'ordinador.</span>'; return; }
+  try { await BAL.desconnecta('bal'); $('res').innerHTML = '<b>Balança desconnectada en aquest ordinador.</b> El pes s\'escriu a mà fins que es torni a triar el port.'; }
+  catch (e) { $('res').innerHTML = '<span class="ko">' + esc(e.message) + '</span>'; }
+};
+if ('serial' in navigator && BAL.fora('bal')) $('res').innerHTML = '<b>Balança desconnectada en aquest ordinador.</b> Per tornar-la a connectar: 🔌 Triar el port de la balança.';
 $('tb').onclick = async e => {
   const b = e.target.closest('.pv'); if (!b) return;
   const tr = b.closest('tr'), c = {};
