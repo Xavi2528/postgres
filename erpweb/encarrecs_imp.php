@@ -11,13 +11,16 @@ $g = $_GET;
 $des = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($g['des'] ?? '')) ? (string)$g['des'] : date('Y-m-d');
 $fin = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($g['fin'] ?? '')) ? (string)$g['fin'] : $des;
 if ($fin < $des) [$des, $fin] = [$fin, $des];
+// 2.835 (19/12/2026): ?cal=aaaa-mm → el calendari del mes de la pantalla (encarrecs_llistat.php): quants n'hi ha cada dia de cada tipus, amb les mateixes condicions que el llistat
+$cal = preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', (string)($g['cal'] ?? '')) ? (string)$g['cal'] : ''; if ($cal !== '') { $des = "$cal-01"; $fin = date('Y-m-t', strtotime($des)); }
 $totes = botigues_enc();
 $bots = array_values(array_filter(array_map('intval', (array)($g['bot'] ?? [])), fn($b) => isset($totes[$b])));
 if (!$bots) $bots = array_keys($totes);
 $tips = array_values(array_intersect(['n', 'p', 'w', 'a'], (array)($g['tip'] ?? []))); if (!$tips) $tips = ['n', 'p', 'w', 'a'];
 $est = in_array($g['est'] ?? '', ['pen', 'ser', 'tots'], true) ? (string)$g['est'] : 'pen';
 const ENCI_TIP = "(CASE WHEN e.tpv_win = 'WEB' THEN 'w' WHEN e.tpv_win = 'OBS' THEN 'a' WHEN e.tpv_dia = 'SI' THEN 'p' ELSE 'n' END)";
-$fmt = in_array($g['fmt'] ?? '', ['art', 'cap', 'res'], true) ? (string)$g['fmt'] : '';
+$fmt = in_array($g['fmt'] ?? '', ['art', 'cap', 'res', 'q4'], true) ? (string)$g['fmt'] : '';
+if ($fmt === 'q4' && (!empty($g['excel']) || !empty($g['csv']))) $fmt = '';   // l'Excel, com sempre: una fila per línia
 $err = ''; $rs = []; $lins = []; $notes = []; $arts = []; $extra = [];
 if ($bots) {
     $w = ['e.tpv_fec BETWEEN ? AND ?', 'e.tienda IN (' . implode(',', array_fill(0, count($bots), '?')) . ')', ENCI_TIP . ' IN (' . implode(',', array_fill(0, count($tips), '?')) . ')'];
@@ -34,6 +37,10 @@ if ($bots) {
     foreach (['gru' => 'a.art_gru', 'tipa' => 'a.art_mod'] as $k => $c) if (trim((string)($g[$k] ?? '')) !== '') { $lw .= " AND $c = ?"; $lp[] = trim((string)$g[$k]); $extra[] = t($k === 'gru' ? 'Grup Article' : 'Tipus Article') . ' ' . trim((string)$g[$k]); }
     $s = fn(string $k) => trim((string)($g[$k] ?? '')); $rang('Codi', $s('cli_i'), $s('cli_f')); $rang('Article', $s('art_i'), $s('art_f')); $rang('Núm.', $s('doc_i'), $s('doc_f')); $rang('Hora', $hv('h_i'), $hv('h_f'));
     if ($lw !== '') { $w[] = 'EXISTS (SELECT 1 FROM t71encl l LEFT JOIN articles a ON a.art_cod = l.tpv_art WHERE l.tienda = e.tienda AND l.`any` = e.`any` AND l.tpv_doc = e.tpv_doc' . $lw . ')'; $pp = array_merge($pp, $lp); }
+    if ($cal !== '') {
+        try { $d = []; foreach (q('SELECT e.tpv_fec f, ' . ENCI_TIP . ' tip, COUNT(*) n FROM t71enc e WHERE ' . implode(' AND ', $w) . ' GROUP BY e.tpv_fec, ' . ENCI_TIP, $pp) as $r) $d[substr((string)$r['f'], 0, 10)][(string)$r['tip']] = (int)$r['n']; json_out(['ok' => 1, 'd' => (object)$d]); }
+        catch (Throwable $e) { error_log('erpweb encarrecs_imp cal: ' . $e->getMessage()); json_out(['error' => motivo_bd($e)]); }
+    }
     try {
         $rs = q('SELECT e.tienda, e.`any` y, e.tpv_fec, e.tpv_hor, e.tpv_doc, e.tpv_nomc, e.tpv_tel, COALESCE(e.tpv_tot, 0) tot, COALESCE(e.tpv_efe, 0) efe, ' . ENCI_TIP . " tip,
                         (CASE WHEN COALESCE(e.tpv_tic, '') <> '' THEN 1 ELSE 0 END) ser, e.tpv_des1, e.tpv_fecc, e.tpv_horc, TRIM(CONCAT_WS(' / ', NULLIF(e.tpv_des1,''), NULLIF(e.tpv_des2,''), NULLIF(e.tpv_des3,''), NULLIF(e.tpv_des4,''), NULLIF(e.tpv_des5,''), NULLIF(e.tpv_des6,''), NULLIF(e.tpv_des7,''), NULLIF(e.tpv_des8,''), NULLIF(e.tpv_des9,''), NULLIF(e.tpv_des10,''), NULLIF(e.tpv_des11,''), NULLIF(e.tpv_des12,''))) obs
@@ -42,13 +49,14 @@ if ($bots) {
         if ($fmt === 'art') foreach (q('SELECT e.tienda, l.tpv_art art, MAX(l.tpv_des) des, SUM(COALESCE(l.tpv_can, 0)) can, SUM(COALESCE(l.tpv_imp, 0)) imp, COUNT(DISTINCT l.tpv_doc) n
                         FROM t71encl l JOIN t71enc e ON e.tienda = l.tienda AND e.`any` = l.`any` AND e.tpv_doc = l.tpv_doc LEFT JOIN articles a ON a.art_cod = l.tpv_art
                         WHERE ' . implode(' AND ', $w) . $lw . ' GROUP BY e.tienda, l.tpv_art ORDER BY e.tienda, l.tpv_art', array_merge($pp, $lp)) as $l) $arts[(int)$l['tienda']][] = $l;
-        elseif ($rs && $fmt === '') {
+        elseif ($rs && ($fmt === '' || $fmt === 'q4')) {
             foreach (q('SELECT l.tienda, l.`any` y, l.tpv_doc, l.tpv_num, l.tpv_des, l.tpv_can, l.tpv_pre, l.tpv_imp FROM t71encl l JOIN t71enc e ON e.tienda = l.tienda AND e.`any` = l.`any` AND e.tpv_doc = l.tpv_doc LEFT JOIN articles a ON a.art_cod = l.tpv_art
                         WHERE ' . implode(' AND ', $w) . $lw . ' ORDER BY l.tienda, l.`any`, l.tpv_doc, l.tpv_num', array_merge($pp, $lp)) as $l) $lins[$l['tienda'] . '-' . $l['y'] . '-' . $l['tpv_doc']][] = $l;
             try { foreach (q('SELECT tienda, `any` y, tpv_doc, tpv_num, nota FROM ' . taula_notes() . ' WHERE tienda IN (' . implode(',', array_fill(0, count($bots), '?')) . ')', $bots) as $n) $notes[$n['tienda'] . '-' . $n['y'] . '-' . $n['tpv_doc']][(int)$n['tpv_num']] = (string)$n['nota']; } catch (Throwable $x) {}   // sense taula de notes: res
         }
     } catch (Throwable $e) { error_log('erpweb encarrecs_imp: ' . $e->getMessage()); $err = motivo_bd($e); }
 }
+if ($cal !== '') json_out(['ok' => 1, 'd' => (object)[]]);   // cap botiga
 $emp = ficha_empresa(); $en = fn($x) => number_format((float)$x, 2, ',', '.');
 $dia = fn($d) => date('d/m/Y', strtotime($d)) . ' ' . t(['Diumenge', 'Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres', 'Dissabte'][(int)date('w', strtotime($d))]);
 $lle = ['n' => 'M', 'p' => 'P', 'w' => 'W', 'a' => 'A'];   // 2.817 (l'usuari: «ha de tenir una lletra davant»)
@@ -105,7 +113,35 @@ if ($aD !== null) { $files[] = $subt(t('Total dia'), $sD); $files[] = $subt(t('T
 if ($rs && $fmt !== 'art') $files[] = str_replace('lsub', 'ltot', $subt(t('TOTAL'), $sT));
 $blocs = [[]]; foreach ($files as $f) { if ($f === '__SALT__') { $blocs[] = []; continue; } $blocs[count($blocs) - 1][] = $f; }
 $pagines = []; foreach ($blocs as $b) foreach (llistat_pagines(fn($k) => $cap(count($pagines) + $k), $b, 34) as $pg) $pagines[] = $pg;
+$ample = 297; $alt = 210; $cssQ = '';
+// 2.835 (19/12/2026, l'usuari: «es podria posar en la impressió quatre encàrrecs per pàgina si és A4 a l'Oficina»): cada encàrrec al seu quart de full, amb ratlla
+// per tallar. Si no hi cap sencer, continua al quadre següent (1/2, 2/2): mai no es talla res. «Salt de pàgina»: cada botiga comença full
+if ($fmt === 'q4' && $rs && !$err) {
+    $ample = 210; $alt = 297; $fac = max(0.7, llistat_lletra() / LLETRA_LLISTAT); $perQ = max(6, (int)floor(19 / $fac)); $quad = [[]]; $bA = null;
+    $parteix = function (string $tx, int $n): array { $o = ['']; foreach (preg_split('/\s+/u', trim($tx)) as $p) { while (mb_strlen($p) > $n) { if ($o[count($o) - 1] !== '') $o[] = ''; $o[count($o) - 1] = mb_substr($p, 0, $n); $p = mb_substr($p, $n); $o[] = ''; } $k = count($o) - 1; if ($o[$k] !== '' && mb_strlen($o[$k] . ' ' . $p) > $n) $o[++$k] = ''; $o[$k] .= ($o[$k] !== '' ? ' ' : '') . $p; } return array_values(array_filter($o, fn($x) => $x !== '')); };
+    foreach ($rs as $r) {
+        $b = (int)$r['tienda']; $k = $r['tienda'] . '-' . $r['y'] . '-' . $r['tpv_doc']; $t = (float)$r['tot']; $c = min($t, (float)$r['efe']);
+        if ($r['tip'] === 'w' && str_starts_with((string)$r['tpv_des1'], 'WEB · PAGAT')) $c = $t;
+        if ($bA !== null && $b !== $bA && !empty($g['salt'])) $quad[] = []; $bA = $b; $f = [];
+        foreach ($lins[$k] ?? [] as $i => $l) {
+            $can = rtrim(rtrim(number_format((float)$l['tpv_can'], 3, ',', ''), '0'), ','); $nt = $notes[$k][(int)$l['tpv_num']] ?? $notes[$k][$i + 1] ?? '';
+            $f[] = '<tr><td class="qn"><b>' . h($can) . '</b></td><td>' . h((string)$l['tpv_des']) . '</td><td class="qn">' . $en($l['tpv_imp']) . '</td></tr>';
+            foreach ($nt !== '' ? $parteix('✎ ' . $nt, (int)floor(40 / $fac)) : [] as $x) $f[] = '<tr><td></td><td colspan="2"><i>' . h($x) . '</i></td></tr>';
+        }
+        foreach (trim((string)$r['obs']) !== '' ? $parteix('✏️ ' . $r['obs'], (int)floor(44 / $fac)) : [] as $x) $f[] = '<tr><td colspan="3"><b>' . h($x) . '</b></td></tr>';
+        $tros = array_chunk($f, $perQ) ?: [[]]; $nT = count($tros);
+        foreach ($tros as $i => $ls) $quad[count($quad) - 1][] = '<div class="qcap"><span>🏪 ' . h($b . ' · ' . ($totes[$b] ?? '')) . '</span><span><b>' . ($lle[$r['tip']] ?? '') . ' ' . (int)$r['y'] . '-' . (int)$r['tpv_doc'] . '</b>' . ($nT > 1 ? ' (' . ($i + 1) . '/' . $nT . ')' : '') . '</span></div>'
+            . '<div class="qnom">' . h((string)$r['tpv_nomc']) . '</div><div class="qdia">' . h($dia($r['tpv_fec'])) . ($r['tpv_hor'] ? ' · ' . h((string)$r['tpv_hor']) : '') . '</div><div class="qtel">' . (trim((string)($r['tpv_tel'] ?? '')) !== '' ? '☎ ' . h((string)$r['tpv_tel']) : '&nbsp;') . ((int)$r['ser'] ? ' · ' . h(t('Recollit')) : '') . '</div>'
+            . '<table class="qt"><colgroup><col style="width:13mm"><col><col style="width:17mm"></colgroup><tbody>' . implode('', $ls) . '</tbody></table>'
+            . '<div class="qpeu">' . ($i + 1 < $nT ? '<b>' . h(t('Continua al quadre següent')) . ' →</b>' : '<span>' . h(t('Total')) . ' <b>' . $en($t) . '</b></span>' . ($c > 0 ? '<span>' . h(t('A compte')) . ' <b>' . $en($c) . '</b></span>' : '') . ($t - $c > 0.004 ? '<span>' . h(t('Falta')) . ' <b>' . $en($t - $c) . '</b></span>' : '<span><b>' . h(t('PAGAT')) . '</b></span>')) . '</div>';
+    }
+    $pagines = []; foreach ($quad as $qs) foreach (array_chunk($qs, 4) as $q4) $pagines[] = '<div class="q4">' . implode('', array_map(fn($x) => '<div class="qq">' . $x . '</div>', $q4)) . '</div>';
+    $mida = fn(float $p) => number_format($p * $fac, 1, '.', '') . 'pt';
+    $cssQ = '.q4{position:absolute;inset:0;display:grid;grid-template-columns:105mm 105mm;grid-template-rows:148.5mm 148.5mm;font:' . $mida(9.5) . ' Tahoma,Verdana,Arial,sans-serif;color:#000}.q4::before,.q4::after{content:"";position:absolute}.q4::before{left:105mm;top:0;bottom:0;border-left:.2mm dashed #888}.q4::after{top:148.5mm;left:0;right:0;border-top:.2mm dashed #888}'
+        . '.qq{box-sizing:border-box;padding:8mm 8mm 7mm;display:flex;flex-direction:column;overflow:hidden}.qcap{display:flex;justify-content:space-between;gap:3mm;font-size:' . $mida(8.5) . '}.qnom{font-size:' . $mida(14) . ';font-weight:700;margin-top:1mm;white-space:nowrap;overflow:hidden}.qdia{font-size:' . $mida(11.5) . ';font-weight:700}.qtel{border-bottom:.3mm solid #000;padding-bottom:1mm;margin-bottom:1mm}'
+        . '.qt{width:100%;border-collapse:collapse;table-layout:fixed;flex:0 0 auto}.qt td{padding:.3mm 1mm;white-space:nowrap;overflow:hidden;height:4.2mm}.qt .qn{text-align:right}.qpeu{margin-top:auto;border-top:.3mm solid #000;padding-top:1.5mm;display:flex;justify-content:space-between;font-size:' . $mida(10.5) . '}';
+}
 if ($err) $pagines = ['<div class="lfull"><p>' . h($err) . '</p></div>'];
 elseif (!$rs) $pagines = ['<div class="lfull">' . $cap(1) . '<tr><td colspan="10">' . h(t('No hi ha Dades entre aquests valors')) . '</td></tr></tbody></table></div>'];
 llistat_sortida($pagines, $titol, '.ll tr.tw td:nth-child(4){font-weight:700;color:#0057b8}.ll tr.tp td:nth-child(4){color:#7b1fa2}.ll tr.t' . 'n td,.ll tr.tp td,.ll tr.ta td,.ll tr.tw td{border-top:.2mm solid #999;font-weight:700}.ll tr.llin td{font-size:8pt;height:3.9mm}.ll tr.lfi td{height:1.2mm;padding:0;border-bottom:.2mm dashed #777}.ll tr.thl th{font-weight:400;font-style:italic;border-bottom:.2mm solid #999;font-size:7.8pt}'
-  . '.ll tr.tn td,.ll tr.tp td,.ll tr.ta td,.ll tr.tw td{border-top:0}.ll tr.lobs td{font-size:7.8pt;font-style:italic;color:#444;white-space:normal}', 297, 210);
+  . '.ll tr.tn td,.ll tr.tp td,.ll tr.ta td,.ll tr.tw td{border-top:0}.ll tr.lobs td{font-size:7.8pt;font-style:italic;color:#444;white-space:normal}' . $cssQ, $ample, $alt);
