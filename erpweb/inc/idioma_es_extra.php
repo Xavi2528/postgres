@@ -1065,4 +1065,6 @@ return [
     'Totes les botigues juntes' => 'Todas las tiendas juntas', 'Amb PVP a 0' => 'Con PVP a 0', 'Z inicial' => 'Z inicial', 'Z final' => 'Z final', 'Amb Z, caixer/a o torn no es diu què ha sobrat: només és una part del dia' => 'Con Z, cajero/a o turno no se dice qué ha sobrado: es solo una parte del día',
     'Com surt' => 'Cómo sale', 'Per clients' => 'Por clientes', 'Per articles' => 'Por artículos', 'Només el total de cada encàrrec' => 'Solo el total de cada encargo', 'Resum total' => 'Resumen total', 'De qui' => 'De quién',
     'Codi inicial' => 'Código inicial', 'Codi final' => 'Código final', 'Número inicial' => 'Número inicial', 'Número final' => 'Número final', 'Hora inicial' => 'Hora inicial', 'Hora final' => 'Hora final', 'Només amb observacions' => 'Solo con observaciones',
+    'Mes anterior' => 'Mes anterior', 'Mes següent' => 'Mes siguiente', 'Posa les condicions i toca un dia: surt el llistat d\'aquell dia per imprimir. Les lletres són els encàrrecs que compleixen les condicions.' => 'Pon las condiciones y toca un día: sale el listado de ese día para imprimir. Las letras son los encargos que cumplen las condiciones.',
+    '4 encàrrecs per pàgina (A4)' => '4 encargos por página (A4)', 'Continua al quadre següent' => 'Continúa en el cuadro siguiente', 'PAGAT' => 'PAGADO',
 ];
