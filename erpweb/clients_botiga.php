@@ -18,8 +18,8 @@ if ($api) {
         }
         $tie = (int)($_POST['tie'] ?? 0); if (!isset($BOT[$tie])) throw new RuntimeException(t('Tria la botiga.'));
         $f = $_FILES['dades'] ?? null; $hi = $f && is_uploaded_file((string)$f['tmp_name']);
-        if ($f && !$hi) throw new RuntimeException(t('Tria el fitxer T12CLI.DB.'));
-        $vells = $hi ? cb_fitxer((string)$f['tmp_name']) : cb_vells($tie);
+        if ($f && !$hi) throw new RuntimeException(t('Tria el fitxer dels clients.'));
+        $vells = $hi ? cb_fitxer((string)$f['tmp_name'], $tie) : cb_vells($tie);
         $fets = $a === 'afegir' ? cb_afegeix($tie, $vells) : null;
         json_out(['ok' => 1, 'fets' => $fets, 'fit' => $hi] + cb_compara($tie, $vells));
     } catch (Throwable $e) { error_log('erpweb clients_botiga: ' . $e->getMessage()); json_out(['error' => $e instanceof PDOException ? motivo_bd($e) : $e->getMessage()], 400); }
@@ -27,7 +27,7 @@ if ($api) {
 
 $BOT = []; $err = ''; try { $BOT = cb_botigues(); } catch (Throwable $e) { $err = motivo_bd($e); }
 $TX = ['tot' => t('Totes les botigues'), 'bot' => t('Botiga'), 'cai' => t('A la Caixa'), 'vel' => t('Al programa vell'), 'fal' => t('Falten'), 'dif' => t('Codi d\'un altre client'), 'cod' => t('Codi'), 'nom' => t('Nom'), 'tel' => t('Telèfon'), 'pob' => t('Població'),
-       'afg' => t('Afegir els %s clients que falten'), 'seg' => t('S\'afegiran %s clients a la Caixa de la botiga %b. Continuar?'), 'fet' => t('Clients afegits'), 'cap' => t('Cap client.'), 'res' => t('No hi falta cap client.'), 'sen' => t('Aquí no hi ha cap client del programa vell d\'aquesta botiga: tria el fitxer T12CLI.DB de l\'ordinador de la caixa.'),
+       'afg' => t('Afegir els %s clients que falten'), 'seg' => t('S\'afegiran %s clients a la Caixa de la botiga %b. Continuar?'), 'fet' => t('Clients afegits'), 'cap' => t('Cap client.'), 'res' => t('No hi falta cap client.'), 'sen' => t('Aquí no hi ha cap client del programa vell d\'aquesta botiga: tria el fitxer CLITPV.DB de C:\\facwin\\1, o el T12CLI.DB de l\'ordinador de la caixa.'),
        'abd' => t('A la Caixa, aquest codi és d\'un altre client: no es toca. Si el necessites, fes-lo nou a la Caixa.'), 'mir' => t('Mirant'), 'mes' => t('Només surten els 500 primers: busca pel nom, el telèfon o el codi.'), 'err' => t('Error'), 'fit' => t('Comparat amb el fitxer'), 'xar' => t('Sense connexió amb el servidor.')];
 head('Clients de les botigues');
 finestra('Clients de les botigues', 'clients', [['refrescar', 'Refrescar', 'id:cbref'], ['inf', 'INF', 'id:cbinfb'], ['sortir', 'Sortir', 'href:inici.php']], $err ? '<span class="err" role="alert">' . h($err) . '</span>' : ''); ?>
@@ -43,11 +43,11 @@ finestra('Clients de les botigues', 'clients', [['refrescar', 'Refrescar', 'id:c
     'Cada botiga té els seus clients a la Caixa. Aquí es comparen amb els que tenia al programa vell (tpvwin).',
     'En vermell, els que falten a la Caixa. El botó verd els afegeix tots de cop. No es canvia ni s\'esborra cap client dels que ja hi són.',
     'En groc, quan el mateix codi és d\'un altre client a la Caixa: només és un avís, no es toca.',
-    'Si al programa vell n\'hi ha de més nous, tria el fitxer T12CLI.DB: és a la carpeta C:\\tpvwin de l\'ordinador de la caixa d\'aquella botiga.',
+    'Si al programa vell n\'hi ha de més nous, tria el fitxer CLITPV.DB (a C:\\facwin\\1, porta totes les botigues i només s\'agafa la triada) o el T12CLI.DB (a la carpeta de l\'any de C:\\tpvwin, a l\'ordinador de la caixa d\'aquella botiga).',
 ] as $x) echo '<p>' . h(t($x)) . '</p>'; ?></div>
 <div class="cbbar"><label><b><?= h(t('Botiga')) ?></b> <select id="cbt"><option value="0"><?= h(t('Totes les botigues')) ?></option><?php foreach ($BOT as $k => $x) echo '<option value="' . $k . '">' . h($k . ' · ' . $x) . '</option>'; ?></select></label>
  <span id="cbeines" class="cbbar" hidden><input type="search" id="cbq" autocomplete="off" placeholder="<?= h(t('Nom, telèfon o codi')) ?>" aria-label="<?= h(t('Nom, telèfon o codi')) ?>">
- <button type="button" class="boto" id="cbfb">📂 <?= h(t('Triar el fitxer T12CLI.DB')) ?></button><input type="file" id="cbf" accept=".db,.DB" hidden><button type="button" class="boto cbafg" id="cbafg" hidden></button></span>
+ <button type="button" class="boto" id="cbfb">📂 <?= h(t('Triar el fitxer de clients')) ?></button><input type="file" id="cbf" accept=".db,.DB" hidden><button type="button" class="boto cbafg" id="cbafg" hidden></button></span>
  <b id="cbest" role="status" aria-live="polite"></b></div>
 <div class="cbtau" id="cbl"></div>
 <script>

@@ -20,14 +20,14 @@ function cb_vells(int $tie, string $camps = '*'): array {
     }
     return $o;
 }
-/** Clients del fitxer T12CLI.DB de C:\tpvwin de la botiga, per codi. */
-function cb_fitxer(string $ruta): array {
+/** Clients del fitxer, per codi: T12CLI.DB de C:\tpvwin\<any> de la botiga, o CLITPV.DB de C:\facwin\1 (2.842: porta totes les botigues, columna cli_tie; només les files de $tie). */
+function cb_fitxer(string $ruta, int $tie): array {
     $cap = fw_px_cap($ruta); if ($cap === '') throw new RuntimeException(t('El fitxer no és una taula del tpvwin.'));
     try { $s = fw_px_esquema($cap); } catch (Throwable $e) { throw new RuntimeException(t('El fitxer no és una taula del tpvwin.')); }
-    if (array_diff(['cli_cod', 'cli_nom', 'cli_te1'], array_map(fn($c) => strtolower((string)$c[0]), $s['camps']))) throw new RuntimeException(t('Aquest fitxer no és el dels clients. Ha de ser T12CLI.DB.'));
+    if (array_diff(['cli_cod', 'cli_nom', 'cli_te1'], array_map(fn($c) => strtolower((string)$c[0]), $s['camps']))) throw new RuntimeException(t('Aquest fitxer no és el dels clients. Ha de ser T12CLI.DB o CLITPV.DB.'));
     [$fs, $tot] = fw_px_files($ruta); if (count($fs) !== $tot) throw new RuntimeException(t('El fitxer està incomplet: tanca el tpvwin i torna-hi.'));
-    $o = []; foreach ($fs as $f) if ((int)($f['cli_cod'] ?? 0) > 0 && trim((string)($f['cli_nom'] ?? '')) !== '') $o[(int)$f['cli_cod']] = $f;
-    if (!$o) throw new RuntimeException(t('El fitxer no porta cap client.'));
+    $o = []; foreach ($fs as $f) if ((!array_key_exists('cli_tie', $f) || (int)$f['cli_tie'] === $tie) && (int)($f['cli_cod'] ?? 0) > 0 && trim((string)($f['cli_nom'] ?? '')) !== '') $o[(int)$f['cli_cod']] = $f;
+    if (!$o) throw new RuntimeException(t('El fitxer no porta cap client d\'aquesta botiga.'));
     return $o;
 }
 function cb_net($s): string { return mb_strtoupper(trim((string)preg_replace('/\s+/u', ' ', (string)$s))); }
