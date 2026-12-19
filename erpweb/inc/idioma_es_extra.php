@@ -1043,4 +1043,17 @@ return [
     'any passat: es queda el d\'ara' => 'año pasado: se queda el de ahora',
     'Quins anys hi ha' => 'Qué años hay',
     'tiquets amb data d\'un altre any' => 'tickets con fecha de otro año',
+// 2.830: Clients de les botigues
+    'Clients de les botigues' => 'Clientes de las tiendas', 'Totes les botigues' => 'Todas las tiendas', 'A la Caixa' => 'En la Caja', 'Al programa vell' => 'En el programa antiguo', 'Codi d\'un altre client' => 'Código de otro cliente',
+    'Afegir els %s clients que falten' => 'Añadir los %s clientes que faltan', 'S\'afegiran %s clients a la Caixa de la botiga %b. Continuar?' => 'Se añadirán %s clientes a la Caja de la tienda %b. ¿Continuar?', 'Clients afegits' => 'Clientes añadidos',
+    'Cap client.' => 'Ningún cliente.', 'No hi falta cap client.' => 'No falta ningún cliente.', 'Nom, telèfon o codi' => 'Nombre, teléfono o código', 'Comparat amb el fitxer' => 'Comparado con el archivo',
+    'Aquí no hi ha cap client del programa vell d\'aquesta botiga: tria el fitxer T12CLI.DB de l\'ordinador de la caixa.' => 'Aquí no hay ningún cliente del programa antiguo de esta tienda: elige el archivo T12CLI.DB del ordenador de la caja.',
+    'A la Caixa, aquest codi és d\'un altre client: no es toca. Si el necessites, fes-lo nou a la Caixa.' => 'En la Caja, este código es de otro cliente: no se toca. Si lo necesitas, hazlo nuevo en la Caja.',
+    'Només surten els 500 primers: busca pel nom, el telèfon o el codi.' => 'Solo salen los 500 primeros: busca por el nombre, el teléfono o el código.',
+    'Tria el fitxer T12CLI.DB.' => 'Elige el archivo T12CLI.DB.', 'Triar el fitxer T12CLI.DB' => 'Elegir el archivo T12CLI.DB', 'El fitxer no porta cap client.' => 'El archivo no lleva ningún cliente.',
+    'Aquest fitxer no és el dels clients. Ha de ser T12CLI.DB.' => 'Este archivo no es el de los clientes. Tiene que ser T12CLI.DB.',
+    'Cada botiga té els seus clients a la Caixa. Aquí es comparen amb els que tenia al programa vell (tpvwin).' => 'Cada tienda tiene sus clientes en la Caja. Aquí se comparan con los que tenía en el programa antiguo (tpvwin).',
+    'En vermell, els que falten a la Caixa. El botó verd els afegeix tots de cop. No es canvia ni s\'esborra cap client dels que ja hi són.' => 'En rojo, los que faltan en la Caja. El botón verde los añade todos de golpe. No se cambia ni se borra ningún cliente de los que ya están.',
+    'En groc, quan el mateix codi és d\'un altre client a la Caixa: només és un avís, no es toca.' => 'En amarillo, cuando el mismo código es de otro cliente en la Caja: solo es un aviso, no se toca.',
+    'Si al programa vell n\'hi ha de més nous, tria el fitxer T12CLI.DB: és a la carpeta C:\\tpvwin de l\'ordinador de la caixa d\'aquella botiga.' => 'Si en el programa antiguo los hay más nuevos, elige el archivo T12CLI.DB: está en la carpeta C:\\tpvwin del ordenador de la caja de esa tienda.',
 ];

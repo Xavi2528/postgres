@@ -2854,6 +2854,13 @@ function cliPintaDeu() {
       + deuFitxes(cliL)   // 5.06 (l'usuari): els noms en negre i negreta, que no es veien
     : '<p class="mut">Ningú no té res pendent. Escriu el telèfon o el codi i prem ENTER.</p>';
 }
+// 5.85 (19/12/2026, l'usuari: «en caixa han de salir a la primera los suyos»): en obrir la cerca, sense escriure res, surten els clients d'aquesta botiga.
+// cliL es queda buida: ENTER sense res escrit no n'ha de triar cap
+async function cliSeus() {
+  const n = cliObert, r = await api('clientes', '&tots=1'); if (!Array.isArray(r) || !r.length || n !== cliObert || $('cliQ').value.trim() || cliOrig !== 'B' || cliDeu || cliPerMov) return;
+  $('cliRes').innerHTML = '<div class="cliG">' + r.slice(0, 400).map(c => `<button type="button" class="cliT" data-c="${esc(JSON.stringify({...c, t: c.t || 1}))}"><b>${esc(c.n)}</b><small>(${esc(cliRef(c))})${c.tel ? ' · ' + esc(c.tel) : ''}</small></button>`).join('') + '</div>'
+    + (r.length > 400 ? '<p class="mut">+ ' + (r.length - 400) + ' · 🔍</p>' : '');
+}
 async function cliBusca() {
   const q = $('cliQ').value.trim(); if (!q) { if (cliDeu) { cliPintaDeu(); return; }
   }
@@ -2864,7 +2871,7 @@ async function cliBusca() {
     const tr = cliDeu.filter(c => { const t = nt([c.n, c.c, c.t, c.tel, String(c.tel || '').replace(/\D/g, ''), c.dni, c.ext ? c.ext.c : '', cliRef(c)].join(' ')); return pa.every(p => t.includes(p)); });
     if (tr.length) { cliL = tr; $('cliRes').innerHTML = deuFitxes(tr); return; }
   }
-  if (!q) { cliL = []; $('cliRes').innerHTML = '<p class="mut">Escriu el telèfon o el codi i prem ENTER, o toca 🔍 per buscar pel nom.</p>'; return; }
+  if (!q) { cliL = []; $('cliRes').innerHTML = '<p class="mut">Escriu el telèfon o el codi i prem ENTER, o toca 🔍 per buscar pel nom.</p>'; if (cliOrig === 'B' && !cliNumPrimer && !cliPerMov) cliSeus(); return; }
   const o = cliOrig, r = await api('clientes', '&o=' + o + '&q=' + encodeURIComponent(q)); if (!r || $('cliQ').value.trim() !== q || o !== cliOrig) return; cliL = r;
   // 3.01 (l'usuari): amb el teclat numèric (codi o telèfon), es diu de seguida si el client existeix; ENTER hi passa
   let diu = '';
@@ -2913,7 +2920,7 @@ function cliAbre(tit, forca, num) {   // forca (2.93): 'F' clients de facturaci�
   document.querySelector('#mCli h2').textContent = tit; $('cliQ').value = ''; cliL = []; if (!forca) cliPerMov = null;
   cliOrig = forca || 'B'; $('cliOrig').querySelectorAll('[data-o]').forEach(x => x.classList.toggle('on', x.dataset.o === cliOrig));   // cada vegada comença per aquesta botiga
   $('cliOrig').style.display = cliCobro || forca ? 'none' : 'flex';   // per fiar només serveixen els d'aquesta botiga
-  $('cliRes').innerHTML = '<p class="mut">Escriu el telèfon o el codi i prem ENTER, o toca 🔍 per buscar pel nom.</p>';
+  $('cliRes').innerHTML = '<p class="mut">Escriu el telèfon o el codi i prem ENTER, o toca 🔍 per buscar pel nom.</p>'; if (!forca && !num) cliSeus();
   $('cliVar').style.display = cliCobro ? '' : 'none';            // només per fiar: client VARIS (nom + telèfon), si no el tenim fitxat
   cliTots = null; cliVista('T'); $('cliVis').style.display = forca ? 'none' : 'flex';   // 3.46: sempre comença per teclat
   open('mCli'); setTimeout(() => cliModo(!!forca && !num), 50);   // 2.97 (l'usuari): des de Moviments s'obre ja amb el TECLAT sencer (per escriure el nom) · 3.01: Cobros, el numèric
