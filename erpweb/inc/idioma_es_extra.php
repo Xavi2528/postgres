@@ -1059,4 +1059,10 @@ return [
     'Fitxa nova amb un grup sencer' => 'Ficha nueva con un grupo entero',
     'Festes locals' => 'Fiestas locales', 'Festes locals: no s\'entén' => 'Fiestas locales: no se entiende', 'Escriu-les així: 20/01/2026, o 20/01/2026 5 per a la botiga 5.' => 'Escríbelas así: 20/01/2026, o 20/01/2026 5 para la tienda 5.',
     'Les festes no hi compten, i una festa entre setmana es compara amb les últimes festes entre setmana. Les festes de Catalunya ja hi són; aquí escriu les locals, una per línia: 20/01/2026 per a totes les botigues, o 20/01/2026 5 només per a la botiga 5.' => 'Las fiestas no cuentan, y una fiesta entre semana se compara con las últimas fiestas entre semana. Las fiestas de Cataluña ya están; aquí escribe las locales, una por línea: 20/01/2026 para todas las tiendas, o 20/01/2026 5 solo para la tienda 5.',
+    'Horari per article' => 'Horario por artículo', 'ARRIBAT' => 'LLEGADO', 'VENUT' => 'VENDIDO', 'SOBRAT' => 'SOBRADO', 'ÚLTIMA' => 'ÚLTIMA', 'Més venuts' => 'Más vendidos',
+    'Els que més han sobrat' => 'Los que más han sobrado', 'Els que s\'han acabat abans' => 'Los que se acabaron antes', 'Només els articles que han arribat del forn' => 'Solo los artículos que han llegado del horno',
+    'SOBRAT: la devolució apuntada; amb * és arribat menys venut' => 'SOBRADO: la devolución apuntada; con * es llegado menos vendido',
+    'Totes les botigues juntes' => 'Todas las tiendas juntas', 'Amb PVP a 0' => 'Con PVP a 0', 'Z inicial' => 'Z inicial', 'Z final' => 'Z final', 'Amb Z, caixer/a o torn no es diu què ha sobrat: només és una part del dia' => 'Con Z, cajero/a o turno no se dice qué ha sobrado: es solo una parte del día',
+    'Com surt' => 'Cómo sale', 'Per clients' => 'Por clientes', 'Per articles' => 'Por artículos', 'Només el total de cada encàrrec' => 'Solo el total de cada encargo', 'Resum total' => 'Resumen total', 'De qui' => 'De quién',
+    'Codi inicial' => 'Código inicial', 'Codi final' => 'Código final', 'Número inicial' => 'Número inicial', 'Número final' => 'Número final', 'Hora inicial' => 'Hora inicial', 'Hora final' => 'Hora final', 'Només amb observacions' => 'Solo con observaciones',
 ];
