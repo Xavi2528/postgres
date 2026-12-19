@@ -156,7 +156,9 @@
   })(0);
   // Caixa 4.96: el tiquet amb nocal=1 a l'adreça no obre el calaix (cobrat sense efectiu, o ja obert en donar el canvi)
   // Caixa 5.82 (19/12/2026, l'usuari: «cuando salen listados por impresora de tickets la caja no se ha de abrir»): el calaix només l'obre el tiquet de venda
-  function nocal(w) { try { return docDe(w) !== 'tpv_tiquet' || /[?&]nocal=1/.test(w.location.search) || !!w.document.querySelector('meta[name=f360nocal]'); } catch (e) { return false; } }   // 5.33: la Z ho diu amb <meta name="f360nocal">
+  // Caixa 5.87 (19/12/2026, l'usuari: «cuando imprimimos un ticket nunca se abre la caja» · «si hay datáfono, en 0 no hay caja»): imprimir no obre MAI el calaix;
+  // només l'obre calaix() (cobrar en efectiu, tornar diners, el botó CALAIX, comptar la Z)
+  function nocal() { return true; }   // 5.33: la Z ho diu amb <meta name="f360nocal">
   // Caixa 5.13: una pàgina pot demanar les seves còpies (la Z: Configuració Tiquet › Còpies de la Z) amb <meta name="f360copies">
   function copiesPag(w) { try { var c = w.document.querySelector('meta[name=f360copies]'); return c ? Math.max(1, Math.min(9, parseInt(c.content, 10) || 1)) : 0; } catch (e) { return 0; } }
   function local(w, doc, m) {

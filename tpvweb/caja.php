@@ -3577,8 +3577,8 @@ async function cobraTicket(cobro, efectivo, imp, extra, w0) { if (fitRef) return
   shut('mPay'); shut('mForma'); last = r;
   // 4.96: el calaix ja s'ha obert al donar el canvi, o no cal (cobrat sense efectiu); si no (devolució, CashDro...), com abans
   const calaix = !calaixFet && (+efectivo > 0 || !!(extra && extra.devol && !extra.devol.targeta)); calaixFet = false;   // 5.35: la devolució a la targeta no obre el calaix
-  if (w) w.location = 'ticket.php?z=' + r.z + '&doc=' + r.doc + '&print=1' + (calaix ? '' : '&nocal=1');
-  else if (calaix) obreCalaix(false);   // 4.64: CAIXA (sense imprimir) obre el calaix; CAIXA/IMPRIMIR l'obre amb el tiquet
+  if (w) w.location = 'ticket.php?z=' + r.z + '&doc=' + r.doc + '&print=1&nocal=1';
+  if (calaix) obreCalaix(false);   // 5.87: imprimir no obre mai el calaix: s'obre a part, només si hi ha efectiu
   if (!r.tornat) visorFi(+r.pagar, cobro === null ? +r.cambio : 0, cobro === null ? r2(+efectivo || 0) : null);
   feDeixa(); netejaTicket();
   toast('Z' + r.z + ' · tiquet nº ' + r.doc + (r.tornat ? (r.targeta ? ' · TORNAT A LA TARGETA ' : ' · DEVOLUCIÓ: TORNAR ') + es(r.tornat) + ' €' : ' · ' + es(r.pagar) + ' €' + (cobro === null && r.cambio > 0 ? ' · CANVI ' + es(r.cambio) + ' €' : '')), 5000);
