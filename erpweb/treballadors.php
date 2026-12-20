@@ -18,7 +18,8 @@ try { if (!q1("SHOW COLUMNS FROM trabajo LIKE 'g_acob'")) ex('ALTER TABLE trabaj
 // 2.751 (l'usuari: «una caixera és Caixa així, Oficina i Obrador en vermell» · «això de fitxa marcada no, ho has d'esborrar»):
 // el semàfor de Caixa d'una caixera, el de la Yolanda a fleca360.com: TANCAR CAIXA (6), TIQUETS ANTERIORS (22) i DEVOLUCIONS (39) en verd.
 // 2.848 (20/12/2026, l'usuari: «la ficha de la 142, para que queden todas así» · «son 4 iconos» · «anular encargos»): també ANUL·LAR ENCÀRRECS (30).
-const CAIXERA_ACC = 'NNNNNSNNNNNNNNNNNNNNNSNNNNNNNSNNNNNNNNSN';
+// 2.849 (l'usuari: «las lineas de credito solo lo puede hacer la encargada»): ANUL·LAR ENCÀRRECS té permís propi, el 40; el 30 (línies de crèdit i passar-se d'una oferta) és de l'encarregada.
+const CAIXERA_ACC = 'NNNNNSNNNNNNNNNNNNNNNSNNNNNNNNNNNNNNNNSS';
 // 2.221 (l'usuari): l'extern és d'un proveïdor (codi de proveed)
 try { if (!q1("SHOW COLUMNS FROM trabajo LIKE 'g_prov'")) ex('ALTER TABLE trabajo ADD COLUMN g_prov INT NULL'); } catch (Throwable $e) { error_log('erpweb g_prov: ' . $e->getMessage()); }
 try { if (!q1("SHOW COLUMNS FROM trabajo LIKE 'g_rfid'")) ex('ALTER TABLE trabajo ADD COLUMN g_rfid VARCHAR(40) NULL'); } catch (Throwable $e) { error_log('erpweb g_rfid: ' . $e->getMessage()); }
@@ -391,6 +392,7 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
   $acc0 = trim((string)($f['g_acc'] ?? ''));
   if ($acc0 === '') { try { $acc0 = (string)(q1("SELECT g_acc FROM t13tra WHERE g_cod = ? AND COALESCE(g_acc, '') <> '' LIMIT 1", [(int)$f['g_cod']])['g_acc'] ?? ''); } catch (Throwable $e) { $acc0 = ''; } }   // el que ja tenia a la botiga
   $acc = str_pad(substr(strtoupper($acc0), 0, 40), 40, 'N'); if (strlen($acc0) < 39) $acc[38] = $acc[34];   // 5.03 (Caixa): 39 = DEVOLUCIONS, abans anava amb el 35
+  if ($acc[29] === 'S') $acc[39] = 'S';   // 2.849: qui té el 30 (encarregada) també pot anul·lar encàrrecs (40), com perm_acc() de la Caixa
   // 2.631 (l'usuari: «tot ho posaria com Oficina amb el semàfor, la caixa també»): llista amb semàfor en lloc de les icones.
   // Mateix ordre que les pantalles de la Caixa (tpvweb/funciones.php i gestion.php); les opcions amb el mateix permís canvien juntes.
   // 2.680 (l'usuari: «la caixa té el mateix problema d'organització de menús»): com les pantalles de la Caixa, cada cosa penjant d'on surt:
@@ -406,7 +408,7 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
   $G = [['CONFIGURACIO PROGRAMA', 1], ['CONFIGURACIO TICKET', 2], ['GRUPS', 7], ['TARIFES', 7], ['ARTICLES', 8], ["LLISTAT D'ARTICLES / CANVI PREUS", 9], ['CONFIGURACIO PANTALLA', 10],
         ['TREBALLADORS', 11], ['TAULA', 25], ['TEXTES', 15], ['TEXTES ENCARRECS', 15], ['TIPUS MOVIMENTS', 14], ['UTILITATS', 27], ["CANVI D'ANY", 16], ['RESTAURAR COPIA', 13]];
   $G2 = [['CAIXA PARCIAL', 17], ['TERMINALS', 1], ['FITXA BOTIGA', 2], ['COMPROVAR', 27]];
-  $nodes = [['Pantalla de venda', null, 0], ['ANUL·LAR ENCÀRRECS / ESBORRAR LÍNIES CRÈDIT', 30, 1], ['Funcions', null, 0]];
+  $nodes = [['Pantalla de venda', null, 0], ['ANUL·LAR ENCÀRRECS', 40, 1], ['ESBORRAR LÍNIES CRÈDIT / PASSAR-SE DE L\'OFERTA (encarregada)', 30, 1], ['Funcions', null, 0]];
   foreach ($FUN as [$tx, $pp]) $nodes[] = [$tx, $pp, 1, 'f'];
   $nodes[] = ['Gestió', null, 0];
   foreach ($G as [$tx, $pp]) { $nodes[] = [$tx, $pp, 1];

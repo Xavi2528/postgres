@@ -1959,7 +1959,7 @@ if ($a === 'enc_borrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     // o primero se devuelve el dinero con MOVIMENT (salida) poniendo el nº de encargo.
     if ((float)$e['tpv_efe'] > 0) json_out(['error' => "Aquest encàrrec té " . number_format((float)$e['tpv_efe'], 2, ',', '.') . " € a compte: no es pot anul·lar. Es pot MODIFICAR (posar o treure articles) mentre el total no baixi del que s'ha donat a compte, o tornar els diners amb MOVIMENT (sortida) posant el nº d'encàrrec."], 409);
     // 5.97 (20/12/2026, l'usuari: «cuando sea anular debe pedir contraseña de dependienta» · «su contraseña»): la de la dependenta que hi ha a la
-    // caixa, i ella ha de tenir el permís nº 30 en verd (abans valia la de qualsevol que el tingués); la llave mestra també.
+    // caixa, i ella ha de tenir el permís nº 40 en verd (5.98; el 30, encarregada, el porta inclòs) (abans valia la de qualsevol que el tingués); la llave mestra també.
     $cla = trim((string)($in['clave'] ?? ''));
     if (freno_bloqueado('cod') && !desbloquear_maestra($cla)) json_out(['error' => 'Demasiados intentos. Espera 15 minutos o escribe la llave maestra.'], 429);
     if (!es_maestra($cla)) {
@@ -1969,7 +1969,7 @@ if ($a === 'enc_borrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         if (directa_oficina() && ($B = base_empresa()) !== '') { try { $w = q1("SELECT g_cla, g_acc FROM `$B`.trabajo WHERE g_cod = ?", [(int)$t['g_cod']]); if ($w) { $code = trim((string)$w['g_cla']); if (trim((string)$w['g_acc']) !== '') $acc = (string)$w['g_acc']; } } catch (Throwable $x) {} }
         if ($code === '') json_out(['error' => $t['g_des'] . ' no tiene contraseña: ponla en la Oficina (Treballadors › Dades › Clau).'], 403);
         if (!preg_match('/^\d{4,9}$/', $cla) || !seg_clau_treb((int)$t['g_cod'], $code, $cla)) { freno_fallo('cod'); usleep(700000); json_out(['error' => 'Contraseña incorrecta.'], 403); }
-        if (substr(perm_acc($acc), 29, 1) !== 'S') json_out(['error' => $t['g_des'] . ' no tiene permiso para anular encargos.'], 403);
+        if (substr(perm_acc($acc), 39, 1) !== 'S') json_out(['error' => $t['g_des'] . ' no tiene permiso para anular encargos.'], 403);
     }
     enc_nota_tabla();
     $pdo = db(); $pdo->beginTransaction();
