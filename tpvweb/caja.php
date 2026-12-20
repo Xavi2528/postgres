@@ -3182,7 +3182,9 @@ $('formSi').onclick = async () => {
     cobrant = true; df = await dfCobra(r2(cob.t - efe), $('formErr')); cobrant = false;
     if (!df) return;
   }
-  cobrant = true; const err = await cob.paga(formSel, efe, cobImp); cobrant = false;   // l'efectiu teclejat va a caixa; la resta, a aquest mode
+  const esTq = !!df && cob.paga === cobraTicket;
+  cobrant = true; const err = await cob.paga(formSel, efe, esTq ? false : cobImp); cobrant = false;   // l'efectiu teclejat va a caixa; la resta, a aquest mode
+  if (!err && esTq) dfImprimeix(last, cobImp);   // 5.91
   if (err) $('formErr').textContent = err + (df ? ' · La targeta JA ESTÀ COBRADA: torna a tocar SÍ (no es tornarà a passar pel datàfon).' : '');
   else if (df) dfJa = null;
   if (cdJa) cdFi(err, $('formErr'));
@@ -3211,11 +3213,23 @@ $('payDf').onclick = async () => {
   cobrant = true; const df = await dfCobra(r2(cob.t - efe), $('payErr')); cobrant = false;
   if (!df) return;
   if (efe > 0 && !cdJa && !calaixFet) { calaixFet = true; obreCalaix(false); }
+  const esTq = cob.paga === cobraTicket;
   cobrant = true; const err = await cob.paga(+fo.c, efe, false); cobrant = false;
+  if (!err && esTq) dfImprimeix(last);   // 5.91
   if (err) $('payErr').textContent = err + ' · La targeta JA ESTÀ COBRADA: torna a tocar DATÀFON (no es tornarà a passar).';
   else dfJa = null;
   if (cdJa) cdFi(err, $('payErr'));
 };
+// 5.91 (20/12/2026, l'usuari: «en Figaró no sale el papel del datáfono» → «Sí, siempre»): cobrat amb el DATÀFON, el tiquet (porta les dades de la
+// targeta) surt sempre sol, quan ja està gravat. Sense impressora de tiquets assignada no s'obre la finestra del navegador, si no s'ha demanat imprimir.
+async function dfImprimeix(t, demanat) {
+  try {
+    if (!t) return;
+    if (!demanat) { const m = window.F360imp ? await F360imp.mira('tpv_tiquet') : null; if (!m || m.cap || !m.imp) return; }
+    if (t.off) { const w = window.open('', '_blank'); if (w) imprimeOffline(w, t.off); return; }
+    window.open('ticket.php?z=' + t.z + '&doc=' + t.doc + '&print=1&nocal=1', '_blank');
+  } catch (e) { toast('🖨️ El tiquet està cobrat, però no s\'ha pogut imprimir: toca IMPRIMIR.', 6000); }
+}
 async function dfCobra(imp, errEl) {
   if (!(imp > 0)) return {imp: 0};
   if (dfJa && Math.abs(dfJa.imp - imp) < 0.005) {
@@ -3390,13 +3404,12 @@ function dfqFila(x) {
   return '<div class="q' + (p ? ' p' : f ? ' f' : '') + '" style="' + (p || f ? '' : 'border-color:#1565c0') + '"><b>💳 ' + es(x.imp) + ' €</b><span class="t">' + esc(txt) + (x.efe > 0 ? ' <small>(+ ' + es(x.efe) + ' € en efectiu)</small>' : '') + (x.qui ? ' <small>(' + esc(x.qui) + ')</small>' : '') + '</span>' + bt + '</div>';
 }
 async function dfqPosa(fo, efe, imp) {
-  const w = imp ? window.open('', '_blank') : null;   // s'obre ara, amb el clic (després el navegador la bloquejaria)
   efe = r2(+efe || 0); const tot = cob.t;
   const body = cosTicket(+fo.c, efe); body.uuid = nouUuid(); body.prep = lines.map(l => ({n: l.nota || '', ja: l.ja || 0}));
   const viva = await feTanca(); if (viva) body.viva = viva;
   const x = {k: body.uuid, imp: r2(tot - efe), efe, body, estat: 'cua', qui: cajero ? cajero.n : '', ts: Date.now(), fn: fo.n,
              snap: {lines: JSON.parse(JSON.stringify(lines)), cli, tarifa, parkRef, encRef, ofertaClau}};
-  if (w) { cdqW[x.k] = w; try { w.document.write('<p style="font:20px system-ui">Esperant el pagament amb la targeta...</p>'); } catch (e) {} }
+  if (imp) x.vol = 1;   // 5.91: s'ha demanat imprimir (CAIXA/IMPRIMIR)
   if (efe > 0 && !calaixFet) obreCalaix(false); calaixFet = false;   // la part en efectiu va al calaix ara
   DFQ.push(x); dfqDesa();
   ticUuid = null; shut('mPay'); shut('mForma'); visorFi(tot, 0, null); feDeixa(); netejaTicket();
@@ -3421,7 +3434,6 @@ async function dfqTreballa() {
 }
 function dfqProblema(x, motiu, dubte) {
   x.estat = 'problema'; x.motiu = motiu; x.dubte = dubte ? 1 : 0; dfqDesa();
-  const w = cdqW[x.k]; if (w) { try { w.close(); } catch (e) {} delete cdqW[x.k]; }
   const d = document.createElement('div'); d.className = 'a'; d.innerHTML = '<span></span><button type="button">ENTESOS</button>';
   d.firstChild.textContent = '💳 DATÀFON: tiquet de ' + es(x.imp) + ' €' + (x.qui ? ' (' + x.qui + ')' : '') + ': ' + motiu; $('cdqAv').appendChild(d);
 }
@@ -3434,7 +3446,7 @@ async function dfqGrava(x) {   // la targeta està cobrada: es grava el tiquet (
     const m = r.oferta ? "és una diada / oferta plena i cal el codi d'administrador" : (r.error || 'Error');
     x.cobrat = 1; return dfqProblema(x, 'La targeta JA ESTÀ COBRADA (' + es(x.imp) + " €) però el tiquet NO s'ha gravat: " + m + '. Toca RECUPERAR i torna a cobrar-lo amb la targeta (no es tornarà a passar).');
   }
-  const w = cdqW[x.k]; if (w) { try { w.location = 'ticket.php?z=' + r.z + '&doc=' + r.doc + '&print=1&nocal=1'; } catch (e) {} delete cdqW[x.k]; }
+  dfImprimeix(r, !!x.vol);   // 5.91: el tiquet surt sempre
   last = r; x.estat = 'fet'; x.doc = r.doc; delete x.body; delete x.snap; dfqDesa();
   // 5.64 (17/12/2026, l'usuari: «los letreros, el ticket grabat y todo es muy lento»): sense el toast repetit i l'avís «gravat» només 2,5 s
   if (r.feErr) cdqAvis('El tiquet nº ' + r.doc + " està cobrat, però NO s'ha pogut enviar a preparar. Avisa de paraula.");
