@@ -31,7 +31,7 @@ main:has(> .frmenu.sub) > .benvinguda{display:none}
 .frmenu.sub .fr:not(.on){display:none}
 .frmenu.sub .fr.on{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);align-items:stretch;align-content:stretch;background:color-mix(in srgb,var(--c) 18%,#fff);border:0}
 .frmenu.sub .frnom{justify-content:center;gap:12px;padding:8px 12px;font-size:clamp(22px,min(5vh,2.4vw),46px);background:color-mix(in srgb,var(--c) 55%,#fff)}
-.frmenu.sub .frnom kbd{display:none}.frmenu.sub .frtor{display:inline-flex;align-items:center;gap:.35em;background:#6fdc7c;color:#000;border:3px solid #1f7a2b;border-radius:14px;padding:.18em .7em;margin-right:.5em;line-height:1.2;font-weight:800}   /* 2.857 (l'usuari): la fletxa de tornar, verda i grossa */
+.frmenu.sub .frnom kbd{display:none}.frmenu.sub .frtor{display:inline-flex;align-items:center;gap:.35em;background:#6fdc7c;color:#000;border:2px solid #1f7a2b;border-radius:12px;padding:.15em .6em;margin-right:.6em;font-size:.72em;line-height:1.2;font-weight:800}   /* 2.857 (l'usuari): la fletxa de tornar, verda i grossa */
 .frmenu.sub .frtor svg{width:1.25em;height:1.25em}.frmenu.sub .frnom:hover .frtor{background:#9af0a4}
 .frmenu.sub .frcar,.frmenu.sub .frops:not([hidden]){display:flex;flex-wrap:wrap;justify-content:center;align-content:center;align-items:stretch;gap:clamp(10px,2.4vh,26px) clamp(10px,1.3vw,24px);padding:12px}
 .frmenu.sub.car .frcar{display:none}
