@@ -26,16 +26,22 @@
     M.classList.toggle('sub', !!f); M.classList.toggle('car', !!c); if (f) window.scrollTo(0, 0);   // 2.597: el submenú sol, gros i al mig
   }
   function net() { f = c = 0; pinta(); }
+  // 2.855: carpeta d'una sola pantalla (Clients, Proveïdors): s'obre directament
+  function directa(nf, nc) {
+    if (!nc || !franja(nf).querySelector('.frc[data-d][data-c="' + nc + '"]')) return false;
+    var a = franja(nf).querySelector('.frops[data-c="' + nc + '"] a.fro'); if (a && !anant) { anant = true; a.click(); } return true;
+  }
   function numero(n) {
     if (anant) return;
     if (!f) { if (franja(n)) { f = n; pinta(); } return; }
-    if (!c) { if (franja(f).querySelector('.frc[data-c="' + n + '"]')) { c = n; pinta(); } return; }
+    if (!c) { if (directa(f, n)) return; if (franja(f).querySelector('.frc[data-c="' + n + '"]')) { c = n; pinta(); } return; }
     var o = franja(f).querySelector('.frops[data-c="' + c + '"] .fro[data-o="' + n + '"]'); if (!o || !o.href) return;   // sense href = sense permís (en gris)
     anant = true; o.click();
   }
   M.addEventListener('click', function (ev) {
     var b = ev.target.closest('button'); if (!b) return;
     var nf = +b.closest('.fr').dataset.f, nc = +(b.dataset.c || 0), ja = nf === f && nc === c;
+    if (directa(nf, nc)) return;
     f = ja ? 0 : nf; c = ja ? 0 : nc; pinta(); b.blur();
   });
   // Esc i la icona Sortir (2.626): d'un submenú, al menú general; del menú general, sortir del programa (ho pregunta)

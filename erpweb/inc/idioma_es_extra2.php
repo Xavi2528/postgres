@@ -2310,4 +2310,5 @@ return [
     'Tiquets' => 'Tickets',
     'Subcomptes' => 'Subcuentas',
     'Diari' => 'Diario',
+    'Clients de facturació' => 'Clientes de facturación', 'Clients de botigues' => 'Clientes de tiendas',   // 2.855
 ];

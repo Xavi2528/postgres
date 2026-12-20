@@ -13,7 +13,8 @@ const FRANGES = [
     'Vendes' => [
         'Previsió' => ['comanda.php?nou=1', 'generar_com.php', 'previsio.php', 'plantilles.php', 'llistplan.php'],
         'Albarà' => ['albara.php?nou=1', 'generar.php', 'llistalb.php', 'comprova.php', 'ordre.php'],   // 2.634: nit.php, a Producció
-        'Factura' => ['factura.php', 'generar_fac.php?m=pend', 'llistalb.php?doc=fac', 'cobrament.php']],
+        'Factura' => ['factura.php', 'generar_fac.php?m=pend', 'llistalb.php?doc=fac', 'cobrament.php'],
+        'Clients' => ['clients.php|Clients de facturació', 'clients_botiga.php|Clients de botigues']],   // 2.855 (20/12/2026, l'usuari: «los clientes han de ir en la línea de ventas al final, después de factura; y los proveedores en compras después de factura»)
     'Botigues' => [
         'Botigues' => ['botiga.php', 'botigues.php', 'pantalles.php', 'imatges.php', 'informes_vendes.php?inf=stock', 'llistdesp.php', 'informes_vendes.php?inf=albmag', 'prevbotigues.php', 'resum_ia.php'],   // 2.635: Resum del dia amb IA · 2.727 (l'usuari): primer Botigues, segon Dia a dia
         'Encàrrecs' => ['encarrecs.php|Encàrrecs Botigues', 'encarrecs_display.php', 'encarrecs_llistat.php', 'diada_llistat.php', 'botiga_web.php'],
@@ -24,7 +25,8 @@ const FRANGES = [
     'Compres' => [
         'Comandes' => ['compra.php?t=com', 'llistalb.php?doc=com'],
         'Albarà' => ['compra.php?t=alb', 'llistalb.php?doc=albc', 'incidencies.php'],
-        'Factura' => ['compra.php?t=fac', 'llistalb.php?doc=facc']],
+        'Factura' => ['compra.php?t=fac', 'llistalb.php?doc=facc'],
+        'Proveïdors' => ['proveidors.php']],
     'Producció' => [
         'Producció' => ['produccio.php', 'fabricacio.php?m=info', 'llistfab.php', 'fabricacio.php?m=dev', 'fabricacio.php?m=inc', 'fabricacio.php?m=enc', 'nit.php'],   // 2.634 (l'usuari): Impressió de la nit, a Producció (al final: no canvien les dreceres)
         'Repartiment' => ['produccio.php?m=rep', 'fabricacio.php?m=car', 'repart.php?m=rep', 'repart.php?m=com'],
@@ -45,12 +47,13 @@ const FRANGES = [
         'Compres' => ['compranu.php'],
         'Producció' => ['setmana.php', 'formula_est.php']],
     'General' => [
-        'Fitxes' => ['articles.php', 'clients.php', 'proveidors.php', 'treballadors.php', 'fitxes_tpv.php', 'clients_botiga.php'],
+        'Fitxes' => ['articles.php', 'treballadors.php', 'fitxes_tpv.php'],
         'Empresa' => ['empresa.php', 'actius.php?v=treb', 'registre.php', 'empresa.php?fitxa=1', 'avisos_inc.php?menu=1', 'treballs.php', 'correu.php|Correu de l\'empresa'],   // 2.811: correu de l'empresa
         'Terminals' => ['terminal.php', 'terminal.php?codiinst=1', 'impressores.php', 'formats.php'],
         // 2.718 (l'usuari: «no en el 7.5: dentro de Actualizar datos de FACWIN»): fora la carpeta 7.5; ara és una carpeta (pestanya) d'aquella pantalla
         'Utilitats' => ['facwin.php', 'tpvwin.php', 'facwin.php|Actualitzar dades de FACWIN', 'pdfs.php', 'espai.php', 'menus_imp.php', 'copia.php', 'restaurar.php', 'fitxer_facwin.php']],   // 2.740: fitxer de tiquets per a FACWIN, al final   // 2.733 (l'usuari): còpia i restaurar, al final (no canvien les dreceres)
 ];
+const FRANGES_DIRECTES = ['Proveïdors'];   // 2.855: carpetes d'una sola opció que s'obren directament, amb la icona de la pantalla
 const FRANGES_VERMELLES = [];   // 2.711: carpetes amb el nom en vermell
 
 // 2.597: la icona gran de cada opció als submenús (ICONES_F o ICONOS d'inc/menu.php), per pàgina. La que no hi és: 'llistat'.
@@ -145,7 +148,8 @@ function franges_menu(): void {
             // 2.790.8 (17/12/2026, l'usuari: «si una persona tiene la contabilidad en rojo, ese menú no se ha de ver»): una carpeta sense cap opció permesa
             // no surt (abans sortia amb les icones en gris); si no en queda cap, tampoc la franja. Els números (Ctrl) no canvien.
             if (!array_filter($ops, fn($o) => pot_entrar($o[1]))) continue;
-            $caps .= '<button type="button" class="frc' . (in_array($carpeta, FRANGES_VERMELLES, true) ? ' frvermell' : '') . '" data-c="' . $j . '" aria-expanded="false">' . $k($j) . $q(2) . $carp . '<span>' . h(t($carpeta)) . '</span></button>';
+            $dir = in_array($carpeta, FRANGES_DIRECTES, true) && count($ops) === 1;
+            $caps .= '<button type="button"' . ($dir ? ' data-d="1"' : '') . ' class="frc' . (in_array($carpeta, FRANGES_VERMELLES, true) ? ' frvermell' : '') . '" data-c="' . $j . '" aria-expanded="false">' . $k($j) . $q($dir ? 1 : 2) . ($dir ? icona_f(FRANGES_ICONES[$ops[0][1]] ?? 'llistat', 24) : $carp) . '<span>' . h(t($carpeta)) . '</span></button>';
             $cos .= '<div class="frops" data-c="' . $j . '" hidden>';
             foreach ($ops as [$txt, $p]) {
                 $n++; $ic = $q(1) . icona_f(FRANGES_ICONES[$p] ?? FRANGES_ICONES[(string)strtok($p, '?')] ?? 'llistat', 48);
