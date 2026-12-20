@@ -27,8 +27,11 @@ function llista_quadre(array $o): void {
  <div class="llqcos">
  <?php foreach ((array)$o['items'] as $r) {
      $f = (array)($r['f'] ?? []); $bx = in_array('baixa', $f, true);
-     echo '<a class="llqi' . ($bx ? ' llqbaixa' : '') . (!empty($r['on']) ? ' llqon' : '') . '" data-c="' . h((string)$r['c']) . '" data-f=" ' . h(implode(' ', $f)) . ' " data-x="' . h(mb_strtolower((string)($r['x'] ?? ''))) . '" href="' . h((string)$o['href'] . rawurlencode((string)$r['c'])) . '"'
-        . ($bx ? ' title="Baja"' : '') . '>' . h(trim((string)$r['n']) !== '' ? trim((string)$r['n']) : '#' . $r['c']) . (isset($r['sub']) && $r['sub'] !== '' ? '<small>' . h((string)$r['sub']) . '</small>' : '') . '</a>';
+     $nm = trim((string)$r['n']) !== '' ? trim((string)$r['n']) : '#' . $r['c'];
+     // 5.99: 'num' = el número al costat del nom; 'pl' = dies de plantilla d'encàrrecs ('plt' = quins). El nom per buscar va a data-n
+     $noms = isset($r['num']) ? '<span>' . h($nm) . ' <b class="llqnum">' . (int)$r['num'] . '</b>' . (!empty($r['pl']) ? ' <b class="llqpl" title="' . h((string)($r['plt'] ?? '')) . '">📅&nbsp;' . (int)$r['pl'] . '</b>' : '') . '</span>' : h($nm);
+     echo '<a data-n="' . h($nm) . '" class="llqi' .($bx ? ' llqbaixa' : '') . (!empty($r['on']) ? ' llqon' : '') . '" data-c="' . h((string)$r['c']) . '" data-f=" ' . h(implode(' ', $f)) . ' " data-x="' . h(mb_strtolower((string)($r['x'] ?? ''))) . '" href="' . h((string)$o['href'] . rawurlencode((string)$r['c'])) . '"'
+        . ($bx ? ' title="Baja"' : '') . '>' . $noms . (isset($r['sub']) && $r['sub'] !== '' ? '<small>' . h((string)$r['sub']) . '</small>' : '') . '</a>';
  } ?>
  </div>
 </div>
@@ -45,6 +48,8 @@ function llista_quadre(array $o): void {
 .llq .llqcos{flex:1;min-height:0;overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));grid-auto-rows:minmax(56px,auto);align-content:start;gap:0;border:1px solid #bdb6a3}
 .llq .llqi{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px;text-align:center;background:#ece9e1;border:1px solid #c9c3b2;color:#000;text-decoration:none;font:700 16px system-ui;text-transform:uppercase;line-height:1.1;overflow:hidden;word-break:break-word}
 .llq .llqi small{font:600 12px system-ui;text-transform:none;color:#333;margin-top:3px}
+.llq .llqi .llqnum{color:#000;background:#fff;border:1px solid #bdb6a3;border-radius:6px;padding:0 5px;font-size:14px;white-space:nowrap}
+.llq .llqi .llqpl{color:#000;background:#fff3c4;border:1px solid #d9b84a;border-radius:6px;padding:0 5px;font-size:14px;white-space:nowrap}
 .llq .llqi.llqon{background:linear-gradient(#e9f7ea,#c8e9cb);border-color:#2e7d32}
 .llq .llqi:hover,.llq .llqi:focus{border-color:#2e7d32;outline:none}
 .llq .llqi.llqbaixa{opacity:.55}
@@ -61,7 +66,7 @@ function llista_quadre(array $o): void {
     return fil === 'tots' || a.dataset.f.indexOf(' ' + fil + ' ') >= 0; }
   function aplica() { var q = nrm(f.value.trim()), vis = 0;
     cos.querySelectorAll('.llqi').forEach(function (a) {
-      a.hidden = !passa(a) || (q !== '' && nrm(a.firstChild.textContent).indexOf(q) < 0 && a.dataset.c.indexOf(q) !== 0 && nrm(a.dataset.x).indexOf(q) < 0);
+      a.hidden = !passa(a) || (q !== '' && nrm(a.dataset.n).indexOf(q) < 0 && a.dataset.c.indexOf(q) !== 0 && nrm(a.dataset.x).indexOf(q) < 0);
       if (!a.hidden) vis++; });
     n.textContent = vis; }
   aplica();
