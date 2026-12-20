@@ -111,7 +111,10 @@ if ($ok && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['fer'])
     if (!gzclose($gz)) { $diu(['err' => t('No s\'ha pogut escriure el fitxer de la còpia (disc ple?).')], true); @unlink($tmp); json_out(['error' => 1], 500); }
     clearstatcache(); $mida = filesize($tmp);
     registre('copia_seguretat', 'còpia de la base ' . $base . ': ' . $nT . ' taules, ' . $nF . ' files, ' . round($mida / 1048576, 1) . ' MB, ' . round(microtime(true) - $ini) . ' s' . ($errs ? ' · sense: ' . implode(',', $errs) : ''));
-    $nom = 'copia_fleca360_' . preg_replace('/\W/', '', $base) . '_' . date('Y-m-d_H-i') . '.f360.gz';
+    // 2.853 (20/12/2026, l'usuari: «los nombres de archivos también tendrían de ser con el nombre de la empresa, me ha hecho copia fleca360 GIR001»): empresa + web
+    $net = fn(string $x) => trim((string)preg_replace('/[^A-Za-z0-9.]+/', '-', strtr($x, ['à' => 'a', 'á' => 'a', 'è' => 'e', 'é' => 'e', 'í' => 'i', 'ï' => 'i', 'ò' => 'o', 'ó' => 'o', 'ú' => 'u', 'ü' => 'u', 'ç' => 'c', 'ñ' => 'n', 'À' => 'A', 'Á' => 'A', 'È' => 'E', 'É' => 'E', 'Í' => 'I', 'Ï' => 'I', 'Ò' => 'O', 'Ó' => 'O', 'Ú' => 'U', 'Ü' => 'U', 'Ç' => 'C', 'Ñ' => 'N'])), '-.');
+    $nomE = ''; try { $nomE = substr($net((string)(ficha_empresa()['em_nom'] ?? '')), 0, 40); } catch (Throwable $e) { error_log('erpweb copia nom: ' . $e->getMessage()); }
+    $nom = 'copia_' . (web_proves() ? 'PRUEBAS_' : '') . ($nomE !== '' ? $nomE : $net($base)) . '_' . $net(domini_web()) . '_' . date('Y-m-d_H-i') . '.f360.gz';
     $diu(['fi' => 1, 'f' => $nF, 'nom' => $nom, 'mb' => round($mida / 1048576, 1), 'sense' => $errs], true);
     json_out(['ok' => 1]);
 }
