@@ -1958,14 +1958,19 @@ if ($a === 'enc_borrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     // Con dinero a cuenta NO se anula: se MODIFICA (añadir o quitar artículos) mientras el total no baje de lo dado a cuenta,
     // o primero se devuelve el dinero con MOVIMENT (salida) poniendo el nº de encargo.
     if ((float)$e['tpv_efe'] > 0) json_out(['error' => "Aquest encàrrec té " . number_format((float)$e['tpv_efe'], 2, ',', '.') . " € a compte: no es pot anul·lar. Es pot MODIFICAR (posar o treure articles) mentre el total no baixi del que s'ha donat a compte, o tornar els diners amb MOVIMENT (sortida) posant el nº d'encàrrec."], 409);
-    // Només un administrador: treballador amb el permís «CRÈDIT / COMANDA FORN - ESBORRAR LÍNIES» (nº 30 de T13TRA.G_ACC) o la llave mestra.
+    // 5.97 (20/12/2026, l'usuari: «cuando sea anular debe pedir contraseña de dependienta» · «su contraseña»): la de la dependenta que hi ha a la
+    // caixa, i ella ha de tenir el permís nº 30 en verd (abans valia la de qualsevol que el tingués); la llave mestra també.
     $cla = trim((string)($in['clave'] ?? ''));
-    if ($cla === '') json_out(['error' => "Només un administrador pot anul·lar encàrrecs: cal el seu codi."], 403);
     if (freno_bloqueado('cod') && !desbloquear_maestra($cla)) json_out(['error' => 'Demasiados intentos. Espera 15 minutos o escribe la llave maestra.'], 429);
-    $adm = es_maestra($cla);
-    if (!$adm) foreach (q('SELECT g_cla, g_acc FROM t13tra WHERE g_baja IS NULL AND g_cla IS NOT NULL AND g_cla <> ?', ['']) as $t)
-        if (seg_clau_igual((string)$t['g_cla'], $cla) && substr((string)$t['g_acc'], 29, 1) === 'S') { $adm = true; break; }
-    if (!$adm) { freno_fallo('cod'); usleep(700000); json_out(['error' => "Codi incorrecte o sense permís per anul·lar encàrrecs."], 403); }
+    if (!es_maestra($cla)) {
+        $t = q1('SELECT g_cod, g_des, g_cla, g_acc FROM t13tra WHERE g_cod = ? AND g_baja IS NULL', [(int)($in['cajero'] ?? 0)]);
+        if (!$t) json_out(['error' => 'Elige primero la dependienta.'], 400);
+        $code = trim((string)($t['g_cla'] ?? '')); $acc = (string)($t['g_acc'] ?? '');
+        if (directa_oficina() && ($B = base_empresa()) !== '') { try { $w = q1("SELECT g_cla, g_acc FROM `$B`.trabajo WHERE g_cod = ?", [(int)$t['g_cod']]); if ($w) { $code = trim((string)$w['g_cla']); if (trim((string)$w['g_acc']) !== '') $acc = (string)$w['g_acc']; } } catch (Throwable $x) {} }
+        if ($code === '') json_out(['error' => $t['g_des'] . ' no tiene contraseña: ponla en la Oficina (Treballadors › Dades › Clau).'], 403);
+        if (!preg_match('/^\d{4,9}$/', $cla) || !seg_clau_treb((int)$t['g_cod'], $code, $cla)) { freno_fallo('cod'); usleep(700000); json_out(['error' => 'Contraseña incorrecta.'], 403); }
+        if (substr(perm_acc($acc), 29, 1) !== 'S') json_out(['error' => $t['g_des'] . ' no tiene permiso para anular encargos.'], 403);
+    }
     enc_nota_tabla();
     $pdo = db(); $pdo->beginTransaction();
     try {

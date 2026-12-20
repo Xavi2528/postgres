@@ -1390,9 +1390,9 @@ $('encSer').onclick = async () => {
 $('encAnu').onclick = async () => {
   const e = encE(); if (!e) return; if (e.tic === 'SI') { $('encErr').textContent = 'Aquest encàrrec ja està servit.'; return; }
   if (+e.efe > 0) { $('encErr').textContent = 'Té ' + es(+e.efe) + ' € a compte: no es pot anul·lar. Es pot MODIFICAR (posar o treure articles) mentre el total no baixi del que s\'ha donat a compte, o tornar els diners amb MOVIMENT (sortida) posant el nº d\'encàrrec ' + e.doc + '.'; return; }
-  if (!await siNo('Anul·lar l\'encàrrec nº ' + e.doc + ' de ' + (e.n || '') + '?')) return;
-  const clave = ((await demana('Només un ADMINISTRADOR pot anul·lar encàrrecs.\nCodi de l\'administrador:', '', 'password')) || '').trim(); if (!clave) return;
-  const j = await apiPost('enc_borrar', {doc: e.doc, clave}); if (j.error) { $('encErr').textContent = j.error; return; } if (j.avis) await avis(j.avis + '.'); encSel = null; pintaEncLista();
+  if (!cajero) { abreCajeros(true); return; }   // 5.97: la contrasenya és la de la dependenta que hi ha a la caixa
+  const clave = ((await demana('Anul·lar l\'encàrrec nº ' + e.doc + ' de ' + (e.n || '') + '.\nContraseña de ' + cajero.n + ':', '', 'password')) || '').trim(); if (!clave) return;
+  const j = await apiPost('enc_borrar', {doc: e.doc, cajero: cajero.c, clave}); if (j.error) { $('encErr').textContent = j.error; return; } if (j.avis) await avis(j.avis + '.'); encSel = null; pintaEncLista();
 };
 async function encATiquet(mod) {
   const e = encE(); if (!e) return;
