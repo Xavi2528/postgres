@@ -2260,4 +2260,12 @@ return [
     'MAGATZEM: ALBARANS DE COMPRA' => 'ALMACÉN: ALBARANES DE COMPRA',
     // 2.847
     'De quina botiga' => 'De qué tienda',
+    // 2.850
+    'Plantilla de caixera a totes' => 'Plantilla de cajera a todas', 'Posar els mateixos permisos a totes les caixeres de cop' => 'Poner los mismos permisos a todas las cajeras de una vez',
+    'No hi ha res per tornar enrere.' => 'No hay nada para deshacer.', 'Fet: %d treballadors tornen a estar com abans.' => 'Hecho: %d trabajadores vuelven a estar como antes.',
+    'No n\'hi ha cap de marcada.' => 'No hay ninguna marcada.', 'Fet: %d caixeres tenen la plantilla.' => 'Hecho: %d cajeras tienen la plantilla.',
+    'A la Caixa, en verd només' => 'En la Caja, en verde solo', 'La resta de la Caixa, l\'Oficina i l\'Obrador, en vermell.' => 'El resto de la Caja, la Oficina y el Obrador, en rojo.',
+    'Treu la marca de les que siguin encarregades: si no, perdrien els seus permisos. Les que tenen Oficina o Obrador surten sense marcar.' => 'Quita la marca de las que sean encargadas: si no, perderían sus permisos. Las que tienen Oficina u Obrador salen sin marcar.',
+    'La teva contrasenya' => 'Tu contraseña', 'POSAR-LA A LES MARCADES' => 'PONERLA A LAS MARCADAS', 'Tornar enrere l\'última vegada' => 'Deshacer la última vez',
+    'ja la té' => 'ya la tiene', 'en verd' => 'en verde', 'encarregada?' => '¿encargada?', 'No hi ha cap treballador de Tipus Caixer/a.' => 'No hay ningún trabajador de Tipo Cajero/a.',
 ];
