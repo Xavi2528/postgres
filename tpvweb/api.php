@@ -1706,6 +1706,9 @@ if (($a === 'encw_cobrar' || $a === 'encw_portar') && $_SERVER['REQUEST_METHOD']
         $pdo->commit();
     } catch (RuntimeException $x) { $pdo->rollBack(); json_out(['error' => $x->getMessage()], 409); }
     catch (Throwable $x) { $pdo->rollBack(); error_log('tpvweb encw_portar: ' . $x->getMessage()); json_out(['error' => "No s'ha pogut portar: " . err_msg($x)], 500); }
+    // 5.92: si és un obsequi dels Amics, la fitxa de l'amic segueix l'encàrrec (botiga i número nous)
+    if (trim((string)$e['tpv_win']) === 'OBS') try { ex("UPDATE `$B`.mkt_obs SET tienda = ?, `any` = ?, tpv_doc = ? WHERE tienda = ? AND `any` = ? AND tpv_doc = ?", [$t, $yA, $nou, $tO, $yO, $dO]); }
+        catch (Throwable $x) { error_log('tpvweb amics portar: ' . $x->getMessage()); }
     $av = enc_v2_porta([$tO, $yO, $dO], [$t, $yA, $nou], substr((string)$e['tpv_fec'], 0, 10), '`' . $B . '`.');   // 4.26: l'albarà del viatge 2
     try { registre_tpv('encw_portar', "de botiga $tO nº $yO-$dO a botiga $t nº $yA-$nou", (int)$caj['g_cod']); } catch (Throwable $x) {}
     json_out(['ok' => true, 'doc' => enc_codi($nou, $yA), 'fec' => (string)$e['tpv_fec'], 'alla' => $alla, 'avis' => $av]);
@@ -1825,7 +1828,7 @@ if ($a === 'enc_guardar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $ob = !empty($in['ob']) ? 1 : 0; $dia = !empty($in['imp']) ? 'S' : 'N';     // TPV_OB = imprimir obrador, TPV_DIA 'S' = imprimir al grabar (tpvwin)
     $mod = null;
     if (!empty($in['doc'])) {                                                 // MODIFICAR: el encargo ya existe y sigue pendiente
-        $mod = q1('SELECT tpv_doc, tpv_efe, tpv_tic, tpv_fec FROM t71enc WHERE tpv_doc = ?', [enc_doc($in['doc'])]);   // deixa la connexió a l'any de l'encàrrec
+        $mod = q1('SELECT tpv_doc, tpv_efe, tpv_tic, tpv_fec, tpv_win FROM t71enc WHERE tpv_doc = ?', [enc_doc($in['doc'])]);   // deixa la connexió a l'any de l'encàrrec
         if (!$mod || trim((string)$mod['tpv_tic']) !== '') json_out(['error' => 'Aquest encàrrec ja està servit o anul·lat.'], 409);
         $in['acuenta'] = 0;                                                   // lo entregado a cuenta no cambia
     }
@@ -1891,6 +1894,10 @@ if ($a === 'enc_guardar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             enc_notas_guardar($doc, $notas);
             $pdo->commit();
         } catch (Throwable $e) { $pdo->rollBack(); json_out(['error' => 'No se pudo modificar el encargo: ' . err_msg($e)], 500); }
+        // 5.92 (20/12/2026, l'usuari: «que cambie también en Marketing Amics»): el dia nou d'un obsequi dels Amics, també a la fitxa de l'amic (erpweb/marketing.php)
+        if (trim((string)$mod['tpv_win']) === 'OBS' && ($B = base_empresa()) !== '') try {
+            ex("UPDATE `$B`.mkt_obs SET dia = ? WHERE tienda = ? AND `any` = ? AND tpv_doc = ?", [$fecha, (int)($_SESSION['tienda_cod'] ?? 0), (int)(q1('SELECT @any y')['y'] ?? 0), $doc]);
+        } catch (Throwable $e) { error_log('tpvweb amics dia: ' . $e->getMessage()); }
         json_out(['ok' => true, 'doc' => enc_codi($doc), 'total' => $tot, 'acuenta' => 0] + $encFi($doc));
     }
     any_torna();                                                              // la Z i els moviments, de l'any del calaix
