@@ -17,7 +17,8 @@ try { if (!q1("SHOW COLUMNS FROM trabajo LIKE 'g_acob'")) ex('ALTER TABLE trabaj
  *  sense comptar el treballador $cod. Torna ['r' => columnes, 'noms' => qui els té] o null. */
 // 2.751 (l'usuari: «una caixera és Caixa així, Oficina i Obrador en vermell» · «això de fitxa marcada no, ho has d'esborrar»):
 // el semàfor de Caixa d'una caixera, el de la Yolanda a fleca360.com: TANCAR CAIXA (6), TIQUETS ANTERIORS (22) i DEVOLUCIONS (39) en verd.
-const CAIXERA_ACC = 'NNNNNSNNNNNNNNNNNNNNNSNNNNNNNNNNNNNNNNSN';
+// 2.848 (20/12/2026, l'usuari: «la ficha de la 142, para que queden todas así» · «son 4 iconos» · «anular encargos»): també ANUL·LAR ENCÀRRECS (30).
+const CAIXERA_ACC = 'NNNNNSNNNNNNNNNNNNNNNSNNNNNNNSNNNNNNNNSN';
 // 2.221 (l'usuari): l'extern és d'un proveïdor (codi de proveed)
 try { if (!q1("SHOW COLUMNS FROM trabajo LIKE 'g_prov'")) ex('ALTER TABLE trabajo ADD COLUMN g_prov INT NULL'); } catch (Throwable $e) { error_log('erpweb g_prov: ' . $e->getMessage()); }
 try { if (!q1("SHOW COLUMNS FROM trabajo LIKE 'g_rfid'")) ex('ALTER TABLE trabajo ADD COLUMN g_rfid VARCHAR(40) NULL'); } catch (Throwable $e) { error_log('erpweb g_rfid: ' . $e->getMessage()); }
