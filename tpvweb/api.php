@@ -760,7 +760,8 @@ function cd_arrod_mov(int $z, float $arr, string $ref, array $caj, ?int $cli, st
 // ---------- CRÈDIT: cobrar lo fiado a clientes (T44CRE) ----------
 if ($a === 'cred_clientes') {
     json_out(['clientes' => q('SELECT g_cli c, g_nomc n, SUM(g_sal) s, COUNT(*) k FROM ' . tcre() . " WHERE g_pag IS NULL OR g_pag <> 'C' GROUP BY g_cli, g_nomc ORDER BY g_nomc"),
-              'tipos' => q('SELECT g_cod c, g_des d, g_tip t FROM t41tip WHERE g_cob = 1 ORDER BY g_des')]);
+              // 5.95 (20/12/2026, l'usuari: «en cobro tickets falta el datáfono»): també les formes de cobrament dels tiquets (k = 1: Targeta...), menys el crèdit i el «tiquet a 0»
+              'tipos' => array_values(array_filter(q('SELECT g_cod c, g_des d, g_tip t, g_cobt k FROM t41tip WHERE g_cob = 1 OR (g_cobt = 1 AND g_cod <> 1 AND COALESCE(g_val, 0) <> 1) ORDER BY g_des'), fn($x) => !(int)$x['k'] || !preg_match('/^\s*cr[eéè]dit/iu', (string)$x['d'])))]);
 }
 if ($a === 'cred_lista') {
     $c = (int)($_GET['c'] ?? 0); $n = (string)($_GET['n'] ?? '');
@@ -769,7 +770,7 @@ if ($a === 'cred_lista') {
 if ($a === 'cred_cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check(); $in = json_decode(file_get_contents('php://input'), true) ?: [];
     $caj = q1('SELECT g_cod, g_des FROM t13tra WHERE g_cod = ?', [(int)($in['cajero'] ?? 0)]); if (!$caj) json_out(['error' => 'Elige un cajero.'], 400);
-    $tp = q1('SELECT g_cod, g_des, g_tip FROM t41tip WHERE g_cod = ? AND g_cob = 1', [(int)($in['tipo'] ?? 0)]); if (!$tp) json_out(['error' => 'Forma de cobro no válida.'], 400);
+    $tp = q1('SELECT g_cod, g_des, g_tip, g_cobt FROM t41tip WHERE g_cod = ? AND (g_cob = 1 OR (g_cobt = 1 AND g_cod <> 1 AND COALESCE(g_val, 0) <> 1))', [(int)($in['tipo'] ?? 0)]); if (!$tp) json_out(['error' => 'Forma de cobro no válida.'], 400);
     $items = is_array($in['items'] ?? null) ? $in['items'] : []; if (!$items) json_out(['error' => 'Marca qué tickets se cobran.'], 400);
     $pagar = round((float)($in['importe'] ?? 0), 2); if ($pagar <= 0) json_out(['error' => 'Importe no válido.'], 400);
     // 4.54: en efectiu amb el CashDro, el client ha pagat l'import arrodonit a 5 cèntims a la baixa: el deute queda pagat sencer i el
@@ -790,7 +791,7 @@ if ($a === 'cred_cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($sal <= $rest + 0.004) { $parte = $sal; ex('UPDATE ' . tcre() . " SET g_pag = 'C' WHERE g_numz = ? AND g_doc = ? AND g_any = ?" . $wF, array_merge([$cr['g_numz'], $cr['g_doc'], $cr['g_any']], $pF)); }
             else { $parte = $rest; ex('UPDATE ' . tcre() . ' SET g_sal = ? WHERE g_numz = ? AND g_doc = ? AND g_any = ?' . $wF, array_merge([round($sal - $rest, 2), $cr['g_numz'], $cr['g_doc'], $cr['g_any']], $pF)); }
             $rest = round($rest - $parte, 2); $cobrado = round($cobrado + $parte, 2); $cnt++;
-            $tipMov = (int)$tp['g_tip'] === 1 ? 2 : (int)$tp['g_tip'];       // si "resta", pasa a neutro (como el original)
+            $tipMov = (int)$tp['g_tip'] === 1 || ((int)$tp['g_cobt'] === 1 && empty($in['efec'])) ? 2 : (int)$tp['g_tip'];       // si "resta", pasa a neutro (como el original) · 5.95: la targeta també (no és efectiu del calaix)
             $movs[] = [$z, (int)$cr['g_doc'], date('Y-m-d'), date('G:i'), (int)$tp['g_cod'], mb_substr((string)$tp['g_des'], 0, 20), mb_substr(fecha_es($cr['g_fec']) . ' Z ' . (int)$cr['g_numz'] . ' TIQ. ' . (int)$cr['g_doc'], 0, 30), $parte, $cliId, $cr['g_nomc'], (int)$caj['g_cod'], mb_substr((string)$caj['g_des'], 0, 20), $tipMov, 'C', $cr['g_tra']];
         }
         if ($cnt === 0) throw new RuntimeException('Nada que cobrar.');
@@ -891,7 +892,7 @@ if ($a === 'cob_docs_cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         foreach ($aplic as $k => [$d, $p]) {                   // un moviment de caixa per document: es veu què s'ha cobrat
             $ref = 'COB. ' . preg_replace(['/^ALB /', '/^FRA /'], ['ALB ', 'F'], (string)$d['ref']);
             ex('INSERT INTO t42mov (g_numz, g_doc, g_fec, g_hor, g_cod, g_des, g_nom, g_imp, g_cli, g_nomc, g_caj, g_nomj, g_tip, g_any) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-               [$z, null, date('Y-m-d'), date('G:i'), (int)$tp['g_cod'], mb_substr((string)$tp['g_des'], 0, 20), mb_substr($ref, 0, 30), $k === $kM ? round($p - $arr, 2) : $p, null, mb_substr($nomC, 0, 30), (int)$caj['g_cod'], mb_substr((string)$caj['g_des'], 0, 20), (int)$tp['g_tip'], null]);
+               [$z, null, date('Y-m-d'), date('G:i'), (int)$tp['g_cod'], mb_substr((string)$tp['g_des'], 0, 20), mb_substr($ref, 0, 30), $k === $kM ? round($p - $arr, 2) : $p, null, mb_substr($nomC, 0, 30), (int)$caj['g_cod'], mb_substr((string)$caj['g_des'], 0, 20), $forma ? 2 : (int)$tp['g_tip'], null]);   // 5.95: targeta... = informatiu, no suma efectiu
         }
         $pdo->commit(); $pdB->commit();
     } catch (RuntimeException $e) { if ($pdo->inTransaction()) $pdo->rollBack(); if ($pdB && $pdB->inTransaction()) $pdB->rollBack(); json_out(['error' => $e->getMessage()], 400); }

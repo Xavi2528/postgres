@@ -2651,7 +2651,7 @@ async function creMostra() {
   let files = [];
   if (creK === 'T') {
     const [l, d] = await Promise.all([api('cob_tiq', '&c=' + cod + (perNom ? '&n=' + encodeURIComponent(c.nc) : '')), creFor.T ? Promise.resolve(null) : (await fetch('api.php?a=cred_clientes')).json()]);
-    if (d) creFor.T = d.tipos.map(t => ({c: t.c, d: t.d, t: +t.t}));
+    if (d) creFor.T = d.tipos.map(t => ({c: t.c, d: t.d, t: +t.t, k: +t.k || 0}));   // 5.95: k = forma de cobrament del tiquet (Targeta...)
     creTiq = l || [];
     files = creTiq.map(x => ({k: JSON.stringify({z: x.z, d: x.d, y: x.y, f: x.f}), s: x.s, r: 'TIQ. ' + esc(x.d), f: x.f, t: x.t || '', tot: x.tot}));
   } else {
@@ -2664,12 +2664,10 @@ async function creMostra() {
   if (!files.length) { $('creItems').innerHTML = '<p class="mut">No té res per cobrar' + (creK === 'T' ? ' (tiquets fiats).' : (creK === 'A' ? ' (albarans).' : ' (factures).')) + '</p>'; $('creTipos').innerHTML = ''; creRecalc(); return; }
   // com Moviments: files grans, sense marcar; en marcar-les, l'import és el que en falta (es pot canviar: es cobren primer els més antics)
   $('creItems').innerHTML = files.map(x => `<label class="mrow" style="display:flex;gap:10px;align-items:center;font-size:17px;padding:8px;margin:3px 0"><input type="checkbox" class="chk" data-k="${esc(x.k)}" data-s="${x.s}" style="width:26px;height:26px"> <b>${x.r}</b> <span class="mut">${esc((x.f || '').split('-').reverse().join('/'))}${x.t ? ' · ' + esc(x.t) : ''}</span><span style="margin-left:auto">${es(x.s)} €${x.tot !== undefined && x.s != x.tot ? ' <small>de ' + es(x.tot) + '</small>' : ''}</span></label>`).join('');
-  const fs = creK === 'T' ? (creFor.T || []) : (creFor.D || []);
   // 5.28 (l'usuari: «en cobro de tiquets, albaranes y facturas, al cobrar ha de pedir como si fuera el tiquet normal, efectivo, y si es cero movimientos»):
-  //   un sol botó COBRAR → la pantalla de cobrament del tiquet (EFECTIU, canvi; 0 + CAIXA = les formes de cobrament). Amb el CashDro, els botons d'abans.
-  $('creTipos').innerHTML = (window.CashDro && CashDro.actiu && !senseXarxa)
-    ? fs.map(t => `<button type="button" data-t="${t.c}" style="margin:3px;font-size:20px;padding:12px 20px">${esc(t.d)}</button>`).join('')
-    : '<button type="button" id="creCobrar" style="margin:3px;font-size:24px;font-weight:800;padding:14px 34px;color:#000;background:#c8e9cb;border:2px solid #2e7d32;border-radius:10px">💶 COBRAR</button>';
+  //   un sol botó COBRAR → la pantalla de cobrament del tiquet (EFECTIU, canvi; 0 + CAIXA = les formes de cobrament).
+  // 5.95 (20/12/2026, l'usuari: «en cobro tickets falta el datáfono, tiene de ser igual que el cierre de un ticket»): amb el CashDro, també
+  $('creTipos').innerHTML = '<button type="button" id="creCobrar" style="margin:3px;font-size:24px;font-weight:800;padding:14px 34px;color:#000;background:#c8e9cb;border:2px solid #2e7d32;border-radius:10px">💶 COBRAR</button>';
   creRecalc();
 }
 function creRecalc() {
@@ -2686,19 +2684,21 @@ async function creCobrar() {   // 5.28: com el tiquet normal
   if (!(imp > 0)) { $('creErr').textContent = 'Importe no válido.'; return; }
   $('creErr').textContent = '';
   const T = creK === 'T', fl = T ? (creFor.T || []) : (creFor.D || []);
-  const efT = T ? fl.find(x => +x.t === 0) : {c: 0};                                   // la forma EFECTIU
-  const formes = fl.filter(x => T ? +x.t !== 0 && +x.c !== 1 : +x.c !== 0).map(x => ({c: +x.c, n: x.d}));   // les altres (sense crèdit)
-  const crida = (tipo, importe, keys) => T ? apiPost('cred_cobrar', {cajero: cajero.c, tipo: tipo, importe: importe, items: keys.map(k => JSON.parse(k))})
-                                           : apiPost('cob_docs_cobrar', {cajero: cajero.c, cli: creCli.ext ? creCli.ext.c : 0, forma: tipo, importe: importe, docs: keys});
+  const efT = T ? fl.find(x => +x.t === 0 && !x.k) || fl.find(x => +x.t === 0 && !/targ|tarj|card|visa|dat[àa]f|tpv/i.test(x.d)) : {c: 0};   // la forma EFECTIU (5.95: mai la targeta)
+  const formes = fl.filter(x => T ? x !== efT && +x.c !== 1 && (x.k || +x.t !== 0) : +x.c !== 0).map(x => ({c: +x.c, n: x.d}));   // les altres (sense crèdit)
+  const crida = (tipo, importe, keys, efec, arr) => T ? apiPost('cred_cobrar', {cajero: cajero.c, tipo: tipo, importe: importe, efec: efec ? 1 : 0, arrod5: arr || 0, items: keys.map(k => JSON.parse(k))})
+                                           : apiPost('cob_docs_cobrar', {cajero: cajero.c, cli: creCli.ext ? creCli.ext.c : 0, forma: tipo, importe: importe, arrod5: arr || 0, docs: keys});
+  let fet = 0;   // 5.95: la part en efectiu ja gravada (si la resta falla i es torna a provar, no es cobra dos cops)
   const pendents = async () => {   // després de la part en efectiu, els marcats que encara deuen
     if (T) { const c = creCli, l = await api('cob_tiq', '&c=' + c.c + (c.nc !== undefined ? '&n=' + encodeURIComponent(c.nc) : '')) || [];
       const ks = new Set(l.map(x => JSON.stringify({z: x.z, d: x.d, y: x.y, f: x.f}))); return marc.filter(k => ks.has(k)); }
     const r = await api('cob_docs', '&cli=' + (creCli.ext ? creCli.ext.c : 0) + '&t=' + creK); const ks = new Set(((r && r.docs) || []).map(x => String(x.id))); return marc.filter(k => ks.has(String(k)));
   };
-  abreCobro({lbl: 'COBRO ' + (T ? 'TIQUETS' : creK === 'A' ? 'ALBARANS' : 'FACTURES'), t: imp, sub: creCli.n, formes: formes, paga: async (forma, efe) => {
-    const cash = forma === null ? imp : Math.min(r2(efe || 0), imp), rest = forma === null ? 0 : r2(imp - cash);
-    if (cash > 0) { if (!efT) return 'Aquesta botiga no té cap forma de cobrament EFECTIU (Gestió › TIPUS MOVIMENTS).';
-      const j = await crida(+efT.c, cash, marc); if (!j || j.error) return (j && j.error) || 'Error'; }
+  abreCobro({lbl: 'COBRO ' + (T ? 'TIQUETS' : creK === 'A' ? 'ALBARANS' : 'FACTURES'), t: imp, sub: creCli.n, formes: formes, cd: 1, paga: async (forma, efe, _imp, extra) => {
+    const cash = fet || (forma === null ? imp : Math.min(r2(efe || 0), imp)), rest = r2(imp - cash);
+    if (forma === null && rest > 0) return 'Ja s\'han cobrat ' + es(fet) + ' € en efectiu: falten ' + es(rest) + ' €. Posa 0 i tria com es paga la resta.';
+    if (cash > 0 && !fet) { if (!efT) return 'Aquesta botiga no té cap forma de cobrament EFECTIU (Gestió › TIPUS MOVIMENTS).';
+      const j = await crida(+efT.c, cash, marc, 1, extra && extra.arrod5 ? r2(imp - baix5(imp)) : 0); if (!j || j.error) return (j && j.error) || 'Error'; fet = cash; }   // 4.54: amb el CashDro, a 5 cèntims a la baixa: el deute queda pagat sencer
     if (rest > 0) { const ks = cash > 0 ? await pendents() : marc;
       const j = await crida(forma, rest, ks); if (!j || j.error) return (cash > 0 ? 'Efectiu cobrat (' + es(cash) + ' €); la resta no: ' : '') + ((j && j.error) || 'Error'); }
     shut('mPay'); shut('mForma'); shut('mCre');
@@ -2706,40 +2706,10 @@ async function creCobrar() {   // 5.28: com el tiquet normal
     return '';
   }});
 }
-$('creTipos').onclick = async e => {
-  if (e.target.closest('#creCobrar')) { if (creCli) creCobrar(); return; }
-  const b = e.target.closest('[data-t]'); if (!b || !creCli) return;
-  const marc = [...document.querySelectorAll('#creItems .chk:checked')].map(c => c.dataset.k);
-  const imp = parseFloat($('creImp').value.replace(',', '.'));
-  if (!marc.length) { $('creErr').textContent = 'Marca lo que paga.'; return; }
-  if (!(imp > 0)) { $('creErr').textContent = 'Importe no válido.'; return; }
-  // 4.54: en EFECTIU amb el CashDro, el client paga a la màquina l'import arrodonit a 5 cèntims a la baixa (el deute queda pagat sencer)
-  const fo = (creK === 'T' ? (creFor.T || []) : (creFor.D || [])).find(t => +t.c === +b.dataset.t);
-  const cd = !!(window.CashDro && CashDro.actiu && !senseXarxa && (creK === 'T' ? fo && fo.t === 0 : +b.dataset.t === 0));
-  const i5 = cd ? baix5(imp) : imp;
-  if (cd && !(i5 > 0)) { $('creErr').textContent = 'Amb el CashDro, com a mínim 0,05 €.'; return; }
-  if (!await siNo(cd ? 'Cobrar ' + es(i5) + ' € a ' + creCli.n + ' amb el CASHDRO' + (i5 < imp - 0.004 ? ' (deute ' + es(imp) + ' €, arrodonit a 5 cèntims)' : '') + '?'
-                     : 'Cobrar ' + es(imp) + ' € a ' + creCli.n + ' (' + b.textContent + ')?')) return;
-  let pagat = imp, arr = 0, r = null;
-  if (cd) {
-    const p = CashDro.pend;   // ja cobrat a la màquina (el servidor va fallar): no es tornen a demanar els diners
-    if (p && p === creCd && Math.abs(p.imp - i5) < 0.005) r = p;
-    else r = await CashDro.cobra(i5, {qui: cajero ? cajero.n : ''});
-    if (r.error) { $('creErr').textContent = 'CASHDRO: ' + r.error; return; }
-    if (r.cancel) { $('creErr').textContent = "Cobrament cancel·lat al CashDro (no s'ha quedat res)."; return; }
-    CashDro.pend = r; creCd = r;
-    if (r.nodisp > 0) await avisGran('EL CASHDRO NO HA POGUT TORNAR\n' + es(r.nodisp) + ' €\nCal donar-los al client');
-    if (r.net >= i5 - 0.025) arr = r2(imp - i5);           // pagat: la diferència de l'arrodoniment es perdona
-    else { pagat = r.net; if (!(pagat > 0)) { $('creErr').textContent = 'Al CashDro no ha entrat res.'; return; } toast('CASHDRO: només han entrat ' + es(pagat) + ' €: es cobra això.', 6000); }
-  }
-  const j = creK === 'T'
-    ? await apiPost('cred_cobrar', {cajero: cajero.c, tipo: +b.dataset.t, importe: pagat, arrod5: arr, items: marc.map(k => JSON.parse(k))})
-    : await apiPost('cob_docs_cobrar', {cajero: cajero.c, cli: creCli.ext ? creCli.ext.c : 0, forma: +b.dataset.t, importe: pagat, arrod5: arr, docs: marc});
-  if (j.error) { $('creErr').textContent = j.error + (r ? ' · Els diners ja són al CashDro: torna a cobrar (no es tornaran a demanar).' : ''); return; }
-  if (r) { creCd = null; CashDro.importa(r.id); }
-  shut('mCre'); toast('Cobrado ' + es(r ? r.net : j.cobrado) + ' €' + (r ? (r.tornat > 0 ? ' · canvi ' + es(r.tornat) + ' € (el CashDro)' : '') : (j.cambio > 0 ? ' · devolver ' + es(j.cambio) + ' €' : '')));
+$('creTipos').onclick = e => {
+  if (e.target.closest('#creCobrar') && creCli) creCobrar();
 };
-let creCd = null;   // 4.54: cobrament del CashDro d'un deute que el servidor encara no ha gravat// Moviments: entradas y salidas de efectivo (cambio, pagos a proveedores, retiradas...)
+// Moviments: entradas y salidas de efectivo (cambio, pagos a proveedores, retiradas...)
 let movTipo = null;
 async function abreMov() {
   if (!cajero) { abreCajeros(true); return; }
@@ -3130,7 +3100,7 @@ async function caixa(imp) {
   if (cobrant) return;
   const v = efeVal(); if (Number.isNaN(v)) { $('payErr').textContent = "L'efectiu no és un import vàlid."; return; }
   cobImp = imp; let e = v === null ? cob.t : v;
-  if (cdUsa() && e >= cob.t - 0.004 && !cdJa && !CashDro.pend && !encRef && cajero) { cdqPosa(imp); return; }   // 4.51: tot en efectiu → a la cua; la caixa segueix
+  if (cdUsa() && cob.paga === cobraTicket && e >= cob.t - 0.004 && !cdJa && !CashDro.pend && !encRef && cajero) { cdqPosa(imp); return; }   // 4.51: tot en efectiu → a la cua; la caixa segueix
   if (cdUsa() && e > 0 && e < cob.t - 0.004) e = baix5(e);   // 4.55 (l'usuari: «lo que se cobra con la CashDro siempre se ha de redondear»): també la part en efectiu d'un pagament mixt (la resta, exacta amb l'altra forma)
   if (cdUsa() && e > 0) {
     // 3.54 CASHDRO: la màquina cobra l'efectiu (el total, o la part teclejada si és menys) i torna el canvi; no hi ha 1r/2n CAIXA
@@ -3233,7 +3203,7 @@ async function dfCobra(imp, errEl) {
 // ---- 3.54 CASHDRO (l'usuari: «al pulsar efectivo la venta irá por la máquina»): assets/cashdro.js + programa fleca360 Impressió 1.8 ----
 // Només als tiquets (no als a compte dels encàrrecs ni als albarans) i amb connexió amb el servidor.
 let cdJa = null;   // cobrament del CashDro ja fet per al tiquet que s'està cobrant (fins que es grava)
-function cdUsa() { return !!(window.CashDro && CashDro.actiu && cob && cob.paga === cobraTicket && !senseXarxa); }
+function cdUsa() { return !!(window.CashDro && CashDro.actiu && cob && (cob.paga === cobraTicket || cob.cd) && !senseXarxa); }   // 5.95: cob.cd = Cobros
 async function cdCobra(imp, errEl) {
   let r = null; const p = CashDro.pend;
   if (p && p === cdJa) r = p;   // ja cobrat per a aquest tiquet (el servidor ha fallat o s'ha tornat enrere): no es tornen a demanar els diners
