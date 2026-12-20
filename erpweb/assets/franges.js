@@ -14,7 +14,7 @@
     };
     return;
   }
-  var f = 0, c = 0, anant = false, dret = false;   // 2.859 (l'usuari: «has de salir dos veces»): dret = la carpeta s'ha obert d'un sol clic des del menú general; tornar també hi va d'un sol cop
+  var f = 0, c = 0, anant = false;
   function franja(n) { return M.querySelector('.fr[data-f="' + n + '"]'); }
   function pinta() {
     M.querySelectorAll('.fr').forEach(function (s) {
@@ -25,7 +25,7 @@
     });
     M.classList.toggle('sub', !!f); M.classList.toggle('car', !!c); if (f) window.scrollTo(0, 0);   // 2.597: el submenú sol, gros i al mig
   }
-  function net() { f = c = 0; dret = false; pinta(); }
+  function net() { f = c = 0; pinta(); }
   // 2.855: carpeta d'una sola pantalla (Clients, Proveïdors): s'obre directament
   function directa(nf, nc) {
     if (!nc || !franja(nf).querySelector('.frc[data-d][data-c="' + nc + '"]')) return false;
@@ -42,8 +42,7 @@
     var b = ev.target.closest('button'); if (!b) return;
     var nf = +b.closest('.fr').dataset.f, nc = +(b.dataset.c || 0), ja = nf === f && nc === c;
     if (directa(nf, nc)) return;
-    if (f && c && !nc && dret) { net(); b.blur(); return; }
-    dret = !f && !!nc;
+    if (f && !nc) { net(); b.blur(); return; }   // 2.860 (l'usuari: «para entrar entramos con un botón, pero para salir necesitamos dos»): Tornar va sempre al menú general, com l'Esc
     f = ja ? 0 : nf; c = ja ? 0 : nc; pinta(); b.blur();
   });
   // Esc i la icona Sortir (2.626): d'un submenú, al menú general; del menú general, sortir del programa (ho pregunta)
@@ -58,7 +57,7 @@
       if (ev.repeat) return true;
       surt(); return true;
     }
-    if (ev.key === 'Backspace') { if (dret) net(); else { if (c) c = 0; else f = 0; pinta(); } return true; }
+    if (ev.key === 'Backspace') { if (c) c = 0; else f = 0; pinta(); return true; }
     return false;
   };
   window.addEventListener('pageshow', function () { anant = false; net(); });
