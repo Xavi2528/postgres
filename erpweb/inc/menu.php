@@ -417,7 +417,7 @@ function capcalera(string $actual, string $target = '', string $p = ''): void {
     if ($target) $avis .= avis_web_boto() . avis_inc_boto();
     // 2.432 (l'usuari: «a dalt a l'esquerra surt el rètol fleca360, treu-lo que em confon»): l'Oficina ja no el porta
     echo '<header class="titol"><b>' . h($nomEmp . capcalera_qui()) . '</b>' . $avis .'<span class="sp"></span><span class="ptitol" id="ptitol" hidden></span>'
-       . '<span class="hbase" title="' . h(t('Base de dades amb què treballa aquesta Oficina') . ': ' . (string)cfg('base')) . '">' . h(base_nom() . ' · ' . motor_nom()) . (web_real() ? '' : ' · ' . h(t('PROVES'))) . '</span></header>';   // 22/11/2026 (l'usuari): per vigilar a quina base es treballa
+       . '<span class="hbase' . (web_proves() ? ' hprov' : '') . '" title="' . h(t('Base de dades amb què treballa aquesta Oficina') . ': ' . (string)cfg('base')) . '">' . h(base_nom() . ' · ' . motor_nom()) . (web_real() ? '' : ' · ' . h(t('PROVES'))) . '</span></header>';   // 22/11/2026 (l'usuari): per vigilar a quina base es treballa
     echo '<nav class="menus" aria-label="Menú">';
     foreach (menus() as $nom => $ops) {
         echo '<div class="menu"><button type="button" class="mb" aria-haspopup="true" aria-expanded="false">' . h(t($nom)) . '</button><div class="drop" role="menu">';
@@ -528,7 +528,7 @@ function marc_nou(string $p): void {
     $avis = pot_entrar('terminal.php') ? '<button type="button" class="avis-term" id="avisTerm"' . ($pend ? '' : ' hidden') . '>⚠ ' . h(t('Aparells esperant autorització')) . ': <span id="avisTermN">' . $pend . '</span></button>' : '';
     $avis .= avis_web_boto() . avis_inc_boto();
     echo '<header class="titol"><b>' . h(empresa_actual() . ' - ' . ($f['em_nom'] ?? '(sense empresa)') . ' - ' . any_actual() . capcalera_qui()) . '</b>' . $avis . '<span class="sp"></span><span class="ptitol" id="ptitol" hidden></span>'
-       . '<span class="hbase" title="' . h(t('Base de dades amb què treballa aquesta Oficina') . ': ' . (string)cfg('base')) . '">' . h(base_nom() . ' · ' . motor_nom()) . (web_real() ? '' : ' · ' . h(t('PROVES'))) . '</span></header>';
+       . '<span class="hbase' . (web_proves() ? ' hprov' : '') . '" title="' . h(t('Base de dades amb què treballa aquesta Oficina') . ': ' . (string)cfg('base')) . '">' . h(base_nom() . ' · ' . motor_nom()) . (web_real() ? '' : ' · ' . h(t('PROVES'))) . '</span></header>';
     $menus = ['Inici' => null] + array_filter(menus(), fn($o, $k) => !in_array($k, ['Ventana', '?'], true), ARRAY_FILTER_USE_BOTH);
     // barra de dalt: icona + text de cada menú; a la dreta, l'exercici i Sortir
     echo '<nav class="dmenus" aria-label="Menú">';
