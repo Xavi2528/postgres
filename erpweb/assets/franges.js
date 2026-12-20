@@ -39,6 +39,9 @@
     anant = true; o.click();
   }
   M.addEventListener('click', function (ev) {
+    // 2.861 (l'usuari: «entramos en botigues, estamos en informes de artículos, y ahora salimos al menú general, cuando tendríamos de salir al menú de botigues»):
+    // en obrir una pantalla s'apunta el submenú d'on surt; en tornar-ne, es veu aquell submenú
+    if (ev.target.closest('a.fro')) { try { if (f) sessionStorage.setItem('erp_submenu', f + ',' + c); else sessionStorage.removeItem('erp_submenu'); } catch (e) {} return; }
     var b = ev.target.closest('button'); if (!b) return;
     var nf = +b.closest('.fr').dataset.f, nc = +(b.dataset.c || 0), ja = nf === f && nc === c;
     if (directa(nf, nc)) return;
@@ -60,6 +63,10 @@
     if (ev.key === 'Backspace') { if (c) c = 0; else f = 0; pinta(); return true; }
     return false;
   };
-  window.addEventListener('pageshow', function () { anant = false; net(); });
+  window.addEventListener('pageshow', function () {
+    anant = false; net();
+    var s = null; try { s = /^([1-9]\d?),(\d{1,2})$/.exec(sessionStorage.getItem('erp_submenu') || ''); sessionStorage.removeItem('erp_submenu'); } catch (e) {}
+    if (s && franja(+s[1]) && (s[2] === '0' || franja(+s[1]).querySelector('.frops[data-c="' + s[2] + '"]'))) { f = +s[1]; c = +s[2]; pinta(); }
+  });
   pinta();
 })();
