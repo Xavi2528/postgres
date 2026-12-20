@@ -655,6 +655,9 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
   // 2.209 (l'usuari): en entrar (codi en blanc), a la meitat dreta la llista dels treballadors per triar-ne un, i el botó Nou
   $llT = []; try { $llT = q('SELECT g_cod, g_des, g_tpv, g_ob, g_ofi, g_tra, g_baja FROM trabajo ORDER BY g_des, g_cod'); } catch (Throwable $e) {}
   require_once __DIR__ . '/inc/trebpres.php'; $onEs = treb_on_es();   // 2.216: «Actius» = els que treballen ara
+  // 2.847: a sota, una casella per botiga (amb quants n'hi ha, sense els de baixa); Obrador només surt si hi ha algú d'obrador
+  $tbL = treb_botigues(); $tbN = array_fill_keys(array_keys($tbL['noms']), 0); $hiOb = false;
+  foreach ($llT as $r) { if (!empty($r['g_baja']) && (string)$r['g_baja'] <= date('Y-m-d')) continue; if (!empty($r['g_ob'])) $hiOb = true; foreach ($tbL['de'][(int)$r['g_cod']] ?? [] as $k => $_) $tbN[$k]++; }
   // 2.210 (l'usuari: «com a l'obrador»): icones grans com la Presència de l'Obrador, i a sota del buscador: Tots / Botiga / Oficina / Obrador / Externs
 ?>
 <div class="tllista">
@@ -662,16 +665,19 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
   <?php // 2.632 (l'usuari): fora el botó «+ Nou treballador»; un de nou es fa amb el codi en blanc + Intro ?></div>
  <div class="tlfiltres" id="tlfiltres" role="group" aria-label="<?= h(t('Quins treballadors')) ?>">
   <?php // 2.215 (l'usuari): 1 Actius, 2 Botiga, 3 Oficina, 4 Obrador, 5 Externs, 6 Baixes, 7 Tots, 8 Impressió
-    foreach (['act' => ['✅', 'Actius'], 'tpv' => ['🏪', 'Botiga'], 'ofi' => ['🏢', 'Oficina'], 'ob' => ['🏭', 'Obrador'], 'ext' => ['🧑‍🔧', 'Externs'], 'baixa' => ['⛔', 'Baixes'], 'tots' => ['👥', 'Tots']] as $k => [$ic, $nm])
+    foreach (['act' => ['✅', 'Actius'], 'tpv' => ['🏪', 'Botiga'], 'ofi' => ['🏢', 'Oficina'], 'ob' => ['🏭', 'Obrador'], 'ext' => ['🧑‍🔧', 'Externs'], 'baixa' => ['⛔', 'Baixes'], 'tots' => ['👥', 'Tots']] as $k => [$ic, $nm]) if ($k !== 'ob' || $hiOb)
       echo '<button type="button" data-f="' . $k . '"' . ($k === 'act' ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"') . '><span class="ic">' . $ic . '</span>' . h(t($nm)) . '</button>'; ?>
   <span class="tlimpw"><button type="button" id="tlimp"><span class="ic">🖨️</span><?= h(t('Impressió')) ?></button>
    <span class="tlimpm" id="tlimpm" hidden><button type="button" data-m="pan">🖥️ <?= h(t('Pantalla')) ?></button><button type="button" data-m="imp">🖨️ <?= h(t('Impressora')) ?></button></span></span>
  </div>
+ <?php if ($tbL['noms']): ?><div class="tlfiltres tlbots" id="tlbots" role="group" aria-label="<?= h(t('De quina botiga')) ?>">
+  <?php foreach ($tbL['noms'] as $k => $n) echo '<button type="button" data-f="b' . $k . '" aria-pressed="false">🏪 ' . $k . ' · ' . h($n) . ' (' . $tbN[$k] . ')</button>'; ?>
+ </div><?php endif; ?>
  <div class="tltrebs" id="tlcos">
  <?php foreach ($llT as $r) { $bx = !empty($r['g_baja']) && (string)$r['g_baja'] <= date('Y-m-d');
      $cls = (!empty($r['g_tpv']) ? ' f-tpv' : '') . (!empty($r['g_ofi']) ? ' f-ofi' : '') . (!empty($r['g_ob']) ? ' f-ob' : '') . ((int)($r['g_tra'] ?? 0) === 4 ? ' f-ext' : '') . (!empty($onEs[(int)$r['g_cod']]) ? ' f-act' : '');
      // 2.211 (l'usuari): rectangles només amb el nom (sense codi ni foto), que en càpiguen 40-60
-     echo '<a class="tltreb' . $cls . ($bx ? ' tlbaixa' : '') . '" data-c="' . (int)$r['g_cod'] . '" href="treballadors.php?c=' . (int)$r['g_cod'] . '"' . ($bx ? ' title="' . h(t('Baixa')) . '"' : '') . '>'
+     echo '<a class="tltreb' . $cls . ($bx ? ' tlbaixa' : '') . '" data-c="' . (int)$r['g_cod'] . '" data-b=" ' . implode(' ', array_keys($tbL['de'][(int)$r['g_cod']] ?? [])) . ' " href="treballadors.php?c=' . (int)$r['g_cod'] . '"' . ($bx ? ' title="' . h(t('Baixa')) . '"' : '') . '>'
         . h(trim((string)$r['g_des']) ?: '#' . (int)$r['g_cod']) . '</a>'; }
    // 2.211 (l'usuari: «mira si caben aunque estén vacíos»): rectangles buits fins a 60 per veure com queda
    for ($i = count($llT); $i < 72; $i++) echo '<span class="tlbuit"></span>'; ?>
@@ -683,6 +689,7 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
   // 2.216 (l'usuari): Actius = els que treballen ara; Tots = tots els de l'empresa sense els de baixa; Baixes = només els de baixa
   function passa(a) { var bx = a.classList.contains('tlbaixa');
     if (fil === 'baixa') return bx; if (bx) return false;
+    if (/^b\d+$/.test(fil)) return a.dataset.b.indexOf(' ' + fil.slice(1) + ' ') >= 0;   // 2.847: una botiga
     return fil === 'tots' || a.classList.contains('f-' + fil); }
   function aplica() { var q = f.value.trim().toLowerCase();
     cos.querySelectorAll('.tltreb').forEach(function (a) { a.hidden = !passa(a) || (q !== '' && a.textContent.toLowerCase().indexOf(q) < 0 && a.dataset.c.indexOf(q) !== 0); }); }
@@ -694,8 +701,8 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
   mi.addEventListener('click', function (ev) { var b = ev.target.closest('button[data-m]'); if (!b) return;
     location = 'treb_llistat.php?f=' + encodeURIComponent(fil) + '&q=' + encodeURIComponent(f.value.trim()) + (b.dataset.m === 'imp' ? '&imprimir=1' : ''); });
   f.addEventListener('input', aplica);
-  document.getElementById('tlfiltres').addEventListener('click', function (ev) { var b = ev.target.closest('button[data-f]'); if (!b) return; fil = b.dataset.f;
-    this.querySelectorAll('button[data-f]').forEach(function (x) { var on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on ? 'true' : 'false'); }); aplica(); });
+  document.querySelectorAll('#tlfiltres, #tlbots').forEach(function (g) { g.addEventListener('click', function (ev) { var b = ev.target.closest('button[data-f]'); if (!b) return; fil = b.dataset.f;
+    document.querySelectorAll('#tlfiltres button[data-f], #tlbots button[data-f]').forEach(function (x) { var on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on ? 'true' : 'false'); }); aplica(); }); });
   f.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { var a = cos.querySelector('.tltreb:not([hidden])'); if (a) { ev.preventDefault(); location = a.href; } } });
 })();
 </script><?php endif; ?>
@@ -727,7 +734,7 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
  <div class="fbcap"><b><?= h(t('Treballadors · com funciona')) ?></b><a href="#" class="fbx" onclick="document.getElementById('tInf').hidden=true;return false">✕</a></div>
  <?php foreach ([
    ['1. Entrar', "En entrar, el Codi és buit i a la dreta surt la llista dels treballadors en caselles (6 columnes x 12 files). Clica un nom per obrir la seva fitxa, o escriu el codi i prem Enter. Amb el buscador es troben pel nom o pel codi."],
-   ['2. Botons de la llista', "Actius: els que treballen ara (amb presència a una botiga, a l'Obrador o a l'Oficina). Botiga, Oficina, Obrador, Externs: els d'aquell tipus. Baixes: només els de baixa. Tots: tots els de l'empresa, sense els de baixa. Impressió: Pantalla o Impressora, el llistat dels que es veuen amb on són ara, l'hora d'entrada i l'horari d'avui."],
+   ['2. Botons de la llista', "Actius: els que treballen ara (amb presència a una botiga, a l'Obrador o a l'Oficina). Botiga, Oficina, Obrador, Externs: els d'aquell tipus. A sota, un botó per cada botiga: els treballadors d'aquella botiga. Baixes: només els de baixa. Tots: tots els de l'empresa, sense els de baixa. Impressió: Pantalla o Impressora, el llistat dels que es veuen amb on són ara, l'hora d'entrada i l'horari d'avui."],
    ['3. Nou treballador', "Amb el codi en blanc, prem Intro: proposa el número següent; el pots canviar per un altre que no existeixi. Posa el nom i desa."],
    ['4. Capçalera de la fitxa', "Codi, Nom, Data alta, Data baixa i les caselles Tenda, Obrador, Oficina i Extern (on treballa). A la dreta, la foto: «Foto» per posar-la o canviar-la (es desa de seguida) i ✖ per treure-la. Les fletxes passen a l'anterior i al següent."],
    ['5. Extern', "Marcant Extern surt el Proveïdor: escriu el codi (surt el nom) o clica la casella buida (o F2) per cercar-lo. Sense proveïdor l'extern no es pot desar. Si treus Extern, pregunta si és una Baixa (posa la data d'avui) o un Canvi de categoria (tria el Tipus a la pestanya TPV)."],
@@ -751,6 +758,7 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
 .tllista .tlfiltres{display:flex;gap:8px;flex-wrap:wrap}
 .tllista .tlfiltres button{display:flex;align-items:center;gap:6px;padding:5px 12px;background:linear-gradient(#fff,#ece6d7);color:#000;border:2px solid #cfc8b3;border-radius:12px;font:700 15px system-ui;cursor:pointer}
 .tllista .tlfiltres button .ic{font-size:22px}
+.tllista .tlbots button{font-size:14px;padding:4px 10px}
 .tllista .tlimpw{position:relative}
 .tllista .tlimpm{position:absolute;top:100%;right:0;z-index:5;display:flex;flex-direction:column;gap:6px;margin-top:4px;padding:8px;background:#fff;border:2px solid #cfc8b3;border-radius:10px;box-shadow:0 3px 10px #0003}
 .tllista .tlimpm[hidden]{display:none}

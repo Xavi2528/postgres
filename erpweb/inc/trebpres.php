@@ -22,3 +22,13 @@ function treb_on_es(): array
         $ts = strtotime((string)$x['ent']); $on[(int)$x['treb']][] = [t('Oficina'), $ts ? $hora(date('Y-m-d', $ts), date('H:i', $ts)) : '']; } } catch (Throwable $e) {}
     return $on;
 }
+
+/** 2.847 (20/12/2026, l'usuari: «en ficha de treballadors tindria de seleccionar per botigues o obrador si n'hi ha»): les botigues d'alta i a
+ *  quines és cada treballador: les de l'entrada de la Caixa (t13ten) i la Botiga de la seva fitxa (g_cenc). ['noms' => [botiga => nom], 'de' => [treballador => [botiga => true]]] */
+function treb_botigues(): array {
+    $o = ['noms' => [], 'de' => []]; $av = date('Y-m-d');
+    try { foreach (q('SELECT em_cod, em_nom, em_baja FROM t49ten ORDER BY em_cod') as $b) if (empty($b['em_baja']) || (string)$b['em_baja'] > $av) $o['noms'][(int)$b['em_cod']] = trim((string)$b['em_nom']); } catch (Throwable $e) { error_log('erpweb treb_botigues: ' . $e->getMessage()); }
+    try { foreach (q('SELECT g_cod, g_tie FROM t13ten') as $x) if (isset($o['noms'][(int)$x['g_tie']])) $o['de'][(int)$x['g_cod']][(int)$x['g_tie']] = true; } catch (Throwable $e) { error_log('erpweb treb_botigues t13ten: ' . $e->getMessage()); }
+    try { foreach (q('SELECT g_cod, g_cenc FROM trabajo WHERE g_cenc IS NOT NULL') as $x) if (isset($o['noms'][(int)$x['g_cenc']])) $o['de'][(int)$x['g_cod']][(int)$x['g_cenc']] = true; } catch (Throwable $e) { error_log('erpweb treb_botigues g_cenc: ' . $e->getMessage()); }
+    return $o;
+}
