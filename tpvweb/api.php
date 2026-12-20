@@ -674,7 +674,7 @@ if ($a === 'aparcar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     $tot = round($tot, 2); $tarT = (string)max(1, (int)($in['tarifa'] ?? 1));
     $jaP = !empty($in['parcial']) && !empty($in['reemplaza']['doc']) ? parking_quant((int)($in['reemplaza']['z'] ?? 0), (int)$in['reemplaza']['doc']) : [];   // 4.36
-    $hms = date('H:i:s'); $tur = 1; foreach (q('SELECT g_cod, g_hori, g_horf FROM t49turno ORDER BY g_cod') as $t) if ($hms >= $t['g_hori'] && $hms <= $t['g_horf']) $tur = (int)$t['g_cod'];
+    $hms = date('H:i:s'); $tur = torn_hora($hms);
     $pdo = db();
     for ($try = 0; $try < 5; $try++) {
         $pdo->beginTransaction();
@@ -1418,9 +1418,8 @@ if ($a === 'cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!$zr) json_out(['error' => 'No hay un Z abierto (tabla t23sal vacía).'], 500);
     $z = (int)$zr['num_z'];
     $tsT = $off ? $off['ts'] : time();   // sense connexió: l'hora de quan es va fer el tiquet
-    $ahora = date('G:i', $tsT); $hms = date('H:i:s', $tsT); $tur = 1;
+    $ahora = date('G:i', $tsT); $hms = date('H:i:s', $tsT); $tur = torn_hora($hms);
     $horTic = hora_seg() ? $hms : $ahora;               // el tiquet (t21cab/t21lin) porta els SEGONS; moviments i crèdits continuen amb H:MM
-    foreach (q('SELECT g_cod, g_hori, g_horf FROM t49turno ORDER BY g_cod') as $t) if ($hms >= $t['g_hori'] && $hms <= $t['g_horf']) $tur = (int)$t['g_cod'];
     $fec = date('Y-m-d', $tsT); $nom = mb_substr((string)$caj['g_des'], 0, 20);
 
     require_once __DIR__ . '/inc/vf_caixa.php';   // 4.19: VeriFactu (apagat)

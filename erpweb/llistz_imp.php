@@ -26,7 +26,12 @@ try {
                     SUM(' . tic_tot('h.') . ' + COALESCE(h.tpv_tmon,0)) imp FROM t21cab h WHERE ' . $w . '
                     GROUP BY h.tienda, h.`any`, h.tpv_z' . ($perDia ? ', h.tpv_fec' : '') . ') x
              LEFT JOIN t24cie c ON c.tienda = x.tienda AND c.`any` = x.`any` AND c.num_z = x.tpv_z', $p);
+    // 2.862: el torn (o torns) dels tiquets de cada Z, a l'última columna
+    $tNoms = []; $tZ = []; try { foreach (q('SELECT g_cod, MAX(g_des) d FROM t49turno GROUP BY g_cod') as $x) $tNoms[(int)$x['g_cod']] = trim((string)$x['d']); } catch (Throwable $e) {}
+    foreach (q('SELECT DISTINCT h.tienda, h.`any`, h.tpv_z, ' . ($perDia ? 'h.tpv_fec' : "''") . ' f, h.tpv_tur t FROM t21cab h WHERE ' . $w . ' AND COALESCE(h.tpv_tur, 0) > 0 ORDER BY h.tpv_tur', $p) as $x)
+        $tZ[$x['tienda'] . '|' . $x['any'] . '|' . $x['tpv_z'] . '|' . $x['f']][] = ($tNoms[(int)$x['t']] ?? '') !== '' ? $tNoms[(int)$x['t']] : t('Torn') . ' ' . (int)$x['t'];
     foreach ($rs as &$r) {
+        $r['torn'] = implode(' + ', $tZ[$r['tienda'] . '|' . $r['any'] . '|' . $r['tpv_z'] . '|' . ($perDia ? $r['tpv_fec'] : '')] ?? []);
         $r['f'] = (!$perDia && !empty($r['num_fec'])) ? (string)$r['num_fec'] : (string)$r['tpv_fec'];   // com FACWIN: data de la Z, si no la del tiquet
         $r['cai'] = $perDia ? '' : trim((string)($r['num_pend'] ?? ''));
     } unset($r);
@@ -48,7 +53,7 @@ try {
 $en = fn($x) => number_format((float)$x, 2, '.', ',');
 $dia = fn($d) => date('d/m/Y', strtotime($d)) . ' ' . t(['Diumenge', 'Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres', 'Dissabte'][(int)date('w', strtotime($d))]);
 $cols = '<colgroup><col style="width:14mm"><col style="width:16mm"><col style="width:12mm"><col><col style="width:22mm"><col style="width:28mm"><col style="width:30mm"></colgroup>'
-      . '<thead><tr><th class="n">' . h(t('Num. Z')) . '</th><th></th><th></th><th>' . h(t('Data')) . '</th><th class="n">' . h(t('Nº Tiq.')) . '</th><th class="n">' . h(t('Total')) . '</th><th></th></tr></thead>';
+      . '<thead><tr><th class="n">' . h(t('Num. Z')) . '</th><th></th><th></th><th>' . h(t('Data')) . '</th><th class="n">' . h(t('Nº Tiq.')) . '</th><th class="n">' . h(t('Total')) . '</th><th>' . h(t('Torn')) . '</th></tr></thead>';
 $cap = fn(int $pag) => '<div class="lcap"><h1>' . h($titol) . '</h1><span class="rang">' . h(t('Del') . ' ' . $dia($des) . ' ' . t('al') . ' ' . $dia($fin) . ($tur > 0 ? ' · ' . t('Torn') . ' ' . $tur . ($turNom !== '' ? ' ' . $turNom : '') : '')) . '</span></div>'
     . '<div class="lemp"><b>' . h((string)(ficha_empresa()['em_nom'] ?? '')) . '</b></div><div class="lpag">' . h(t('Pag.')) . ' ' . $pag . '</div><table class="ll">' . $cols . '<tbody>';
 
@@ -67,7 +72,7 @@ foreach ($rs as $r) {
     }
     if (!empty($r['buida'])) { $files[] = '<tr><td colspan="3"></td><td>' . h(t('Sense Z en aquestes dates')) . '</td><td class="n">0</td><td class="n">' . $en(0) . '</td><td></td></tr>'; continue; }   // 2.290
     if ($r['f'] !== $fAnt) { if ($fAnt !== null) $tancaDia(); $fAnt = $r['f']; }
-    $files[] = '<tr><td class="n">' . h((string)$r['tpv_z']) . '</td><td class="n">' . h($r['cai']) . '</td><td></td><td>' . h($dia($r['f'])) . '</td><td class="n">' . (int)$r['n'] . '</td><td class="n">' . $en($r['imp']) . '</td><td></td></tr>';
+    $files[] = '<tr><td class="n">' . h((string)$r['tpv_z']) . '</td><td class="n">' . h($r['cai']) . '</td><td></td><td>' . h($dia($r['f'])) . '</td><td class="n">' . (int)$r['n'] . '</td><td class="n">' . $en($r['imp']) . '</td><td>' . h($r['torn']) . '</td></tr>';
     foreach ($terms[$tda . '|' . $r['any'] . '|' . $r['tpv_z']] ?? [] as $x)
         $files[] = '<tr class="lterm"><td></td><td></td><td></td><td>' . h(t('Terminal') . ' ' . $x['tpv_term']) . '</td><td class="n">' . (int)$x['n'] . '</td><td class="n">' . $en($x['imp']) . '</td><td></td></tr>';
     $n = (int)$r['n']; $i = (float)$r['imp'];

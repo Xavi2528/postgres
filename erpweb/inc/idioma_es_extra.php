@@ -1078,4 +1078,7 @@ return [
     'Entrar el que falta' => 'Entrar lo que falta', 'Posar el que ha canviat a FACWIN' => 'Poner lo que ha cambiado en FACWIN', 'tocats aquí (devolucions de la botiga o ja facturats): es deixen com estan' => 'tocados aquí (devoluciones de la tienda o ya facturados): se dejan como están',
     'Veure quins' => 'Ver cuáles', 'falta' => 'falta', 'canviat' => 'cambiado', 'ara aquí' => 'ahora aquí', 'encara no s\'ha mirat' => 'todavía no se ha mirado', 'Veure taula per taula' => 'Ver tabla por tabla', 'Marca el que vols entrar i prem Traspassar' => 'Marca lo que quieres entrar y pulsa Traspasar',
     'i més' => 'y más', 'Tot igual' => 'Todo igual', 'S\'entraran %s files noves i es canviaran %c que ja hi són. Continuar?' => 'Se entrarán %s líneas nuevas y se cambiarán %c que ya están. ¿Continuar?',
+    // 2.862: torns
+    'Corregir el torn dels tiquets ja gravats' => 'Corregir el turno de los tiquets ya grabados', 'Tiquets corregits' => 'Tiquets corregidos', 'Per corregir' => 'Por corregir',
+    'Posa a cada tiquet el torn de la seva hora, amb els horaris de dalt (primer desa\'ls). «Mirar» només compta, no canvia res.' => 'Pone a cada tiquet el turno de su hora, con los horarios de arriba (primero guárdalos). «Mirar» solo cuenta, no cambia nada.',
 ];

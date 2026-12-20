@@ -98,6 +98,11 @@ $desple = []; foreach ($F['camps'] as $c => [$ti]) if (str_starts_with($ti, 'f:'
 $msg = ''; $err = '';
 /** Les botigues que tenen fitxes (les d'aquesta taula, o les dels tipus de moviment, o les de l'Oficina). */
 function ft_botigues(string $tb): array {
+    if ($tb === 't49turno') {   // 2.862: els torns, a TOTES les botigues (abans només a les que ja en tenien, i les altres gravaven tot al torn 1)
+        $l = []; foreach (['SELECT DISTINCT tienda t FROM t49turno WHERE tienda > 0', 'SELECT DISTINCT tienda t FROM t41tip WHERE tienda > 0', 'SELECT DISTINCT tienda t FROM t21cab WHERE tienda > 0', 'SELECT em_cod t FROM t49ten WHERE em_cod > 0'] as $sql)
+            try { foreach (q($sql) as $r) $l[(int)$r['t']] = (int)$r['t']; } catch (Throwable $e) {}
+        ksort($l); return array_values($l);
+    }
     foreach (["SELECT DISTINCT tienda t FROM `$tb` WHERE tienda > 0", 'SELECT DISTINCT tienda t FROM t41tip WHERE tienda > 0', 'SELECT em_cod t FROM t49ten'] as $sql) {
         try { $l = array_map(fn($r) => (int)$r['t'], q($sql)); if ($l) return $l; } catch (Throwable $e) {}
     }
@@ -111,7 +116,7 @@ function ft_usos(array $usos, int $cod): array {
 }
 /** Passa tot el que fa servir el codi $de al codi $a. */
 function ft_passar(array $usos, int $de, int $a): void { foreach ($usos as $u) { [$tb, $col] = $u; $mes = isset($u[3]) ? ' AND ' . $u[3] : ''; try { if (isset($u[4])) ex("UPDATE `$tb` SET `$col` = TRIM(BOTH ',' FROM REPLACE(CONCAT(',', `$col`, ','), ?, ?)) WHERE FIND_IN_SET(?, `$col`)", [",$de,", ",$a,", $de]); else ex("UPDATE `$tb` SET `$col` = ? WHERE `$col` = ?$mes", [$a, $de]); } catch (PDOException $e) { if (!in_array((int)($e->errorInfo[1] ?? 0), [1146, 1054], true)) throw $e; } } }
-if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && empty($_POST['tcor'])) {
     csrf_check();
     try {
         $bots = $F['bot'] ? ft_botigues($tb) : []; if ($F['bot'] && !$bots) throw new RuntimeException('No hi ha cap botiga.');
@@ -191,6 +196,32 @@ try {
     foreach (q("SELECT * FROM `$tb` ORDER BY $ord" . ($F['bot'] ? ', tienda' : '')) as $r) $ls[implode('|', array_map(fn($c) => (int)$r[$c], $F['clau']))] ??= $r;
     if (!$ls && $cen) foreach (q("SELECT * FROM `$cen` ORDER BY $ord") as $r) $ls[implode('|', array_map(fn($c) => (int)$r[$c], $F['clau']))] ??= $r;
 } catch (Throwable $e) { error_log('erpweb fitxes_tpv llista: ' . $e->getMessage()); $err = $err ?: motivo_bd($e); }
+
+// 2.862 (20/12/2026, l'usuari: «en el informe Z por turno 2 del día 17 no sale nada»): CORREGIR els tiquets ja gravats: el torn de cada un és el de la seva hora.
+// Primer «Mirar» (només compta) i després «Corregir» (t21cab i t21lin de la botiga i les dates triades). tpv_hor és «9:05» o «09:05:12».
+$tcBots = []; $tcRes = []; $tcG = ['tie' => 0, 'des' => date('Y-m-01'), 'fin' => date('Y-m-d')];
+if ($tp === 'torn') {
+    try { foreach (q('SELECT em_cod, em_nom FROM t49ten WHERE em_cod > 0 ORDER BY em_cod') as $r) $tcBots[(int)$r['em_cod']] = trim((string)$r['em_nom']); } catch (Throwable $e) {}
+    if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && !empty($_POST['tcor'])) {
+        csrf_check(); @set_time_limit(120);
+        $tcG['tie'] = (int)($_POST['tc_tie'] ?? 0); foreach (['des', 'fin'] as $k) if (preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_POST["tc_$k"] ?? ''))) $tcG[$k] = (string)$_POST["tc_$k"];
+        try {
+            if (!isset($tcBots[$tcG['tie']])) throw new RuntimeException(t('Tria la botiga.'));
+            if ($tcG['fin'] < $tcG['des']) [$tcG['des'], $tcG['fin']] = [$tcG['fin'], $tcG['des']];
+            $hh = "(CASE WHEN SUBSTR(tpv_hor, 2, 1) = ':' THEN CONCAT('0', SUBSTR(tpv_hor, 1, 4)) ELSE SUBSTR(tpv_hor, 1, 5) END)";
+            $fa = $_POST['tcor'] === 'fer'; if ($fa) db()->beginTransaction();
+            foreach ($ls as $r) {
+                if ($r['g_hori'] === null || $r['g_horf'] === null) continue;
+                $a = substr((string)$r['g_hori'], 0, 5); $b = substr((string)$r['g_horf'], 0, 5);
+                $w = 'tienda = ? AND tpv_fec BETWEEN ? AND ? AND tpv_hor IS NOT NULL AND (' . ($a <= $b ? "$hh >= ? AND $hh <= ?" : "$hh >= ? OR $hh <= ?") . ')'; $p = [$tcG['tie'], $tcG['des'], $tcG['fin'], $a, $b]; $c = (int)$r['g_cod'];
+                $x = q1("SELECT COUNT(*) n, SUM(CASE WHEN COALESCE(tpv_tur, 0) <> $c THEN 1 ELSE 0 END) m FROM t21cab WHERE $w", $p);
+                $tcRes[] = [$c, trim((string)$r['g_des']), "$a - $b", (int)($x['n'] ?? 0), (int)($x['m'] ?? 0)];
+                if ($fa) foreach (['t21cab', 't21lin'] as $q) ex("UPDATE $q SET tpv_tur = $c WHERE $w AND COALESCE(tpv_tur, 0) <> $c", $p);
+            }
+            if ($fa) { db()->commit(); $tcN = array_sum(array_column($tcRes, 4)); registre('torn_corregir', "botiga {$tcG['tie']} {$tcG['des']} - {$tcG['fin']}: $tcN tiquets"); $msg = t('Tiquets corregits') . ": $tcN."; foreach ($tcRes as &$x) $x[4] = 0; unset($x); }
+        } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); $tcRes = []; error_log('erpweb torn corregir: ' . $e->getMessage()); $err = $e instanceof PDOException ? motivo_bd($e) : $e->getMessage(); }
+    }
+}
 
 head($F['titol']);
 $avis = ($msg ? '<span class="okmsg">' . h($msg) . '</span>' : '') . ($err ? '<span class="err">' . h(t($err)) . '</span>' : '');
@@ -277,6 +308,18 @@ $quad = fn(string $k, string $cod, string $des, int $lloc, string $ord = ''): st
 </tbody></table></div>
 <?php endif; ?>
 </form>
+<?php if ($tp === 'torn'): ?>
+<form method="post" class="fitxa" id="tcor" style="margin-top:18px"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
+<fieldset class="caixeta"><legend><?= h(t('Corregir el torn dels tiquets ja gravats')) ?></legend>
+ <p class="mut" style="margin:0 0 8px;max-width:95ch"><?= h(t('Posa a cada tiquet el torn de la seva hora, amb els horaris de dalt (primer desa\'ls). «Mirar» només compta, no canvia res.')) ?></p>
+ <label class="c"><span><?= h(t('Botiga')) ?></span><select name="tc_tie"><option value=""></option><?php foreach ($tcBots as $k => $v) echo '<option value="' . $k . '"' . ($k === $tcG['tie'] ? ' selected' : '') . '>' . h("$k - $v") . '</option>'; ?></select></label>
+ <label class="c"><span><?= h(t('Inicial')) ?></span><input type="date" name="tc_des" value="<?= h($tcG['des']) ?>"></label>
+ <label class="c"><span><?= h(t('Final')) ?></span><input type="date" name="tc_fin" value="<?= h($tcG['fin']) ?>"></label>
+ <p><button type="submit" name="tcor" value="mirar" class="btn" style="color:#000">🔎 <?= h(t('Mirar')) ?></button><?php if (array_sum(array_column($tcRes, 4))): ?> <button type="submit" name="tcor" value="fer" class="btn" style="color:#000">✔ <?= h(t('Corregir')) ?> (<?= array_sum(array_column($tcRes, 4)) ?>)</button><?php endif; ?></p>
+ <?php if ($tcRes): ?><table><thead><tr><th><?= h(t('Torn')) ?></th><th><?= h(t('Horari')) ?></th><th class="n"><?= h(t('Tiquets')) ?></th><th class="n"><?= h(t('Per corregir')) ?></th></tr></thead><tbody>
+ <?php foreach ($tcRes as $x) echo '<tr><td>' . h($x[0] . ' ' . $x[1]) . '</td><td>' . h($x[2]) . '</td><td class="n">' . $x[3] . '</td><td class="n">' . $x[4] . '</td></tr>'; ?></tbody></table><?php endif; ?>
+</fieldset></form>
+<?php endif; ?>
 <script>
 // ✖ marcat: surt «Passar a...» (per si està en ús); el seu propi codi no s'hi pot triar
 document.querySelectorAll('.ftx').forEach(function (x) { x.addEventListener('change', function () {
