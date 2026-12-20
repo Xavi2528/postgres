@@ -265,6 +265,7 @@ function actiu_tpv_treure(): void {
 /** Cada POST (pantalles i API): què, la pantalla o l'acció, i la dependenta si la porta. */
 function registre_tpv_post(bool $api): void {
     if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') return;
+    if ($api && in_array($_GET['a'] ?? '', ['apr_mare', 'apr_posa'], true)) return;   // 5.101: un cada segon, no és cap acció de ningú
     $pg = basename($_SERVER['SCRIPT_NAME'] ?? ''); $caj = null; $det = '';
     if ($api) {
         $in = json_decode((string)file_get_contents('php://input'), true); $in = is_array($in) ? $in : $_POST;

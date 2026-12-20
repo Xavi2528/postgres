@@ -51,6 +51,23 @@ if (str_starts_with($a, 'cdr_')) {
         json_out(['error' => 'Petició no vàlida.'], 400);
     } catch (Throwable $e) { error_log('tpvweb cashdro remot: ' . $e->getMessage()); json_out(['error' => $e->getMessage()]); }
 }
+// 5.101 DATÀFON I BALANÇA D'UNA ALTRA CAIXA (inc/aparells_remot.php)
+if (str_starts_with($a, 'apr_')) {
+    require_once __DIR__ . '/inc/aparells_remot.php';
+    if (!apr_permes()) json_out(['error' => 'No disponible.'], 404);
+    $post = $_SERVER['REQUEST_METHOD'] === 'POST'; if ($post) csrf_check();
+    $in = $post ? (json_decode((string)file_get_contents('php://input'), true) ?: []) : $_GET;
+    session_write_close();
+    try {
+        if ($a === 'apr_hi_ha') json_out(apr_hi_ha());
+        if ($a === 'apr_estat') json_out(apr_estat((string)($in['id'] ?? '')));
+        if ($post && $a === 'apr_mare') json_out(apr_mare($in));
+        if ($post && $a === 'apr_posa') json_out(apr_posa($in));
+        if ($post && $a === 'apr_demana') json_out(apr_demana($in));
+        if ($post && $a === 'apr_cancela') json_out(apr_cancela((string)($in['id'] ?? '')));
+        json_out(['error' => 'Petició no vàlida.'], 400);
+    } catch (Throwable $e) { error_log('tpvweb aparells remot: ' . $e->getMessage()); json_out(['error' => 'Error del servidor.'], 500); }
+}
 // VISOR DE CLIENT (visor_dir / visor_clau: inc/app.php)
 if ($a === 'visor_estat' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check(); session_write_close();

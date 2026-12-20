@@ -584,8 +584,8 @@ tr.wnou td{background:#c8f7d0!important;font-weight:800}
 </style>
 <script src="assets/teclado.js"></script>
 <script src="assets/cashdro.js?v=4.51"></script>
-<script src="assets/datafon.js?v=5.65"></script>
-<script src="assets/balanza.js?v=3"></script>
+<script src="assets/datafon.js?v=5.101"></script>
+<?php $aprOn = false; try { require_once __DIR__ . '/inc/aparells_remot.php'; $aprOn = apr_permes(); } catch (Throwable $e) { error_log('tpvweb aparells: ' . $e->getMessage()); } ?><script>window.APR_ON = <?= $aprOn ? 'true' : 'false' ?>;</script><script src="assets/balanza.js?v=3"></script><script src="assets/aparells.js?v=5.101"></script>
 <script src="assets/incid.js?v=<?= rawurlencode(VERSION) ?>"></script>
 <div class="modal" id="mSor"><div class="box"><h2>Sortir</h2><div id="sorBody"></div><p id="sorFin" style="display:none"></p><p><button class="sec" type="button" data-close>Volver a la caja</button></p></div></div>
 <div class="toast" id="toast"></div>
@@ -887,7 +887,7 @@ async function init() {
   if (!cajero) abreCajeros(true);
   else setTimeout(() => miraMissatges(true), 1500);   // 3.93: missatges de l'Oficina
   // 3.54: CASHDRO, si el programa fleca360 Impressió (1.8) d'aquest ordinador en té un de configurat; un cobrament a mitges es recupera
-  if (window.Datafon) Datafon.detecta().then(() => { cdqPinta(); dfqTreballa(); });   // 5.29: datàfon de fleca360.exe (Ctrl+B) · 5.40: i la seva llista d'espera
+  if (window.Datafon) Datafon.detecta().then(() => { cdqPinta(); dfqTreballa(); if (window.Aparells) Aparells.inicia(D.balanza); });   // 5.29: datàfon de fleca360.exe (Ctrl+B) · 5.40: i la seva llista d'espera
   else if (typeof DFQ !== 'undefined' && DFQ.length) cdqPinta();
   if (window.CashDro) CashDro.detecta().then(a => { if (a) CashDro.recupera(t => dlg(t, {ok: 'EL TIQUET JA HI ÉS', no: 'EL TORNARÉ A FER'})); cdqPinta(); if (a) cdqTreballa(); else if (CDQ.some(y => y.estat !== 'fet' && y.estat !== 'problema')) cdqAvis("Hi ha cobraments a la llista d'espera però ara no hi ha connexió amb el CashDro."); });   // 4.51: la cua d'espera
   refrescaParking();
@@ -1123,10 +1123,16 @@ async function tocaArt(art, tar) {
 let balOcupada = false;
 async function pideKg(titol, cb) {
   const B = D.balanza || {};
+  // 5.101 (20/12/2026): sense balança en aquest ordinador, però una altra caixa oberta en té → el pes d'allà, i s'ensenya abans de posar-lo
+  if (B.on && window.Aparells && Aparells.on && Aparells.bal && !balOcupada && !(await Aparells.balLocal())) {
+    balOcupada = true; let p = null; try { p = await Aparells.pesRemot(titol); } finally { balOcupada = false; }
+    if (p === 'ma') askNum(titol, cb); else if (p > 0) cb(p);
+    return;
+  }
   if (B.on && 'serial' in navigator && !balOcupada && !BAL.fora('bal')) {   // 5.79: desconnectada a mà (Gestió › Balances) → es tecleja
     balOcupada = true; toast('⚖️ Leyendo la balanza…', 1500);
     try {
-      const {kg} = await BAL.pes(B.cfg || {}, true);
+      const {kg} = await (window.Aparells && Aparells.on ? Aparells.pesLocal(B.cfg || {}, true) : BAL.pes(B.cfg || {}, true));
       if (kg > 0) { toast('⚖️ ' + kg.toFixed(3).replace('.', ',') + ' kg', 2000); cb(kg); return; }
       toast('La balanza marca 0: pon el producto encima, o escribe el peso', 4000);
     } catch (e) { if (e.name !== 'NotFoundError') toast('⚖️ ' + e.message, 6000); }
@@ -3376,7 +3382,7 @@ function dfqFila(x) {
     : p ? '⚠ ' + (x.motiu || 'Problema')
     : x.estat === 'gravant' ? 'Cobrat · gravant el tiquet...' + (x.err ? ' ⚠ ' + x.err : '')
     : x.estat === 'cua' ? (DFQ.some(y => y.estat === 'cobrant') ? 'En espera (el datàfon està cobrant un altre)' : 'Enviant al datàfon...')
-    : 'El client paga amb la targeta · per cancel·lar, tecla vermella del datàfon';
+    : (Datafon.remot && Datafon.remTxt) || 'El client paga amb la targeta · per cancel·lar, tecla vermella del datàfon';
   const bt = p ? (x.dubte ? '<button type="button" data-dq="ok|' + x.k + '">✔ COBRADA</button>' : '') + '<button type="button" data-dq="r|' + x.k + '">↩ RECUPERAR</button><button type="button" data-dq="t|' + x.k + '">✖ TREURE</button>'
     : x.estat === 'cua' ? '<button type="button" data-dq="c|' + x.k + '">✖ CANCEL·LAR</button>' : '';
   return '<div class="q' + (p ? ' p' : f ? ' f' : '') + '" style="' + (p || f ? '' : 'border-color:#1565c0') + '"><b>💳 ' + es(x.imp) + ' €</b><span class="t">' + esc(txt) + (x.efe > 0 ? ' <small>(+ ' + es(x.efe) + ' € en efectiu)</small>' : '') + (x.qui ? ' <small>(' + esc(x.qui) + ')</small>' : '') + '</span>' + bt + '</div>';
@@ -3828,7 +3834,8 @@ function visorEstat(s) {
 // cobrament que fa el CashDro (pagui a la màquina · entrat · falta / reculli el canvi / cancel·lat). cd = {imp, ent, falta, canvi, fi, can} o null
 // 5.59 (17/12/2026, l'usuari: «hacer lo que hace la pantalla, ponerla en el visor» · «como estás haciendo con la CashDro» · «una imagen
 // que han de pasar la tarjeta»): mentre es cobra amb el datàfon, al visor la mateixa franja que el CashDro (cd.df) amb el que diu el banc
-window.addEventListener('datafon-msg', e => { const d = e.detail || {}; visorCd(Object.assign({df: 1, imp: Math.abs(+d.imp || 0), dev: +d.imp < 0}, d.fi ? {fi: 1} : d.can ? {can: 1} : {txt: d.txt || ''})); });
+window.addEventListener('datafon-remot', () => { cdqPinta(); if (cob) $('payDf').style.visibility = cob.t > 0 && dfForma() ? '' : 'hidden'; dfqTreballa(); });   // 5.101: s'ha trobat el datàfon d'una altra caixa
+window.addEventListener('datafon-msg', e => { const d = e.detail || {}; if (Datafon.remot) cdqPinta(); visorCd(Object.assign({df: 1, imp: Math.abs(+d.imp || 0), dev: +d.imp < 0}, d.fi ? {fi: 1} : d.can ? {can: 1} : {txt: d.txt || ''})); });
 function visorCd(cd) {
   if (!D || !VIS) return;
   clearTimeout(VIS.cdT); VIS.cd = cd;
