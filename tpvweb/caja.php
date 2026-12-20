@@ -568,6 +568,13 @@ tr.wnou td{background:#c8f7d0!important;font-weight:800}
 #mEnc .plcres small{color:inherit;opacity:.75}#mEnc .plcres .tepl{margin-left:auto;font-size:14px;font-weight:700;color:#080;white-space:nowrap}
 #mEnc .plcres button.on .tepl,#mEnc .plcres button:hover .tepl{color:#000}
 #mEnc .plcres p{padding:10px;margin:0}
+/* 5.100: el quadre de clients d'Encàrrecs, igual que el de Clients (inc/llista_quadre.php); a la plantilla, el teclat també fix a baix */
+#mEnc .llqg{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));grid-auto-rows:minmax(56px,auto)}
+#mEnc .plcres .llqg .llqi{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;width:auto;margin:0;padding:4px;text-align:center;background:#ece9e1;border:1px solid #c9c3b2;border-radius:0;color:#000;font:700 16px system-ui,sans-serif;text-transform:uppercase;line-height:1.1;overflow:hidden;word-break:break-word}
+#mEnc .plcres .llqg .llqi:active{background:#ffe08a}#mEnc .plcres .llqg .llqi small{font:600 12px system-ui,sans-serif;text-transform:none;color:#333;opacity:1;margin-top:3px}
+#mEnc .llqnum,#mEnc .llqpl{color:#000;background:#fff;border:1px solid #bdb6a3;border-radius:6px;padding:0 5px;font-size:14px;white-space:nowrap}#mEnc .llqpl{background:#d9b8f0;border-color:#a678c8}
+#mEnc .plclibox{height:100%;box-sizing:border-box;width:min(1000px,100%)}#mEnc .plclibox>[data-teclado]{margin-top:auto;flex:none}#mEnc #plCres{flex:1;min-height:0;max-height:none}
+#mEnc .plclibox .tq{min-height:200px;max-height:38vh}
 #mEnc .pfcopc{flex:1;min-width:280px}
 #mEnc .pfrap,#mEnc .pfcop{display:flex;flex-wrap:wrap;gap:6px}
 #mEnc .pfrap button{font:700 14px system-ui,sans-serif;color:#1d2fd0;background:#fff;border:1px solid #1d2fd0;padding:6px 10px}
@@ -1465,11 +1472,12 @@ function encKbAbre(mode, inp) {
   $('encKbV').textContent = nom ? '✔ VARIS (nom lliure)' : cer ? '✔ FILTRAR AQUEST DIA' : '✔ ACCEPTAR';
   $('encKbR').style.display = nom || cer ? '' : 'none'; $('encKbR').innerHTML = '<p class="mut">' + (cer ? 'Escriu el nom, el telèfon o el nº de l\'encàrrec.' : 'Escriu el nom, el telèfon o el codi del client.') + '</p>';
   $('encKb').style.display = '';
-  setTimeout(() => { const q = $('encKbQ'); q.focus(); const n = q.value.length; try { q.setSelectionRange(n, n); } catch (e) {} if ((nom || cer) && q.value) encKbBusca(); }, 30);
+  setTimeout(() => { const q = $('encKbQ'); q.focus(); const n = q.value.length; try { q.setSelectionRange(n, n); } catch (e) {} if (cer && q.value) encKbBusca(); }, 30);
+  cliQObert = Date.now(); if (nom) cliQCarrega().then(() => { if (encKbM === 'nom' && $('encKb').style.display !== 'none') encKbBusca(); });   // 5.100: tots d'entrada, com Clients
 }
 async function encKbBusca() {
   const q = $('encKbQ').value.trim(), t = ++encKbN;
-  if (q.length < 2 && !/^\d+$/.test(q)) { $('encKbR').innerHTML = '<p class="mut">Escriu el nom, el telèfon o ' + (encKbM === 'cerca' ? 'el nº de l\'encàrrec.' : 'el codi del client.') + '</p>'; return; }
+  if (encKbM === 'cerca' && q.length < 2 && !/^\d+$/.test(q)) { $('encKbR').innerHTML = '<p class="mut">Escriu el nom, el telèfon o ' + (encKbM === 'cerca' ? 'el nº de l\'encàrrec.' : 'el codi del client.') + '</p>'; return; }
   if (encKbM === 'cerca') {                       // encàrrecs pendents de qualsevol dia
     const r = await api('enc_cerca', '&q=' + encodeURIComponent(q)); if (!r || t !== encKbN || encKbM !== 'cerca') return;
     $('encKbR').innerHTML = r.length ? r.map(e => `<button type="button" data-ed="${e.doc}"><b>${esc(fDMY(e.f))}${e.h ? ' ' + esc(e.h) : ''}</b> ${+e.wb ? '<span class="mwb">WEB</span>' : ''}${+e.ob ? '<span class="mob">A</span>' : ''}${esc(e.n || '')} <small>nº ${e.doc}${e.tel ? ' · ' + esc(e.tel) : ''} · ${es(+e.t)} €${+e.efe > 0 ? ' (a compte ' + es(+e.efe) + ')' : ''}</small></button>`).join('')
@@ -1477,10 +1485,24 @@ async function encKbBusca() {
     encwPinta(q, t);
     return;
   }
-  const r = await api('clientes', '&q=' + encodeURIComponent(q)); if (!r || t !== encKbN || encKbM !== 'nom') return;
-  $('encKbR').innerHTML = r.length ? '<div class="cliG">' + r.map(c => `<button type="button" class="cliT" data-cf="${esc(JSON.stringify(c))}"><b>${esc(c.n)}</b><small>#${c.c}${c.tel ? ' · ' + esc(c.tel) : ''}</small></button>`).join('') + '</div>'   // 5.58.6: en icones
-    : '<p class="mut">Cap client: prem VARIS per posar aquest nom sense fitxa.</p>';
+  const r = cliQBusca(q);
+  $('encKbR').innerHTML = r.length ? cliQuadre(r) : '<p class="mut">Cap client: prem VARIS per posar aquest nom sense fitxa.</p>';
 }
+// 5.100 (20/12/2026, l'usuari: «en encargos la búsqueda de clientes ha de ser igual que en clientes»): el mateix quadre que Funcions › Clients
+// (inc/llista_quadre.php): tots per ordre alfabètic d'entrada, el número al costat del nom i una P si té plantilla; es filtra mentre s'escriu
+let cliQL = [], cliQObert = 0;   // cliQObert: el mateix toc que obre la cerca no tria cap client (com 5.07)
+async function cliQCarrega() { const r = await api('clientes', '&tots=1'); if (Array.isArray(r)) cliQL = r.map(c => ({...c, t: c.t || 1})); return cliQL; }
+const cliQN = s => String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+function cliQBusca(q) {
+  q = cliQN(q).trim(); if (!q) return cliQL;
+  const dg = /^[\d .\-]+$/.test(q) ? q.replace(/\D/g, '') : '';
+  const l = cliQL.filter(c => cliQN(c.n).includes(q) || String(c.c).startsWith(q) || cliQN([c.n1, c.dni, c.tel, c.tel2, c.pob].join(' ')).includes(q)
+    || (dg.length >= 3 && [c.tel, c.tel2].some(x => String(x || '').replace(/\D/g, '').includes(dg))));
+  const ex = l.findIndex(c => String(c.c) === q); if (ex > 0) l.unshift(l.splice(ex, 1)[0]);   // el codi exacte, el primer
+  return l;
+}
+const cliQuadre = l => '<div class="llqg">' + l.slice(0, 600).map(c => `<button type="button" class="llqi" data-cq="${c.c}"><span><span data-notr>${esc(c.n || '#' + c.c)}</span> <b class="llqnum">${c.c}</b>${c.pl ? ' <b class="llqpl">P</b>' : ''}</span>${c.pob ? `<small>${esc(c.pob)}</small>` : ''}</button>`).join('') + '</div>'
+  + (l.length > 600 ? '<p class="mut">+ ' + (l.length - 600) + ' · 🔍</p>' : '');
 // TPV 4.03 (l'usuari: «si hi ha alguna modificació, passa per qualsevol botiga nostra per pagar o modificar amb el número d'encàrrec»):
 // a la LUPA també surten els encàrrecs WEB d'altres botigues (pel nº, «ENC 1-57», el nom o el telèfon) → COBRAR AQUÍ o PORTAR-LO AQUÍ
 let encW = [];
@@ -1526,7 +1548,7 @@ $('encKbR').onclick = e => {
   const ew = e.target.closest('[data-ew]'); if (ew) { encwAccio(encW[+ew.dataset.ew]); return; }
   const ed = e.target.closest('[data-ed]');                      // un encàrrec trobat: s'obre el seu dia amb ell marcat
   if (ed) { $('encKb').style.display = 'none'; $('encQ').value = ''; pintaEncLista(ed.dataset.ed); return; }
-  const f = e.target.closest('[data-cf]'); if (!f) return; const c = JSON.parse(f.dataset.cf);
+  const f = e.target.closest('[data-cq]'); if (!f || Date.now() - cliQObert < 600) return; const c = cliQL.find(x => String(x.c) === f.dataset.cq); if (!c) return;
   setCli(c); $('encNom').value = String(c.n || '').slice(0, 25); if (c.tel && !$('encTel').value) $('encTel').value = telNorm(c.tel).slice(0, 9); encCliPinta();
   $('encKb').style.display = 'none'; encNumTria($('encTel').value ? ($('encAcu').disabled ? $('encHor') : $('encAcu')) : $('encTel'));
 };
@@ -1859,21 +1881,19 @@ function plPinta() {
 // En entrar sempre es demana el client (quadre al mig): per nom, telèfon o codi; en triar-lo s'obre la pantalla dels dies
 $('encPlan').onclick = async () => { plC = null; plD = {}; await abrePlan(); plDemana(); };
 function plDemana() {
-  $('plCq').value = ''; $('plCres').innerHTML = '<p class="mut">Escriu el nom o el telèfon (o el codi).</p>'; plCl = [];
+  $('plCq').value = ''; $('plCres').innerHTML = '<p class="mut">Carregant els clients…</p>'; plCl = [];
   $('plCli').style.display = 'flex'; setTimeout(() => $('plCq').focus(), 30);
+  cliQObert = Date.now(); cliQCarrega().then(() => { if ($('plCli').style.display !== 'none') plCpinta(); });
 }
 let plCl = [], plCt = null;
-$('plCq').oninput = () => { clearTimeout(plCt); plCt = setTimeout(async () => {
-  const q = $('plCq').value.trim();
-  if (q.length < 2 && !/^\d+$/.test(q)) { plCl = []; $('plCres').innerHTML = '<p class="mut">Escriu almenys 2 lletres del nom, o el telèfon.</p>'; return; }
-  const r = await api('clientes', '&n=30&q=' + encodeURIComponent(q)); if (!r || $('plCq').value.trim() !== q) return;
-  plCl = r;
-  $('plCres').innerHTML = r.length ? r.map((c, i) => `<button type="button" data-ci="${i}"${i === 0 ? ' class="on"' : ''}><b>${esc(c.n)}</b><small>#${c.c}${c.tel ? ' · ☎ ' + esc(c.tel) : ''}${c.tel2 ? ' · ' + esc(c.tel2) : ''}${c.pob ? ' · ' + esc(c.pob) : ''}</small>${c.pl ? '<span class="tepl">📅 té plantilla</span>' : ''}</button>`).join('')
-    : '<p>Cap client amb aquest nom o telèfon.</p><p>Per donar-lo d\'alta, prem ➕ CLIENT NOU.</p>';
-}, 220); };
-const plTria = i => { const c = plCl[i]; if (!c) return; $('plCli').style.display = 'none'; plCarrega(c.c, ''); };
-$('plCres').onclick = e => { const b = e.target.closest('[data-ci]'); if (b) plTria(+b.dataset.ci); };
-$('plCq').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); if (plCl.length) plTria(0); } };   // ENTER = el primer de la llista
+function plCpinta() {
+  clearTimeout(plCt); const q = $('plCq').value.trim(), l = cliQBusca(q); plCl = q ? l : [];   // sense res escrit, ENTER no n'ha de triar cap
+  $('plCres').innerHTML = l.length ? cliQuadre(l) : '<p>Cap client amb aquest nom o telèfon.</p><p>Per donar-lo d\'alta, prem ➕ CLIENT NOU.</p>';
+}
+$('plCq').oninput = () => { clearTimeout(plCt); plCt = setTimeout(plCpinta, 150); };
+const plTria = c => { $('plCli').style.display = 'none'; plCarrega(c, ''); };
+$('plCres').onclick = e => { if (Date.now() - cliQObert < 600) return; const b = e.target.closest('[data-cq]'); if (b) plTria(+b.dataset.cq); };
+$('plCq').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); plCpinta(); if (plCl.length) plTria(plCl[0].c); } };   // ENTER = el primer de la llista
 $('plCx').onclick = () => { $('plCli').style.display = 'none'; };
 // 5.57.2 (l'usuari: «generar un cliente de la tienda para hacer sus plantillas»): client nou sense sortir d'aquí; el que s'ha escrit a la cerca ja hi surt posat
 let plNouOc = false;

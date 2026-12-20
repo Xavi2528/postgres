@@ -3,7 +3,7 @@ require __DIR__ . '/inc/app.php'; require_login();
 $tarN = []; foreach (q('SELECT g_cod, g_des FROM t11artn ORDER BY g_cod') as $r) $tarN[(int)$r['g_cod']] = $r['g_des'];
 $msg = '';
 // 5.99 (20/12/2026, l'usuari: «en la ficha de clientes, al lado del nombre ha de poner el número que hay, y al lado el número que tiene plantilla»
-// → «días que tiene plantilla»): client => dies de la plantilla d'encàrrecs (1..7 = dl..dg, 8 i 9 = festius)
+// → «días que tiene plantilla»; 5.100: «solo lo veremos si entramos en su ficha, ha de haber una P»: a la llista, P; a la fitxa, els dies): client => dies de la plantilla d'encàrrecs (1..7 = dl..dg, 8 i 9 = festius)
 const DIES_PL = [1 => 'lunes', 2 => 'martes', 3 => 'miércoles', 4 => 'jueves', 5 => 'viernes', 6 => 'sábado', 7 => 'domingo', 8 => 'festivo 1', 9 => 'festivo 2'];
 function cli_dies_plantilla(?int $cli = null): array {
     $o = [];
@@ -40,7 +40,7 @@ if (isset($_GET['id']) || isset($_GET['nuevo'])) {
     if ($id && !$c) { echo '<p class="err">Cliente no encontrado.</p>'; foot(); exit; }
     if ($_SERVER['REQUEST_METHOD'] === 'POST') $c = array_merge($c, $_POST);
     $dp = $id ? (cli_dies_plantilla($id)[$id] ?? []) : [];
-    echo '<h1>' . ($id ? h(trim((string)($c['cli_nom'] ?? ''))) . ' · nº ' . $id . ($dp ? ' · 📅 ' . count($dp) . ' <small style="font-size:.6em">(plantilla: ' . h(cli_dies_noms($dp)) . ')</small>' : '') : 'Nuevo cliente') . '</h1><p><a href="clientes.php">← Volver al listado</a></p>';
+    echo '<h1>' . ($id ? h(trim((string)($c['cli_nom'] ?? ''))) . ' · nº ' . $id . ($dp ? ' · <span style="background:#d9b8f0;color:#000;border-radius:6px;padding:0 .3em">P</span> <small style="font-size:.6em">plantilla ' . count($dp) . (count($dp) === 1 ? ' día: ' : ' días: ') . h(cli_dies_noms($dp)) . '</small>' : '') : 'Nuevo cliente') . '</h1><p><a href="clientes.php">← Volver al listado</a></p>';
     if (isset($_GET['ok'])) echo '<p class="okmsg">Guardado.</p>';
     if ($msg) echo '<p class="err">' . h($msg) . '</p>';
     echo '<form method="post" class="card"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="cli_cod" value="' . h($id ?: '') . '"><div class="form">';
@@ -63,7 +63,7 @@ if (isset($_GET['id']) || isset($_GET['nuevo'])) {
 require_once __DIR__ . '/inc/llista_quadre.php';
 $items = []; $dpl = cli_dies_plantilla();
 foreach (q("SELECT cli_cod, cli_nom, cli_nom1, cli_dni, cli_pob, cli_te1, cli_te2 FROM t12cli ORDER BY TRIM(cli_nom), cli_cod") as $r)
-    $items[] = ['c' => (int)$r['cli_cod'], 'n' => (string)$r['cli_nom'], 'num' => (int)$r['cli_cod'], 'pl' => count($dpl[(int)$r['cli_cod']] ?? []), 'plt' => 'Plantilla: ' . cli_dies_noms($dpl[(int)$r['cli_cod']] ?? []), 'sub' => trim((string)$r['cli_pob']),
+    $items[] = ['c' => (int)$r['cli_cod'], 'n' => (string)$r['cli_nom'], 'num' => (int)$r['cli_cod'], 'pl' => isset($dpl[(int)$r['cli_cod']]), 'sub' => trim((string)$r['cli_pob']),
                 'x' => trim($r['cli_nom1'] . ' ' . $r['cli_dni'] . ' ' . $r['cli_te1'] . ' ' . $r['cli_te2'] . ' ' . $r['cli_pob']), 'f' => ['act']];
 echo '<h1>Clientes</h1>';
 llista_quadre(['items' => $items, 'href' => 'clientes.php?id=', 'nou' => ['?nuevo=1', 'Nuevo cliente'], 'buscar' => 'Buscar por nombre, NIF, teléfono, población o código...',

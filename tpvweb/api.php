@@ -1011,9 +1011,11 @@ if ($a === 'clientes') {
         json_out(array_map(fn($r) => ['c' => 0, 'n' => trim((string)$r['n']), 't' => 1, 'tel' => $r['tel'], 'pob' => $r['pob'], 'pl' => 0, 'ext' => ['o' => 'F', 'c' => (int)$r['c'], 'tie' => 0]], $rows));
     }
     if (!empty($_GET['tots'])) {
-        try { $rows = q("SELECT cli_cod c, cli_nom n, cli_tarf t, cli_te1 tel, cli_pob pob FROM t12cli WHERE NOT (COALESCE(cli_rdif, '') = '" . CLI_VARIS . "' AND cli_fecb IS NOT NULL) ORDER BY cli_nom LIMIT 3000"); }
+        // 5.100 (l'usuari: «en encargos la búsqueda de clientes ha de ser igual que en clientes»): amb el nom comercial, el NIF, el 2n telèfon i si té plantilla
+        $pls = []; try { foreach (q("SELECT DISTINCT tpv_cli c FROM t70encl WHERE COALESCE(tpv_tra, '') = ''") as $r) $pls[(int)$r['c']] = 1; } catch (Throwable $e) {}   // base sense T70ENCL
+        try { $rows = q("SELECT cli_cod c, cli_nom n, cli_nom1 n1, cli_dni dni, cli_tarf t, cli_te1 tel, cli_te2 tel2, cli_pob pob FROM t12cli WHERE NOT (COALESCE(cli_rdif, '') = '" . CLI_VARIS . "' AND cli_fecb IS NOT NULL) ORDER BY cli_nom LIMIT 3000"); }
         catch (Throwable $e) { error_log('tpvweb clientes tots: ' . $e->getMessage()); json_out([]); }
-        json_out(array_map(fn($r) => ['c' => (int)$r['c'], 'n' => trim((string)$r['n']), 't' => (int)$r['t'], 'tel' => $r['tel'], 'pob' => $r['pob'], 'pl' => 0], $rows));
+        json_out(array_map(fn($r) => ['c' => (int)$r['c'], 'n' => trim((string)$r['n']), 't' => (int)$r['t'], 'tel' => $r['tel'], 'tel2' => $r['tel2'], 'n1' => $r['n1'], 'dni' => $r['dni'], 'pob' => $r['pob'], 'pl' => $pls[(int)$r['c']] ?? 0], $rows));
     }
     if (mb_strlen($s) < 2 && !ctype_digit($s)) json_out([]);
     // 2.79 (l'usuari): la lupa també busca a ALTRES BOTIGUES (o=A) i a FACTURACIÓ (o=F, clients de l'Oficina). Aquests van al tiquet
