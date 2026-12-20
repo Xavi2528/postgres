@@ -116,6 +116,17 @@ function am_trepitjats(): array {
               JOIN t71enc e ON e.tienda = o.tienda AND e.`any` = o.`any` AND e.tpv_doc = o.tpv_doc
               WHERE COALESCE(e.tpv_win, '') <> 'OBS' AND o.dia >= ? ORDER BY o.dia, o.id", [date('Y-m-d')]);
 }
+/** 2.845 (20/12/2026, l'usuari: «que cambie también en Marketing Amics»): si a la Caixa s'ha canviat el dia de l'encàrrec, el mateix dia a la fitxa de l'amic.
+ *  La Caixa ja ho fa en desar (5.92); això arregla els que es van canviar abans. El telèfon ha de ser el mateix: el número podria ser d'un altre. */
+function am_quadra(): int {
+    $n = 0;
+    foreach (q("SELECT o.id, o.dia, e.tpv_fec FROM mkt_obs o JOIN t71enc e ON e.tienda = o.tienda AND e.`any` = o.`any` AND e.tpv_doc = o.tpv_doc
+                WHERE e.tpv_win = 'OBS' AND e.tpv_tel = o.tel AND e.tpv_fec IS NOT NULL AND e.tpv_fec <> o.dia") as $r) {
+        $d = substr((string)$r['tpv_fec'], 0, 10); if ($d === substr((string)$r['dia'], 0, 10)) continue;
+        ex('UPDATE mkt_obs SET dia = ? WHERE id = ?', [$d, (int)$r['id']]); $n++;
+    }
+    return $n;
+}
 /** Torna a posar a Encàrrecs els obsequis trepitjats, amb un número nou. L'encàrrec de l'altre client no es toca. */
 function am_recupera(): int {
     $n = 0;

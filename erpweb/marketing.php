@@ -83,6 +83,7 @@ $empresa = am_empresa();
 
 // amics, amb les seves recollides (recollit = el tiquet de l'encàrrec ja s'ha fet)
 $amics = []; $rec = [];
+try { am_quadra(); } catch (Throwable $e) { error_log('marketing dia: ' . $e->getMessage()); }   // 2.845: dies canviats a la Caixa
 try {
     $amics = q('SELECT * FROM mkt_amic ORDER BY nom');
     foreach (q("SELECT o.amic, o.camp, o.tienda, o.dia, o.`any`, o.tpv_doc, (CASE WHEN e.tpv_tic = 'SI' AND e.tpv_win = 'OBS' THEN 1 ELSE 0 END) fet, (CASE WHEN e.tpv_doc IS NULL THEN 1 ELSE 0 END) sense, (CASE WHEN e.tpv_doc IS NOT NULL AND COALESCE(e.tpv_win, '') <> 'OBS' THEN 1 ELSE 0 END) pis
