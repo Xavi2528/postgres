@@ -71,6 +71,7 @@ main:has(> .frmenu.pocs) > .benvinguda ~ .frmenu.pocs{min-height:60vh}
 .frc.frvermell span{color:#c00;font-weight:800}
 /* 2.857: icona invisible d'Utilitats (amb les Utilitats obertes, es veu) */
 .frut{width:70px;height:30px;padding:0;background:transparent;border:0;box-shadow:none;cursor:default;color:#000}
+.frmenu .frc.frutc{display:none}   /* 2.864: Utilitats s'obre des de la línia de dalt */
 .frut.obert{width:auto;padding:2px 12px;background:#ffe9a8;border:1px solid #b98900;border-radius:8px;cursor:pointer;font-weight:700}
 .frutd{border:3px solid #1f7a2b;border-radius:14px;padding:18px 22px;background:#fff;color:#000;font:18px system-ui,sans-serif}
 .frutd::backdrop{background:rgba(0,0,0,.35)}

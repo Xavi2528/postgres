@@ -51,6 +51,8 @@
   // Esc i la icona Sortir (2.626): d'un submenú, al menú general; del menú general, sortir del programa (ho pregunta)
   function surt() { if (f) net(); else { var u = null; try { u = parent.document.getElementById('busuari'); } catch (e) {} if (u) u.click(); } }
   window.erpMenuSortir = surt;
+  // 2.864: el botó Utilitats de la línia de dalt (marc_franges) obre aquell submenú; si ja hi és, torna al menú general
+  window.erpMenuUtilitats = function () { var b = M.querySelector('.frc.frutc'); if (!b || anant) return; var nf = +b.closest('.fr').dataset.f, nc = +b.dataset.c; if (f === nf && c === nc) { net(); return; } f = nf; c = nc; pinta(); };
   // erp.js el crida amb les tecles d'aquí i amb les del marc (si el focus era fora). Torna true si la tecla era del menú.
   window.erpMenuTecla = function (ev) {
     if (ev.altKey || ev.metaKey) return false;

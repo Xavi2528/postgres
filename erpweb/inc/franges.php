@@ -50,9 +50,10 @@ const FRANGES = [
         'Articles' => ['articles.php'],   // 2.856 (20/12/2026, l'usuari: «en general 1 serían artículos, en general 2 serían trabajadores»): s'obren directament; Arxius Generals, al final d'Empresa
         'Treballadors' => ['treballadors.php'],
         'Terminals' => ['terminal.php', 'terminal.php?codiinst=1', 'impressores.php', 'formats.php'],   // 2.857 (l'usuari): 3 Terminals, 4 Empresa, 5 Utilitats (l'última: quan no surt no canvia cap número)
+        'Arxius Generals' => ['fitxes_tpv.php'],   // 2.864 (20/12/2026, l'usuari: «articles, treballadors, terminals, arxius generals, y después empresa»)
         'Empresa' => ['empresa.php', 'actius.php?v=treb', 'registre.php', 'empresa.php?fitxa=1', 'avisos_inc.php?menu=1', 'treballs.php', 'correu.php|Correu de l\'empresa'],   // 2.811: correu de l'empresa
-        'Arxius Generals' => ['fitxes_tpv.php'],   // 2.863 (20/12/2026, l'usuari): fora d'Empresa, directe al 5; Utilitats passa al 6
         // 2.718 (l'usuari: «no en el 7.5: dentro de Actualizar datos de FACWIN»): fora la carpeta 7.5; ara és una carpeta (pestanya) d'aquella pantalla
+        // 2.864 (l'usuari: «al lado de Amagar Utilitats, en la línea de arriba»): Utilitats no surt a la franja; s'obre amb el botó de dalt (utilitats_icona) i fa el submenú al mig
         'Utilitats' => ['facwin.php', 'tpvwin.php', 'facwin.php|Actualitzar dades de FACWIN', 'pdfs.php', 'espai.php', 'menus_imp.php', 'copia.php', 'restaurar.php', 'fitxer_facwin.php']],   // 2.740: fitxer de tiquets per a FACWIN, al final   // 2.733 (l'usuari): còpia i restaurar, al final (no canvien les dreceres)
 ];
 const FRANGES_DIRECTES = ['Proveïdors', 'Articles', 'Treballadors', 'Arxius Generals'];   // 2.855: carpetes d'una sola opció que s'obren directament, amb la icona de la pantalla
@@ -151,7 +152,7 @@ function franges_menu(): void {
             // no surt (abans sortia amb les icones en gris); si no en queda cap, tampoc la franja. Els números (Ctrl) no canvien.
             if (!array_filter($ops, fn($o) => pot_entrar($o[1]))) continue;
             $dir = in_array($carpeta, FRANGES_DIRECTES, true) && count($ops) === 1;
-            $caps .= '<button type="button"' . ($dir ? ' data-d="1"' : '') . ' class="frc' . (in_array($carpeta, FRANGES_VERMELLES, true) ? ' frvermell' : '') . '" data-c="' . $j . '" aria-expanded="false">' . $k($j) . $q($dir ? 1 : 2) . ($dir ? icona_f(FRANGES_ICONES[$ops[0][1]] ?? 'llistat', 24) : $carp) . '<span>' . h(t($carpeta)) . '</span></button>';
+            $caps .= '<button type="button"' . ($dir ? ' data-d="1"' : '') . ' class="frc' . ($carpeta === 'Utilitats' ? ' frutc' : '') . (in_array($carpeta, FRANGES_VERMELLES, true) ? ' frvermell' : '') . '" data-c="' . $j . '" aria-expanded="false">' . $k($j) . $q($dir ? 1 : 2) . ($dir ? icona_f(FRANGES_ICONES[$ops[0][1]] ?? 'llistat', 24) : $carp) . '<span>' . h(t($carpeta)) . '</span></button>';
             $cos .= '<div class="frops" data-c="' . $j . '" hidden>';
             foreach ($ops as [$txt, $p]) {
                 $n++; $ic = $q(1) . icona_f(FRANGES_ICONES[$p] ?? FRANGES_ICONES[(string)strtok($p, '?')] ?? 'llistat', 48);
@@ -168,9 +169,11 @@ function franges_menu(): void {
 }
 /** 2.857 (l'usuari): la icona invisible de dalt. En passar-hi el ratolí (o tocar-la) demana la llave maestra i surt la carpeta Utilitats; oberta, es veu el cadenat i un clic l'amaga. */
 function utilitats_icona(): string {
-    if (!empty($_SESSION['mestra'])) return '';   // ja hi surten
+    // 2.864: amb les Utilitats obertes (o amb la llave maestra), el botó que n'obre el submenú
     $ob = utilitats_obert();
-    return '<button type="button" id="frut" class="frut' . ($ob ? ' obert' : '') . '"' . ($ob ? ' title="' . h(t('Amagar Utilitats')) . '"' : ' tabindex="-1" aria-hidden="true"') . '>' . ($ob ? '🔓 ' . h(t('Amagar Utilitats')) : '') . '</button>'
+    $bu = !$ob ? '' : '<button type="button" id="fruto" class="frut obert">🧰 ' . h(t('Utilitats')) . '</button><script>document.getElementById("fruto").addEventListener("click", function () { this.blur(); try { document.getElementById("pantalla").contentWindow.erpMenuUtilitats(); } catch (e) {} });</script>';
+    if (!empty($_SESSION['mestra'])) return $bu;
+    return $bu . '<button type="button" id="frut" class="frut' . ($ob ? ' obert' : '') . '"' . ($ob ? ' title="' . h(t('Amagar Utilitats')) . '"' : ' tabindex="-1" aria-hidden="true"') . '>' . ($ob ? '🔓 ' . h(t('Amagar Utilitats')) : '') . '</button>'
        . '<dialog id="frutd" class="frutd"><form method="dialog"><b>' . h(t('Llave maestra')) . '</b><input type="text" class="pwd" id="frutk" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore>'
        . '<p id="fruterr" role="alert"></p><div><button type="submit" class="si">' . h(t('Entrar')) . '</button><button type="button" id="frutno">' . h(t('Cancel·lar')) . '</button></div></form></dialog>'
        . '<script>(function () {
