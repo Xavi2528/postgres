@@ -374,7 +374,7 @@ if ($api) {
             if (!pot_entrar('articles.php')) throw new RuntimeException(t('No tens permís per entrar aquí.'));
             if ($a === 'preus_aplicar') {
                 $tria = json_decode((string)($_POST['tria'] ?? ''), true); if (!is_array($tria) || !$tria) throw new RuntimeException(t('No has marcat res.'));
-                json_out(['ok' => 1, 'n' => fwp_aplica($carp, $tria, $nomP, (int)($_POST['per'] ?? 0))]);
+                [$n, $np] = fwp_aplica($carp, $tria, $nomP, (int)($_POST['per'] ?? 0)); json_out(['ok' => 1, 'n' => $n, 'np' => $np]);
             }
             if (preg_match('/^FAC(\d+)/i', $nomP, $m) && (int)$m[1] !== (int)empresa_actual() && empty($_POST['forcar']))
                 json_out(['ok' => 1, 'pregunta' => sprintf(t('Aquest paquet és de l\'empresa %s i aquesta Oficina és de l\'empresa %s.'), (int)$m[1], empresa_actual()) . "\n" . t('Continuar?')]);
@@ -808,7 +808,7 @@ $dema = date('Y-m-d', strtotime('+1 day'));
 <?php // 2.775 (15/12/2026, l'usuari: «una entrada de artículos en facwin que solo me modifique los precios»): NOMÉS PREUS. Es tria un paquet, surt la llista
       // dels preus que canvien (article, tarifa, preu d'ara, preu de FACWIN) i només entren els marcats. Res més de l'article no es toca. ?>
 <div id="fwpre" class="fitxa fwpre" hidden>
- <p><b><?= h(t('Només canvia els preus de venda dels articles que ja hi són. No toca res més ni dona d\'alta articles.')) ?></b></p>
+ <p><b><?= h(t('Només canvia els preus de venda dels articles que ja hi són. No toca res més ni dona d\'alta articles.')) ?></b><br><?= h(t('Si un article canvia de «Pes», surt a part i sense marcar: marca\'l si el vols canviar.')) ?></p>
  <p class="fwfila"><button type="button" class="boto fwbgran" id="fwpftp">🌐 <?= h(t('De l\'FTP (el que envia FACWIN)')) ?></button>
   <button type="button" class="boto fwbgran" id="fwpfit">📂 <?= h(t('Triar un fitxer .MMM')) ?></button><input type="file" id="fwpf" accept=".mmm,.MMM" hidden>
   <span id="fwpest" class="fwestat" aria-live="polite"></span></p>
@@ -823,7 +823,9 @@ $dema = date('Y-m-d', strtotime('+1 day'));
       'paq' => t('Paquet'), 'bot' => t('Botiga'), 'data' => t('Data'), 'veure' => t('Veure els preus'), 'cod' => t('Codi'), 'art' => t('Article'), 'tar' => t('Tarifa'), 'per' => t('Període'), 'ara' => t('Preu actual'), 'nou' => t('Preu nou'),
       'canv' => t('Preus que canvien'), 'ig' => t('preus ja són iguals'), 'res' => t('Tots els preus ja són iguals: no hi ha res per canviar.'), 'zero' => t('En vermell, els que a FACWIN són a 0 o en blanc: no estan marcats. Si els marques, el preu quedarà a 0.'),
       'no' => t('No trobats: són a FACWIN i no a fleca360 (no es creen)'), 'tarno' => t('Tarifes de FACWIN que aquí no existeixen (no s\'entren):'), 'totes' => t('Totes les tarifes'), 'apl' => t('Canviar els preus marcats'),
-      'segur' => t('Es canviaran %s preus. Continuar?'), 'fet' => t('Preus canviats'), 'caixa' => t('Les caixes els agafen soles en un parell de minuts, quan no tenen cap tiquet a mig fer.'), 'perT' => t('Període de tarifa on van aquests preus (el paquet no ho diu):'), 'perN' => t('No és el període d\'avui: les caixes no els faran servir fins a la seva data.'), 'pers' => (function () use ($eConf, $ePer, $dm) { $o = []; for ($i = 1; $i <= 7; $i++) if ($i === 1 || !empty($eConf['art_fec' . $i])) $o[] = [$i, $i . (!empty($eConf['art_fec' . $i]) ? ' · ' . $dm($eConf['art_fec' . $i]) . ' - ' . $dm($eConf['art_fec' . $i . 'f'] ?? '') : '') . ($i === min($ePer, 7) ? ' (' . t('ara') . ')' : '')]; return $o; })(), 'bx' => t('baixa'), 'sense' => t('sense preu')], JSON_UNESCAPED_UNICODE) ?>;
+      'segur' => t('Es canviaran %s preus. Continuar?'), 'fet' => t('Preus canviats'), 'caixa' => t('Les caixes els agafen soles en un parell de minuts, quan no tenen cap tiquet a mig fer.'), 'perT' => t('Període de tarifa on van aquests preus (el paquet no ho diu):'), 'perN' => t('No és el període d\'avui: les caixes no els faran servir fins a la seva data.'), 'pers' => (function () use ($eConf, $ePer, $dm) { $o = []; for ($i = 1; $i <= 7; $i++) if ($i === 1 || !empty($eConf['art_fec' . $i])) $o[] = [$i, $i . (!empty($eConf['art_fec' . $i]) ? ' · ' . $dm($eConf['art_fec' . $i]) . ' - ' . $dm($eConf['art_fec' . $i . 'f'] ?? '') : '') . ($i === min($ePer, 7) ? ' (' . t('ara') . ')' : '')]; return $o; })(), 'bx' => t('baixa'), 'sense' => t('sense preu'),
+      'pes' => t('Articles que canvien de «Pes»'), 'pesT' => t('Marca els que vulguis canviar. Amb «Pes», la caixa demana el pes; sense, es ven per unitats.'), 'pesA' => t('Pes ara'), 'pesN' => t('Pes a FACWIN'), 'si' => t('Sí'), 'nop' => t('No'), 'aplM' => t('Canviar els marcats'),
+      'segurP' => t('Es canviaran %s preus i el pes de %p articles. Continuar?'), 'fetP' => t('Pesos canviats')], JSON_UNESCAPED_UNICODE) ?>;
   var $ = function (i) { return document.getElementById(i); }, L = $('fwpl'), est = $('fwpest'), inp = $('fwpf'), cs = <?= json_encode(csrf()) ?>, D = null, nom = '', per = 0;   // per: període dels preus de T11TAR (0 = el d'avui)
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var avisa = function (m, c) { est.textContent = m; est.className = 'fwestat' + (c ? ' ' + c : ''); };
@@ -846,23 +848,27 @@ $dema = date('Y-m-d', strtotime('+1 day'));
     c.forEach(function (x) { tr[x[3]] = 1; }); tr = Object.keys(tr);
     if (D.font === 'T11TAR') h += '<p class="fwfila"><label><b>' + esc(T.perT) + '</b> <select id="fwpp">' + T.pers.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === D.pert ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join('') + '</select></label></p>' + (D.pert !== D.per ? '<p class="fwpz">⚠ ' + esc(T.perN) + '</p>' : '');
     if (!c.length) h += '<p><b>' + esc(T.res) + '</b></p>';
-    else h += '<p><b>' + esc(T.canv) + ': ' + c.length + '</b> · ' + D.iguals + ' ' + esc(T.ig) + '</p>' + (c.some(function (x) { return !x[6]; }) ? '<p class="fwpz">⚠ ' + esc(T.zero) + '</p>' : '')
-      + '<p class="fwfila">' + (tr.length > 1 ? '<select id="fwpt"><option value="">' + esc(T.totes) + '</option>' + tr.map(function (t) { return '<option value="' + t + '">' + t + ' - ' + esc(D.tars[t]) + '</option>'; }).join('') + '</select> ' : '')
-      + '<button type="button" class="boto fwbgran fwpok" id="fwpa"></button></p>'
+    if (c.length || D.pesos.length) h += '<p class="fwfila"><button type="button" class="boto fwbgran fwpok" id="fwpa"></button></p>';
+    if (c.length) h += '<p><b>' + esc(T.canv) + ': ' + c.length + '</b> · ' + D.iguals + ' ' + esc(T.ig) + '</p>' + (c.some(function (x) { return !x[6]; }) ? '<p class="fwpz">⚠ ' + esc(T.zero) + '</p>' : '')
+      + (tr.length > 1 ? '<p class="fwfila"><select id="fwpt"><option value="">' + esc(T.totes) + '</option>' + tr.map(function (t) { return '<option value="' + t + '">' + t + ' - ' + esc(D.tars[t]) + '</option>'; }).join('') + '</select></p>' : '')
       + '<div class="rej fwplt"><table class="fwtgran"><thead><tr><th><input type="checkbox" id="fwpt0" checked></th><th>' + esc(T.cod) + '</th><th>' + esc(T.art) + '</th><th>' + esc(T.tar) + '</th>' + (vp ? '<th>' + esc(T.per) + '</th>' : '') + '<th class="n">' + esc(T.ara) + '</th><th class="n">' + esc(T.nou) + '</th></tr></thead><tbody>'
       + c.map(function (x) { return '<tr data-t="' + x[3] + '"' + (x[6] ? '' : ' class="z"') + '><td><input type="checkbox" class="fwpx" value="' + x[0] + '"' + (x[6] ? ' checked' : '') + '></td><td class="n">' + x[1] + '</td><td>' + esc(x[2]) + (x[7] ? ' <small>(' + esc(T.bx) + ')</small>' : '') + '</td><td>' + x[3] + ' - ' + esc(D.tars[x[3]]) + '</td>'
           + (vp ? '<td>' + x[4] + '</td>' : '') + '<td class="n">' + (x[5] == null ? '<small>' + esc(T.sense) + '</small>' : eur(x[5])) + '</td><td class="n nou">' + eur(x[6]) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+    // 2.844: la marca «Pes», a part i sense marcar. [article, nom, pes actual, pes a FACWIN, de baixa]
+    if (D.pesos.length) h += '<h3>⚖ ' + esc(T.pes) + ': ' + D.pesos.length + '</h3><p>' + esc(T.pesT) + '</p><div class="rej fwplt"><table class="fwtgran"><thead><tr><th><input type="checkbox" id="fwpw0"></th><th>' + esc(T.cod) + '</th><th>' + esc(T.art) + '</th><th>' + esc(T.pesA) + '</th><th>' + esc(T.pesN) + '</th></tr></thead><tbody>'
+      + D.pesos.map(function (x) { return '<tr><td><input type="checkbox" class="fwpx fwpw" value="P|' + x[0] + '"></td><td class="n">' + x[0] + '</td><td>' + esc(x[1]) + (x[4] ? ' <small>(' + esc(T.bx) + ')</small>' : '') + '</td><td>' + esc(x[2] ? T.si : T.nop) + '</td><td class="nou">' + esc(x[3] ? T.si : T.nop) + '</td></tr>'; }).join('') + '</tbody></table></div>';
     if (D.tarno.length) h += '<p>⚠ ' + esc(T.tarno) + ' <b>' + D.tarno.join(', ') + '</b></p>';
     if (D.no.length) h += '<details' + (D.no.length < 30 ? ' open' : '') + '><summary><b>⚠ ' + esc(T.no) + ': ' + D.no.length + '</b></summary><div class="rej fwplt"><table class="fwtgran"><tbody>' + D.no.map(function (x) { return '<tr><td class="n">' + x[0] + '</td><td>' + esc(x[1]) + '</td></tr>'; }).join('') + '</tbody></table></div></details>';
     L.innerHTML = h; compta();
   }
   var files = function () { return [].filter.call(L.querySelectorAll('.fwpx'), function (c) { return !c.closest('tr').hidden; }); };   // només les de la tarifa que es veu
   var marcats = function () { return files().filter(function (c) { return c.checked; }).map(function (c) { return c.value; }); };
-  function compta() { var b = $('fwpa'); if (!b) return; var n = marcats().length; b.textContent = '✔ ' + T.apl + ' (' + n + ')'; b.disabled = ocupat || !n; }
+  function compta() { var b = $('fwpa'); if (!b) return; var n = marcats().length; b.textContent = '✔ ' + (D.pesos.length ? T.aplM : T.apl) + ' (' + n + ')'; b.disabled = ocupat || !n; }
   L.addEventListener('change', function (e) {
     if (e.target.id === 'fwpp') { per = +e.target.value; fes(mira); return; }
     if (e.target.id === 'fwpt') L.querySelectorAll('tr[data-t]').forEach(function (r) { r.hidden = e.target.value !== '' && r.dataset.t !== e.target.value; });
-    if (e.target.id === 'fwpt0') files().forEach(function (c) { c.checked = e.target.checked && !c.closest('tr').classList.contains('z'); });   // els de 0, només un per un
+    if (e.target.id === 'fwpw0') L.querySelectorAll('.fwpw').forEach(function (c) { c.checked = e.target.checked; });
+    if (e.target.id === 'fwpt0') files().forEach(function (c) { if (!c.classList.contains('fwpw')) c.checked = e.target.checked && !c.closest('tr').classList.contains('z'); });   // els de 0, només un per un
     compta();
   });
   L.addEventListener('click', function (e) {
@@ -870,10 +876,10 @@ $dema = date('Y-m-d', strtotime('+1 day'));
     if (p) { fes(async function () { nom = p.dataset.n; per = 0; avisa(T.con, 'treballa'); await post({ a: 'preus_ftp', nom: nom }); await mira(); }); return; }
     if (!e.target.closest('#fwpa')) return;
     var tria = marcats(); if (!tria.length) return;
-    var q = T.segur.replace('%s', tria.length);
+    var np = tria.filter(function (k) { return k.slice(0, 2) === 'P|'; }).length, q = np ? T.segurP.replace('%s', tria.length - np).replace('%p', np) : T.segur.replace('%s', tria.length);
     (window.erpPregunta ? window.erpPregunta(q) : Promise.resolve(confirm(q))).then(function (si) { if (si) fes(async function () {
       avisa('…', 'treballa'); var j = await post({ a: 'preus_aplicar', nom: nom, per: per, tria: JSON.stringify(tria) });
-      D = await post({ a: 'preus_mirar', nom: nom, per: per, forcar: 1 }); avisa(''); pinta(T.fet + ': ' + j.n + '. ' + (D.font === 'T11TAR' && D.pert !== D.per ? T.perN : T.caixa));
+      D = await post({ a: 'preus_mirar', nom: nom, per: per, forcar: 1 }); avisa(''); pinta(T.fet + ': ' + j.n + (j.np ? ' · ' + T.fetP + ': ' + j.np : '') + '. ' + (D.font === 'T11TAR' && D.pert !== D.per ? T.perN : T.caixa));
     }); });
   });
   $('fwpftp').addEventListener('click', function () { fes(async function () {

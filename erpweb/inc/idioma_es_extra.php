@@ -983,6 +983,11 @@ return [
     'Aquest paquet no porta preus (ni ARTPREU ni T11TAR). A FACWIN, en enviar, marca «Tarifa».' => 'Este paquete no lleva precios (ni ARTPREU ni T11TAR). En FACWIN, al enviar, marca «Tarifa».', 'El paquet no porta cap preu.' => 'El paquete no lleva ningún precio.',
     'Període de tarifa on van aquests preus (el paquet no ho diu):' => 'Período de tarifa donde van estos precios (el paquete no lo dice):', 'No és el període d\'avui: les caixes no els faran servir fins a la seva data.' => 'No es el período de hoy: las cajas no los usarán hasta su fecha.',
     'No s\'ha pogut baixar el paquet.' => 'No se ha podido descargar el paquete.',
+    // 2.844: Només preus › la marca «Pes»
+    'Si un article canvia de «Pes», surt a part i sense marcar: marca\'l si el vols canviar.' => 'Si un artículo cambia de «Peso», sale aparte y sin marcar: márcalo si lo quieres cambiar.',
+    'Articles que canvien de «Pes»' => 'Artículos que cambian de «Peso»', 'Marca els que vulguis canviar. Amb «Pes», la caixa demana el pes; sense, es ven per unitats.' => 'Marca los que quieras cambiar. Con «Peso», la caja pide el peso; sin él, se vende por unidades.',
+    'Pes ara' => 'Peso ahora', 'Pes a FACWIN' => 'Peso en FACWIN', 'Canviar els marcats' => 'Cambiar los marcados',
+    'Es canviaran %s preus i el pes de %p articles. Continuar?' => 'Se cambiarán %s precios y el peso de %p artículos. ¿Continuar?', 'Pesos canviats' => 'Pesos cambiados',
     // 2.777: Actualitzar dades de FACWIN › Plantilles
     'Plantilles' => 'Plantillas',
     'El fitxer no és una taula del tpvwin.' => 'El archivo no es una tabla del tpvwin.',
