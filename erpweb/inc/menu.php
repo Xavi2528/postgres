@@ -342,8 +342,12 @@ function sem_nodes(): array {
 // 2.790.5 (17/12/2026, l'usuari: «el icono de Utilitats en Oficina solo lo puedo ver yo con la llave maestra»): les pantalles d'Utilitats,
 // només amb la sessió de la llave maestra (entrada.php posa $_SESSION['mestra']); per a la resta ni surten al menú ni s'obren
 const PAGINES_MESTRA = ['facwin.php', 'tpvwin.php', 'pdfs.php', 'espai.php', 'menus_imp.php', 'copia.php', 'restaurar.php', 'fitxer_facwin.php', 'registre.php'];   // registre.php (l'usuari, el mateix dia): Empresa › Registre d'activitat, també
-function nomes_mestra(?string $pagina): bool { return $pagina !== null && $pagina !== '' && empty($_SESSION['mestra']) && in_array(basename((string)strtok($pagina, '?')), PAGINES_MESTRA, true); }
-function pot_entrar(?string $pagina): bool { if (nomes_mestra($pagina)) return false; if ($pagina && in_array(strtok($pagina, '?'), ['avisos_inc.php', 'treballs.php'], true)) $pagina = 'treballadors.php'; $pagina = ['holding_ops.php' => 'apunts.php', 'holding_grup.php' => 'comptes.php', 'holding_fiscal.php' => 'llibreiva.php'][(string)$pagina] ?? $pagina; return !$pagina || !in_array((string)strtok($pagina, '?'), (array)($_SESSION['nega'] ?? []), true); }
+// 2.857 (20/12/2026, l'usuari): també amb la sessió d'un treballador si s'han obert amb la icona invisible de dalt (mestra_ut.php); es tanquen soles al cap de 30 minuts sense fer-les servir
+const UTILITATS_TEMPS = 1800;
+function utilitats_obert(): bool { return !empty($_SESSION['mestra']) || (int)($_SESSION['mestra_ut'] ?? 0) > time(); }
+function pagina_mestra(?string $pagina): bool { return $pagina !== null && $pagina !== '' && in_array(basename((string)strtok($pagina, '?')), PAGINES_MESTRA, true); }
+function nomes_mestra(?string $pagina): bool { return pagina_mestra($pagina) && !utilitats_obert(); }
+function pot_entrar(?string $pagina): bool { if (pagina_mestra($pagina)) return utilitats_obert(); if ($pagina && in_array(strtok($pagina, '?'), ['avisos_inc.php', 'treballs.php'], true)) $pagina = 'treballadors.php'; $pagina = ['holding_ops.php' => 'apunts.php', 'holding_grup.php' => 'comptes.php', 'holding_fiscal.php' => 'llibreiva.php'][(string)$pagina] ?? $pagina; return !$pagina || !in_array((string)strtok($pagina, '?'), (array)($_SESSION['nega'] ?? []), true); }
 /** Botons dels llistats: Impressora, Pantalla, E-mail i Sortir (el formulari #fitxa porta data-llistat="pagina_imp.php"). */
 function llistat_botons(): array {
     return [['imprimir', 'Impressora', 'id:bimp'], ['pantalla', 'Pantalla', 'id:bpant'], ['email', 'E-mail', 'id:bmail'], ['guardar', 'Guardar com', 'id:bgua'], ['sortir', 'Sortir', 'href:inici.php']];

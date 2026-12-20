@@ -2311,4 +2311,5 @@ return [
     'Subcomptes' => 'Subcuentas',
     'Diari' => 'Diario',
     'Clients de facturació' => 'Clientes de facturación', 'Clients de botigues' => 'Clientes de tiendas',   // 2.855
+    'Amagar Utilitats' => 'Esconder Utilidades', 'Sense connexió amb el servidor.' => 'Sin conexión con el servidor.',   // 2.857
 ];
