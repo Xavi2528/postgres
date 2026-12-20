@@ -1081,4 +1081,7 @@ return [
     // 2.862: torns
     'Corregir el torn dels tiquets ja gravats' => 'Corregir el turno de los tiquets ya grabados', 'Tiquets corregits' => 'Tiquets corregidos', 'Per corregir' => 'Por corregir',
     'Posa a cada tiquet el torn de la seva hora, amb els horaris de dalt (primer desa\'ls). «Mirar» només compta, no canvia res.' => 'Pone a cada tiquet el turno de su hora, con los horarios de arriba (primero guárdalos). «Mirar» solo cuenta, no cambia nada.',
+    // 2.865: Esborrar Z
+    'calaix' => 'cajón', 'Oberta: la que espera' => 'Abierta: la que espera', 'Oberta: sobra' => 'Abierta: sobra', 'aquest calaix ja en té una altra' => 'este cajón ya tiene otra',
+    'cap caixa de fleca360 fa servir aquest calaix' => 'ninguna caja de fleca360 usa este cajón',
 ];
