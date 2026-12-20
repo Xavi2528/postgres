@@ -98,24 +98,28 @@ function cre_buida(int $tie): int {
     return $n;
 }
 
-/** Compara el T44CRE.DB d'una caixa amb la base. No canvia res. files: clau => [tipus P cobrat allà | S saldo més petit allà | F pendent allà i aquí no hi és, data, z, tiquet, codi client, nom, total, saldo aquí, saldo allà, fila]. */
+/** Compara el T44CRE.DB d'una caixa amb la base. No canvia res. files: clau => [tipus P cobrat allà | S saldo més petit allà | F pendent allà i aquí no hi és | N pendent aquí i allà no hi és, data, z, tiquet, codi client, nom, total, saldo aquí, saldo allà, fila]. */
 function cre_compara(int $tie, string $ruta): array {
     $cap = fw_px_cap($ruta); $mal = t('Aquest fitxer no és el dels crèdits. Ha de ser T44CRE.DB.');
     if ($cap === '') throw new RuntimeException($mal);
     try { $camps = array_map(fn($c) => strtolower((string)$c[0]), fw_px_esquema($cap)['camps']); } catch (Throwable $e) { throw new RuntimeException($mal); }
     if (array_diff(['g_numz', 'g_doc', 'g_fec', 'g_hor', 'g_cli', 'g_nomc', 'g_tot', 'g_sal', 'g_pag', 'g_any'], $camps)) throw new RuntimeException($mal);
-    $hi = cre_hi($tie); $o = ['files' => [], 'comuns' => 0, 'alla' => 0, 'aqui' => count(array_filter($hi, fn($x) => $x[1] !== null))];
+    $hi = cre_hi($tie); $o = ['files' => [], 'comuns' => 0, 'alla' => 0, 'aqui' => count(array_filter($hi, fn($x) => $x[1] !== null))]; $vist = []; $darrer = '';
     $off = 0; $tros = fw_px_tros($ruta);
     do {
         [$fs, $tot] = fw_px_files($ruta, $off, $tros); $off += count($fs);
         foreach ($fs as $f) {
-            $k = cre_clau($f); $c = cre_cobrat($f); $s = cre_sal($f); $x = $hi[$k] ?? null; if ($x) $o['comuns']++; if (!$c && $s > 0.004) $o['alla']++;
+            $k = cre_clau($f); $c = cre_cobrat($f); $s = cre_sal($f); $x = $hi[$k] ?? null; if ($x) { $o['comuns']++; $vist[$k] = true; } $darrer = max($darrer, substr((string)$f['g_fec'], 0, 10)); if (!$c && $s > 0.004) $o['alla']++;
             if ($x) { if ($x[1] === null) continue; $t = $c ? 'P' : ($s < $x[1] - 0.004 ? 'S' : ''); if ($t === '') continue; }
             else { if ($c || $s <= 0.004) continue; $t = 'F'; }
             $o['files'][$k] = [$t, substr((string)$f['g_fec'], 0, 10), cre_num($f['g_numz']), (int)$f['g_doc'], (int)$f['g_cli'], trim((string)$f['g_nomc']), round((float)$f['g_tot'], 2), $x ? $x[1] : 0, $c ? 0 : $s, $f];
         }
     } while ($fs && $off < $tot);
     if ($off < $tot) throw new RuntimeException(t('El fitxer està incomplet: tanca el tpvwin i torna-hi.'));
+    // 2.846: els pendents d'aquí que el tpvwin no té (fins a l'últim dia del fitxer); no es marquen sols
+    foreach (q('SELECT * FROM t44cre WHERE tienda = ? AND COALESCE(g_sal, 0) > 0.004 AND ' . CRE_PEND, [$tie]) as $f) { $k = cre_clau($f); $d = substr((string)$f['g_fec'], 0, 10);
+        if (isset($vist[$k]) || $d > $darrer) continue;
+        $o['files'][$k] = ['N', $d, cre_num($f['g_numz']), (int)$f['g_doc'], (int)$f['g_cli'], trim((string)$f['g_nomc']), round((float)$f['g_tot'], 2), cre_sal($f), 0, $f]; }
     uasort($o['files'], fn($a, $b) => strcmp($b[1], $a[1]) ?: $a[3] <=> $b[3]);
     return $o;
 }
@@ -128,7 +132,7 @@ function cre_aplica(int $tie, string $ruta, array $tria): int {
             if ($x[0] === 'F') { $f = ['tienda' => $tie] + array_intersect_key($x[9], array_flip($cols));
                 ex('INSERT INTO t44cre (' . implode(', ', array_map(fn($y) => "`$y`", array_keys($f))) . ') VALUES (' . implode(', ', array_fill(0, count($f), '?')) . ')', array_values($f)); $n++; continue; }
             [$w, $p] = cre_on($tie, $k); array_push($copia, ...q("SELECT * FROM t44cre WHERE $w", $p));
-            $n += cre_canvia($tie, [[$k, $x[0] === 'P' ? 'C' : $x[8]]]);
+            $n += cre_canvia($tie, [[$k, $x[0] === 'P' || $x[0] === 'N' ? 'C' : $x[8]]]);
         }
         cre_copia($tie, $copia); db()->commit();
     } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); throw $e; }
