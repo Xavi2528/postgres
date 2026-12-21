@@ -6,6 +6,7 @@
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/llistat.php';
 require __DIR__ . '/inc/encarrecs.php';   // botigues_enc()
+require_once __DIR__ . '/inc/form.php';    // 2.880: f_opciones (noms dels grups)
 require_login();
 $g = $_GET;
 $des = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($g['des'] ?? '')) ? (string)$g['des'] : date('Y-m-d');
@@ -34,7 +35,11 @@ if ($bots) {
     foreach (['h_i' => '>=', 'h_f' => '<='] as $k => $c) if ($hv($k) !== '') { $w[] = "COALESCE(e.tpv_hor, '') <> '' AND RIGHT(CONCAT('0', e.tpv_hor), 5) $c ?"; $pp[] = $hv($k); }
     if (!empty($g['obs'])) { $w[] = '(' . implode(' OR ', array_map(fn($i) => "COALESCE(e.tpv_des$i, '') <> ''", range(1, 12))) . ')'; $extra[] = t('Només amb observacions'); }
     $lw = ''; $lp = []; foreach (['art_i' => 'l.tpv_art >= ?', 'art_f' => 'l.tpv_art <= ?'] as $k => $c) if ($num($k) !== null) { $lw .= " AND $c"; $lp[] = $num($k); }
-    foreach (['gru' => 'a.art_gru', 'tipa' => 'a.art_mod'] as $k => $c) if (trim((string)($g[$k] ?? '')) !== '') { $lw .= " AND $c = ?"; $lp[] = trim((string)$g[$k]); $extra[] = t($k === 'gru' ? 'Grup Article' : 'Tipus Article') . ' ' . trim((string)$g[$k]); }
+    // 2.880 (l'usuari: «el grupo de artículos para seleccionar varios»): gru[] = un o més grups (cap marcat = tots)
+    $grus = array_values(array_filter(array_map(fn($x) => trim((string)$x), (array)($g['gru'] ?? [])), fn($x) => $x !== ''));
+    if ($grus) { $lw .= ' AND a.art_gru IN (' . implode(',', array_fill(0, count($grus), '?')) . ')'; $lp = array_merge($lp, $grus);
+        $gn = f_opciones('gart'); $extra[] = t('Grup Article') . ' ' . implode(', ', array_map(fn($x) => $x . (isset($gn[$x]) ? ' ' . $gn[$x] : ''), $grus)); }
+    foreach (['tipa' => 'a.art_mod'] as $k => $c) if (trim((string)($g[$k] ?? '')) !== '') { $lw .= " AND $c = ?"; $lp[] = trim((string)$g[$k]); $extra[] = t($k === 'gru' ? 'Grup Article' : 'Tipus Article') . ' ' . trim((string)$g[$k]); }
     $s = fn(string $k) => trim((string)($g[$k] ?? '')); $rang('Codi', $s('cli_i'), $s('cli_f')); $rang('Article', $s('art_i'), $s('art_f')); $rang('Núm.', $s('doc_i'), $s('doc_f')); $rang('Hora', $hv('h_i'), $hv('h_f'));
     if ($lw !== '') { $w[] = 'EXISTS (SELECT 1 FROM t71encl l LEFT JOIN articles a ON a.art_cod = l.tpv_art WHERE l.tienda = e.tienda AND l.`any` = e.`any` AND l.tpv_doc = e.tpv_doc' . $lw . ')'; $pp = array_merge($pp, $lp); }
     if ($cal !== '') {

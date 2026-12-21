@@ -48,7 +48,10 @@ finestra('Llistat Encàrrecs', 'llistat', llistat_botons());
    <label class="c"><span><?= h(t('Codi inicial')) ?></span><input name="cli_i" class="n" inputmode="numeric" style="width:9ch"></label><label class="c"><span><?= h(t('Codi final')) ?></span><input name="cli_f" class="n" inputmode="numeric" style="width:9ch"></label></fieldset>
   <fieldset class="caixeta"><legend><?= h(t('Article')) ?></legend>
    <label class="c"><span><?= h(t('Inicial')) ?></span><input name="art_i" class="n" style="width:8ch" data-cerca="articles"></label><label class="c"><span><?= h(t('Final')) ?></span><input name="art_f" class="n" style="width:8ch" data-cerca="articles"></label>
-   <label class="c"><span><?= h(t('Grup Article')) ?></span><select name="gru"><?= $opt(f_opciones('gart')) ?></select></label><label class="c"><span><?= h(t('Tipus Article')) ?></span><select name="tipa"><?= $opt(f_opciones('gtipo')) ?></select></label></fieldset>
+   <?php // 2.880 (l'usuari: «el grupo de artículos para seleccionar varios», com la llista groga del FACWIN): caselles, cap marcada = tots ?>
+   <div class="c"><span><?= h(t('Grup Article')) ?> <small class="mut">(<?= h(t('cap marcat = tots')) ?>)</small></span>
+    <div class="grullista"><?php foreach (f_opciones('gart') as $k => $v) echo '<label class="k"><input type="checkbox" name="gru[]" value="' . h((string)$k) . '"> ' . h($k . ' - ' . $v) . '</label>'; ?></div></div>
+   <label class="c"><span><?= h(t('Tipus Article')) ?></span><select name="tipa"><?= $opt(f_opciones('gtipo')) ?></select></label></fieldset>
   <fieldset class="caixeta"><legend><?= h(t('Encàrrec')) ?></legend>
    <label class="c"><span><?= h(t('Número inicial')) ?></span><input name="doc_i" class="n" inputmode="numeric" style="width:9ch"></label><label class="c"><span><?= h(t('Número final')) ?></span><input name="doc_f" class="n" inputmode="numeric" style="width:9ch"></label>
    <label class="c"><span><?= h(t('Hora inicial')) ?></span><input type="time" name="h_i"></label><label class="c"><span><?= h(t('Hora final')) ?></span><input type="time" name="h_f"></label>
@@ -56,7 +59,8 @@ finestra('Llistat Encàrrecs', 'llistat', llistat_botons());
  </div>
 </div>
 </form>
-<style>.fdat{display:flex;align-items:center;gap:6px;margin:3px 0}.fdia{color:#000;background:#fff;border:1px solid #9fb3d6;border-radius:6px;font-size:17px;padding:5px 12px;cursor:pointer}
+<style>.grullista{max-height:190px;overflow-y:auto;border:1px solid #9fb3d6;border-radius:6px;background:#fffde8;padding:4px 8px;margin:4px 0 8px;color:#000}.grullista label.k{display:block;margin:1px 0}
+.fdat{display:flex;align-items:center;gap:6px;margin:3px 0}.fdia{color:#000;background:#fff;border:1px solid #9fb3d6;border-radius:6px;font-size:17px;padding:5px 12px;cursor:pointer}
 .rs.enccal{display:flex;flex-wrap:wrap}.rs.enccal>.col{flex:1 1 300px;min-width:0;max-width:560px}.rs.enccal>.col:first-child{flex:0 0 560px;max-width:100%}.ecbar{display:flex;align-items:center;gap:8px;margin-bottom:6px}.ecbar{max-width:560px}.ecbar b{flex:1;text-align:center;font-size:20px;color:#000}.ecbar button{color:#000;background:#fff;border:1px solid #9fb3d6;border-radius:6px;font-size:17px;padding:7px 14px;cursor:pointer}
 .ecal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;max-width:560px}.ecal span{text-align:center;font-weight:700;font-size:14px;color:#000}
 .ecal button{position:relative;min-width:0;height:60px;margin:0;padding:22px 0 2px;font:700 21px/1 system-ui,sans-serif;color:#000;background:#fff;border:1px solid #999;border-radius:6px;cursor:pointer}.ecal button.buit{background:#f3f0ea;font-weight:400}.ecal button.avui{border:2px solid #1d56a5}.ecal button.on{background:#b9efbf;border:3px solid #1b7f2a}
