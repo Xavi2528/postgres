@@ -24,7 +24,7 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
       } catch (Throwable $e) { error_log('tpvweb caja terminal: ' . $e->getMessage()); } ?>
     <div class="info"><?php if ($tieCx !== ''): ?><b style="color:#000">🏪 <?= h($tieCx) ?></b> · <?php endif; ?><?php if ($terCx !== ''): ?><b style="color:#000">🖥️ <?= h($terCx) ?></b> · <?php endif; ?><span id="info">Sin cliente · Tarifa GENERAL</span></div>
     <div class="tkt"><table><thead><tr><th>DESCRIPCIÓ</th><th class="n">QUANT</th><th class="n">P.V.P</th><th class="n">TOTAL</th></tr></thead><tbody id="lines" data-notr></tbody></table></div>
-    <div class="band"><small id="bandLbl"></small><?php if ($modeBotiga): ?><b class="modeb <?= $modeBotiga ?>" title="<?= $modeBotiga === 'proves' ? 'La botiga ven amb FACWIN: aquests tiquets són de proves' : 'La botiga ven amb la web' ?>"><?= $modeBotiga === 'proves' ? 'PROVES' : 'REAL' ?></b><?php endif; ?><span id="buf"></span></div>
+    <div class="band"><small id="bandLbl"></small><b class="modeb enc" id="encBadge" hidden>ENCÀRRECS</b><?php if ($modeBotiga): ?><b class="modeb <?= $modeBotiga ?>" title="<?= $modeBotiga === 'proves' ? 'La botiga ven amb FACWIN: aquests tiquets són de proves' : 'La botiga ven amb la web' ?>"><?= $modeBotiga === 'proves' ? 'PROVES' : 'REAL' ?></b><?php endif; ?><span id="buf"></span></div>
     <div class="rowtot">
       <button class="fx off" type="button" title="Aún no disponible"><span class="ic">🧺</span>Valoració</button>
       <button class="fx" type="button" id="btnCaj"><span class="ic">👤</span><span id="cajNom">—</span></button>
@@ -532,8 +532,8 @@ tr.wnou td{background:#c8f7d0!important;font-weight:800}
 #btnTotal small.encl.plan{background:#ffd59a}
 #btnTotal:has(small.encl){font-size:28px;line-height:1.15;padding:3px 4px;display:flex;flex-direction:column;justify-content:center;align-items:stretch;overflow:hidden}
 #bandLbl.plband{font-size:17px;font-weight:700;color:#7a3c00;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#bandLbl.plband.encband{color:#000;font-size:20px;font-weight:800;letter-spacing:.04em}
-.band.encmode{background:linear-gradient(#c8f0c8,#7fd07f);border-color:#2e8b2e;color:#000}
+#bandLbl.plband.encband{color:#000}
+.band b.modeb.enc{background:#3cb43c;color:#000;margin-left:auto;margin-right:8px}
 #mEnc .plmid{flex:1;display:flex;gap:8px;min-height:0}
 #mEnc .pllst{width:260px;overflow:auto;background:#fff;border:1px solid #999}
 #mEnc #plClis tr{cursor:pointer}#mEnc #plClis tr.on td{background:#cfe3ff;color:#000}
@@ -967,9 +967,9 @@ function pintaTicket() {
   const cont = document.querySelector('.tkt'); cont.scrollTop = cont.scrollHeight;
   $('buf').textContent = buf; $('bandLbl').textContent = buf ? 'cantidad / importe' : '';
   $('bandLbl').classList.toggle('plband', !buf && !!(planRef || fitRef || encModo()));   // la barra groga diu de qui i de quin dia és la plantilla
-  $('bandLbl').classList.toggle('encband', !buf && encModo()); $('bandLbl').parentNode.classList.toggle('encmode', encModo());   // 5.106: tota la línia de sobre del TOTAL, verda   // 5.105 (l'usuari: «cuando modificamos un encargo también ha de poner en verde el letrero»): verd, nou i modificar
+  $('bandLbl').classList.toggle('encband', !buf && encModo()); $('encBadge').hidden = !encModo();   // 5.107 (l'usuari: «igual que salía el letrero de REAL»): rètol verd com el de REAL, no tota la línia   // 5.105 (l'usuari: «cuando modificamos un encargo también ha de poner en verde el letrero»): verd, nou i modificar
   // 5.104 (l'usuari: «cuando hacemos encargos en la línea de total ha de poner encàrrecs»)
-  if (!buf && encModo()) $('bandLbl').textContent = '💬 ENCÀRRECS' + (encRef && encRef.mod ? ' Nº ' + encRef.doc : '') + (encNou && encNou.fec ? ' · ' + encNou.fec.split('-').reverse().join('/') : (encRef && encRef.fec ? ' · ' + String(encRef.fec).split('-').reverse().join('/') : ''));
+  if (!buf && encModo()) $('bandLbl').textContent = ((encRef && encRef.mod ? 'Nº ' + encRef.doc : '') + (encNou && encNou.fec ? ' · ' + encNou.fec.split('-').reverse().join('/') : (encRef && encRef.fec ? ' · ' + String(encRef.fec).split('-').reverse().join('/') : ''))).replace(/^ · /, '');
   if (!buf && planRef) $('bandLbl').textContent = '📅 PLANTILLA · ' + planRef.n + ' · ' + PDIES[planRef.dia];  if (!buf && fitRef) $('bandLbl').textContent = '📋 FITXA ' + fitRef.num + (fitRef.nom ? ' · ' + fitRef.nom : '');
   if (!fitRef) { visorTicket(); setTimeout(feNomObre, 0); }   // 4.38
 }
