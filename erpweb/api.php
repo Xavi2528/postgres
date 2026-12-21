@@ -31,10 +31,11 @@ try {
             $sn = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($_GET['s'] ?? 'A'))) ?: 'A'; $tc = ($_GET['d'] ?? '') === 'com' ? 'comcab' : 'albcab';
             $r = q1("SELECT alb_clave k FROM `$tc` WHERE `any` = ? AND alb_serie = ? AND alb_num = ?", [any_actual(), $sn, (int)($_GET['n'] ?? 0)]);
             json_out(['ok' => 1, 'k' => $r['k'] ?? null]);
-        case 'albarans_client':   // albarà: els últims albarans d'un client (per copiar-ne les línies) · 1.60: &d=com, les seves comandes
+        case 'albarans_client':   // albarà: els últims albarans d'un client (per copiar-ne les línies) · 1.60: &d=com, les seves comandes · 2.873: + sèrie, núm., viatge, data, total, referència (finestra com el FACWIN)
             [$tc, $tl] = ($_GET['d'] ?? '') === 'com' ? ['comcab', 'comlin'] : ['albcab', 'alblin'];
             $r = q("SELECT a.alb_clave c, CONCAT(a.alb_serie, '-', a.alb_num, ' · ', DATE_FORMAT(a.alb_fec, '%d/%m/%Y')) r,
-                           CONCAT(FORMAT(a.alb_pts, 2, 'de_DE'), ' € · ', (SELECT COUNT(*) FROM `$tl` l WHERE l.`any` = a.`any` AND l.lin_clave = a.alb_clave), ' lín.') n
+                           CONCAT(FORMAT(a.alb_pts, 2, 'de_DE'), ' € · ', (SELECT COUNT(*) FROM `$tl` l WHERE l.`any` = a.`any` AND l.lin_clave = a.alb_clave), ' lín.') n,
+                           a.alb_serie s, a.alb_num nu, a.alb_via v, a.alb_fec f, a.alb_pts t, a.alb_ref rf
                     FROM `$tc` a WHERE a.`any` = ? AND a.alb_cli = ? AND a.alb_clave <> ? ORDER BY a.alb_fec DESC, a.alb_num DESC LIMIT 40",
                    [any_actual(), (int)($_GET['c'] ?? 0), (string)($_GET['no'] ?? '')]);
             json_out(['ok' => 1, 'files' => $r]);
@@ -47,7 +48,7 @@ try {
         case 'albara_linies':     // albarà: línies d'un albarà (per copiar-les) · 1.60: &d=com, d'una comanda (&preus=com: amb els preus de la comanda)
             $tl = ($_GET['d'] ?? '') === 'com' ? 'comlin' : 'alblin';
             // 2.460: també Caixa i Env. (lin_uni, lin_en1): sense, en una línia copiada escriure la Caixa no feia la quantitat ni recalculava
-            $r = q("SELECT lin_art art, lin_des des, lin_can can, lin_pre pre, lin_iva iva, lin_dto dto, lin_artp artp, lin_alm alm, lin_cfab cfab, lin_mod `mod`, lin_uni uni, lin_en1 en1
+            $r = q("SELECT lin_art art, lin_des des, lin_can can, lin_pre pre, lin_iva iva, lin_dto dto, lin_artp artp, lin_alm alm, lin_cfab cfab, lin_mod `mod`, lin_uni uni, lin_en1 en1" . ($tl === 'alblin' ? ', lin_dev dev' : '') . "
                     FROM `$tl` WHERE `any` = ? AND lin_clave = ? ORDER BY lin_num", [any_actual(), (string)($_GET['k'] ?? '')]);
             // Preus de la tarifa ACTUAL del client (no els de l'albarà copiat), amb l'IVA i el dte d'ara
             require_once __DIR__ . '/inc/albara.php';
