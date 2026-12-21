@@ -2209,10 +2209,12 @@ function finSortir() {            // se cierra la sesión, se quita la pantalla 
 let lecBuf = '', lecT = 0;
 // 3.52 (l'usuari: «si apuntamos un código manualmente con menos dígitos que un código de barras, buscaremos en el código de artículo»):
 // primer el codi de barres; si no, amb menys de 8 xifres, el CODI de l'article. Torna el codi de l'article o 0.
+// 5.117 (21/12/2026, l'usuari: «los códigos 2120 i 2123 enseñan lo mismo»): es mirava primer el codi de barres, i un article amb el codi
+// de barres «2120» passava davant de l'article 2120. Ara un codi curt (fins a 7 xifres) és primer el CODI de l'article, com deia la 3.52.
 function artDeCodi(c) {
   c = String(c).trim(); const B = D.bars || {};
-  const b = B[c] ?? B[c.replace(/^0+/, '')]; if (b && D.arts[b]) return +b;
   if (/^\d{1,7}$/.test(c) && D.arts[+c]) return +c;
+  const b = B[c] ?? B[c.replace(/^0+/, '')]; if (b && D.arts[b]) return +b;
   return 0;
 }
 document.addEventListener('keydown', e => {
