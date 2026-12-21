@@ -917,8 +917,12 @@ function preuOferta(art, tar) {
 function precioArt(art, tar) {
   const po = preuOferta(art, tar); if (po !== null) return po;
   const p = D.precios[art]; if (!p) return null;
-  const v = p[tar] ?? p[1]; return v === undefined ? null : v;
+  // 5.121 (21/12/2026, l'usuari: «sigue saliendo a cero» el CAFE 6000 a Manlleu · «has de buscar en la tarifa de manlleu»): el botó porta
+  // una tarifa que la botiga no té (5 DEGUSTACIO) → la del tiquet, després la primera de la botiga, i només al final la 1
+  const v = p[tar] ?? p[tarifa] ?? p[tarIni()] ?? p[1]; return v === undefined ? null : v;
 }
+/** 5.121: la tarifa d'un botó amb tarifa pròpia, només si la botiga té preu en aquella tarifa; si no, la del tiquet. */
+const tarBoto = (art, t) => (t && D.precios[art] && D.precios[art][t] !== undefined) ? t : 0;
 function pintaGrid() {
   const rows = confBy[scr.tip + '|' + scr.cai + '|' + scr.n] || [];
   const slot = {}; rows.forEach(r => slot[r[3]] = r);
@@ -1095,6 +1099,7 @@ async function horesOk(art, can) {
 }
 function addArt(art, btnTar, etq) {   // etq: la 1a línia del QR de l'etiqueta de l'Obrador (4.22), per no posar la mateixa dues vegades
   const A = D.arts[art]; if (!A) return; if (fitRef) { if (fitRef.llest) fitArt(art, A[0]); return; }
+  btnTar = tarBoto(art, btnTar);   // 5.121: tarifa del botó que la botiga no té → la del tiquet (la de Manlleu)
   const tar = btnTar || tarifa;
   const push = async (can, pre, man) => { if (!(await horesOk(art, can)) || !(await oferOk(art, can))) { buf = ''; pintaTicket(); return; } lines.push({art, d: A[0], can, pre, tar, man: man ? 1 : 0, ...(btnTar ? {tb: 1} : {}), ...(etq ? {etq} : {})}); sel = lines.length - 1; buf = ''; pintaTicket(); if (can > 0) { fabComprova(art); packOmple(art, can, tar); } };
   const precio = precioArt(art, tar) || 0;
