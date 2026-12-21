@@ -146,8 +146,25 @@ function imp_de(int $ter, string $doc): ?array {
 }
 
 /** Posa un document a la cua. */
+/** 2.870 (l'usuari: «las impresiones todas son en vertical», «ninguna en horizontal»): si la pàgina del document és més ampla que alta
+ *  (A4 apaisat, formats de FACWIN girats, llistats amples), va en un A4 vertical; si és més ample que l'A4, es fa petit fins que hi cap.
+ *  Les etiquetes i els tiquets no hi entren (el seu paper és el que és). El programa d'impressió gira la pàgina només si és més ampla que alta. */
+function imp_vertical(string $html, string $doc): string {
+    if (in_array($doc, ['ofi_etiqueta', 'obr_etiqueta'], true) || str_starts_with($doc, 'tpv_')) return $html;
+    if (!preg_match_all('/@page\s*\{[^}]*size\s*:\s*([^;}]+)/i', $html, $m)) return $html;
+    $s = strtolower(trim(end($m[1])));
+    $mides = ['a4' => [210, 297], 'a5' => [148, 210], 'a3' => [297, 420], 'letter' => [216, 279]];
+    if (preg_match('/^(a3|a4|a5|letter)\b/', $s, $x)) { [$w, $h] = $mides[$x[1]]; if (str_contains($s, 'landscape')) [$w, $h] = [$h, $w]; }
+    elseif (preg_match('/^([\d.]+)\s*mm\s+([\d.]+)\s*mm/', $s, $x)) { $w = (float)$x[1]; $h = (float)$x[2]; }
+    else return $html;
+    if ($w <= $h || $w < 120) return $html;   // ja és vertical, o és una etiqueta petita
+    $css = '@page{size:210mm 297mm}' . ($w > 210 ? 'html{zoom:' . round(210 / $w, 4) . '}' : '');
+    $st = '<style>' . $css . '</style>';
+    return stripos($html, '</head>') !== false ? preg_replace('~</head>~i', $st . '</head>', $html, 1) : $st . $html;
+}
 function imp_a_la_cua(array $as, string $doc, int $ter, string $html, string $text, string $titol, string $usuari = ''): int {
     imp_taules();
+    if ((string)$as['mode'] !== 'T') $html = imp_vertical($html, $doc);   // 2.870
     ex('INSERT INTO imp_cua (creat, agent, imp, mode, copies, calaix, doble, doc, ter, usuari, titol, html, text) VALUES (NOW(), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
        [(int)$as['agent'], (string)$as['imp'], (string)$as['mode'], max(1, (int)$as['copies']), (int)$as['calaix'], (int)($as['doble'] ?? 0), $doc, $ter, mb_substr($usuari, 0, 40), mb_substr($titol, 0, 120), $html, $text]);
     $id = (int)db()->lastInsertId();
