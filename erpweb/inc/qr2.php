@@ -410,7 +410,10 @@ function qr2_imatge(string $hex): ?string {
 }
 /** Pàgina HTML completa per imprimir (mida del paper exacta, sense marges del navegador). */
 function qr2_pagina(array $r, string $titol): string {
-    $css = '@page{size:' . $r['ample'] . 'mm ' . $r['alt'] . 'mm;margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0}'
+    // 2.867 (l'usuari: «imprime en apaisado, tiene que ser en vertical»): un format de l'ample d'un full però més baix (albarà de 210 × 150 mm)
+    // sortia com a pàgina més ampla que alta i la impressora el girava. Ara va en un A4 vertical, a dalt (com el FACWIN); les etiquetes no hi entren
+    $paper = ($r['ample'] >= 190 && $r['ample'] <= 216 && $r['alt'] < $r['ample']) ? '210mm 297mm' : $r['ample'] . 'mm ' . $r['alt'] . 'mm';
+    $css = '@page{size:' . $paper . ';margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0}'
          . 'body{background:#525659;font-family:Arial,sans-serif;color:#000}.pag{position:relative;width:' . $r['ample'] . 'mm;height:' . $r['alt'] . 'mm;overflow:hidden;background:#fff;margin:10px auto;box-shadow:0 2px 10px rgba(0,0,0,.4);page-break-after:always;break-after:page}'
          . '.pag:last-child{page-break-after:auto;break-after:auto}.e{position:absolute}.t{overflow:hidden;line-height:1.15}'
          . '.eines{position:sticky;top:0;z-index:5;text-align:center;padding:6px;background:#3c3f43}.eines button{font:14px Arial;padding:6px 18px;cursor:pointer}'
