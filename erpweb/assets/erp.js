@@ -1380,3 +1380,64 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', inicia); else inicia();
 })();
+
+// 2.875 (l'usuari: «en albaranes de compra también ha de estar modificar albarán, y tanto copiar como modificar ha de enseñar las cabeceras como ahora
+//       y las líneas como en albaranes de venta»): la finestra del FACWIN «COPIAR del Client», comuna a vendes (albara.js) i compres (compra.js).
+//   window.erpTriaDoc({titol, ok, files, cols: [[títol, camp o funció(f), 'n'|'c'|'']], linies: function(f) → Promise([{art, des, can, dev, pre, dto, iva, tot}])})
+//   → Promise(el document triat o null). A dalt els documents (el més antic a dalt, el més nou a baix i marcat); a baix les línies del marcat.
+(function () {
+  'use strict';
+  window.erpTriaDoc = function (o) {
+    return new Promise(function (resol) {
+      var es = document.documentElement.lang === 'es', T = function (ca, cs) { return es ? cs : ca; };
+      var n2 = function (x) { x = +x || 0; return x ? String(Math.round(x * 100) / 100) : '0'; };
+      var fs = (o.files || []).slice().reverse();
+      var d = document.createElement('dialog'); d.className = 'dcopia';
+      d.innerHTML = '<div class="dchead"><b></b><span class="sp"></span><button type="button" class="dcok">✔</button><button type="button" class="dcno bsurt">✖</button></div>'
+        + '<div class="dcalb"><table><thead><tr></tr></thead><tbody></tbody></table></div>'
+        + '<div class="dclin"><table><thead><tr><th>Art.</th><th>' + T('Descripció', 'Descripción') + '</th><th class="n">' + T('Quantitat', 'Cantidad') + '</th><th class="n">Dev.</th><th class="n">' + T('Preu', 'Precio') + '</th><th class="n">Dte</th><th class="n">%IVA</th><th class="n">TOTAL</th></tr></thead><tbody></tbody></table></div>';
+      d.querySelector('b').textContent = o.titol || '';
+      d.querySelector('.dcok').title = o.ok || T('Copiar', 'Copiar'); d.querySelector('.dcno').title = T('Sortir', 'Salir');
+      var hA = d.querySelector('.dcalb thead tr'), tbA = d.querySelector('.dcalb tbody'), tbL = d.querySelector('.dclin tbody'), sel = fs.length - 1, triat = null, cache = {}, nreq = 0;
+      o.cols.forEach(function (c) { var th = document.createElement('th'); th.textContent = c[0]; if (c[2] === 'n') th.className = 'n'; hA.appendChild(th); });
+      fs.forEach(function (f, i) {
+        var tr = document.createElement('tr'); tr.dataset.i = i;
+        o.cols.forEach(function (c) { var td = document.createElement('td'), v = typeof c[1] === 'function' ? c[1](f) : f[c[1]]; td.textContent = v == null ? '' : v; if (c[2]) td.className = c[2]; tr.appendChild(td); });
+        tbA.appendChild(tr);
+      });
+      function linies(ls) {
+        tbL.textContent = '';
+        ls.forEach(function (l) {
+          var can = +l.can || 0, dev = +l.dev || 0, pre = +l.pre || 0, dto = +l.dto || 0, tr = document.createElement('tr');
+          var tot = l.tot != null ? +l.tot : (can - dev) * pre * (1 - dto / 100);
+          [l.art || '', l.des || '', n2(can), n2(dev), n2(pre), n2(dto), l.iva == null ? '' : +l.iva, n2(tot)].forEach(function (v, j) { var td = document.createElement('td'); td.textContent = v; if (j !== 1) td.className = 'n'; tr.appendChild(td); });
+          tbL.appendChild(tr);
+        });
+      }
+      function marca(i) {
+        var trs = tbA.children; if (!trs.length) return;
+        sel = Math.max(0, Math.min(trs.length - 1, i));
+        Array.prototype.forEach.call(trs, function (tr, k) { tr.classList.toggle('on', k === sel); });
+        trs[sel].scrollIntoView({ block: 'nearest' });
+        var f = fs[sel], k = f.c, my = ++nreq;
+        if (cache[k]) { linies(cache[k]); return; }
+        tbL.textContent = '';
+        o.linies(f).then(function (ls) { cache[k] = ls || []; if (my === nreq) linies(cache[k]); }).catch(function () {});
+      }
+      d.addEventListener('keydown', function (ev) {
+        ev.stopPropagation();
+        if (ev.key === 'ArrowDown') { ev.preventDefault(); marca(sel + 1); } else if (ev.key === 'ArrowUp') { ev.preventDefault(); marca(sel - 1); }
+        else if (ev.key === 'PageDown') { ev.preventDefault(); marca(sel + 8); } else if (ev.key === 'PageUp') { ev.preventDefault(); marca(sel - 8); }
+        else if (ev.key === 'Enter') { ev.preventDefault(); triat = fs[sel]; d.close(); }
+      });
+      tbA.addEventListener('click', function (ev) { var tr = ev.target.closest('tr'); if (tr) marca(+tr.dataset.i); });
+      tbA.addEventListener('dblclick', function (ev) { var tr = ev.target.closest('tr'); if (tr) { triat = fs[+tr.dataset.i]; d.close(); } });
+      d.querySelector('.dcok').addEventListener('click', function () { triat = fs[sel]; d.close(); });
+      d.querySelector('.dcno').addEventListener('click', function () { d.close(); });
+      d.addEventListener('close', function () { d.remove(); resol(triat); });
+      document.body.appendChild(d); d.showModal(); d.tabIndex = -1; d.focus(); marca(sel);
+    });
+  };
+  window.erpTriaDoc.data = function (f) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(f || ''); return m ? m[3] + '/' + m[2] + '/' + m[1] : (f || ''); };
+  window.erpTriaDoc.n2 = function (x) { x = +x || 0; return x ? String(Math.round(x * 100) / 100) : '0'; };
+})();

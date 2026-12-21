@@ -336,7 +336,35 @@
     if (senseProv()) return; var t = form.dataset.t;
     api('f=compres_prov&t=' + t + '&prov=' + encodeURIComponent(prov.value.trim()) + '&no=' + encodeURIComponent(form.dataset.k || '')).then(function (d) {
       if (!(d.files || []).length) { pregunta(form.dataset.msgCopCap, true); return; }
-      triaDocs(d.files, form.dataset.msgCopTitol, false).then(function (docs) { if (docs) portaDocs(t, docs); });
+      // 2.875: la finestra com a les vendes (capçaleres a dalt, línies a baix); ✔ / Intro copia
+      triaCompra(t, d.files, false).then(function (a) { if (a) portaDocs(t, [a]); });
+    }).catch(function () {});
+  });
+  // 2.875 (l'usuari: «en albaranes de compra también ha de estar modificar albarán, y tanto copiar como modificar ha de enseñar las cabeceras
+  //       como ahora y las líneas como en albaranes de venta»): erpTriaDoc (erp.js) amb els documents d'aquest proveïdor o de tots
+  function triaCompra(t, fs, tots) {
+    var es = document.documentElement.lang === 'es', T = function (ca, cs) { return es ? cs : ca; }, E = window.erpTriaDoc;
+    var nom = { alb: T('albarà', 'albarán'), com: T('comanda', 'pedido'), fac: T('factura', 'factura') }[t] || '';
+    return E({
+      titol: tots ? T('MODIFICAR ', 'MODIFICAR ') + nom : T('COPIAR del Proveïdor ', 'COPIAR del Proveedor ') + prov.value.trim(),
+      ok: tots ? 'Modificar' : 'Copiar', files: fs,
+      cols: [[T('SÈRIE', 'SERIE'), 's', 'c'], ['NÚM.', 'nu', 'c'], [T('DATA', 'FECHA'), function (f) { return E.data(f.f); }, ''],
+             [T('PROVEÏDOR', 'PROVEEDOR'), function (f) { return (f.cl || '') + (f.cn ? ' ' + f.cn : ''); }, ''], ['TOTAL', function (f) { return E.n2(f.t); }, 'n'], [T('REFERÈNCIA', 'REFERENCIA'), 'rf', '']],
+      linies: function (f) {
+        return api('f=compra_linies&t=' + t + '&k=' + encodeURIComponent(f.c)).then(function (d) {
+          return (d.linies || []).map(function (l) {
+            var q = +l.mu && +l.uni ? +l.uni : +l.can || 0;   // 2.376: preu per caixa
+            return { art: l.art != null && l.art !== '' && l.numc ? l.art + '/' + l.numc : l.art, des: l.des, can: l.can, pre: l.pre, dto: l.dto, iva: l.iva, tot: q * (+l.pre || 0) * (1 - (+l.dto || 0) / 100) };
+          });
+        });
+      }
+    });
+  }
+  if ((b = document.getElementById('bmodc'))) b.addEventListener('click', function () {
+    var t = form.dataset.t;
+    api('f=compres_tots&t=' + t).then(function (d) {
+      if (!(d.files || []).length) { pregunta(form.dataset.msgCopCap, true); return; }
+      triaCompra(t, d.files, true).then(function (a) { if (a) location = form.dataset.url + '&k=' + encodeURIComponent(a.c); });
     }).catch(function () {});
   });
   // 2.650 (l'usuari: «en facturas tendría que buscar primero en albaranes»): passar a la factura els albarans del proveïdor sense factura

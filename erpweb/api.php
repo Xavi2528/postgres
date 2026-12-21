@@ -151,9 +151,15 @@ try {
         case 'compres_prov':    // documents anteriors del mateix proveïdor (t = alb / com), per copiar-ne les línies
             [$tc, $tl] = ['alb' => ['albmc', 'albml'], 'com' => ['albmped', 'albmlp'], 'fac' => ['facmc', 'facml']][$_GET['t'] ?? 'com'] ?? ['albmped', 'albmlp'];
             $r = q("SELECT a.alb_clave c, CONCAT(a.alb_serie, '-', a.alb_num, ' · ', DATE_FORMAT(a.alb_fec, '%d/%m/%Y'), IF(COALESCE(a.alb_ref, '') <> '', CONCAT(' · ', a.alb_ref), '')) r,
-                           CONCAT(FORMAT(COALESCE(a.alb_pts, 0), 2, 'de_DE'), ' € · ', (SELECT COUNT(*) FROM `$tl` l WHERE l.`any` = a.`any` AND l.lin_clave = a.alb_clave), ' lín.') n
+                           CONCAT(FORMAT(COALESCE(a.alb_pts, 0), 2, 'de_DE'), ' € · ', (SELECT COUNT(*) FROM `$tl` l WHERE l.`any` = a.`any` AND l.lin_clave = a.alb_clave), ' lín.') n,
+                           a.alb_serie s, a.alb_num nu, a.alb_fec f, a.alb_pts t, a.alb_ref rf, a.alb_cli cl
                     FROM `$tc` a WHERE a.`any` = ? AND a.alb_cli = ? AND a.alb_clave <> ? ORDER BY a.alb_fec DESC, a.alb_num DESC LIMIT 40",
                    [any_actual(), (int)($_GET['prov'] ?? 0), (string)($_GET['no'] ?? '')]);
+            json_out(['ok' => 1, 'files' => $r]);
+        case 'compres_tots':    // 2.875 (l'usuari: «en albaranes de compra también ha de estar modificar albarán»): els últims documents de tots els proveïdors
+            $tc = ['alb' => 'albmc', 'com' => 'albmped', 'fac' => 'facmc'][$_GET['t'] ?? 'alb'] ?? 'albmc';
+            $r = q("SELECT a.alb_clave c, a.alb_serie s, a.alb_num nu, a.alb_fec f, a.alb_pts t, a.alb_ref rf, a.alb_cli cl, v.g_des cn
+                    FROM `$tc` a LEFT JOIN proveed v ON v.g_cod = a.alb_cli WHERE a.`any` = ? ORDER BY a.alb_fec DESC, a.alb_num DESC LIMIT 400", [any_actual()]);
             json_out(['ok' => 1, 'files' => $r]);
         case 'compra_linies':   // línies d'un document de compra (t = alb / com) per copiar-les o passar-les a l'albarà, amb el dte general
             [$tc, $tl] = ['alb' => ['albmc', 'albml'], 'com' => ['albmped', 'albmlp'], 'fac' => ['facmc', 'facml']][$_GET['t'] ?? 'com'] ?? ['albmped', 'albmlp'];
