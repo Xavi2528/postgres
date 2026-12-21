@@ -69,7 +69,9 @@ function llistat_sortida(array $pagines, string $titol, string $cssExtra = '', f
     $email = ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && is_string($_POST['email'] ?? null) ? trim($_POST['email']) : '';
     if ($email !== '') {
         csrf_check();
-        $avis = $enviaMail ? $enviaMail($email) : llistat_email($email, $titol, $html);
+        // 2.877 (l'usuari: «cuando enviamos un e-mail se ha de poder escribir el asunto»): l'assumpte escrit a la finestra (si no, el títol)
+        $assumpte = trim(mb_substr(str_replace(["\r", "\n"], ' ', (string)($_POST['assumpte'] ?? '')), 0, 200)); $GLOBALS['LLISTAT_ASSUMPTE'] = $assumpte;
+        $avis = $enviaMail ? $enviaMail($email) : llistat_email($email, $titol, $html, $assumpte);
         $html = str_replace('<div class="eines">', '<div class="avis' . ($avis[0] ? '' : ' err') . '">' . h($avis[1]) . '</div><div class="eines">', $html);
     }
     // E-mail des de la pantalla: es veu el llistat i s'envia el mateix que es veu
@@ -85,6 +87,7 @@ function llistat_sortida(array $pagines, string $titol, string $cssExtra = '', f
          . '<button type="button" data-q="var">✏️ ' . h(t('Varis')) . '<small>' . h(t('escriure-la')) . '</small></button></div>'
          . '<div id="lmcerca" hidden><input type="text" id="lmq" placeholder="' . h(t('Buscar client...')) . '" autocomplete="off"><div id="lmres" class="lmres"></div></div>'
          . '<label class="lmad">' . h(t('Correu electrònic')) . '<input type="email" id="lmail" autocomplete="off"></label>'
+         . '<label class="lmad">' . h(t('Assumpte')) . '<input type="text" id="lmass" maxlength="200" autocomplete="off" value="' . h($titol) . '"></label>'   // 2.877
          . '<div class="dlbt"><button type="button" id="lmok">✉ ' . h(t('Enviar')) . '</button><button type="button" id="lmno">' . h(t('Cancel·lar')) . '</button></div></form></dialog>';
     $js = '<script>(function(){var d=document.getElementById("dlmail"),i=document.getElementById("lmail"),b=document.getElementById("blmail"),ok=document.getElementById("lmok"),u=new URL(location.href),fet=' . json_encode($email, JSON_HEX_TAG | JSON_HEX_AMP) . ';'
         . 'var EMP=' . json_encode($emMail) . ',cer=document.getElementById("lmcerca"),q=document.getElementById("lmq"),res=document.getElementById("lmres"),ncli=document.getElementById("lmcli"),tmr=0;'
@@ -102,22 +105,23 @@ function llistat_sortida(array $pagines, string $titol, string $cssExtra = '', f
         . 'q.addEventListener("input",function(){clearTimeout(tmr);tmr=setTimeout(busca,250);});q.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();var f=res.querySelector("button");if(f)f.click();}});'
         . 'res.addEventListener("click",function(e){var x=e.target.closest("button[data-m]");if(!x)return;i.value=x.dataset.m;ncli.textContent=x.dataset.r;cer.hidden=true;ok.focus();});'
         . 'function envia(){var a=i.value.trim();if(!a||!i.checkValidity()){i.focus();return;}try{localStorage.setItem("erp_email",a);}catch(e){}ok.disabled=true;ok.textContent="…";b.disabled=true;u.searchParams.delete("mail");'
-        . 'var f=document.createElement("form");f.method="post";f.action=u.toString();[["email",a],["csrf",' . json_encode(csrf()) . ']].forEach(function(p){var x=document.createElement("input");x.type="hidden";x.name=p[0];x.value=p[1];f.appendChild(x);});document.body.appendChild(f);f.submit();}'
+        . 'var f=document.createElement("form");f.method="post";f.action=u.toString();[["email",a],["assumpte",document.getElementById("lmass").value],["csrf",' . json_encode(csrf()) . ']].forEach(function(p){var x=document.createElement("input");x.type="hidden";x.name=p[0];x.value=p[1];f.appendChild(x);});document.body.appendChild(f);f.submit();}'
         . 'var gb=document.getElementById("blgua"),gm=document.getElementById("lgmenu");function menu(o){gm.hidden=!o;gb.setAttribute("aria-expanded",o?"true":"false");}'
         . 'gb.addEventListener("click",function(e){e.stopPropagation();menu(gm.hidden);});document.addEventListener("click",function(){menu(false);});document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!gm.hidden){e.preventDefault();menu(false);gb.focus();}});'
         // 2.585: F360imp.desa (impressio.js) pregunta la carpeta i el nom; l'Excel i el CSV els fa el servidor, el PDF el navegador
         . '[["blpdf","pdf",""],["blxls","xlsx","excel"],["blcsv","csv","csv"]].forEach(function(f){document.getElementById(f[0]).addEventListener("click",function(){var x=new URL(u.toString());x.searchParams.delete("mail");if(f[2])x.searchParams.set(f[2],"1");'
         . 'gb.disabled=true;window.F360imp.desa(' . json_encode($titol, JSON_HEX_TAG | JSON_HEX_AMP) . ',f[1],f[2]?{url:x.toString()}:{}).then(function(){gb.disabled=false;});});});'
         . 'b.addEventListener("click",obre);ok.addEventListener("click",envia);document.getElementById("lmno").addEventListener("click",function(){d.close();});'
+        . 'document.getElementById("lmass").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();envia();}});'
         . 'i.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();envia();}});})();</script>';
     $html = preg_replace('~(<div class="eines">.*?)</div>~s', '$1' . str_replace('$', '\$', $barra) . '</div>', $html, 1);
     $html = str_replace('</body>', $dlg . $js . '</body>', $html);
     echo $html;
 }
 /** Envia el llistat per correu (adjunt HTML, que s'obre i s'imprimeix amb qualsevol navegador). Torna [bé?, missatge]. */
-function llistat_email(string $a, string $titol, string $html): array {
+function llistat_email(string $a, string $titol, string $html, string $assumpte = ''): array {
     $fitxer = preg_replace('/[^A-Za-z0-9 _.-]/', '', iconv('UTF-8', 'ASCII//TRANSLIT', $titol) ?: 'llistat') . ' ' . date('Y-m-d') . '.html';
-    return correu_envia($a, $titol, $titol . "\r\n" . t('Adjunt el llistat (obre\'l amb el navegador per veure\'l o imprimir-lo).'), [[$fitxer, 'text/html; charset=UTF-8', $html]]);
+    return correu_envia($a, $assumpte !== '' ? $assumpte : $titol, $titol . "\r\n" . t('Adjunt el llistat (obre\'l amb el navegador per veure\'l o imprimir-lo).'), [[$fitxer, 'text/html; charset=UTF-8', $html]]);
 }
 /** 2.661: envia un correu amb fitxers adjunts ([[nom, tipus MIME, contingut], ...]), amb el compte del treballador que ha entrat
  *  (Treballadors > Oficina) o, si no en té, pel correu del servidor. Torna [bé?, missatge]. */
