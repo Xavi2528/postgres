@@ -1225,7 +1225,6 @@ let encPendPrimer = true;   // 5.110 (l'usuari: «si vols veure d'una altra mane
 // en aquest aparell (també si se surt de la caixa); el següent encàrrec surt amb aquell dia, si encara no ha passat
 const encUlt = {get: () => { try { const v = localStorage.getItem('tpv_enc_fec') || ''; return /^\d{4}-\d{2}-\d{2}$/.test(v) && v >= isoD(new Date()) ? v : ''; } catch (e) { return ''; } },
                 set: v => { try { if (/^\d{4}-\d{2}-\d{2}$/.test(v || '')) localStorage.setItem('tpv_enc_fec', v); } catch (e) {} }};
-if (encUlt.get()) encF = encUlt.get();
 const encE = () => encL.find(x => String(x.doc) === encSel);
 // 5.58: el número d'encàrrec porta l'any davant («2027-15») → és un text. Codi de barres: ENC + any + 5 xifres (ENC202700015, sense guió: hi ha
 // lectors que el canvien); els papers d'abans només porten el número i són tots del 2026
@@ -1428,7 +1427,9 @@ async function encATiquet(mod) {
 }
 $('encTiq').onclick = () => encATiquet(false); $('encMod').onclick = () => encATiquet(true);
 // ENTRAR ENCARREC (com el tpvwin): demana la data, torna a la caixa amb el rètol ** ENCARREC ** i el TOTAL obre la fitxa
-$('encNou').onclick = () => { const hoy = isoD(new Date()), u = encUlt.get(); $('encFecN').value = u || (encF >= hoy ? encF : hoy); encV(3); };
+// 5.116 (21/12/2026, l'usuari: «cuando entras en encargos siempre ha de salir el mismo día» → «Encargo nuevo: hoy»): l'encàrrec nou surt sempre amb
+// el dia d'avui; ja no es recorda el dia del darrer encàrrec (3.25)
+$('encNou').onclick = () => { $('encFecN').value = isoD(new Date()); encV(3); };
 $('encV3no').onclick = () => encV(1);
 $('encV3ok').onclick = () => {
   if (!$('encFecN').value) return;
