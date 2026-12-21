@@ -284,7 +284,8 @@
       var l = enfocables(t.form), i = l.indexOf(t);
       var sigCamp = l.slice(i + 1).find(function (e) { return e.tagName !== 'BUTTON'; });
       // 2.885 (21/12/2026, l'usuari: Intro a l'últim camp d'una fitxa també fa la pregunta «És correcte? Sí / No»): com la ✓ verda (no als documents)
-      if (!sigCamp && t.form.id === 'fitxa' && !window.__sortidaDoc && !t.form.hasAttribute('data-llistat') && !t.form.hasAttribute('data-no-pregunta')) {
+      if (!sigCamp && t.form.id === 'fitxa' && !window.__sortidaDoc && !t.form.hasAttribute('data-llistat') && !t.form.hasAttribute('data-no-pregunta')
+          && !t.dataset.anar && typeof window.erpCanvis === 'function' && window.erpCanvis()) {   // només si s'ha escrit alguna cosa (no a les cerques ni als codis)
         var bd = document.querySelector('.finestra .feines button.fdesar[form="fitxa"]'); if (bd && !bd.disabled) { bd.click(); return; }
       }
       var sig = sigCamp || l[i + 1];
