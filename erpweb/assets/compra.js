@@ -346,7 +346,7 @@
     var es = document.documentElement.lang === 'es', T = function (ca, cs) { return es ? cs : ca; }, E = window.erpTriaDoc;
     var nom = { alb: T('albarà', 'albarán'), com: T('comanda', 'pedido'), fac: T('factura', 'factura') }[t] || '';
     return E({
-      titol: tots ? T('MODIFICAR ', 'MODIFICAR ') + nom : T('COPIAR del Proveïdor ', 'COPIAR del Proveedor ') + prov.value.trim(),
+      titol: tots ? T('MODIFICAR ', 'MODIFICAR ') + nom + (prov.value.trim() ? T(' del Proveïdor ', ' del Proveedor ') + prov.value.trim() : '') : T('COPIAR del Proveïdor ', 'COPIAR del Proveedor ') + prov.value.trim(),
       ok: tots ? 'Modificar' : 'Copiar', files: fs,
       cols: [[T('SÈRIE', 'SERIE'), 's', 'c'], ['NÚM.', 'nu', 'c'], [T('DATA', 'FECHA'), function (f) { return E.data(f.f); }, ''],
              [T('PROVEÏDOR', 'PROVEEDOR'), function (f) { return (f.cl || '') + (f.cn ? ' ' + f.cn : ''); }, ''], ['TOTAL', function (f) { return E.n2(f.t); }, 'n'], [T('REFERÈNCIA', 'REFERENCIA'), 'rf', '']],
@@ -361,8 +361,8 @@
     });
   }
   if ((b = document.getElementById('bmodc'))) b.addEventListener('click', function () {
-    var t = form.dataset.t;
-    api('f=compres_tots&t=' + t).then(function (d) {
+    var t = form.dataset.t, pv = prov.value.trim();   // 2.878: amb proveïdor, només els seus; sense, tots
+    api(pv ? 'f=compres_prov&t=' + t + '&prov=' + encodeURIComponent(pv) + '&no=' + encodeURIComponent(form.dataset.k || '') : 'f=compres_tots&t=' + t).then(function (d) {
       if (!(d.files || []).length) { pregunta(form.dataset.msgCopCap, true); return; }
       triaCompra(t, d.files, true).then(function (a) { if (a) location = form.dataset.url + '&k=' + encodeURIComponent(a.c); });
     }).catch(function () {});

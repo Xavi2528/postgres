@@ -236,7 +236,7 @@ finestra($titol, $t === 'fac' ? 'compra' : 'albara', array_merge([
 ], $t === 'fac' && $nou ? [['llegirpdf', 'Llegir PDF de la factura', 'id:bllegirpdf'], ['llegiria', 'Llegir la factura amb IA (PDF o foto)', 'id:bllegiria'], ['llegirxml', 'Llegir factura electrònica (XML)', 'id:bllegirxml']]
  : ($t === 'alb' && $nou ? [['llegirpdf', 'Llegir PDF de l\'albarà', 'id:bllegirpdf'], ['llegiria', 'Llegir l\'albarà amb IA (PDF o foto)', 'id:bllegiria']] : []), [['sortir', 'Sortir', 'href:inici.php']]), $avis);
 echo imp_rang_dades('c' . $t, $nou ? null : $cab);   // 2.151: Imprimir amb filtres (compra_imp.php)
-finestra_cerca('Cercar document', 'api.php?f=compres&t=' . $t . '&s=' . rawurlencode((string)($cab['alb_serie'] ?? '')),$url . '&k=', 'Número, document del proveïdor, codi o nom...');
+finestra_cerca('Cercar document', 'api.php?f=compres&t=' . $t . '&s=' . rawurlencode((string)($cab['alb_serie'] ?? '')),$url . '&k=', 'Número, document del proveïdor, codi o nom...', 'c' . $t);
 $fv = fn($x, $d = 2) => $x === null || $x === '' ? '' : number_format((float)$x, $d, '.', '');
 ?>
 <?php

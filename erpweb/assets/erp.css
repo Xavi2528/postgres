@@ -1190,3 +1190,4 @@ dialog.dcopia .n{text-align:right}
 dialog.dcopia td.c{text-align:center}
 dialog.dcopia .dcalb tbody tr{cursor:pointer}
 dialog.dcopia .dcalb tbody tr.on td{background:#bcd9ff;font-weight:800}
+dialog.dcopia .dchead input.dcq{font:16px Arial;color:#000;padding:6px 10px;border:1px solid #9fb3d6;border-radius:6px;width:min(380px,40vw)}   /* 2.878 */
