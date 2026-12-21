@@ -4,7 +4,7 @@
 // ANUL·LAR amb les MATEIXES condicions que la caixa del tpvweb (decidit 19/11/2026):
 //   - només un encàrrec pendent (no servit);
 //   - amb diners a compte NO es pot anul·lar: primer es tornen a la botiga amb MOVIMENT (sortida) posant el nº d'encàrrec;
-//   - només un administrador: treballador de la botiga amb el permís nº 30 del TPV («CRÈDIT / COMANDA FORN - ESBORRAR LÍNIES») o la llave mestra.
+//   - només un administrador: treballador de la botiga amb el permís nº 40 del TPV (ANUL·LAR ENCÀRRECS, 2.849) o el 30 (encarregada) o la llave mestra.
 // Pantalla nova (a FACWIN no existia).
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/encarrecs.php';   // botigues_enc(), taula_notes() (també els fa servir encarrecs_display.php)
@@ -54,7 +54,7 @@ if ($api) {
             if (freno_bloqueado('cod') && !es_maestra($cla)) json_out(['error' => t('Massa intents. Espera 15 minuts o escriu la llave mestra.')]);
             $adm = es_maestra($cla);
             if (!$adm) foreach (q("SELECT g_cla, g_acc FROM t13tra WHERE tienda = ? AND g_baja IS NULL AND COALESCE(g_cla,'') <> ''", [$tda]) as $t)
-                if (seg_clau_igual((string)$t['g_cla'], $cla) && substr((string)$t['g_acc'], 29, 1) === 'S') { $adm = true; break; }
+                if (seg_clau_igual((string)$t['g_cla'], $cla) && (substr((string)$t['g_acc'], 39, 1) === 'S' || substr((string)$t['g_acc'], 29, 1) === 'S')) { $adm = true; break; }
             if (!$adm) { freno_fallo('cod'); usleep(700000); json_out(['error' => t("Codi incorrecte o sense permís per anul·lar encàrrecs.")]); }
             freno_ok('cod');
             $pdo = db(); $pdo->beginTransaction();

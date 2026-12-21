@@ -101,6 +101,14 @@ if ($a === 'mira' || $a === 'fer') {
     if ($a === 'fer' && trim((string)($_POST['conf'] ?? '')) !== 'RESTAURAR') json_out(['error' => t('Per restaurar, escriu RESTAURAR a la casella.')], 400);
     if ($a === 'fer' && empty($res['sencera'])) json_out(['error' => t('La còpia no és sencera (el fitxer està tallat): no es pot restaurar.')], 400);
     $pany = @fopen($fit, 'rb'); if (!$pany || !flock($pany, LOCK_EX | LOCK_NB)) json_out(['error' => t('Ja s\'està fent.')], 409);   // dos clics: només un
+    // 2.854: només les taules marcades al quadre de la dreta; les altres no es toquen
+    $noTri = [];
+    if ($a === 'fer') {
+        $tri = array_flip(array_filter(explode(',', strtolower((string)($_POST['tau'] ?? ''))), fn($x) => $x !== ''));
+        foreach (array_keys($res['taules']) as $x) if (!isset($tri[strtolower((string)$x)])) $noTri[strtolower((string)$x)] = 1;
+        if (count($noTri) >= count($res['taules'])) json_out(['error' => t('No hi ha res marcat.')], 400);
+        foreach (['actius', 'terminal'] as $x) unset($noTri[$x]);   // aquestes no surten al quadre: es decideixen més avall
+    }
     $nomF = (string)($_SESSION['res_nom'] ?? ''); session_write_close(); ignore_user_abort(true);
     $est = ['que' => $a, 'f' => 0, 'tot' => $a === 'fer' ? max(1, (int)array_sum($res['taules'])) : 0, 't' => '', 'fi' => 0, 'err' => '']; $ult = 0.0;
     $diu = function (array $c, bool $ja = false) use (&$est, &$ult, $jo): void {
@@ -121,13 +129,13 @@ if ($a === 'mira' || $a === 'fer') {
     try {
         $ini = microtime(true); $pg = motor_bd() === 'pgsql';
         // Mai els usuaris connectats ara; i si la còpia és d'una altra web, tampoc els terminals d'aquesta (aquest ordinador es quedaria fora)
-        $salta = ['actius' => 1] + ((string)($res['cap']['base'] ?? '') !== (string)cfg('base') ? ['terminal' => 1] : []);
+        $salta = ['actius' => 1] + ((string)($res['cap']['base'] ?? '') !== (string)cfg('base') ? ['terminal' => 1] : []) + $noTri;
         $hi = []; foreach (q("SELECT table_name t FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'") as $r) $hi[strtolower((string)$r['t'])] = (string)$r['t'];
         // a) taules que ja no existeixen: es creen abans (un CREATE tancaria la transacció a MariaDB)
         $g = gzopen($fit, 'rb'); if (!$g) throw new RuntimeException(t('No es pot obrir el fitxer.')); gzgets($g); $creades = [];
         while (($l = gzgets($g)) !== false) {
             $diu([]); if (!str_starts_with($l, '{"t":')) continue;
-            $j = json_decode($l, true); $t = (string)($j['t'] ?? ''); if (!preg_match('/^\w+$/', $t) || isset($hi[strtolower($t)])) continue;
+            $j = json_decode($l, true); $t = (string)($j['t'] ?? ''); if (!preg_match('/^\w+$/', $t) || isset($hi[strtolower($t)]) || isset($noTri[strtolower($t)])) continue;
             $defs = []; foreach ((array)$j['cols'] as $c) if (preg_match('/^\w+$/', (string)$c['n'])) $defs[] = '`' . $c['n'] . '` ' . res_tipus($c) . ' NULL';
             $pk = array_values(array_filter((array)($j['pk'] ?? []), fn($c) => preg_match('/^\w+$/', (string)$c)));
             if ($pk) $defs[] = 'PRIMARY KEY (' . implode(', ', array_map(fn($c) => '`' . $c . '`', $pk)) . ')';
@@ -183,7 +191,7 @@ if ($a === 'mira' || $a === 'fer') {
         $buida(); gzclose($g); $diu(['f' => $vist, 't' => ''], true);
         $pdo->commit();
         // empresa copiada d'una altra web: la llista de servidors que hi posen contrasenyes (seg_servidor) és de l'altra; si no es treu, aquí no es xifrarien durant 30 dies
-        if (isset($salta['terminal'])) { try { ex('DELETE FROM seg_servidor WHERE kid <> ?', [seg_kid()]); } catch (Throwable $e) { error_log('erpweb restaurar seg: ' . $e->getMessage()); } }
+        if (isset($salta['terminal']) && !isset($noTri['seg_servidor'])) { try { ex('DELETE FROM seg_servidor WHERE kid <> ?', [seg_kid()]); } catch (Throwable $e) { error_log('erpweb restaurar seg: ' . $e->getMessage()); } }
         // c) PostgreSQL: els comptadors automàtics continuen després del número més alt
         if ($pg) {
             try { foreach (q("SELECT table_name t, column_name c FROM information_schema.columns WHERE table_schema = DATABASE() AND (COALESCE(column_default, '') LIKE 'nextval(%' OR is_identity = 'YES')") as $x) {
@@ -193,8 +201,8 @@ if ($a === 'mira' || $a === 'fer') {
         }
         $data = (string)($res['cap']['data'] ?? '?');
         $txRep = implode(', ', array_map(fn($k, $v) => $k . ': ' . $v, array_keys($rep), $rep));
-        $diu(['fi' => 1, 'f' => $nF, 'nt' => $nT, 'data' => $data, 'rep' => $txRep], true);
-        registre('restaurar_copia', 'còpia del ' . $data . ' (' . $nomF . '): ' . $nT . ' taules, ' . $nF . ' files' . ($rep ? ', repetides ' . $txRep : '') . ($creades ? ', creades: ' . implode(',', $creades) : '') . ', ' . round(microtime(true) - $ini) . ' s');
+        $diu(['fi' => 1, 'f' => $nF, 'nt' => $nT, 'data' => $data, 'rep' => $txRep, 'part' => $noTri ? 1 : 0], true);
+        registre('restaurar_copia', 'còpia del ' . $data . ' (' . $nomF . '): ' . $nT . ' taules, ' . $nF . ' files' . ($noTri ? ', només el triat (' . count($noTri) . ' taules no)' : '') . ($rep ? ', repetides ' . $txRep : '') . ($creades ? ', creades: ' . implode(',', $creades) : '') . ', ' . round(microtime(true) - $ini) . ' s');
         @unlink($fit); @unlink(res_fit($jo, 'res'));
     } catch (Throwable $e) {
         try { if (db()->inTransaction()) db()->rollBack(); } catch (Throwable $e2) {}
@@ -216,7 +224,7 @@ if (!$ok) {
        . '<label class="c"><span>' . h(t('Llave maestra')) . '</span><input type="text" class="pwd" name="clau_mestra" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore autofocus style="width:20ch"></label>'
        . '<p><button type="submit" style="color:#000;font-size:18px">' . h(t('Entrar')) . '</button></p>';
 } elseif (!$res) {
-    echo '<p>' . h(t('1. Tria el fitxer de la còpia (copia_fleca360_....f360.gz):')) . '</p><p><input type="file" id="resFit" accept=".gz" style="font-size:18px"></p>'
+    echo '<p>' . h(t('1. Tria el fitxer de la còpia (copia_....f360.gz):')) . '</p><p><input type="file" id="resFit" accept=".gz" style="font-size:18px"></p>'
        . '<p><button type="button" id="resPuja" style="color:#000;font-size:20px;font-weight:800;padding:12px 24px;background:#c8efc9;border:2px solid #2e9d3a;border-radius:10px">⬆ ' . h(t('Pujar i mirar què porta')) . '</button></p>'
        . '<p class="mut">' . h(t('Encara no es canvia res: primer es veu de quan és la còpia i què porta.')) . '</p>';
 } else {
@@ -227,15 +235,17 @@ if (!$ok) {
     if ($res['errs']) echo '<p class="err">⚠ ' . h(t('Taules que no van entrar a la còpia')) . ': ' . h(implode(', ', $res['errs'])) . '</p>';
     if (!empty($res['sencera'])) {
         $host = h((string)($_SERVER['HTTP_HOST'] ?? '')); $ara = ''; try { $ara = trim((string)(q1('SELECT MAX(em_nom) n FROM empresa WHERE em_cod = ?', [empresa_actual()])['n'] ?? '')); } catch (Throwable $e) {}
-        echo '<div style="border:3px solid #c62828;border-radius:10px;padding:12px 16px;background:#fff3f1;max-width:760px">';
+        require_once __DIR__ . '/inc/restaurar_grups.php';
+        echo '<div style="display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start"><div style="flex:1 1 480px;border:3px solid #c62828;border-radius:10px;padding:12px 16px;background:#fff3f1;max-width:760px">';
         if ($altra) echo '<div style="background:#fff;border:2px solid #000;border-radius:10px;padding:10px 14px;color:#000"><div style="font-size:18px">' . h(t('COPIANT DE')) . '</div><div style="font-size:28px;font-weight:900;line-height:1.2">' . h($deQui) . '</div><div class="mut">' . h(t('base')) . ' ' . h((string)($cap['base'] ?? '')) . '</div>'
                . '<div style="font-size:30px;line-height:1.1">⬇</div><div style="font-size:18px">' . h(t('A LA WEB')) . '</div><div style="font-size:28px;font-weight:900;line-height:1.2">' . $host . '</div><div class="mut">' . h(t('base')) . ' ' . h((string)cfg('base')) . ($ara !== '' ? ' · ' . h(t('ara hi ha')) . ' ' . h($ara) : '') . '</div></div>'
-               . '<p><b>⚠ ' . h(t('S\'esborra tot el que hi ha en aquesta web i queda l\'empresa de la còpia.')) . '</b> ' . h(t('La web d\'on surt la còpia no es toca. Els terminals es queden els d\'aquesta web.')) . '</p>'
+               . '<p><b>⚠ ' . h(t('S\'esborra d\'aquesta web tot el que està marcat i queda el de la còpia.')) . '</b> ' . h(t('La web d\'on surt la còpia no es toca. Els terminals es queden els d\'aquesta web.')) . '</p>'
                . '<p class="mut">' . h(t('Si vols guardar abans el que hi ha ara en aquesta web:')) . ' <a href="copia.php" target="_blank" style="color:#000">' . h(t('guardar-ho en un fitxer')) . '</a></p>';
         else echo '<p style="margin-top:0">' . h(t('Web')) . ': <b style="font-size:22px">' . $host . '</b></p>'
-               . '<p><b>⚠ ' . h(t('Tot el que s\'ha fet després d\'aquesta data es perdrà')) . '</b> ' . h(t('(vendes, albarans, apunts...). Abans, fes una còpia de com està ara:')) . ' <a href="copia.php" target="_blank" style="color:#000;font-weight:700">💾 ' . h(t('Fer còpia ara')) . '</a></p>';
+               . '<p><b>⚠ ' . h(t('Del que està marcat, tot el que s\'ha fet després d\'aquesta data es perdrà')) . '</b> ' . h(t('(vendes, albarans, apunts...). Abans, fes una còpia de com està ara:')) . ' <a href="copia.php" target="_blank" style="color:#000;font-weight:700">💾 ' . h(t('Fer còpia ara')) . '</a></p>';
         echo '<label class="c"><span>' . h(t($altra ? 'Escriu COPIAR per confirmar' : 'Escriu RESTAURAR per confirmar')) . '</span><input id="resConf" autocomplete="off" autocapitalize="characters" style="width:14ch;font-size:20px"></label>'
-           . '<p><button type="button" id="resFer" style="color:#000;font-size:20px;font-weight:800;padding:12px 24px;background:#ffd2cc;border:2px solid #c62828;border-radius:10px">' . ($altra ? '⧉ ' . h(t('Copiar aquesta empresa a')) . ' ' . $host : '↺ ' . h(t('Restaurar aquesta còpia'))) . '</button></p></div>';
+           . '<p><button type="button" id="resFer" style="color:#000;font-size:20px;font-weight:800;padding:12px 24px;background:#ffd2cc;border:2px solid #c62828;border-radius:10px">' . ($altra ? '⧉ ' . h(t('Copiar aquesta empresa a')) . ' ' . $host : '↺ ' . h(t('Restaurar aquesta còpia'))) . '</button></p></div>'
+           . res_quadre(res_grups($res['taules'], ['actius' => 1] + ($altra ? ['terminal' => 1] : []))) . '</div>';
     }
 }
 echo '</div>';
@@ -244,6 +254,7 @@ $tx = []; foreach (['tria' => 'Tria primer el fitxer de la còpia.', 'puja' => '
     'pots' => 'Es fa al servidor: si es talla la connexió, continua.', 'lent' => 'Fa una estona que no avança. Espera una mica més.', 'acabant' => 'Acabant de guardar-ho tot...', 'fet' => 'Còpia restaurada. L\'empresa torna a estar com el', 'taules' => 'taules',
     'menu' => 'Tornar al menú', 'rep' => 'Files repetides a la còpia que s\'han posat una sola vegada', 'talla' => 'Sense connexió amb el servidor: ho torno a provar...', 'no' => 'No s\'ha pogut pujar el fitxer.', 'conf' => 'Per restaurar, escriu RESTAURAR a la casella.', 'cap' => 'Torna a obrir aquesta pantalla.'] as $k => $v) $tx[$k] = t($v);
 if ($altra) $tx = ['fent' => t('Copiant de') . ' ' . $deQui . ' → ' . $aQui . ':', 'fet' => t('Empresa copiada, amb les dades del'), 'conf' => t('Per copiar-la, escriu COPIAR a la casella.')] + $tx;
+$tx['part'] = t('Fet només el que has triat, amb les dades del'); $tx['res'] = t('No hi ha res marcat.');
 $tx['par'] = $altra ? 'COPIAR' : 'RESTAURAR';
 echo '<div id="resBar" hidden style="max-width:760px;margin:14px 0"><div style="height:38px;border:2px solid #2e9d3a;border-radius:10px;background:#fff;overflow:hidden;position:relative"><div id="resPle" style="height:100%;width:0;background:#a5dca9;transition:width .6s"></div>'
    . '<b id="resPct" role="status" style="position:absolute;inset:0;display:grid;place-items:center;font-size:22px;color:#000"></b></div></div><p id="resTxt" role="alert" style="font-size:18px;margin:8px 0 0"></p>';
@@ -252,7 +263,7 @@ echo '<div id="resBar" hidden style="max-width:760px;margin:14px 0"><div style="
   var nf = function (n) { return Number(n).toLocaleString('es-ES'); };
   var desa = function (v) { try { v ? sessionStorage.setItem(K, v) : sessionStorage.removeItem(K); } catch (e) {} };
   function pinta(p, txt) { $('resBar').hidden = false; $('resPle').style.width = (p || 0) + '%'; $('resPct').textContent = p === null ? '…' : p + ' %'; $('resTxt').textContent = txt; }
-  function bots(v) { ['resPuja', 'resFer', 'resFit', 'resConf'].forEach(function (i) { if ($(i)) $(i).disabled = v; }); }
+  function bots(v) { document.querySelectorAll('#resTria input, #resTria button').forEach(function (i) { i.disabled = v; }); ['resPuja', 'resFer', 'resFit', 'resConf'].forEach(function (i) { if ($(i)) $(i).disabled = v; }); }
   function falla(txt) { clearInterval(rel); rel = 0; pujant = false; desa(''); bots(false); $('resBar').hidden = true; $('resTxt').textContent = '✖ ' + txt; }
   function envia(d) { var f = new FormData(), k; f.append('csrf', document.querySelector('#fitxa [name=csrf]').value); for (k in d) f.append(k, d[k]); return fetch('restaurar.php', { method: 'POST', body: f, credentials: 'same-origin' }); }
   function mira() {
@@ -263,7 +274,7 @@ echo '<div id="resBar" hidden style="max-width:760px;margin:14px 0"><div style="
       if (e.err) { falla(e.err); return; }
       if (e.que === 'mira') { if (e.fi) { clearInterval(rel); rel = 0; desa(''); location.href = 'restaurar.php'; return; } pinta(null, '⏳ ' + T.mira + ' ' + nf(e.f) + ' ' + T.files + (e.fa > 120 ? ' ⚠ ' + T.lent : '')); return; }
       if (e.fi) {
-        clearInterval(rel); rel = 0; desa(''); $('resCos').hidden = true; pinta(100, '✔ ' + T.fet + ' ' + e.data + ': ' + nf(e.nt) + ' ' + T.taules + ', ' + nf(e.f) + ' ' + T.files + '. ' + (e.rep ? T.rep + ' (' + e.rep + '). ' : ''));
+        clearInterval(rel); rel = 0; desa(''); $('resCos').hidden = true; pinta(100, '✔ ' + (e.part ? T.part : T.fet) + ' ' + e.data + ': ' + nf(e.nt) + ' ' + T.taules + ', ' + nf(e.f) + ' ' + T.files + '. ' + (e.rep ? T.rep + ' (' + e.rep + '). ' : ''));
         var l = document.createElement('a'); l.href = 'inici.php'; l.className = 'bt'; l.style.color = '#000'; l.textContent = T.menu; $('resTxt').appendChild(l); return;
       }
       pinta(Math.min(99, Math.floor(e.f * 100 / e.tot)), '⏳ ' + (e.f >= e.tot ? T.acabant : T.fent + ' ' + nf(e.f) + ' / ' + nf(e.tot) + ' ' + T.files + (e.t ? ' · ' + T.taula + ' ' + e.t : '') + '.') + ' ' + (e.fa > 300 ? '⚠ ' + T.lent : T.pots));
@@ -291,8 +302,21 @@ echo '<div id="resBar" hidden style="max-width:760px;margin:14px 0"><div style="
   window.addEventListener('beforeunload', function (e) { if (pujant) { e.preventDefault(); e.returnValue = ''; } });
   if ($('resFer')) $('resFer').addEventListener('click', function () {
     if (rel) return; if ($('resConf').value.trim().toUpperCase() !== T.par) { $('resTxt').textContent = T.conf; $('resConf').focus(); return; }
-    jo = <?= json_encode($jo) ?>; feina({ a: 'fer', conf: 'RESTAURAR' }, T.fent);
+    var tau = Array.from(document.querySelectorAll('#resTria [data-t]:checked'), function (c) { return c.dataset.t; }); if (!tau.length) { $('resTxt').textContent = T.res; return; }
+    jo = <?= json_encode($jo) ?>; feina({ a: 'fer', conf: 'RESTAURAR', tau: tau.join(',') }, T.fent);
   });
+  // 2.854: Intro a la casella fa el mateix que el botó (l'usuari: «he puesto copiar y no hace nada»)
+  if ($('resConf')) $('resConf').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); if (!e.repeat) $('resFer').click(); } });
+  if ($('resTria')) {
+    var grup = function (g) { var c = Array.from(g.querySelectorAll('[data-t]')), n = c.filter(function (x) { return x.checked; }).length, m = g.querySelector('[data-tots]'); m.checked = n === c.length; m.indeterminate = n > 0 && n < c.length; };
+    $('resTria').addEventListener('change', function (e) {
+      var g = e.target.closest('[data-grup]'); if (!g) return;
+      if (e.target.hasAttribute('data-tots')) g.querySelectorAll('[data-t]').forEach(function (x) { x.checked = e.target.checked; });
+      grup(g);
+    });
+    var tots = function (v) { document.querySelectorAll('#resTria [data-t]').forEach(function (x) { x.checked = v; }); document.querySelectorAll('#resTria [data-grup]').forEach(grup); };
+    $('resTot').addEventListener('click', function () { tots(true); }); $('resCap').addEventListener('click', function () { tots(false); });
+  }
   document.getElementById('fitxa').addEventListener('submit', function (e) { if (!document.querySelector('[name=clau_mestra]')) e.preventDefault(); });
   var v = ''; try { v = sessionStorage.getItem(K) || ''; } catch (e) {} if (/^[a-f0-9]{32}$/.test(v)) { jo = v; segueix(T.pots); }
 })();</script><?php

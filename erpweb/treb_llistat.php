@@ -3,13 +3,15 @@
 // nom, on són ara (Botiga / Obrador / Oficina, hora d'entrada) i l'horari d'avui (fitxa › TPV › Jornada). Mateixos filtres que la llista.
 require __DIR__ . '/inc/app.php';
 require_login();
-$fil = in_array($_GET['f'] ?? '', ['act', 'tpv', 'ofi', 'ob', 'ext', 'baixa', 'tots'], true) ? $_GET['f'] : 'act';
+$fil = in_array($_GET['f'] ?? '', ['act', 'tpv', 'ofi', 'ob', 'ext', 'baixa', 'tots'], true) || preg_match('/^b\d{1,5}$/', (string)($_GET['f'] ?? '')) ? (string)$_GET['f'] : 'act';
+$bot = $fil[0] === 'b' && $fil !== 'baixa' ? (int)substr($fil, 1) : 0;   // 2.847: els d'una botiga
 $cerca = mb_strtolower(trim((string)($_GET['q'] ?? '')));
 $noms = ['act' => 'Actius', 'tpv' => 'Botiga', 'ofi' => 'Oficina', 'ob' => 'Obrador', 'ext' => 'Externs', 'baixa' => 'Baixes', 'tots' => 'Tots'];
 $avui = date('Y-m-d'); $dia = (int)date('N');   // 1 = dilluns … 7 = diumenge (com la fitxa)
 $err = ''; $files = [];
 $hm = fn($v) => ($v = trim((string)$v)) === '' ? '' : substr($v, 0, 5);
 require_once __DIR__ . '/inc/trebpres.php';
+$tbL = $bot ? treb_botigues() : ['noms' => [], 'de' => []]; if ($bot) $noms[$fil] = t('Botiga') . ' ' . $bot . ' ' . ($tbL['noms'][$bot] ?? '');
 try {
     $trebs = q('SELECT * FROM trabajo ORDER BY g_des, g_cod');
     $on = treb_on_es();   // on és cadascú ara
@@ -17,7 +19,7 @@ try {
         $c = (int)$r['g_cod']; $nom = trim((string)$r['g_des']) ?: '#' . $c;
         $bx = !empty($r['g_baja']) && (string)$r['g_baja'] <= $avui;
         // (l'usuari) Actius = els que treballen ara; Tots = tots els de l'empresa sense els de baixa; Baixes = només els de baixa
-        $ok = $fil === 'baixa' ? $bx : !$bx && ($fil === 'tots' || ($fil === 'act' && !empty($on[$c]))
+        $ok = $fil === 'baixa' ? $bx : !$bx && ($fil === 'tots' || ($bot && isset($tbL['de'][$c][$bot])) || ($fil === 'act' && !empty($on[$c]))
             || ($fil === 'tpv' && !empty($r['g_tpv'])) || ($fil === 'ofi' && !empty($r['g_ofi'])) || ($fil === 'ob' && !empty($r['g_ob'])) || ($fil === 'ext' && (int)($r['g_tra'] ?? 0) === 4));
         if (!$ok) continue;
         if ($cerca !== '' && mb_strpos(mb_strtolower($nom), $cerca) === false && strpos((string)$c, $cerca) !== 0) continue;

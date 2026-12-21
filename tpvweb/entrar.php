@@ -518,6 +518,15 @@ body.login.teclat .lrow,body.login.teclat .entdreta .lrow{display:flex!important
 body.login.teclat .lrow label{flex:1 1 0;min-width:0;margin:0}
 body.login.teclat .lrow > button{flex:0 0 auto;margin:0}
 body.login.teclat .entdreta input[name=codigo],body.login.teclat .entdreta input[name=clave]{width:100%!important}
+/* 5.96 (20/12/2026, l'usuari: «en entrada trabajadores en la tienda, en trabajador buscar, poner teclado abajo y que no se mueva»): com la cerca
+   de clients (5.58.6): el teclat sencer fix a baix i, a sobre, la casella i els treballadors en icones (4 per fila) ocupant l'espai que queda */
+body.login .totespop.tec .tpbox{position:fixed;top:0;left:0;right:0;bottom:40vh;width:auto;max-width:none;max-height:none;border-radius:0;box-shadow:none;overflow:hidden}
+body.login .totespop.tec #tpMig{flex:1;min-height:0} body.login .dep[hidden]{display:none}/* abans la llista no es filtrava: el display:flex de .dep tapava el hidden */
+body.login .totespop.tec #tpList{height:100%;max-height:none!important;box-sizing:border-box;padding:4px 0;grid-template-columns:repeat(4,minmax(0,1fr));align-content:start}
+body.login .totespop.tec #tpTec{position:fixed;left:0;right:0;bottom:0;height:40vh;background:#e4e4e4;padding:6px!important;box-sizing:border-box;z-index:60}
+body.login .totespop.tec #tpTec .ent-tq{display:flex!important;height:100%;margin:0}
+body.login .totespop.tec #tpNum,body.login .totespop.tec #tpLupa{display:none!important}
+@media (max-width:640px){body.login .totespop.tec #tpList{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 <script src="assets/avis.js?v=<?= h(rawurlencode(VERSION)) ?>" defer></script></head><body class="login<?= in_array($gate, ['nom', 'espera'], true) ? ' dalt' : '' ?>">
 <script>
@@ -753,7 +762,7 @@ if ($tTit && ($deps || $altresDeps)) echo '<p class="tit-tie" style="margin:2px 
   <?php // 3.42: era un <form> dins del formulari de l'entrada (el navegador el treia i la lupa no funcionava): ara un <div> i Intro amb el teclat ?>
   <div id="tpF" style="display:flex;gap:8px;padding:10px 14px 0"><input id="tpQ" placeholder="Código o nombre del trabajador" autocomplete="off" inputmode="none" spellcheck="false" style="flex:1;font-size:24px;padding:6px 10px">
     <button type="button" id="tpLupa" title="Buscar por el nombre (teclado entero)" style="font-size:26px;padding:2px 16px">🔍</button></div>
-  <div style="display:flex;gap:12px;padding:8px 14px;align-items:flex-start;min-height:0">
+  <div id="tpMig" style="display:flex;gap:12px;padding:8px 14px;align-items:flex-start;min-height:0">
     <div class="tplist" id="tpList" style="flex:1;max-height:46vh;overflow:auto"><?php foreach ($totesDeps as $c => $n) echo '<button type="button" class="dep' . (isset($dinsCods[$c]) ? ' dins' : '') . '" hidden data-c="' . h($c) . '" data-nom="' . h($n) . '" data-n="' . h(mb_strtolower($n)) . '"><span class="ic" aria-hidden="true">👤</span>' . h($n) . ' <small class="mut">#' . h($c) . (isset($deps[$c]) ? '' : ' · otra tienda') . '</small></button>'; ?>
       <p class="mut" id="tpAj">Escribe el código y pulsa ENTER, o toca 🔍 para buscar por el nombre.</p></div>
     <div class="pin-k" id="tpNum" style="width:240px;flex:none"><button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="bs" class="sec">⌫</button><button type="button" data-k="0">0</button><button type="button" data-k="ok" class="okk">ENTER</button></div></div>
@@ -790,12 +799,12 @@ if ($tTit && ($deps || $altresDeps)) echo '<p class="tit-tie" style="margin:2px 
   var q = document.getElementById('tpQ'), aj = document.getElementById('tpAj');
   var sa = function (s) { return String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); };
   function filtra() { var v = sa(q.value.trim()), n = 0;
-    document.querySelectorAll('#tpList .dep').forEach(function (b) { var ok = v !== '' && (b.dataset.c === v || b.dataset.c.indexOf(v) === 0 || sa(b.dataset.n).indexOf(v) >= 0); b.hidden = !ok; if (ok) n++; });
+    document.querySelectorAll('#tpList .dep').forEach(function (b) { var ok = v === '' ? pop.classList.contains('tec') : (b.dataset.c === v || b.dataset.c.indexOf(v) === 0 || sa(b.dataset.n).indexOf(v) >= 0); b.hidden = !ok; if (ok) n++; });
     aj.hidden = n > 0; aj.textContent = v === '' ? 'Escribe el código y pulsa ENTER, o toca 🔍 para buscar por el nombre.' : 'Sin resultados'; }
   function enter() { var v = q.value.trim(), l = [].slice.call(document.querySelectorAll('#tpList .dep:not([hidden])'));
     var b = l.filter(function (x) { return x.dataset.c === v; })[0] || (l.length === 1 ? l[0] : null); if (b) tria(b.dataset.c); }
-  function modo(tec) { document.getElementById('tpTec').style.display = tec ? '' : 'none'; document.getElementById('tpNum').style.display = tec ? 'none' : '';
-    document.getElementById('tpLupa').classList.toggle('on', tec); q.placeholder = tec ? 'Nombre del trabajador' : 'Código o nombre del trabajador'; q.focus(); }
+  function modo(tec) { pop.classList.toggle('tec', tec); document.getElementById('tpTec').style.display = tec ? '' : 'none'; document.getElementById('tpNum').style.display = tec ? 'none' : '';
+    document.getElementById('tpLupa').classList.toggle('on', tec); q.placeholder = 'Código o nombre del trabajador'; filtra(); q.focus({preventScroll: true}); q.dispatchEvent(new Event('focusin', { bubbles: true })); }
   q.addEventListener('input', filtra);
   q.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); enter(); } });   // Intro: no envia l'entrada
   document.getElementById('tpNum').addEventListener('pointerdown', function (e) { var b = e.target.closest('[data-k]'); if (!b) return; e.preventDefault(); var k = b.dataset.k;
@@ -803,7 +812,7 @@ if ($tTit && ($deps || $altresDeps)) echo '<p class="tit-tie" style="margin:2px 
   document.getElementById('tpLupa').addEventListener('click', function () { modo(document.getElementById('tpTec').style.display === 'none'); });
   // 3.74 (l'usuari: «si te pones en el código no sale el teclado para buscar»): tocar la casella obre el teclat sencer
   q.addEventListener('pointerdown', function () { if (document.getElementById('tpTec').style.display === 'none') setTimeout(function () { modo(true); }, 0); });
-  document.getElementById('btotes').addEventListener('click', function () { pop.hidden = false; q.value = ''; filtra(); modo(false); });
+  document.getElementById('btotes').addEventListener('click', function () { pop.hidden = false; q.value = ''; modo(true); });   // 5.96: el teclat sencer (porta els números) de seguida, fix a baix
   document.getElementById('tptanca').addEventListener('click', function () { pop.hidden = true; });
   pop.addEventListener('click', function (e) { if (e.target === pop) pop.hidden = true; });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !pop.hidden) pop.hidden = true; });

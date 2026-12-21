@@ -13,7 +13,8 @@ const FRANGES = [
     'Vendes' => [
         'Previsió' => ['comanda.php?nou=1', 'generar_com.php', 'previsio.php', 'plantilles.php', 'llistplan.php'],
         'Albarà' => ['albara.php?nou=1', 'generar.php', 'llistalb.php', 'comprova.php', 'ordre.php'],   // 2.634: nit.php, a Producció
-        'Factura' => ['factura.php', 'generar_fac.php?m=pend', 'llistalb.php?doc=fac', 'cobrament.php']],
+        'Factura' => ['factura.php', 'generar_fac.php?m=pend', 'llistalb.php?doc=fac', 'cobrament.php'],
+        'Clients' => ['clients.php|Clients de facturació', 'clients_botiga.php|Clients de botigues']],   // 2.855 (20/12/2026, l'usuari: «los clientes han de ir en la línea de ventas al final, después de factura; y los proveedores en compras después de factura»)
     'Botigues' => [
         'Botigues' => ['botiga.php', 'botigues.php', 'pantalles.php', 'imatges.php', 'informes_vendes.php?inf=stock', 'llistdesp.php', 'informes_vendes.php?inf=albmag', 'prevbotigues.php', 'resum_ia.php'],   // 2.635: Resum del dia amb IA · 2.727 (l'usuari): primer Botigues, segon Dia a dia
         'Encàrrecs' => ['encarrecs.php|Encàrrecs Botigues', 'encarrecs_display.php', 'encarrecs_llistat.php', 'diada_llistat.php', 'botiga_web.php'],
@@ -24,7 +25,8 @@ const FRANGES = [
     'Compres' => [
         'Comandes' => ['compra.php?t=com', 'llistalb.php?doc=com'],
         'Albarà' => ['compra.php?t=alb', 'llistalb.php?doc=albc', 'incidencies.php'],
-        'Factura' => ['compra.php?t=fac', 'llistalb.php?doc=facc']],
+        'Factura' => ['compra.php?t=fac', 'llistalb.php?doc=facc'],
+        'Proveïdors' => ['proveidors.php']],
     'Producció' => [
         'Producció' => ['produccio.php', 'fabricacio.php?m=info', 'llistfab.php', 'fabricacio.php?m=dev', 'fabricacio.php?m=inc', 'fabricacio.php?m=enc', 'nit.php'],   // 2.634 (l'usuari): Impressió de la nit, a Producció (al final: no canvien les dreceres)
         'Repartiment' => ['produccio.php?m=rep', 'fabricacio.php?m=car', 'repart.php?m=rep', 'repart.php?m=com'],
@@ -45,12 +47,16 @@ const FRANGES = [
         'Compres' => ['compranu.php'],
         'Producció' => ['setmana.php', 'formula_est.php']],
     'General' => [
-        'Fitxes' => ['articles.php', 'clients.php', 'proveidors.php', 'treballadors.php', 'fitxes_tpv.php', 'clients_botiga.php'],
+        'Articles' => ['articles.php'],   // 2.856 (20/12/2026, l'usuari: «en general 1 serían artículos, en general 2 serían trabajadores»): s'obren directament; Arxius Generals, al final d'Empresa
+        'Treballadors' => ['treballadors.php'],
+        'Terminals' => ['terminal.php', 'terminal.php?codiinst=1', 'impressores.php', 'formats.php'],   // 2.857 (l'usuari): 3 Terminals, 4 Empresa, 5 Utilitats (l'última: quan no surt no canvia cap número)
+        'Arxius Generals' => ['fitxes_tpv.php'],   // 2.864 (20/12/2026, l'usuari: «articles, treballadors, terminals, arxius generals, y después empresa»)
         'Empresa' => ['empresa.php', 'actius.php?v=treb', 'registre.php', 'empresa.php?fitxa=1', 'avisos_inc.php?menu=1', 'treballs.php', 'correu.php|Correu de l\'empresa'],   // 2.811: correu de l'empresa
-        'Terminals' => ['terminal.php', 'terminal.php?codiinst=1', 'impressores.php', 'formats.php'],
         // 2.718 (l'usuari: «no en el 7.5: dentro de Actualizar datos de FACWIN»): fora la carpeta 7.5; ara és una carpeta (pestanya) d'aquella pantalla
+        // 2.864 (l'usuari: «al lado de Amagar Utilitats, en la línea de arriba»): Utilitats no surt a la franja; s'obre amb el botó de dalt (utilitats_icona) i fa el submenú al mig
         'Utilitats' => ['facwin.php', 'tpvwin.php', 'facwin.php|Actualitzar dades de FACWIN', 'pdfs.php', 'espai.php', 'menus_imp.php', 'copia.php', 'restaurar.php', 'fitxer_facwin.php']],   // 2.740: fitxer de tiquets per a FACWIN, al final   // 2.733 (l'usuari): còpia i restaurar, al final (no canvien les dreceres)
 ];
+const FRANGES_DIRECTES = ['Proveïdors', 'Articles', 'Treballadors', 'Arxius Generals'];   // 2.855: carpetes d'una sola opció que s'obren directament, amb la icona de la pantalla
 const FRANGES_VERMELLES = [];   // 2.711: carpetes amb el nom en vermell
 
 // 2.597: la icona gran de cada opció als submenús (ICONES_F o ICONOS d'inc/menu.php), per pàgina. La que no hi és: 'llistat'.
@@ -85,7 +91,7 @@ function franges(): array {
         [$p, $txt] = explode('|', $o, 2) + [1 => ''];
         if (!isset($pg[$p]) && !($txt !== '' && str_contains($p, '?') && isset($pg[strtok($p, '?')]))) continue;   // 2.711: 'pàgina?x|text' si la pàgina és al menú
         $vistes[$p] = 1;
-        if (($carpeta === 'Utilitats' && empty($_SESSION['mestra'])) || nomes_mestra($p)) continue;   // 2.790.5 (l'usuari): la carpeta Utilitats, només amb la llave maestra (i no va a «Altres»)
+        if (($carpeta === 'Utilitats' && !utilitats_obert()) || nomes_mestra($p)) continue;   // 2.790.5 (l'usuari): la carpeta Utilitats, només amb la llave maestra (i no va a «Altres»)
         $m[$franja][$carpeta][] = [$txt !== '' ? $txt : $pg[$p], $p];   // 2.790.7: aquesta línia havia quedat dins del comentari (menú buit)
     }
     foreach (array_diff_key($pg, $vistes) as $p => $txt) $m['General']['Altres'][] = [$txt, $p];
@@ -121,7 +127,7 @@ function franges_menu(): void {
         // 2.656 (l'usuari: «con su contraseña sale igual todo»): sobre el menú de sempre es diu què ha comptat, per saber per què no surten els botons grossos
         $diag = '🟢 ' . ($_SESSION['usuari'] ?? '') . ': ' . count($verd) . ' ' . t('en verd') . ' (' . t('Accés Oficina') . ', ' . count(sem_vermelles($ac, $acn)) . ' ' . t('en vermell') . ')' . $diag;
     } else $diag = '🔑 ' . ($_SESSION['usuari'] ?? '') . ': ' . (!empty($_SESSION['mestra']) ? t('llave maestra, sense límits') : t('sense treballador')) . ' → ' . t('veurà el menú de sempre');
-    if ($jo > 0 && empty($_SESSION['mestra'])) {
+    if ($jo > 0 && !utilitats_obert()) {   // 2.857: amb Utilitats obertes, el menú de sempre (si no, no hi sortirien)
         if (count($verd) <= MENU_POCS * 2) {   // amb moltes en verd no cal mirar-ho (és el menú de sempre)
             $ops = franges_ops();
             foreach ($verd as $p => $tsem) { if (nomes_mestra((string)$p)) continue; $raj = franges_rajola($p, $ops); $pocs[$raj] ??= $ops[$raj] ?? [$tsem, 7]; }   // 2.655: $raj (amb $k es trepitjava la funció dels números i la pantalla no sortia)
@@ -145,7 +151,8 @@ function franges_menu(): void {
             // 2.790.8 (17/12/2026, l'usuari: «si una persona tiene la contabilidad en rojo, ese menú no se ha de ver»): una carpeta sense cap opció permesa
             // no surt (abans sortia amb les icones en gris); si no en queda cap, tampoc la franja. Els números (Ctrl) no canvien.
             if (!array_filter($ops, fn($o) => pot_entrar($o[1]))) continue;
-            $caps .= '<button type="button" class="frc' . (in_array($carpeta, FRANGES_VERMELLES, true) ? ' frvermell' : '') . '" data-c="' . $j . '" aria-expanded="false">' . $k($j) . $q(2) . $carp . '<span>' . h(t($carpeta)) . '</span></button>';
+            $dir = in_array($carpeta, FRANGES_DIRECTES, true) && count($ops) === 1;
+            $caps .= '<button type="button"' . ($dir ? ' data-d="1"' : '') . ' class="frc' . ($carpeta === 'Utilitats' ? ' frutc' : '') . (in_array($carpeta, FRANGES_VERMELLES, true) ? ' frvermell' : '') . '" data-c="' . $j . '" aria-expanded="false">' . $k($j) . $q($dir ? 1 : 2) . ($dir ? icona_f(FRANGES_ICONES[$ops[0][1]] ?? 'llistat', 24) : $carp) . '<span>' . h(t($carpeta)) . '</span></button>';
             $cos .= '<div class="frops" data-c="' . $j . '" hidden>';
             foreach ($ops as [$txt, $p]) {
                 $n++; $ic = $q(1) . icona_f(FRANGES_ICONES[$p] ?? FRANGES_ICONES[(string)strtok($p, '?')] ?? 'llistat', 48);
@@ -155,10 +162,33 @@ function franges_menu(): void {
             $cos .= '</div>';
         }
         if ($caps === '') continue;   // 2.790.8: franja sense cap carpeta permesa
-        echo '<section class="fr" data-f="' . $i . '"><button type="button" class="frnom">' . $k($i) . '<b class="frtor" title="' . h(t('Tornar')) . '">←</b><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" class="ico">' . (ICONES_MENU[$franja === 'Botigues' ? 'Botigues Caixa' : $franja] ?? ICONOS[['Compres' => 'compra', 'Estadística' => 'estadistica'][$franja] ?? ''] ?? '') . '</svg><span>' . h(t($franja)) . '</span><span class="frruta"></span></button><div class="frcar">' . $caps . '</div>' . $cos . '</section>';
+        echo '<section class="fr" data-f="' . $i . '"><button type="button" class="frnom">' . $k($i) . '<b class="frtor" title="' . h(t('Tornar')) . '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4 3 12l8 8M4 12h17" fill="none" stroke="#000" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>' . h(t('Tornar')) . '</b><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" class="ico">' . (ICONES_MENU[$franja === 'Botigues' ? 'Botigues Caixa' : $franja] ?? ICONOS[['Compres' => 'compra', 'Estadística' => 'estadistica'][$franja] ?? ''] ?? '') . '</svg><span>' . h(t($franja)) . '</span><span class="frruta"></span></button><div class="frcar">' . $caps . '</div>' . $cos . '</section>';
     }
     echo '<div class="fr buida" aria-hidden="true"></div></nav>'   // 2.595 (l'usuari): una franja buida de reserva, i fora la línia de tecles de sota
        . '<script src="assets/franges.js?v=' . rawurlencode(ERP_VERSION) . '"></script>';
+}
+/** 2.857 (l'usuari): la icona invisible de dalt. En passar-hi el ratolí (o tocar-la) demana la llave maestra i surt la carpeta Utilitats; oberta, es veu el cadenat i un clic l'amaga. */
+function utilitats_icona(): string {
+    // 2.864: amb les Utilitats obertes (o amb la llave maestra), el botó que n'obre el submenú
+    $ob = utilitats_obert();
+    $bu = !$ob ? '' : '<button type="button" id="fruto" class="frut obert">🧰 ' . h(t('Utilitats')) . '</button><script>document.getElementById("fruto").addEventListener("click", function () { this.blur(); try { document.getElementById("pantalla").contentWindow.erpMenuUtilitats(); } catch (e) {} });</script>';
+    if (!empty($_SESSION['mestra'])) return $bu;
+    return $bu . '<button type="button" id="frut" class="frut' . ($ob ? ' obert' : '') . '"' . ($ob ? ' title="' . h(t('Amagar Utilitats')) . '"' : ' tabindex="-1" aria-hidden="true"') . '>' . ($ob ? '🔓 ' . h(t('Amagar Utilitats')) : '') . '</button>'
+       . '<dialog id="frutd" class="frutd"><form method="dialog"><b>' . h(t('Llave maestra')) . '</b><input type="text" class="pwd" id="frutk" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore>'
+       . '<p id="fruterr" role="alert"></p><div><button type="submit" class="si">' . h(t('Entrar')) . '</button><button type="button" id="frutno">' . h(t('Cancel·lar')) . '</button></div></form></dialog>'
+       . '<script>(function () {
+  var b = document.getElementById("frut"), d = document.getElementById("frutd"), k = document.getElementById("frutk"), er = document.getElementById("fruterr"), ob = b.classList.contains("obert"), es = 0, va = false;
+  function envia(x) { var f = new FormData(), i; f.append("csrf", ' . json_encode(csrf()) . '); for (i in x) f.append(i, x[i]); return fetch("mestra_ut.php", { method: "POST", body: f, credentials: "same-origin" }).then(function (r) { return r.json(); }); }
+  function obre() { if (d.open) return; k.value = ""; er.textContent = ""; d.showModal(); k.focus(); }
+  if (ob) b.addEventListener("click", function () { envia({ tanca: 1 }).then(function () { location.reload(); }).catch(function () {}); });
+  else { b.addEventListener("mouseenter", function () { es = setTimeout(obre, 300); }); b.addEventListener("mouseleave", function () { clearTimeout(es); }); b.addEventListener("click", function () { clearTimeout(es); obre(); }); }
+  document.getElementById("frutno").addEventListener("click", function () { d.close(); });
+  d.addEventListener("close", function () { k.value = ""; });
+  d.querySelector("form").addEventListener("submit", function (e) {
+    e.preventDefault(); if (va || !k.value.trim()) return; va = true; er.textContent = "";
+    envia({ clau_mestra: k.value }).then(function (j) { va = false; if (j && j.ok) { location.reload(); return; } er.textContent = (j && j.error) || "?"; k.value = ""; k.focus(); }).catch(function () { va = false; er.textContent = ' . json_encode(t('Sense connexió amb el servidor.'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) . '; });
+  });
+})();</script>';
 }
 /** El marc: la línia de l'empresa, l'usuari i l'exercici (amb una pantalla oberta només queda la línia de l'empresa) i la zona central. */
 function marc_franges(string $p): void {
@@ -169,8 +199,8 @@ function marc_franges(string $p): void {
     echo '<link rel="stylesheet" href="assets/franges.css?v=' . rawurlencode(ERP_VERSION) . '">'
        . '<header class="titol"><b>' . h(empresa_actual() . ' - ' . ($f['em_nom'] ?? '(sense empresa)') . ' - ' . any_actual() . capcalera_qui()) . '</b>' . $avis . avis_web_boto() . avis_inc_boto() . '<span class="sp"></span><span class="ptitol" id="ptitol" hidden></span>'
        . '<button type="button" class="fresc" id="fresc"><kbd>Esc</kbd> ' . h(t('Enrere')) . '</button>'
-       . '<span class="hbase" title="' . h(t('Base de dades amb què treballa aquesta Oficina') . ': ' . (string)cfg('base')) . '">' . h(base_nom() . ' · ' . motor_nom()) . (web_real() ? '' : ' · ' . h(t('PROVES'))) . '</span></header>';
-    echo '<div class="frbar"><b>' . h(t('Menú general')) . '</b><small>Ctrl + ' . h(t('número')) . '</small><span class="sp"></span>' . boto_usuari()
+       . '<span class="hbase' . (web_proves() ? ' hprov' : '') . '" title="' . h(t('Base de dades amb què treballa aquesta Oficina') . ': ' . (string)cfg('base')) . '">' . h(base_nom() . ' · ' . motor_nom()) . (web_real() ? '' : ' · ' . h(t('PROVES'))) . '</span></header>';
+    echo '<script>try { sessionStorage.removeItem("erp_submenu"); } catch (e) {}</script><div class="frbar"><b>' . h(t('Menú general')) . '</b><small>Ctrl + ' . h(t('número')) . '</small>' . utilitats_icona() . '<span class="sp"></span>' . boto_usuari()
        . '<button type="button" class="bsurt" id="frsurt" title="' . h(t('Sortir')) . ' (Esc)">' . icona_f('sortir', 26) . '<span>' . h(t('Sortir')) . '</span></button>'   // 2.626 (l'usuari): a tots els menús, una icona de Sortir (fa el mateix que Esc)
        . '<form class="exercici" method="post" action="index.php" target="_top"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="p" id="pactual" value="' . h($p) . '"><label>' . h(t('Exercici')) . '<select name="cambiar_any" onchange="this.form.submit()">';
     $anys = []; try { $anys = anys_empresa(empresa_actual()); } catch (Throwable $e) {}

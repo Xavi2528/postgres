@@ -47,6 +47,13 @@ if ($inf === 'cre') {
 }
 $te = fn(string $c) => in_array($c, $camps, true);
 $avui = date('Y-m-d');
+// 2.862 (20/12/2026, l'usuari: «en los listados de tiendas se ha de pedir por ese dato»): filtre de torn als informes fets amb els tiquets
+$torns = [];
+if (in_array($inf, ['art', 'artdia', 'ben', 'hor', 'horset', 'iva', 'tiq', 'esttiq', 'caixer'], true)) {
+    $torns = [1 => t('Torn') . ' 1', 2 => t('Torn') . ' 2'];
+    try { foreach (q('SELECT g_cod, MAX(g_des) d FROM t49turno GROUP BY g_cod') as $r) if ((int)$r['g_cod'] > 0) $torns[(int)$r['g_cod']] = trim((string)$r['d']) ?: t('Torn') . ' ' . (int)$r['g_cod']; } catch (Throwable $e) {}
+    ksort($torns);
+}
 $bots = [];
 try {
     foreach (q('SELECT DISTINCT tienda FROM t21cab WHERE tienda > 0 ORDER BY 1') as $r) $bots[(int)$r['tienda']] = t('Botiga') . ' ' . (int)$r['tienda'];
@@ -71,6 +78,10 @@ finestra($titol, 'llistat', llistat_botons());
   <fieldset class="caixeta"><legend><?= h(t('Data')) ?></legend>
     <label class="c"><span><?= h(t('Inicial')) ?></span><input type="date" name="des" value="<?= $te('credit') ? '' : $avui ?>" autofocus></label>
     <label class="c"><span><?= h(t('Final')) ?></span><input type="date" name="fin" value="<?= $avui ?>"></label></fieldset>
+  <?php endif; ?>
+  <?php if ($torns): ?>
+  <fieldset class="caixeta"><legend><?= h(t('Torn')) ?></legend>
+    <label class="c"><span><?= h(t('Torn')) ?></span><select name="torn"><option value=""><?= h(t('Tots')) ?></option><?php foreach ($torns as $k => $v) echo '<option value="' . $k . '">' . h($k . ' · ' . $v) . '</option>'; ?></select></label></fieldset>
   <?php endif; ?>
   <?php if ($te('art')): ?>
   <fieldset class="caixeta"><legend><?= h(t('Article')) ?></legend>

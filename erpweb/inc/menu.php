@@ -342,8 +342,12 @@ function sem_nodes(): array {
 // 2.790.5 (17/12/2026, l'usuari: «el icono de Utilitats en Oficina solo lo puedo ver yo con la llave maestra»): les pantalles d'Utilitats,
 // només amb la sessió de la llave maestra (entrada.php posa $_SESSION['mestra']); per a la resta ni surten al menú ni s'obren
 const PAGINES_MESTRA = ['facwin.php', 'tpvwin.php', 'pdfs.php', 'espai.php', 'menus_imp.php', 'copia.php', 'restaurar.php', 'fitxer_facwin.php', 'registre.php'];   // registre.php (l'usuari, el mateix dia): Empresa › Registre d'activitat, també
-function nomes_mestra(?string $pagina): bool { return $pagina !== null && $pagina !== '' && empty($_SESSION['mestra']) && in_array(basename((string)strtok($pagina, '?')), PAGINES_MESTRA, true); }
-function pot_entrar(?string $pagina): bool { if (nomes_mestra($pagina)) return false; if ($pagina && in_array(strtok($pagina, '?'), ['avisos_inc.php', 'treballs.php'], true)) $pagina = 'treballadors.php'; $pagina = ['holding_ops.php' => 'apunts.php', 'holding_grup.php' => 'comptes.php', 'holding_fiscal.php' => 'llibreiva.php'][(string)$pagina] ?? $pagina; return !$pagina || !in_array((string)strtok($pagina, '?'), (array)($_SESSION['nega'] ?? []), true); }
+// 2.857 (20/12/2026, l'usuari): també amb la sessió d'un treballador si s'han obert amb la icona invisible de dalt (mestra_ut.php); es tanquen soles al cap de 30 minuts sense fer-les servir
+const UTILITATS_TEMPS = 1800;
+function utilitats_obert(): bool { return !empty($_SESSION['mestra']) || (int)($_SESSION['mestra_ut'] ?? 0) > time(); }
+function pagina_mestra(?string $pagina): bool { return $pagina !== null && $pagina !== '' && in_array(basename((string)strtok($pagina, '?')), PAGINES_MESTRA, true); }
+function nomes_mestra(?string $pagina): bool { return pagina_mestra($pagina) && !utilitats_obert(); }
+function pot_entrar(?string $pagina): bool { if (pagina_mestra($pagina)) return utilitats_obert(); if ($pagina && in_array(strtok($pagina, '?'), ['avisos_inc.php', 'treballs.php'], true)) $pagina = 'treballadors.php'; $pagina = ['holding_ops.php' => 'apunts.php', 'holding_grup.php' => 'comptes.php', 'holding_fiscal.php' => 'llibreiva.php'][(string)$pagina] ?? $pagina; return !$pagina || !in_array((string)strtok($pagina, '?'), (array)($_SESSION['nega'] ?? []), true); }
 /** Botons dels llistats: Impressora, Pantalla, E-mail i Sortir (el formulari #fitxa porta data-llistat="pagina_imp.php"). */
 function llistat_botons(): array {
     return [['imprimir', 'Impressora', 'id:bimp'], ['pantalla', 'Pantalla', 'id:bpant'], ['email', 'E-mail', 'id:bmail'], ['guardar', 'Guardar com', 'id:bgua'], ['sortir', 'Sortir', 'href:inici.php']];
@@ -417,7 +421,7 @@ function capcalera(string $actual, string $target = '', string $p = ''): void {
     if ($target) $avis .= avis_web_boto() . avis_inc_boto();
     // 2.432 (l'usuari: «a dalt a l'esquerra surt el rètol fleca360, treu-lo que em confon»): l'Oficina ja no el porta
     echo '<header class="titol"><b>' . h($nomEmp . capcalera_qui()) . '</b>' . $avis .'<span class="sp"></span><span class="ptitol" id="ptitol" hidden></span>'
-       . '<span class="hbase" title="' . h(t('Base de dades amb què treballa aquesta Oficina') . ': ' . (string)cfg('base')) . '">' . h(base_nom() . ' · ' . motor_nom()) . (web_real() ? '' : ' · ' . h(t('PROVES'))) . '</span></header>';   // 22/11/2026 (l'usuari): per vigilar a quina base es treballa
+       . '<span class="hbase' . (web_proves() ? ' hprov' : '') . '" title="' . h(t('Base de dades amb què treballa aquesta Oficina') . ': ' . (string)cfg('base')) . '">' . h(base_nom() . ' · ' . motor_nom()) . (web_real() ? '' : ' · ' . h(t('PROVES'))) . '</span></header>';   // 22/11/2026 (l'usuari): per vigilar a quina base es treballa
     echo '<nav class="menus" aria-label="Menú">';
     foreach (menus() as $nom => $ops) {
         echo '<div class="menu"><button type="button" class="mb" aria-haspopup="true" aria-expanded="false">' . h(t($nom)) . '</button><div class="drop" role="menu">';
@@ -528,7 +532,7 @@ function marc_nou(string $p): void {
     $avis = pot_entrar('terminal.php') ? '<button type="button" class="avis-term" id="avisTerm"' . ($pend ? '' : ' hidden') . '>⚠ ' . h(t('Aparells esperant autorització')) . ': <span id="avisTermN">' . $pend . '</span></button>' : '';
     $avis .= avis_web_boto() . avis_inc_boto();
     echo '<header class="titol"><b>' . h(empresa_actual() . ' - ' . ($f['em_nom'] ?? '(sense empresa)') . ' - ' . any_actual() . capcalera_qui()) . '</b>' . $avis . '<span class="sp"></span><span class="ptitol" id="ptitol" hidden></span>'
-       . '<span class="hbase" title="' . h(t('Base de dades amb què treballa aquesta Oficina') . ': ' . (string)cfg('base')) . '">' . h(base_nom() . ' · ' . motor_nom()) . (web_real() ? '' : ' · ' . h(t('PROVES'))) . '</span></header>';
+       . '<span class="hbase' . (web_proves() ? ' hprov' : '') . '" title="' . h(t('Base de dades amb què treballa aquesta Oficina') . ': ' . (string)cfg('base')) . '">' . h(base_nom() . ' · ' . motor_nom()) . (web_real() ? '' : ' · ' . h(t('PROVES'))) . '</span></header>';
     $menus = ['Inici' => null] + array_filter(menus(), fn($o, $k) => !in_array($k, ['Ventana', '?'], true), ARRAY_FILTER_USE_BOTH);
     // barra de dalt: icona + text de cada menú; a la dreta, l'exercici i Sortir
     echo '<nav class="dmenus" aria-label="Menú">';

@@ -46,6 +46,12 @@ try {
     foreach (['art_i' => 'l.tpv_art >= ?', 'art_f' => 'l.tpv_art <= ?'] as $k => $c) if (ctype_digit(trim((string)($g[$k] ?? '')))) { $aw .= " AND $c"; $ap[] = (int)$g[$k]; }
     foreach (['gru' => 'a.art_gru', 'cai' => 'a.art_tpv'] as $k => $c) if (trim((string)($g[$k] ?? '')) !== '') { $aw .= " AND $c = ?"; $ap[] = trim((string)$g[$k]); }
     $sub = t('Del') . ' ' . $dm($des) . ' ' . t('al') . ' ' . $dm($fin) . ($tdas ? ' · ' . t('Botigues') . ' ' . implode(', ', $tdas) : ' · ' . t('Totes les botigues'));
+    // 2.862: filtre de torn (t21cab / t21lin.tpv_tur) als informes fets amb els tiquets
+    if (($torn = (int)($g['torn'] ?? 0)) > 0 && in_array($inf, ['art', 'artdia', 'ben', 'hor', 'horset', 'iva', 'tiq', 'esttiq', 'caixer'], true)) {
+        $bw .= " AND tpv_tur = $torn"; $bwl .= " AND l.tpv_tur = $torn"; $tnom = '';
+        try { $tnom = trim((string)(q1('SELECT MAX(g_des) d FROM t49turno WHERE g_cod = ?', [$torn])['d'] ?? '')); } catch (Throwable $e) {}
+        $sub .= ' · ' . t('Torn') . ' ' . $torn . ($tnom !== '' ? ' ' . $tnom : '');
+    }
 
     switch ($inf) {
     // ============ ARTICLES / BENEFICI ============

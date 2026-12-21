@@ -17,7 +17,9 @@ try { if (!q1("SHOW COLUMNS FROM trabajo LIKE 'g_acob'")) ex('ALTER TABLE trabaj
  *  sense comptar el treballador $cod. Torna ['r' => columnes, 'noms' => qui els té] o null. */
 // 2.751 (l'usuari: «una caixera és Caixa així, Oficina i Obrador en vermell» · «això de fitxa marcada no, ho has d'esborrar»):
 // el semàfor de Caixa d'una caixera, el de la Yolanda a fleca360.com: TANCAR CAIXA (6), TIQUETS ANTERIORS (22) i DEVOLUCIONS (39) en verd.
-const CAIXERA_ACC = 'NNNNNSNNNNNNNNNNNNNNNSNNNNNNNNNNNNNNNNSN';
+// 2.848 (20/12/2026, l'usuari: «la ficha de la 142, para que queden todas así» · «son 4 iconos» · «anular encargos»): també ANUL·LAR ENCÀRRECS (30).
+// 2.849 (l'usuari: «las lineas de credito solo lo puede hacer la encargada»): ANUL·LAR ENCÀRRECS té permís propi, el 40; el 30 (línies de crèdit i passar-se d'una oferta) és de l'encarregada.
+const CAIXERA_ACC = 'NNNNNSNNNNNNNNNNNNNNNSNNNNNNNNNNNNNNNNSS';
 // 2.221 (l'usuari): l'extern és d'un proveïdor (codi de proveed)
 try { if (!q1("SHOW COLUMNS FROM trabajo LIKE 'g_prov'")) ex('ALTER TABLE trabajo ADD COLUMN g_prov INT NULL'); } catch (Throwable $e) { error_log('erpweb g_prov: ' . $e->getMessage()); }
 try { if (!q1("SHOW COLUMNS FROM trabajo LIKE 'g_rfid'")) ex('ALTER TABLE trabajo ADD COLUMN g_rfid VARCHAR(40) NULL'); } catch (Throwable $e) { error_log('erpweb g_rfid: ' . $e->getMessage()); }
@@ -146,6 +148,74 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['accio'] ?? '') ===
         if ($e !== '') json_out(['error' => t('No funciona.') . ' ' . $e]);
         json_out(['ok' => 1, 'msg' => sprintf(t('Funciona: s\'ha enviat un correu de prova a %s. Mira que hi hagi arribat.'), $de)]);
     } catch (Throwable $e) { json_out(['error' => $e->getMessage()]); }
+}
+
+// 2.850 (20/12/2026, l'usuari: «puedes poner a todas las caixeras como las de Manlleu, con esos verdes»): la plantilla Caixer/a (CAIXERA_ACC a la
+// Caixa, Oficina i Obrador en vermell, com en desar la fitxa) a totes de cop. Es veu la llista abans, cal la contrasenya de qui ho fa i es pot
+// tornar enrere (treb_cx_copia guarda com estaven). Els administradors (g_vser) no hi surten.
+if (isset($_GET['caixeres'])) {
+    ex('CREATE TABLE IF NOT EXISTS treb_cx_copia (id INT NOT NULL AUTO_INCREMENT, creat DATETIME NOT NULL, usuari VARCHAR(40) NULL, files MEDIUMTEXT NOT NULL, PRIMARY KEY (id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+    require_once __DIR__ . '/inc/trebpres.php'; treb_taula(); $tb = treb_botigues();
+    $aEnt = []; try { foreach (q('SELECT DISTINCT g_cod FROM t13ten') as $x) $aEnt[(int)$x['g_cod']] = true; } catch (Throwable $e) {}
+    $llegeix = function () use ($aEnt) { $o = []; $ab = [];   // sense permisos a la fitxa, els que té a la botiga (com la pestanya Accés Caixa)
+        try { foreach (q("SELECT g_cod, MAX(g_acc) g_acc FROM t13tra WHERE COALESCE(g_acc, '') <> '' GROUP BY g_cod") as $x) $ab[(int)$x['g_cod']] = (string)$x['g_acc']; } catch (Throwable $e) {}
+        foreach (q('SELECT * FROM trabajo WHERE g_tra = 1 ORDER BY g_des, g_cod') as $w) { $c = (int)$w['g_cod'];
+            if (!treb_actiu($w) || !empty($w['g_vser']) || (empty($w['g_caj']) && !isset($aEnt[$c]))) continue;
+            if (trim((string)$w['g_acc']) === '') $w['g_acc'] = $ab[$c] ?? null;
+            $o[$c] = $w; }
+        return $o; };
+    $okC = ''; $errC = '';
+    if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+        csrf_check();
+        try {
+            if (freno_bloqueado('esb')) throw new RuntimeException(t('Massa intents. Espera 15 minuts.'));
+            if (!clau_operador((string)($_POST['clau'] ?? ''))) { freno_fallo('esb'); usleep(600000); throw new RuntimeException(t('Contrasenya incorrecta: no s\'ha fet cap canvi.')); }
+            freno_ok('esb');
+            if (isset($_POST['cx_enrere'])) {
+                $cp = q1('SELECT * FROM treb_cx_copia ORDER BY id DESC LIMIT 1'); if (!$cp) throw new RuntimeException(t('No hi ha res per tornar enrere.'));
+                $n = 0; db()->beginTransaction();
+                foreach ((array)json_decode((string)$cp['files'], true) as $v) { ex('UPDATE trabajo SET g_acc = ?, g_acn = ?, g_acob = ? WHERE g_cod = ?', [$v['g_acc'], $v['g_acn'], $v['g_acob'], (int)$v['g_cod']]); $n++; }
+                ex('DELETE FROM treb_cx_copia WHERE id = ?', [(int)$cp['id']]); db()->commit();
+                registre('treb_caixeres', "tornar enrere: $n"); $okC = sprintf(t('Fet: %d treballadors tornen a estar com abans.'), $n);
+            } else {
+                $tots = $llegeix(); $sel = array_values(array_unique(array_filter(array_map('intval', (array)($_POST['cx'] ?? [])), fn($c) => isset($tots[$c]))));
+                if (!$sel) throw new RuntimeException(t('No n\'hi ha cap de marcada.'));
+                $totes = []; foreach (sem_nodes() as $nd) if ($nd['p']) $totes[$nd['p']] = true;
+                $acn = json_encode(array_keys($totes), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); $acob = str_repeat('1', count(BOTONS_OBRADOR));
+                $cp = array_map(fn($c) => ['g_cod' => $c, 'g_acc' => $tots[$c]['g_acc'], 'g_acn' => $tots[$c]['g_acn'] ?? null, 'g_acob' => $tots[$c]['g_acob'] ?? null], $sel);
+                db()->beginTransaction();
+                ex('INSERT INTO treb_cx_copia (creat, usuari, files) VALUES (?, ?, ?)', [date('Y-m-d H:i:s'), mb_substr((string)($_SESSION['usuari'] ?? ''), 0, 40), json_encode($cp, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
+                foreach ($sel as $c) ex('UPDATE trabajo SET g_acc = ?, g_acn = ?, g_acob = ? WHERE g_cod = ?', [CAIXERA_ACC, $acn, $acob, $c]);
+                db()->commit();
+                registre('treb_caixeres', 'plantilla a ' . count($sel) . ': ' . implode(',', $sel)); $okC = sprintf(t('Fet: %d caixeres tenen la plantilla.'), count($sel));
+            }
+        } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); error_log('erpweb treb caixeres: ' . $e->getMessage()); $errC = $e instanceof PDOException ? motivo_bd($e) : $e->getMessage(); }
+    }
+    $l = $llegeix(); $cpU = q1('SELECT creat FROM treb_cx_copia ORDER BY id DESC LIMIT 1');
+    head('Plantilla de caixera a totes');
+    finestra('Plantilla de caixera a totes', 'clients', [['sortir', 'Sortir', 'href:treballadors.php']], ($okC !== '' ? '<span class="okmsg" role="status">' . h($okC) . '</span>' : '') . ($errC !== '' ? '<span class="err" role="alert">' . h($errC) . '</span>' : ''));
+    ?>
+<form method="post" action="treballadors.php?caixeres=1" id="cxF" autocomplete="off"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
+<p style="margin:4px 0;color:#000"><b><?= h(t('A la Caixa, en verd només')) ?>:</b> 🟢 TANCAR CAIXA · 🟢 TIQUETS ANTERIORS · 🟢 DEVOLUCIONS · 🟢 ANUL·LAR ENCÀRRECS. <?= h(t('La resta de la Caixa, l\'Oficina i l\'Obrador, en vermell.')) ?></p>
+<p class="mut" style="margin:4px 0"><?= h(t('Treu la marca de les que siguin encarregades: si no, perdrien els seus permisos. Les que tenen Oficina o Obrador surten sense marcar.')) ?></p>
+<p style="margin:6px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button type="button" class="cxb" data-t="1">☑ <?= h(t('Totes')) ?></button><button type="button" class="cxb" data-t="0">☐ <?= h(t('Cap')) ?></button>
+ <label style="font-weight:700;color:#000"><?= h(t('La teva contrasenya')) ?> <input name="clau" type="text" class="pwd" inputmode="numeric" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore required style="width:12ch"></label>
+ <button name="cx_posa" value="1" class="cxb cxok">✔ <?= h(t('POSAR-LA A LES MARCADES')) ?> (<span id="cxN">0</span>)</button>
+ <?php if ($cpU): ?><button name="cx_enrere" value="1" class="cxb">↩ <?= h(t('Tornar enrere l\'última vegada')) ?> (<?= h(date('d/m H:i', strtotime((string)$cpU['creat']))) ?>)</button><?php endif; ?></p>
+<div class="rej" style="max-height:62vh"><table id="cxT"><thead><tr><th></th><th class="n"><?= h(t('Codi')) ?></th><th><?= h(t('Nom')) ?></th><th><?= h(t('Botiga')) ?></th><th><?= h(t('Oficina')) ?> / <?= h(t('Obrador')) ?></th><th><?= h(t('Ara')) ?></th></tr></thead><tbody>
+<?php foreach ($l as $c => $w) {
+    $ac = str_pad(substr(strtoupper(trim((string)$w['g_acc'])), 0, 40), 40, 'N'); $ja = $ac === CAIXERA_ACC; $nv = substr_count($ac, 'S');
+    $oo = implode(' · ', array_filter([!empty($w['g_ofi']) ? t('Oficina') : '', !empty($w['g_ob']) ? t('Obrador') : '']));
+    echo '<tr><td><input type="checkbox" name="cx[]" value="' . $c . '"' . ($oo === '' ? ' checked' : '') . ' style="width:22px;height:22px" aria-label="' . h((string)$w['g_des']) . '"></td><td class="n">' . $c . '</td><td><b>' . h(trim((string)$w['g_des'])) . '</b></td><td>'
+       . h(implode(' · ', array_map(fn($k) => $k . ' ' . ($tb['noms'][$k] ?? ''), array_keys($tb['de'][$c] ?? [])))) . '</td><td>' . h($oo) . '</td><td>' . ($ja ? '✔ ' . h(t('ja la té')) : '🟢 ' . $nv . ' ' . h(t('en verd'))) . ($nv > 10 ? ' <b style="background:#ffe0a3;color:#000;padding:0 6px;border-radius:6px">' . h(t('encarregada?')) . '</b>' : '') . '</td></tr>';
+} if (!$l) echo '<tr><td colspan="6">' . h(t('No hi ha cap treballador de Tipus Caixer/a.')) . '</td></tr>'; ?>
+</tbody></table></div></form>
+<style>#cxF .cxb{color:#000;background:#fff;border:2px solid #9aa;border-radius:8px;padding:7px 14px;font-weight:700;cursor:pointer}#cxF .cxok{background:#c8e9cb;border-color:#2e7d32}#cxT tbody tr{cursor:pointer}#cxT td{color:#000}</style>
+<script>(function () { var T = document.getElementById('cxT'), N = document.getElementById('cxN'), cs = function () { return [].slice.call(T.querySelectorAll('input[name="cx[]"]')); };
+  var compta = function () { N.textContent = cs().filter(function (x) { return x.checked; }).length; }; compta(); T.addEventListener('change', compta);
+  T.addEventListener('click', function (ev) { if (ev.target.tagName === 'INPUT') return; var r = ev.target.closest('tbody tr'), c = r && r.querySelector('input'); if (c) { c.checked = !c.checked; compta(); } });
+  document.querySelectorAll('#cxF [data-t]').forEach(function (b) { b.addEventListener('click', function () { cs().forEach(function (x) { x.checked = b.dataset.t === '1'; }); compta(); }); }); })();</script>
+<?php finestra_fi(); foot(); exit;
 }
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
@@ -390,6 +460,7 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
   $acc0 = trim((string)($f['g_acc'] ?? ''));
   if ($acc0 === '') { try { $acc0 = (string)(q1("SELECT g_acc FROM t13tra WHERE g_cod = ? AND COALESCE(g_acc, '') <> '' LIMIT 1", [(int)$f['g_cod']])['g_acc'] ?? ''); } catch (Throwable $e) { $acc0 = ''; } }   // el que ja tenia a la botiga
   $acc = str_pad(substr(strtoupper($acc0), 0, 40), 40, 'N'); if (strlen($acc0) < 39) $acc[38] = $acc[34];   // 5.03 (Caixa): 39 = DEVOLUCIONS, abans anava amb el 35
+  if ($acc[29] === 'S') $acc[39] = 'S';   // 2.849: qui té el 30 (encarregada) també pot anul·lar encàrrecs (40), com perm_acc() de la Caixa
   // 2.631 (l'usuari: «tot ho posaria com Oficina amb el semàfor, la caixa també»): llista amb semàfor en lloc de les icones.
   // Mateix ordre que les pantalles de la Caixa (tpvweb/funciones.php i gestion.php); les opcions amb el mateix permís canvien juntes.
   // 2.680 (l'usuari: «la caixa té el mateix problema d'organització de menús»): com les pantalles de la Caixa, cada cosa penjant d'on surt:
@@ -405,7 +476,7 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
   $G = [['CONFIGURACIO PROGRAMA', 1], ['CONFIGURACIO TICKET', 2], ['GRUPS', 7], ['TARIFES', 7], ['ARTICLES', 8], ["LLISTAT D'ARTICLES / CANVI PREUS", 9], ['CONFIGURACIO PANTALLA', 10],
         ['TREBALLADORS', 11], ['TAULA', 25], ['TEXTES', 15], ['TEXTES ENCARRECS', 15], ['TIPUS MOVIMENTS', 14], ['UTILITATS', 27], ["CANVI D'ANY", 16], ['RESTAURAR COPIA', 13]];
   $G2 = [['CAIXA PARCIAL', 17], ['TERMINALS', 1], ['FITXA BOTIGA', 2], ['COMPROVAR', 27]];
-  $nodes = [['Pantalla de venda', null, 0], ['ANUL·LAR ENCÀRRECS / ESBORRAR LÍNIES CRÈDIT', 30, 1], ['Funcions', null, 0]];
+  $nodes = [['Pantalla de venda', null, 0], ['ANUL·LAR ENCÀRRECS', 40, 1], ['ESBORRAR LÍNIES CRÈDIT / PASSAR-SE DE L\'OFERTA (encarregada)', 30, 1], ['Funcions', null, 0]];
   foreach ($FUN as [$tx, $pp]) $nodes[] = [$tx, $pp, 1, 'f'];
   $nodes[] = ['Gestió', null, 0];
   foreach ($G as [$tx, $pp]) { $nodes[] = [$tx, $pp, 1];
@@ -655,6 +726,9 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
   // 2.209 (l'usuari): en entrar (codi en blanc), a la meitat dreta la llista dels treballadors per triar-ne un, i el botó Nou
   $llT = []; try { $llT = q('SELECT g_cod, g_des, g_tpv, g_ob, g_ofi, g_tra, g_baja FROM trabajo ORDER BY g_des, g_cod'); } catch (Throwable $e) {}
   require_once __DIR__ . '/inc/trebpres.php'; $onEs = treb_on_es();   // 2.216: «Actius» = els que treballen ara
+  // 2.847: a sota, una casella per botiga (amb quants n'hi ha, sense els de baixa); Obrador només surt si hi ha algú d'obrador
+  $tbL = treb_botigues(); $tbN = array_fill_keys(array_keys($tbL['noms']), 0); $hiOb = false;
+  foreach ($llT as $r) { if (!empty($r['g_baja']) && (string)$r['g_baja'] <= date('Y-m-d')) continue; if (!empty($r['g_ob'])) $hiOb = true; foreach ($tbL['de'][(int)$r['g_cod']] ?? [] as $k => $_) $tbN[$k]++; }
   // 2.210 (l'usuari: «com a l'obrador»): icones grans com la Presència de l'Obrador, i a sota del buscador: Tots / Botiga / Oficina / Obrador / Externs
 ?>
 <div class="tllista">
@@ -662,16 +736,20 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
   <?php // 2.632 (l'usuari): fora el botó «+ Nou treballador»; un de nou es fa amb el codi en blanc + Intro ?></div>
  <div class="tlfiltres" id="tlfiltres" role="group" aria-label="<?= h(t('Quins treballadors')) ?>">
   <?php // 2.215 (l'usuari): 1 Actius, 2 Botiga, 3 Oficina, 4 Obrador, 5 Externs, 6 Baixes, 7 Tots, 8 Impressió
-    foreach (['act' => ['✅', 'Actius'], 'tpv' => ['🏪', 'Botiga'], 'ofi' => ['🏢', 'Oficina'], 'ob' => ['🏭', 'Obrador'], 'ext' => ['🧑‍🔧', 'Externs'], 'baixa' => ['⛔', 'Baixes'], 'tots' => ['👥', 'Tots']] as $k => [$ic, $nm])
+    foreach (['act' => ['✅', 'Actius'], 'tpv' => ['🏪', 'Botiga'], 'ofi' => ['🏢', 'Oficina'], 'ob' => ['🏭', 'Obrador'], 'ext' => ['🧑‍🔧', 'Externs'], 'baixa' => ['⛔', 'Baixes'], 'tots' => ['👥', 'Tots']] as $k => [$ic, $nm]) if ($k !== 'ob' || $hiOb)
       echo '<button type="button" data-f="' . $k . '"' . ($k === 'act' ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"') . '><span class="ic">' . $ic . '</span>' . h(t($nm)) . '</button>'; ?>
   <span class="tlimpw"><button type="button" id="tlimp"><span class="ic">🖨️</span><?= h(t('Impressió')) ?></button>
    <span class="tlimpm" id="tlimpm" hidden><button type="button" data-m="pan">🖥️ <?= h(t('Pantalla')) ?></button><button type="button" data-m="imp">🖨️ <?= h(t('Impressora')) ?></button></span></span>
- </div>
+  <a href="treballadors.php?caixeres=1" class="tlcx" title="<?= h(t('Posar els mateixos permisos a totes les caixeres de cop')) ?>">🟢 <?= h(t('Plantilla de caixera a totes')) ?></a><style>.tlcx{display:flex;align-items:center;padding:5px 12px;background:#e9f7ea;color:#000;border:2px solid #2e7d32;border-radius:12px;font:700 15px system-ui;text-decoration:none}</style>
+</div>
+ <?php if ($tbL['noms']): ?><div class="tlfiltres tlbots" id="tlbots" role="group" aria-label="<?= h(t('De quina botiga')) ?>">
+  <?php foreach ($tbL['noms'] as $k => $n) echo '<button type="button" data-f="b' . $k . '" aria-pressed="false">🏪 ' . $k . ' · ' . h($n) . ' (' . $tbN[$k] . ')</button>'; ?>
+ </div><?php endif; ?>
  <div class="tltrebs" id="tlcos">
  <?php foreach ($llT as $r) { $bx = !empty($r['g_baja']) && (string)$r['g_baja'] <= date('Y-m-d');
      $cls = (!empty($r['g_tpv']) ? ' f-tpv' : '') . (!empty($r['g_ofi']) ? ' f-ofi' : '') . (!empty($r['g_ob']) ? ' f-ob' : '') . ((int)($r['g_tra'] ?? 0) === 4 ? ' f-ext' : '') . (!empty($onEs[(int)$r['g_cod']]) ? ' f-act' : '');
      // 2.211 (l'usuari): rectangles només amb el nom (sense codi ni foto), que en càpiguen 40-60
-     echo '<a class="tltreb' . $cls . ($bx ? ' tlbaixa' : '') . '" data-c="' . (int)$r['g_cod'] . '" href="treballadors.php?c=' . (int)$r['g_cod'] . '"' . ($bx ? ' title="' . h(t('Baixa')) . '"' : '') . '>'
+     echo '<a class="tltreb' . $cls . ($bx ? ' tlbaixa' : '') . '" data-c="' . (int)$r['g_cod'] . '" data-b=" ' . implode(' ', array_keys($tbL['de'][(int)$r['g_cod']] ?? [])) . ' " href="treballadors.php?c=' . (int)$r['g_cod'] . '"' . ($bx ? ' title="' . h(t('Baixa')) . '"' : '') . '>'
         . h(trim((string)$r['g_des']) ?: '#' . (int)$r['g_cod']) . '</a>'; }
    // 2.211 (l'usuari: «mira si caben aunque estén vacíos»): rectangles buits fins a 60 per veure com queda
    for ($i = count($llT); $i < 72; $i++) echo '<span class="tlbuit"></span>'; ?>
@@ -683,6 +761,7 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
   // 2.216 (l'usuari): Actius = els que treballen ara; Tots = tots els de l'empresa sense els de baixa; Baixes = només els de baixa
   function passa(a) { var bx = a.classList.contains('tlbaixa');
     if (fil === 'baixa') return bx; if (bx) return false;
+    if (/^b\d+$/.test(fil)) return a.dataset.b.indexOf(' ' + fil.slice(1) + ' ') >= 0;   // 2.847: una botiga
     return fil === 'tots' || a.classList.contains('f-' + fil); }
   function aplica() { var q = f.value.trim().toLowerCase();
     cos.querySelectorAll('.tltreb').forEach(function (a) { a.hidden = !passa(a) || (q !== '' && a.textContent.toLowerCase().indexOf(q) < 0 && a.dataset.c.indexOf(q) !== 0); }); }
@@ -694,8 +773,8 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
   mi.addEventListener('click', function (ev) { var b = ev.target.closest('button[data-m]'); if (!b) return;
     location = 'treb_llistat.php?f=' + encodeURIComponent(fil) + '&q=' + encodeURIComponent(f.value.trim()) + (b.dataset.m === 'imp' ? '&imprimir=1' : ''); });
   f.addEventListener('input', aplica);
-  document.getElementById('tlfiltres').addEventListener('click', function (ev) { var b = ev.target.closest('button[data-f]'); if (!b) return; fil = b.dataset.f;
-    this.querySelectorAll('button[data-f]').forEach(function (x) { var on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on ? 'true' : 'false'); }); aplica(); });
+  document.querySelectorAll('#tlfiltres, #tlbots').forEach(function (g) { g.addEventListener('click', function (ev) { var b = ev.target.closest('button[data-f]'); if (!b) return; fil = b.dataset.f;
+    document.querySelectorAll('#tlfiltres button[data-f], #tlbots button[data-f]').forEach(function (x) { var on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on ? 'true' : 'false'); }); aplica(); }); });
   f.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { var a = cos.querySelector('.tltreb:not([hidden])'); if (a) { ev.preventDefault(); location = a.href; } } });
 })();
 </script><?php endif; ?>
@@ -727,7 +806,7 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
  <div class="fbcap"><b><?= h(t('Treballadors · com funciona')) ?></b><a href="#" class="fbx" onclick="document.getElementById('tInf').hidden=true;return false">✕</a></div>
  <?php foreach ([
    ['1. Entrar', "En entrar, el Codi és buit i a la dreta surt la llista dels treballadors en caselles (6 columnes x 12 files). Clica un nom per obrir la seva fitxa, o escriu el codi i prem Enter. Amb el buscador es troben pel nom o pel codi."],
-   ['2. Botons de la llista', "Actius: els que treballen ara (amb presència a una botiga, a l'Obrador o a l'Oficina). Botiga, Oficina, Obrador, Externs: els d'aquell tipus. Baixes: només els de baixa. Tots: tots els de l'empresa, sense els de baixa. Impressió: Pantalla o Impressora, el llistat dels que es veuen amb on són ara, l'hora d'entrada i l'horari d'avui."],
+   ['2. Botons de la llista', "Actius: els que treballen ara (amb presència a una botiga, a l'Obrador o a l'Oficina). Botiga, Oficina, Obrador, Externs: els d'aquell tipus. A sota, un botó per cada botiga: els treballadors d'aquella botiga. Baixes: només els de baixa. Tots: tots els de l'empresa, sense els de baixa. Impressió: Pantalla o Impressora, el llistat dels que es veuen amb on són ara, l'hora d'entrada i l'horari d'avui."],
    ['3. Nou treballador', "Amb el codi en blanc, prem Intro: proposa el número següent; el pots canviar per un altre que no existeixi. Posa el nom i desa."],
    ['4. Capçalera de la fitxa', "Codi, Nom, Data alta, Data baixa i les caselles Tenda, Obrador, Oficina i Extern (on treballa). A la dreta, la foto: «Foto» per posar-la o canviar-la (es desa de seguida) i ✖ per treure-la. Les fletxes passen a l'anterior i al següent."],
    ['5. Extern', "Marcant Extern surt el Proveïdor: escriu el codi (surt el nom) o clica la casella buida (o F2) per cercar-lo. Sense proveïdor l'extern no es pot desar. Si treus Extern, pregunta si és una Baixa (posa la data d'avui) o un Canvi de categoria (tria el Tipus a la pestanya TPV)."],
@@ -751,6 +830,7 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
 .tllista .tlfiltres{display:flex;gap:8px;flex-wrap:wrap}
 .tllista .tlfiltres button{display:flex;align-items:center;gap:6px;padding:5px 12px;background:linear-gradient(#fff,#ece6d7);color:#000;border:2px solid #cfc8b3;border-radius:12px;font:700 15px system-ui;cursor:pointer}
 .tllista .tlfiltres button .ic{font-size:22px}
+.tllista .tlbots button{font-size:14px;padding:4px 10px}
 .tllista .tlimpw{position:relative}
 .tllista .tlimpm{position:absolute;top:100%;right:0;z-index:5;display:flex;flex-direction:column;gap:6px;margin-top:4px;padding:8px;background:#fff;border:2px solid #cfc8b3;border-radius:10px;box-shadow:0 3px 10px #0003}
 .tllista .tlimpm[hidden]{display:none}

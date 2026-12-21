@@ -568,6 +568,13 @@ tr.wnou td{background:#c8f7d0!important;font-weight:800}
 #mEnc .plcres small{color:inherit;opacity:.75}#mEnc .plcres .tepl{margin-left:auto;font-size:14px;font-weight:700;color:#080;white-space:nowrap}
 #mEnc .plcres button.on .tepl,#mEnc .plcres button:hover .tepl{color:#000}
 #mEnc .plcres p{padding:10px;margin:0}
+/* 5.100: el quadre de clients d'Encàrrecs, igual que el de Clients (inc/llista_quadre.php); a la plantilla, el teclat també fix a baix */
+#mEnc .llqg{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));grid-auto-rows:minmax(56px,auto)}
+#mEnc .plcres .llqg .llqi{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;width:auto;margin:0;padding:4px;text-align:center;background:#ece9e1;border:1px solid #c9c3b2;border-radius:0;color:#000;font:700 16px system-ui,sans-serif;text-transform:uppercase;line-height:1.1;overflow:hidden;word-break:break-word}
+#mEnc .plcres .llqg .llqi:active{background:#ffe08a}#mEnc .plcres .llqg .llqi small{font:600 12px system-ui,sans-serif;text-transform:none;color:#333;opacity:1;margin-top:3px}
+#mEnc .llqnum,#mEnc .llqpl{color:#000;background:#fff;border:1px solid #bdb6a3;border-radius:6px;padding:0 5px;font-size:14px;white-space:nowrap}#mEnc .llqpl{background:#d9b8f0;border-color:#a678c8}
+#mEnc .plclibox{height:100%;box-sizing:border-box;width:min(1000px,100%)}#mEnc .plclibox>[data-teclado]{margin-top:auto;flex:none}#mEnc #plCres{flex:1;min-height:0;max-height:none}
+#mEnc .plclibox .tq{min-height:200px;max-height:38vh}
 #mEnc .pfcopc{flex:1;min-width:280px}
 #mEnc .pfrap,#mEnc .pfcop{display:flex;flex-wrap:wrap;gap:6px}
 #mEnc .pfrap button{font:700 14px system-ui,sans-serif;color:#1d2fd0;background:#fff;border:1px solid #1d2fd0;padding:6px 10px}
@@ -577,8 +584,8 @@ tr.wnou td{background:#c8f7d0!important;font-weight:800}
 </style>
 <script src="assets/teclado.js"></script>
 <script src="assets/cashdro.js?v=4.51"></script>
-<script src="assets/datafon.js?v=5.65"></script>
-<script src="assets/balanza.js?v=3"></script>
+<script src="assets/datafon.js?v=5.101"></script>
+<?php $aprOn = false; try { require_once __DIR__ . '/inc/aparells_remot.php'; $aprOn = apr_permes(); } catch (Throwable $e) { error_log('tpvweb aparells: ' . $e->getMessage()); } ?><script>window.APR_ON = <?= $aprOn ? 'true' : 'false' ?>;</script><script src="assets/balanza.js?v=3"></script><script src="assets/aparells.js?v=5.101"></script>
 <script src="assets/incid.js?v=<?= rawurlencode(VERSION) ?>"></script>
 <div class="modal" id="mSor"><div class="box"><h2>Sortir</h2><div id="sorBody"></div><p id="sorFin" style="display:none"></p><p><button class="sec" type="button" data-close>Volver a la caja</button></p></div></div>
 <div class="toast" id="toast"></div>
@@ -880,7 +887,7 @@ async function init() {
   if (!cajero) abreCajeros(true);
   else setTimeout(() => miraMissatges(true), 1500);   // 3.93: missatges de l'Oficina
   // 3.54: CASHDRO, si el programa fleca360 Impressió (1.8) d'aquest ordinador en té un de configurat; un cobrament a mitges es recupera
-  if (window.Datafon) Datafon.detecta().then(() => { cdqPinta(); dfqTreballa(); });   // 5.29: datàfon de fleca360.exe (Ctrl+B) · 5.40: i la seva llista d'espera
+  if (window.Datafon) Datafon.detecta().then(() => { cdqPinta(); dfqTreballa(); if (window.Aparells) Aparells.inicia(D.balanza); });   // 5.29: datàfon de fleca360.exe (Ctrl+B) · 5.40: i la seva llista d'espera
   else if (typeof DFQ !== 'undefined' && DFQ.length) cdqPinta();
   if (window.CashDro) CashDro.detecta().then(a => { if (a) CashDro.recupera(t => dlg(t, {ok: 'EL TIQUET JA HI ÉS', no: 'EL TORNARÉ A FER'})); cdqPinta(); if (a) cdqTreballa(); else if (CDQ.some(y => y.estat !== 'fet' && y.estat !== 'problema')) cdqAvis("Hi ha cobraments a la llista d'espera però ara no hi ha connexió amb el CashDro."); });   // 4.51: la cua d'espera
   refrescaParking();
@@ -1116,10 +1123,16 @@ async function tocaArt(art, tar) {
 let balOcupada = false;
 async function pideKg(titol, cb) {
   const B = D.balanza || {};
+  // 5.101 (20/12/2026): sense balança en aquest ordinador, però una altra caixa oberta en té → el pes d'allà, i s'ensenya abans de posar-lo
+  if (B.on && window.Aparells && Aparells.on && Aparells.bal && !balOcupada && !(await Aparells.balLocal())) {
+    balOcupada = true; let p = null; try { p = await Aparells.pesRemot(titol); } finally { balOcupada = false; }
+    if (p === 'ma') askNum(titol, cb); else if (p > 0) cb(p);
+    return;
+  }
   if (B.on && 'serial' in navigator && !balOcupada && !BAL.fora('bal')) {   // 5.79: desconnectada a mà (Gestió › Balances) → es tecleja
     balOcupada = true; toast('⚖️ Leyendo la balanza…', 1500);
     try {
-      const {kg} = await BAL.pes(B.cfg || {}, true);
+      const {kg} = await (window.Aparells && Aparells.on ? Aparells.pesLocal(B.cfg || {}, true) : BAL.pes(B.cfg || {}, true));
       if (kg > 0) { toast('⚖️ ' + kg.toFixed(3).replace('.', ',') + ' kg', 2000); cb(kg); return; }
       toast('La balanza marca 0: pon el producto encima, o escribe el peso', 4000);
     } catch (e) { if (e.name !== 'NotFoundError') toast('⚖️ ' + e.message, 6000); }
@@ -1380,7 +1393,7 @@ $('encFil').onclick = async () => {   // 4.99: en lloc de passar d'un a l'altre,
   const op = await triaOp('Quins encàrrecs vols veure?', [{c: 1, d: '📋 TOTS'}, {c: 5, d: '⏳ PENDENTS'}, {c: 2, d: '📅 DE PLANTILLA'}, {c: 3, d: '✍ FETS A MÀ'}, {c: 4, d: '🌐 PER INTERNET'}]);
   if (!op) return; encFil = [0, 0, 1, 2, 3, 4][op]; encSel = null; pintaEncLista(); };
 $('encBus').onclick = async () => { const n = ((await demana('Número d\'encàrrec', '', 'num')) || '').trim(); if (/^(20\d\d\s*-\s*)?\d+$/.test(n)) { $('encQ').value = ''; pintaEncLista(n); } };
-const encPas = n => { const i = encL.findIndex(x => String(x.doc) === encSel); const t = encL[Math.min(encL.length - 1, Math.max(0, i + n))]; if (t) { encSel = String(t.doc); pintaEncDet(); } };
+const encPas = n => { const i = encL.findIndex(x => String(x.doc) === encSel); const t = encL[Math.min(encL.length - 1, Math.max(0, i + n))]; if (t) { encSel = String(t.doc); pintaEncDet(); const tr = document.querySelector('#encLista tr.on'); if (tr) tr.scrollIntoView({block: 'nearest'}); } };   // 5.103 (l'usuari: «al ir hacia abajo con las flechas los encargos no suben»)
 $('encUp').onclick = () => encPas(-1); $('encDown').onclick = () => encPas(1);
 $('encSer').onclick = async () => {
   const e = encE(); if (!e || e.tic === 'SI') return;
@@ -1390,9 +1403,9 @@ $('encSer').onclick = async () => {
 $('encAnu').onclick = async () => {
   const e = encE(); if (!e) return; if (e.tic === 'SI') { $('encErr').textContent = 'Aquest encàrrec ja està servit.'; return; }
   if (+e.efe > 0) { $('encErr').textContent = 'Té ' + es(+e.efe) + ' € a compte: no es pot anul·lar. Es pot MODIFICAR (posar o treure articles) mentre el total no baixi del que s\'ha donat a compte, o tornar els diners amb MOVIMENT (sortida) posant el nº d\'encàrrec ' + e.doc + '.'; return; }
-  if (!await siNo('Anul·lar l\'encàrrec nº ' + e.doc + ' de ' + (e.n || '') + '?')) return;
-  const clave = ((await demana('Només un ADMINISTRADOR pot anul·lar encàrrecs.\nCodi de l\'administrador:', '', 'password')) || '').trim(); if (!clave) return;
-  const j = await apiPost('enc_borrar', {doc: e.doc, clave}); if (j.error) { $('encErr').textContent = j.error; return; } if (j.avis) await avis(j.avis + '.'); encSel = null; pintaEncLista();
+  if (!cajero) { abreCajeros(true); return; }   // 5.97: la contrasenya és la de la dependenta que hi ha a la caixa
+  const clave = ((await demana('Anul·lar l\'encàrrec nº ' + e.doc + ' de ' + (e.n || '') + '.\nContraseña de ' + cajero.n + ':', '', 'password')) || '').trim(); if (!clave) return;
+  const j = await apiPost('enc_borrar', {doc: e.doc, cajero: cajero.c, clave}); if (j.error) { $('encErr').textContent = j.error; return; } if (j.avis) await avis(j.avis + '.'); encSel = null; pintaEncLista();
 };
 async function encATiquet(mod) {
   const e = encE(); if (!e) return;
@@ -1465,11 +1478,12 @@ function encKbAbre(mode, inp) {
   $('encKbV').textContent = nom ? '✔ VARIS (nom lliure)' : cer ? '✔ FILTRAR AQUEST DIA' : '✔ ACCEPTAR';
   $('encKbR').style.display = nom || cer ? '' : 'none'; $('encKbR').innerHTML = '<p class="mut">' + (cer ? 'Escriu el nom, el telèfon o el nº de l\'encàrrec.' : 'Escriu el nom, el telèfon o el codi del client.') + '</p>';
   $('encKb').style.display = '';
-  setTimeout(() => { const q = $('encKbQ'); q.focus(); const n = q.value.length; try { q.setSelectionRange(n, n); } catch (e) {} if ((nom || cer) && q.value) encKbBusca(); }, 30);
+  setTimeout(() => { const q = $('encKbQ'); q.focus(); const n = q.value.length; try { q.setSelectionRange(n, n); } catch (e) {} if (cer && q.value) encKbBusca(); }, 30);
+  cliQObert = Date.now(); if (nom) cliQCarrega().then(() => { if (encKbM === 'nom' && $('encKb').style.display !== 'none') encKbBusca(); });   // 5.100: tots d'entrada, com Clients
 }
 async function encKbBusca() {
   const q = $('encKbQ').value.trim(), t = ++encKbN;
-  if (q.length < 2 && !/^\d+$/.test(q)) { $('encKbR').innerHTML = '<p class="mut">Escriu el nom, el telèfon o ' + (encKbM === 'cerca' ? 'el nº de l\'encàrrec.' : 'el codi del client.') + '</p>'; return; }
+  if (encKbM === 'cerca' && q.length < 2 && !/^\d+$/.test(q)) { $('encKbR').innerHTML = '<p class="mut">Escriu el nom, el telèfon o ' + (encKbM === 'cerca' ? 'el nº de l\'encàrrec.' : 'el codi del client.') + '</p>'; return; }
   if (encKbM === 'cerca') {                       // encàrrecs pendents de qualsevol dia
     const r = await api('enc_cerca', '&q=' + encodeURIComponent(q)); if (!r || t !== encKbN || encKbM !== 'cerca') return;
     $('encKbR').innerHTML = r.length ? r.map(e => `<button type="button" data-ed="${e.doc}"><b>${esc(fDMY(e.f))}${e.h ? ' ' + esc(e.h) : ''}</b> ${+e.wb ? '<span class="mwb">WEB</span>' : ''}${+e.ob ? '<span class="mob">A</span>' : ''}${esc(e.n || '')} <small>nº ${e.doc}${e.tel ? ' · ' + esc(e.tel) : ''} · ${es(+e.t)} €${+e.efe > 0 ? ' (a compte ' + es(+e.efe) + ')' : ''}</small></button>`).join('')
@@ -1477,10 +1491,24 @@ async function encKbBusca() {
     encwPinta(q, t);
     return;
   }
-  const r = await api('clientes', '&q=' + encodeURIComponent(q)); if (!r || t !== encKbN || encKbM !== 'nom') return;
-  $('encKbR').innerHTML = r.length ? '<div class="cliG">' + r.map(c => `<button type="button" class="cliT" data-cf="${esc(JSON.stringify(c))}"><b>${esc(c.n)}</b><small>#${c.c}${c.tel ? ' · ' + esc(c.tel) : ''}</small></button>`).join('') + '</div>'   // 5.58.6: en icones
-    : '<p class="mut">Cap client: prem VARIS per posar aquest nom sense fitxa.</p>';
+  const r = cliQBusca(q);
+  $('encKbR').innerHTML = r.length ? cliQuadre(r) : '<p class="mut">Cap client: prem VARIS per posar aquest nom sense fitxa.</p>';
 }
+// 5.100 (20/12/2026, l'usuari: «en encargos la búsqueda de clientes ha de ser igual que en clientes»): el mateix quadre que Funcions › Clients
+// (inc/llista_quadre.php): tots per ordre alfabètic d'entrada, el número al costat del nom i una P si té plantilla; es filtra mentre s'escriu
+let cliQL = [], cliQObert = 0;   // cliQObert: el mateix toc que obre la cerca no tria cap client (com 5.07)
+async function cliQCarrega() { const r = await api('clientes', '&tots=1'); if (Array.isArray(r)) cliQL = r.map(c => ({...c, t: c.t || 1})); return cliQL; }
+const cliQN = s => String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+function cliQBusca(q) {
+  q = cliQN(q).trim(); if (!q) return cliQL;
+  const dg = /^[\d .\-]+$/.test(q) ? q.replace(/\D/g, '') : '';
+  const l = cliQL.filter(c => cliQN(c.n).includes(q) || String(c.c).startsWith(q) || cliQN([c.n1, c.dni, c.tel, c.tel2, c.pob].join(' ')).includes(q)
+    || (dg.length >= 3 && [c.tel, c.tel2].some(x => String(x || '').replace(/\D/g, '').includes(dg))));
+  const ex = l.findIndex(c => String(c.c) === q); if (ex > 0) l.unshift(l.splice(ex, 1)[0]);   // el codi exacte, el primer
+  return l;
+}
+const cliQuadre = l => '<div class="llqg">' + l.slice(0, 600).map(c => `<button type="button" class="llqi" data-cq="${c.c}"><span><span data-notr>${esc(c.n || '#' + c.c)}</span> <b class="llqnum">${c.c}</b>${c.pl ? ' <b class="llqpl">P</b>' : ''}</span>${c.pob ? `<small>${esc(c.pob)}</small>` : ''}</button>`).join('') + '</div>'
+  + (l.length > 600 ? '<p class="mut">+ ' + (l.length - 600) + ' · 🔍</p>' : '');
 // TPV 4.03 (l'usuari: «si hi ha alguna modificació, passa per qualsevol botiga nostra per pagar o modificar amb el número d'encàrrec»):
 // a la LUPA també surten els encàrrecs WEB d'altres botigues (pel nº, «ENC 1-57», el nom o el telèfon) → COBRAR AQUÍ o PORTAR-LO AQUÍ
 let encW = [];
@@ -1526,7 +1554,7 @@ $('encKbR').onclick = e => {
   const ew = e.target.closest('[data-ew]'); if (ew) { encwAccio(encW[+ew.dataset.ew]); return; }
   const ed = e.target.closest('[data-ed]');                      // un encàrrec trobat: s'obre el seu dia amb ell marcat
   if (ed) { $('encKb').style.display = 'none'; $('encQ').value = ''; pintaEncLista(ed.dataset.ed); return; }
-  const f = e.target.closest('[data-cf]'); if (!f) return; const c = JSON.parse(f.dataset.cf);
+  const f = e.target.closest('[data-cq]'); if (!f || Date.now() - cliQObert < 600) return; const c = cliQL.find(x => String(x.c) === f.dataset.cq); if (!c) return;
   setCli(c); $('encNom').value = String(c.n || '').slice(0, 25); if (c.tel && !$('encTel').value) $('encTel').value = telNorm(c.tel).slice(0, 9); encCliPinta();
   $('encKb').style.display = 'none'; encNumTria($('encTel').value ? ($('encAcu').disabled ? $('encHor') : $('encAcu')) : $('encTel'));
 };
@@ -1859,21 +1887,19 @@ function plPinta() {
 // En entrar sempre es demana el client (quadre al mig): per nom, telèfon o codi; en triar-lo s'obre la pantalla dels dies
 $('encPlan').onclick = async () => { plC = null; plD = {}; await abrePlan(); plDemana(); };
 function plDemana() {
-  $('plCq').value = ''; $('plCres').innerHTML = '<p class="mut">Escriu el nom o el telèfon (o el codi).</p>'; plCl = [];
+  $('plCq').value = ''; $('plCres').innerHTML = '<p class="mut">Carregant els clients…</p>'; plCl = [];
   $('plCli').style.display = 'flex'; setTimeout(() => $('plCq').focus(), 30);
+  cliQObert = Date.now(); cliQCarrega().then(() => { if ($('plCli').style.display !== 'none') plCpinta(); });
 }
 let plCl = [], plCt = null;
-$('plCq').oninput = () => { clearTimeout(plCt); plCt = setTimeout(async () => {
-  const q = $('plCq').value.trim();
-  if (q.length < 2 && !/^\d+$/.test(q)) { plCl = []; $('plCres').innerHTML = '<p class="mut">Escriu almenys 2 lletres del nom, o el telèfon.</p>'; return; }
-  const r = await api('clientes', '&n=30&q=' + encodeURIComponent(q)); if (!r || $('plCq').value.trim() !== q) return;
-  plCl = r;
-  $('plCres').innerHTML = r.length ? r.map((c, i) => `<button type="button" data-ci="${i}"${i === 0 ? ' class="on"' : ''}><b>${esc(c.n)}</b><small>#${c.c}${c.tel ? ' · ☎ ' + esc(c.tel) : ''}${c.tel2 ? ' · ' + esc(c.tel2) : ''}${c.pob ? ' · ' + esc(c.pob) : ''}</small>${c.pl ? '<span class="tepl">📅 té plantilla</span>' : ''}</button>`).join('')
-    : '<p>Cap client amb aquest nom o telèfon.</p><p>Per donar-lo d\'alta, prem ➕ CLIENT NOU.</p>';
-}, 220); };
-const plTria = i => { const c = plCl[i]; if (!c) return; $('plCli').style.display = 'none'; plCarrega(c.c, ''); };
-$('plCres').onclick = e => { const b = e.target.closest('[data-ci]'); if (b) plTria(+b.dataset.ci); };
-$('plCq').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); if (plCl.length) plTria(0); } };   // ENTER = el primer de la llista
+function plCpinta() {
+  clearTimeout(plCt); const q = $('plCq').value.trim(), l = cliQBusca(q); plCl = q ? l : [];   // sense res escrit, ENTER no n'ha de triar cap
+  $('plCres').innerHTML = l.length ? cliQuadre(l) : '<p>Cap client amb aquest nom o telèfon.</p><p>Per donar-lo d\'alta, prem ➕ CLIENT NOU.</p>';
+}
+$('plCq').oninput = () => { clearTimeout(plCt); plCt = setTimeout(plCpinta, 150); };
+const plTria = c => { $('plCli').style.display = 'none'; plCarrega(c, ''); };
+$('plCres').onclick = e => { if (Date.now() - cliQObert < 600) return; const b = e.target.closest('[data-cq]'); if (b) plTria(+b.dataset.cq); };
+$('plCq').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); plCpinta(); if (plCl.length) plTria(plCl[0].c); } };   // ENTER = el primer de la llista
 $('plCx').onclick = () => { $('plCli').style.display = 'none'; };
 // 5.57.2 (l'usuari: «generar un cliente de la tienda para hacer sus plantillas»): client nou sense sortir d'aquí; el que s'ha escrit a la cerca ja hi surt posat
 let plNouOc = false;
@@ -3356,7 +3382,7 @@ function dfqFila(x) {
     : p ? '⚠ ' + (x.motiu || 'Problema')
     : x.estat === 'gravant' ? 'Cobrat · gravant el tiquet...' + (x.err ? ' ⚠ ' + x.err : '')
     : x.estat === 'cua' ? (DFQ.some(y => y.estat === 'cobrant') ? 'En espera (el datàfon està cobrant un altre)' : 'Enviant al datàfon...')
-    : 'El client paga amb la targeta · per cancel·lar, tecla vermella del datàfon';
+    : (Datafon.remot && Datafon.remTxt) || 'El client paga amb la targeta · per cancel·lar, tecla vermella del datàfon';
   const bt = p ? (x.dubte ? '<button type="button" data-dq="ok|' + x.k + '">✔ COBRADA</button>' : '') + '<button type="button" data-dq="r|' + x.k + '">↩ RECUPERAR</button><button type="button" data-dq="t|' + x.k + '">✖ TREURE</button>'
     : x.estat === 'cua' ? '<button type="button" data-dq="c|' + x.k + '">✖ CANCEL·LAR</button>' : '';
   return '<div class="q' + (p ? ' p' : f ? ' f' : '') + '" style="' + (p || f ? '' : 'border-color:#1565c0') + '"><b>💳 ' + es(x.imp) + ' €</b><span class="t">' + esc(txt) + (x.efe > 0 ? ' <small>(+ ' + es(x.efe) + ' € en efectiu)</small>' : '') + (x.qui ? ' <small>(' + esc(x.qui) + ')</small>' : '') + '</span>' + bt + '</div>';
@@ -3808,7 +3834,8 @@ function visorEstat(s) {
 // cobrament que fa el CashDro (pagui a la màquina · entrat · falta / reculli el canvi / cancel·lat). cd = {imp, ent, falta, canvi, fi, can} o null
 // 5.59 (17/12/2026, l'usuari: «hacer lo que hace la pantalla, ponerla en el visor» · «como estás haciendo con la CashDro» · «una imagen
 // que han de pasar la tarjeta»): mentre es cobra amb el datàfon, al visor la mateixa franja que el CashDro (cd.df) amb el que diu el banc
-window.addEventListener('datafon-msg', e => { const d = e.detail || {}; visorCd(Object.assign({df: 1, imp: Math.abs(+d.imp || 0), dev: +d.imp < 0}, d.fi ? {fi: 1} : d.can ? {can: 1} : {txt: d.txt || ''})); });
+window.addEventListener('datafon-remot', () => { cdqPinta(); if (cob) $('payDf').style.visibility = cob.t > 0 && dfForma() ? '' : 'hidden'; dfqTreballa(); });   // 5.101: s'ha trobat el datàfon d'una altra caixa
+window.addEventListener('datafon-msg', e => { const d = e.detail || {}; if (Datafon.remot) cdqPinta(); visorCd(Object.assign({df: 1, imp: Math.abs(+d.imp || 0), dev: +d.imp < 0}, d.fi ? {fi: 1} : d.can ? {can: 1} : {txt: d.txt || ''})); });
 function visorCd(cd) {
   if (!D || !VIS) return;
   clearTimeout(VIS.cdT); VIS.cd = cd;

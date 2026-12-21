@@ -81,10 +81,21 @@ try {
         $zs[$k]['fec'] = $r['fec']; $zs[$k]['hor'] = (string)$r['hor']; $zs[$k]['cie'] = true;
     }
     // 2.78: també les Z obertes a la caixa (t23sal), encara que no tinguin tiquets
-    try { foreach (q('SELECT tienda, num_z z FROM t23sal' . ($tieF ? ' WHERE tienda = ' . $tieF : '')) as $r) { $k0 = null; foreach ($zs as $k => $x) if ($x['tie'] === (int)$r['tienda'] && $x['z'] === (int)$r['z']) $k0 = $k;
-        if ($k0 === null) { $k0 = $r['tienda'] . '|' . any_actual() . '|' . (int)$r['z']; $zs[$k0] = ['tie' => (int)$r['tienda'], 'any' => any_actual(), 'z' => (int)$r['z'], 'fec' => date('Y-m-d'), 'hor' => '', 'tic' => 0, 'tot' => 0.0, 'cie' => false]; }
-        $zs[$k0]['obe'] = true; } } catch (Throwable $e) {}
-    uasort($zs, fn($a, $b) => [$b['fec'], $a['tie'], $b['z']] <=> [$a['fec'], $b['tie'], $a['z']]);
+    // 2.865 (20/12/2026, l'usuari: «estan todas cerradas», amb moltes «Oberta» de 0 tiquets): una Z oberta no té data (abans hi sortia la d'avui);
+    // es diu de quin calaix és i quins terminals el fan servir. La caixa fa servir la de número més baix de cada calaix (z_abierto_any): «la que espera».
+    // Les altres del mateix calaix, o d'un calaix que cap terminal fa servir, «sobren».
+    $termCal = [];   // botiga|calaix => noms dels terminals de caixa
+    try { foreach (q('SELECT em_tie, em_tnum, em_des, COALESCE(em_cal, 1) c FROM terminal WHERE em_tpv = 1 AND COALESCE(em_rcie, 0) <> 1 ORDER BY em_tnum') as $r)
+        $termCal[(int)$r['em_tie'] . '|' . (int)$r['c']][] = trim((string)$r['em_des']) !== '' ? trim((string)$r['em_des']) : t('Terminal') . ' ' . (int)$r['em_tnum']; } catch (Throwable $e) {}
+    $obertes = [];
+    try { $obertes = q('SELECT tienda, num_z z, COALESCE(num_cal, 1) cal FROM t23sal' . ($tieF ? ' WHERE tienda = ' . $tieF : '')); }
+    catch (Throwable $e) { try { $obertes = q('SELECT tienda, num_z z, 1 cal FROM t23sal' . ($tieF ? ' WHERE tienda = ' . $tieF : '')); } catch (Throwable $e2) {} }
+    $espera = []; foreach ($obertes as $r) { $kc = (int)$r['tienda'] . '|' . (int)$r['cal']; $espera[$kc] = min($espera[$kc] ?? PHP_INT_MAX, (int)$r['z']); }
+    foreach ($obertes as $r) { $k0 = null; foreach ($zs as $k => $x) if ($x['tie'] === (int)$r['tienda'] && $x['z'] === (int)$r['z']) $k0 = $k;
+        if ($k0 === null) { $k0 = $r['tienda'] . '|' . any_actual() . '|' . (int)$r['z']; $zs[$k0] = ['tie' => (int)$r['tienda'], 'any' => any_actual(), 'z' => (int)$r['z'], 'fec' => '', 'hor' => '', 'tic' => 0, 'tot' => 0.0, 'cie' => false]; }
+        $kc = (int)$r['tienda'] . '|' . (int)$r['cal']; $ts = $termCal[$kc] ?? ($termCal['0|' . (int)$r['cal']] ?? []);
+        $zs[$k0]['obe'] = ['cal' => (int)$r['cal'], 'term' => $ts, 'espera' => $espera[$kc] === (int)$r['z'] && ($ts || !$termCal), 'sense' => (bool)$termCal]; }
+    uasort($zs, fn($a, $b) => [(string)$b['fec'], $a['tie'], $b['z']] <=> [(string)$a['fec'], $b['tie'], $a['z']]);
 } catch (Throwable $e) { error_log('erpweb esborrarz: ' . $e->getMessage()); $err = motivo_bd($e); }
 
 head('Esborrar Z');
@@ -99,7 +110,14 @@ finestra('Esborrar Z', 'esborrar', [['llistat', 'Informe Z', 'href:llistz.php'],
 </div>
 <p class="nota"><?= h(t('Esborrar una Z en treu el tancament, tots els seus tiquets, cobraments, moviments de caixa i de crèdit. No es pot desfer. Cal la llave maestra.')) ?></p>
 <div class="rej ezllista"><table><thead><tr><th><?= h(t('Botiga')) ?></th><th class="n"><?= h(t('Any')) ?></th><th class="n">Z</th><th><?= h(t('Data')) ?></th><th><?= h(t('Hora')) ?></th><th class="n"><?= h(t('Tiquets')) ?></th><th class="n"><?= h(t('Total')) ?></th><th><?= h(t('Tancada')) ?></th><th></th></tr></thead><tbody>
-<?php foreach ($zs as $x) echo '<tr><td>' . h($x['tie'] . ' ' . ($bots[$x['tie']] ?? '')) . '</td><td class="n">' . $x['any'] . '</td><td class="n"><b>' . $x['z'] . '</b></td><td>' . h($x['fec'] ? date('d/m/Y', strtotime((string)$x['fec'])) : '') . '</td><td>' . h($x['hor']) . '</td><td class="n">' . $x['tic'] . '</td><td class="n">' . number_format($x['tot'], 2, ',', '.') . '</td><td>' . ($x['cie'] ? '✔' : '') . (!empty($x['obe']) ? ' <b class="ezobe">' . h(t('Oberta')) . '</b>' : '') . '</td>'
+<?php
+/** 2.865: el text de la columna Tancada d'una Z oberta. */
+function ez_oberta_txt(array $o): string {
+    $c = t('calaix') . ' ' . $o['cal'] . ($o['term'] ? ' (' . implode(', ', $o['term']) . ')' : '');
+    if ($o['espera']) return '<b class="ezesp">' . h(t('Oberta: la que espera')) . '</b> <small>' . h($c) . '</small>';
+    return '<b class="ezobe">' . h(t('Oberta: sobra')) . '</b> <small>' . h($c . ($o['term'] ? ' · ' . t('aquest calaix ja en té una altra') : ($o['sense'] ? ' · ' . t('cap caixa de fleca360 fa servir aquest calaix') : ''))) . '</small>';
+}
+foreach ($zs as $x) echo '<tr><td>' . h($x['tie'] . ' ' . ($bots[$x['tie']] ?? '')) . '</td><td class="n">' . $x['any'] . '</td><td class="n"><b>' . $x['z'] . '</b></td><td>' . ($x['fec'] ? h(date('d/m/Y', strtotime((string)$x['fec']))) : '<span class="mut">—</span>') . '</td><td>' . h($x['hor']) . '</td><td class="n">' . $x['tic'] . '</td><td class="n">' . number_format($x['tot'], 2, ',', '.') . '</td><td>' . ($x['cie'] ? '✔' : '') . (!empty($x['obe']) ? ' ' . ez_oberta_txt($x['obe']) : '') . '</td>'
     . '<td><button type="button" class="boto ezbot" data-tie="' . $x['tie'] . '" data-any="' . $x['any'] . '" data-z="' . $x['z'] . '" data-txt="' . h(t('Botiga') . ' ' . $x['tie'] . ' · Z ' . $x['z'] . ' · ' . ($x['fec'] ? date('d/m/Y', strtotime((string)$x['fec'])) : '')) . '">' . h(t('Esborrar')) . '</button></td></tr>';
 if (!$zs) echo '<tr><td colspan="9" class="mut">' . h(t('No hi ha cap Z entre aquestes dates.')) . '</td></tr>'; ?>
 </tbody></table></div>

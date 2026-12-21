@@ -51,6 +51,23 @@ if (str_starts_with($a, 'cdr_')) {
         json_out(['error' => 'Petició no vàlida.'], 400);
     } catch (Throwable $e) { error_log('tpvweb cashdro remot: ' . $e->getMessage()); json_out(['error' => $e->getMessage()]); }
 }
+// 5.101 DATÀFON I BALANÇA D'UNA ALTRA CAIXA (inc/aparells_remot.php)
+if (str_starts_with($a, 'apr_')) {
+    require_once __DIR__ . '/inc/aparells_remot.php';
+    if (!apr_permes()) json_out(['error' => 'No disponible.'], 404);
+    $post = $_SERVER['REQUEST_METHOD'] === 'POST'; if ($post) csrf_check();
+    $in = $post ? (json_decode((string)file_get_contents('php://input'), true) ?: []) : $_GET;
+    session_write_close();
+    try {
+        if ($a === 'apr_hi_ha') json_out(apr_hi_ha());
+        if ($a === 'apr_estat') json_out(apr_estat((string)($in['id'] ?? '')));
+        if ($post && $a === 'apr_mare') json_out(apr_mare($in));
+        if ($post && $a === 'apr_posa') json_out(apr_posa($in));
+        if ($post && $a === 'apr_demana') json_out(apr_demana($in));
+        if ($post && $a === 'apr_cancela') json_out(apr_cancela((string)($in['id'] ?? '')));
+        json_out(['error' => 'Petició no vàlida.'], 400);
+    } catch (Throwable $e) { error_log('tpvweb aparells remot: ' . $e->getMessage()); json_out(['error' => 'Error del servidor.'], 500); }
+}
 // VISOR DE CLIENT (visor_dir / visor_clau: inc/app.php)
 if ($a === 'visor_estat' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check(); session_write_close();
@@ -657,7 +674,7 @@ if ($a === 'aparcar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     $tot = round($tot, 2); $tarT = (string)max(1, (int)($in['tarifa'] ?? 1));
     $jaP = !empty($in['parcial']) && !empty($in['reemplaza']['doc']) ? parking_quant((int)($in['reemplaza']['z'] ?? 0), (int)$in['reemplaza']['doc']) : [];   // 4.36
-    $hms = date('H:i:s'); $tur = 1; foreach (q('SELECT g_cod, g_hori, g_horf FROM t49turno ORDER BY g_cod') as $t) if ($hms >= $t['g_hori'] && $hms <= $t['g_horf']) $tur = (int)$t['g_cod'];
+    $hms = date('H:i:s'); $tur = torn_hora($hms);
     $pdo = db();
     for ($try = 0; $try < 5; $try++) {
         $pdo->beginTransaction();
@@ -1011,9 +1028,11 @@ if ($a === 'clientes') {
         json_out(array_map(fn($r) => ['c' => 0, 'n' => trim((string)$r['n']), 't' => 1, 'tel' => $r['tel'], 'pob' => $r['pob'], 'pl' => 0, 'ext' => ['o' => 'F', 'c' => (int)$r['c'], 'tie' => 0]], $rows));
     }
     if (!empty($_GET['tots'])) {
-        try { $rows = q("SELECT cli_cod c, cli_nom n, cli_tarf t, cli_te1 tel, cli_pob pob FROM t12cli WHERE NOT (COALESCE(cli_rdif, '') = '" . CLI_VARIS . "' AND cli_fecb IS NOT NULL) ORDER BY cli_nom LIMIT 3000"); }
+        // 5.100 (l'usuari: «en encargos la búsqueda de clientes ha de ser igual que en clientes»): amb el nom comercial, el NIF, el 2n telèfon i si té plantilla
+        $pls = []; try { foreach (q("SELECT DISTINCT tpv_cli c FROM t70encl WHERE COALESCE(tpv_tra, '') = ''") as $r) $pls[(int)$r['c']] = 1; } catch (Throwable $e) {}   // base sense T70ENCL
+        try { $rows = q("SELECT cli_cod c, cli_nom n, cli_nom1 n1, cli_dni dni, cli_tarf t, cli_te1 tel, cli_te2 tel2, cli_pob pob FROM t12cli WHERE NOT (COALESCE(cli_rdif, '') = '" . CLI_VARIS . "' AND cli_fecb IS NOT NULL) ORDER BY cli_nom LIMIT 3000"); }
         catch (Throwable $e) { error_log('tpvweb clientes tots: ' . $e->getMessage()); json_out([]); }
-        json_out(array_map(fn($r) => ['c' => (int)$r['c'], 'n' => trim((string)$r['n']), 't' => (int)$r['t'], 'tel' => $r['tel'], 'pob' => $r['pob'], 'pl' => 0], $rows));
+        json_out(array_map(fn($r) => ['c' => (int)$r['c'], 'n' => trim((string)$r['n']), 't' => (int)$r['t'], 'tel' => $r['tel'], 'tel2' => $r['tel2'], 'n1' => $r['n1'], 'dni' => $r['dni'], 'pob' => $r['pob'], 'pl' => $pls[(int)$r['c']] ?? 0], $rows));
     }
     if (mb_strlen($s) < 2 && !ctype_digit($s)) json_out([]);
     // 2.79 (l'usuari): la lupa també busca a ALTRES BOTIGUES (o=A) i a FACTURACIÓ (o=F, clients de l'Oficina). Aquests van al tiquet
@@ -1399,9 +1418,8 @@ if ($a === 'cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!$zr) json_out(['error' => 'No hay un Z abierto (tabla t23sal vacía).'], 500);
     $z = (int)$zr['num_z'];
     $tsT = $off ? $off['ts'] : time();   // sense connexió: l'hora de quan es va fer el tiquet
-    $ahora = date('G:i', $tsT); $hms = date('H:i:s', $tsT); $tur = 1;
+    $ahora = date('G:i', $tsT); $hms = date('H:i:s', $tsT); $tur = torn_hora($hms);
     $horTic = hora_seg() ? $hms : $ahora;               // el tiquet (t21cab/t21lin) porta els SEGONS; moviments i crèdits continuen amb H:MM
-    foreach (q('SELECT g_cod, g_hori, g_horf FROM t49turno ORDER BY g_cod') as $t) if ($hms >= $t['g_hori'] && $hms <= $t['g_horf']) $tur = (int)$t['g_cod'];
     $fec = date('Y-m-d', $tsT); $nom = mb_substr((string)$caj['g_des'], 0, 20);
 
     require_once __DIR__ . '/inc/vf_caixa.php';   // 4.19: VeriFactu (apagat)
@@ -1958,14 +1976,19 @@ if ($a === 'enc_borrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     // Con dinero a cuenta NO se anula: se MODIFICA (añadir o quitar artículos) mientras el total no baje de lo dado a cuenta,
     // o primero se devuelve el dinero con MOVIMENT (salida) poniendo el nº de encargo.
     if ((float)$e['tpv_efe'] > 0) json_out(['error' => "Aquest encàrrec té " . number_format((float)$e['tpv_efe'], 2, ',', '.') . " € a compte: no es pot anul·lar. Es pot MODIFICAR (posar o treure articles) mentre el total no baixi del que s'ha donat a compte, o tornar els diners amb MOVIMENT (sortida) posant el nº d'encàrrec."], 409);
-    // Només un administrador: treballador amb el permís «CRÈDIT / COMANDA FORN - ESBORRAR LÍNIES» (nº 30 de T13TRA.G_ACC) o la llave mestra.
+    // 5.97 (20/12/2026, l'usuari: «cuando sea anular debe pedir contraseña de dependienta» · «su contraseña»): la de la dependenta que hi ha a la
+    // caixa, i ella ha de tenir el permís nº 40 en verd (5.98; el 30, encarregada, el porta inclòs) (abans valia la de qualsevol que el tingués); la llave mestra també.
     $cla = trim((string)($in['clave'] ?? ''));
-    if ($cla === '') json_out(['error' => "Només un administrador pot anul·lar encàrrecs: cal el seu codi."], 403);
     if (freno_bloqueado('cod') && !desbloquear_maestra($cla)) json_out(['error' => 'Demasiados intentos. Espera 15 minutos o escribe la llave maestra.'], 429);
-    $adm = es_maestra($cla);
-    if (!$adm) foreach (q('SELECT g_cla, g_acc FROM t13tra WHERE g_baja IS NULL AND g_cla IS NOT NULL AND g_cla <> ?', ['']) as $t)
-        if (seg_clau_igual((string)$t['g_cla'], $cla) && substr((string)$t['g_acc'], 29, 1) === 'S') { $adm = true; break; }
-    if (!$adm) { freno_fallo('cod'); usleep(700000); json_out(['error' => "Codi incorrecte o sense permís per anul·lar encàrrecs."], 403); }
+    if (!es_maestra($cla)) {
+        $t = q1('SELECT g_cod, g_des, g_cla, g_acc FROM t13tra WHERE g_cod = ? AND g_baja IS NULL', [(int)($in['cajero'] ?? 0)]);
+        if (!$t) json_out(['error' => 'Elige primero la dependienta.'], 400);
+        $code = trim((string)($t['g_cla'] ?? '')); $acc = (string)($t['g_acc'] ?? '');
+        if (directa_oficina() && ($B = base_empresa()) !== '') { try { $w = q1("SELECT g_cla, g_acc FROM `$B`.trabajo WHERE g_cod = ?", [(int)$t['g_cod']]); if ($w) { $code = trim((string)$w['g_cla']); if (trim((string)$w['g_acc']) !== '') $acc = (string)$w['g_acc']; } } catch (Throwable $x) {} }
+        if ($code === '') json_out(['error' => $t['g_des'] . ' no tiene contraseña: ponla en la Oficina (Treballadors › Dades › Clau).'], 403);
+        if (!preg_match('/^\d{4,9}$/', $cla) || !seg_clau_treb((int)$t['g_cod'], $code, $cla)) { freno_fallo('cod'); usleep(700000); json_out(['error' => 'Contraseña incorrecta.'], 403); }
+        if (substr(perm_acc($acc), 39, 1) !== 'S') json_out(['error' => $t['g_des'] . ' no tiene permiso para anular encargos.'], 403);
+    }
     enc_nota_tabla();
     $pdo = db(); $pdo->beginTransaction();
     try {

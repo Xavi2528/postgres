@@ -474,7 +474,8 @@ $nTre = max(8, count($filTre) + 3); ?>
  .trdesar{border:1px solid #2e7d32;color:#fff;background:#2e7d32;border-radius:4px;padding:4px 14px;cursor:pointer;font-weight:700}
  .trmes{border:1px solid #2e7d32;color:#2e7d32;background:#fff;border-radius:4px;padding:4px 10px;cursor:pointer;font-weight:700}
  .trcerca{width:min(460px,92vw);border:1px solid #c9a46b;border-radius:8px;padding:10px 14px}.trcl{display:flex;flex-direction:column;gap:2px;max-height:50vh;overflow:auto}
- .trcl button{text-align:left;border:0;border-bottom:1px solid #eee5d6;background:#fff;padding:6px 8px;cursor:pointer;font:inherit}.trcl button:hover{background:#fff4df}.trcl button[hidden]{display:none}</style>
+ /* 2.847 (20/12/2026, l'usuari: «no funciona ni el buscador ni la lista»): els noms sortien en blanc sobre blanc (color dels botons d'erp.css) */
+ .trcl button{text-align:left;border:0;border-bottom:1px solid #eee5d6;border-radius:0;background:#fff;color:#000;padding:8px;cursor:pointer;font:inherit;flex:none}.trcerca .bptit button{background:#fff;color:#000}.trcl button:hover{background:#fff4df}.trcl button[hidden]{display:none}</style>
 <script>
 (function () {
   var L = document.getElementById('treL'), dc = document.getElementById('trcerca'), q = document.getElementById('trcq'), fila = null; if (!L || !dc) return;

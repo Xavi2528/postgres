@@ -39,7 +39,8 @@
   // esconder» · «ponerla en el visor»): mentre es cobra, es pregunta cada mig segon què diu la finestra del banc. El programa l'amaga
   // mentre la Caixa pregunta; el text surt aquí (dfQ) i al visor del client (event «datafon-msg»), i els botons (Imprimir, Cancelar...) aquí.
   let vigT = null, vigUlt = '', vigImp = 0, vigFons = false;
-  const avisa = d => { try { window.dispatchEvent(new CustomEvent('datafon-msg', {detail: d})); } catch (e) {} };
+  let vigRel = null;   // 5.101: es cobra per a una altra caixa → el text va allà, no al visor d'aquesta
+  const avisa = d => { if (vigRel) { vigRel(d.txt || ''); return; } try { window.dispatchEvent(new CustomEvent('datafon-msg', {detail: d})); } catch (e) {} };
   function vigPinta(m, def) {
     const txt = (m && m.txt || []).join(' · '), bot = (m && m.botons) || [], k = txt + '|' + JSON.stringify(bot);
     if (k === vigUlt) return; vigUlt = k;
@@ -88,19 +89,58 @@
     } catch (e) {}
   }
 
+  // 5.101 (20/12/2026): amb aparells compartits, els cobraments d'aquesta caixa i els de les altres van d'un en un
+  let torn = Promise.resolve();
+  const enTorn = fn => { if (!window.APR_ON) return fn(); const p = torn.then(fn); torn = p.catch(() => {}); return p; };
+  /** 5.101: cobrament o devolució amb el datàfon d'una altra caixa (assets/aparells.js). */
+  async function remot(que, imp, dades, fons) {
+    const nom = (DF.remot && DF.remot.nom) || '', def = 'Datàfon de' + ' ' + nom, sg = que === 'torna' ? -1 : 1; let ult = null;
+    const pinta = t => { if (t === ult) return; ult = t; DF.remTxt = t; if (!fons) document.getElementById('dfQ').textContent = t; avisa({imp: sg * imp, txt: t}); };
+    if (!fons) { finestra(); el.classList.add('on'); document.getElementById('dfImp').textContent = (sg < 0 ? '− ' : '') + es(imp) + ' €'; document.getElementById('dfVeu').style.display = 'none'; }
+    pinta(def);
+    let r; try { r = await window.Aparells.demana(que, Object.assign({imp: Math.round(imp * 100)}, dades), (e, txt) => pinta(e === 'E' ? def + (txt ? ' · ' + txt : '') : def + ' · esperant')); }
+    catch (e) { r = {error: 'Datàfon: ' + e.message, dubte: 1}; }
+    r = r || {error: 'Sense resposta del datàfon.', dubte: 1};
+    if (r.error && nom) r.error += ' (' + nom + ')';
+    if (el) el.classList.remove('on');
+    DF.remTxt = ''; avisa({imp: sg * imp, fi: !!r.ok, can: !r.ok}); apunta(Object.assign({}, r, que === 'torna' ? {ped0: dades.pedido} : {}), sg * imp);
+    return r;
+  }
+
   const DF = {
-    actiu: false, prova: false,
+    actiu: false, prova: false, remot: null, segur: false, remTxt: '',
+    /** 5.101: el datàfon d'una altra caixa. Un cop vist, es manté fins a tornar a obrir la Caixa: si aquella es tanca, cobrar dona error
+     *  (si es tragués, TARGETA gravaria el tiquet com a cobrat sense haver passat cap targeta). */
+    posaRemot(m) {
+      if (!m || (DF.actiu && !DF.remot)) return;
+      const nou = !DF.remot || DF.remot.ter !== m.ter; DF.remot = m; DF.actiu = true; DF.prova = !!m.prova; DF.terminal = m.terminal || ''; DF.v2 = false;
+      if (nou) try { window.dispatchEvent(new CustomEvent('datafon-remot')); } catch (e) {}
+    },
+    /** 5.101: feina d'una altra caixa. abans() ha de dir que sí just abans de començar; torna null si no s'ha començat. */
+    fesPer(f, o) {
+      return enTorn(async () => {
+        if (!DF.actiu || DF.remot || !(await o.abans())) return null;
+        vigRel = o.txt; const imp = f.imp / 100;
+        try {
+          if (f.que === 'cobra') return await DF.cobraAqui(imp, f.factura, true);
+          if (f.que === 'torna') return await DF.tornaAqui(imp, f.pedido, f.rts, f.factura);
+          return DF.prova ? await DF.opsAqui(31) : {error: 'No hi ha cap cobrament guardat per tornar'};   // la consulta al banc de veritat fa caure el programa (5.84)
+        } finally { vigRel = null; }
+      });
+    },
     /** Hi ha un datàfon configurat a fleca360.exe d'aquest ordinador? */
     async detecta() {
-      if (!dinsExe() || !(await esperaExe())) return false;
-      try { const j = await crida('estat', {}, 5000); DF.actiu = !!(j && j.conf); DF.prova = !!(j && j.prova); DF.v2 = !!(j && j.v >= 2); DF.terminal = String((j && j.terminal) || ''); } catch (e) { DF.actiu = false; }
+      if (!dinsExe()) { DF.segur = true; return false; }
+      if (!(await esperaExe())) return false;
+      try { const j = await crida('estat', {}, 5000); DF.actiu = !!(j && j.conf); DF.segur = !!j; if (DF.actiu) DF.remot = null; DF.prova = !!(j && j.prova); DF.v2 = !!(j && j.v >= 2); DF.terminal = String((j && j.terminal) || ''); } catch (e) { DF.actiu = false; }
       return DF.actiu;
     },
     /** La forma de cobrament és la targeta? (pel nom: Targeta, Tarjeta, Visa, Datàfon...) */
     esTargeta(f) { return !!f && /targ|tarj|card|visa|dat[àa]f|tpv/i.test(f.n || ''); },
     /** Cobra «imp» euros amb el datàfon. */
     /** 5.40: fons = sense la finestra «passi la targeta» (el tiquet espera a la llista de baix; la caixa segueix). */
-    async cobra(imp, factura, fons) {
+    cobra(imp, factura, fons) { return DF.remot ? remot('cobra', imp, {factura: factura || ''}, fons) : enTorn(() => DF.cobraAqui(imp, factura, fons)); },
+    async cobraAqui(imp, factura, fons) {
       const def = 'El client ha de passar la targeta pel datàfon' + (DF.prova ? ' (PROVA)' : '');
       if (!fons) {
         finestra(); el.classList.add('on'); document.getElementById('dfImp').textContent = es(imp) + ' €';
@@ -118,7 +158,8 @@
       return r;
     },
     /** Devolució a la targeta d'una operació d'abans (pedido o rts). */
-    async torna(imp, pedido, rts, factura) {
+    torna(imp, pedido, rts, factura) { return DF.remot ? remot('torna', imp, {pedido: pedido || '', rts: rts || '', factura: factura || ''}, false) : enTorn(() => DF.tornaAqui(imp, pedido, rts, factura)); },
+    async tornaAqui(imp, pedido, rts, factura) {
       // 5.65: la devolució no necessita la targeta (és comptable): sense la finestra gran, només surt si el banc pregunta o hi ha un error
       finestra(); document.getElementById('dfImp').textContent = '− ' + es(imp) + ' €';
       document.getElementById('dfQ').textContent = 'Devolució a la targeta';
@@ -130,7 +171,8 @@
       el.classList.remove('on'); apunta(Object.assign({}, r, {ped0: pedido}), -imp); return r;
     },
     /** Caixa 5.35: cobraments autoritzats dels últims «dies» (per triar quin es torna). Cal fleca360.exe 1.38. */
-    async ops(dies) {
+    ops(dies) { return DF.remot ? window.Aparells.demana('ops', {}) : enTorn(() => DF.opsAqui(dies)); },
+    async opsAqui(dies) {
       try { return await crida('ops', {dies: dies || 31}, 90000) || {error: 'Sense resposta del datàfon.'}; }
       catch (e) { return {error: 'Datàfon: ' + e.message}; }
     },

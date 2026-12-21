@@ -174,13 +174,22 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $tN = null; try { $tN = q1('SELECT * FROM terminal WHERE em_ter = ?', [$nN]) ?: null; } catch (Throwable $e) {}
             if (!$tN) throw new RuntimeException('El terminal ' . $nN . ' no existe en esta empresa. Primero se crea en su Oficina (Empresa › Terminal).');
             $clV = trim((string)$tN['em_clau']);
-            if ($clV === '') throw new RuntimeException('El terminal ' . $nN . ' no tiene clave: pónsela en la Oficina (Empresa › Terminal).');
-            if (!hash_equals($clV, $clN) && !es_maestra($clN)) { freno_fallo('term'); usleep(600000); registre('terminal_instal_error', 'install · clau del terminal ' . $nN . ' incorrecta · ' . ($pc ?: aparell_tipus())); throw new RuntimeException('La clave del terminal ' . $nN . ' no es correcta.'); }
-            $pN = ent_tipus($tN); if (!in_array($pN, ['tpv', 'obr', 'ofi'], true)) throw new RuntimeException('El terminal ' . $nN . ' no tiene uso (Caja, Obrador u Oficina): arréglalo en la Oficina.');
+            $mesN = es_maestra($clN);
+            if ($clV === '' && !$mesN) throw new RuntimeException('El terminal ' . $nN . ' no tiene clave: pónsela en la Oficina (Empresa › Terminal) o escribe aquí la llave maestra.');
+            if (!$mesN && !hash_equals($clV, $clN)) { freno_fallo('term'); usleep(600000); registre('terminal_instal_error', 'install · clau del terminal ' . $nN . ' incorrecta · ' . ($pc ?: aparell_tipus())); throw new RuntimeException('La clave del terminal ' . $nN . ' no es correcta.'); }
+            // 2.851 (20/12/2026, l'usuari: «terminal uno, la llave maestra, le digo que es oficina y me dice que no tiene uso»): l'Administrador també
+            // entra (sortia aquest mateix error). Sense cap ús a la fitxa, val el triat a sota, però només amb la llave maestra.
+            $pN = ent_tipus($tN); $conserva = true;
+            if ($pN === 'adm') $pN = 'ofi';
+            elseif (!in_array($pN, ['tpv', 'obr', 'ofi'], true)) {
+                $usN = (string)($_POST['us_g'] ?? '');
+                if (!$mesN || !in_array($usN, ['obr', 'ofi'], true)) throw new RuntimeException('El terminal ' . $nN . ' no tiene marcado dónde entra. Elige abajo Obrador u Oficina y escribe la llave maestra en la clave, o márcalo en la Oficina (Empresa › Terminal).');
+                $pN = $usN; $conserva = false;
+            }
             $tieN = $pN === 'tpv' ? (string)(int)$tN['em_tie'] : '';
             if ($pN === 'tpv' && !array_filter($botigues, fn($b) => (string)(int)$b['em_cod'] === $tieN)) throw new RuntimeException('El terminal ' . $nN . ' es de la tienda ' . $tieN . ', que no existe o está de baja. Arréglalo en la Oficina.');
             freno_ok('term');
-            $t = ent_crear_fix(disp_token(), $pc, $pN, $tieN, $emp, aparell_tipus(), (string)($_SERVER['REMOTE_ADDR'] ?? ''), $nova, $nN, true, $clV);
+            $t = ent_crear_fix(disp_token(), $pc, $pN, $tieN, $emp, aparell_tipus(), (string)($_SERVER['REMOTE_ADDR'] ?? ''), $nova, $nN, true, $clV, $conserva);
             ex("DELETE FROM terminal_sol WHERE disp = ? AND tipus = 'INS' AND estat = 'P'", [disp_token()]);
             if ($pc !== '') { try { ex("DELETE FROM terminal_sol WHERE tipus = 'INS' AND estat = 'P' AND UPPER(TRIM(pc)) = UPPER(?)", [$pc]); } catch (Throwable $e) {} }
             registre('terminal_instal', 'terminal ' . (int)$t['em_ter'] . ' ' . trim((string)$t['em_des']) . ' · ' . $pN . ($pN === 'tpv' ? ' botiga ' . $tieN : '') . ' · ordinador ' . ($pc ?: aparell_tipus()) . ' · número i clau del terminal');
@@ -340,7 +349,7 @@ body.it{height:auto;min-height:100vh;margin:0;display:flex;align-items:center;ju
  <?php if ($err) echo '<p class="err" role="alert">' . h($err) . '</p>'; ?>
  <?php // 2.790.9: el número del terminal (ja fet a l'Oficina) i la seva clau; sense número, el formulari de sota (el terminal següent) ?>
  <form method="post" autocomplete="off" style="background:#eef7ee;border:2px solid #7bb77b;border-radius:10px;padding:10px 14px;margin:10px 0 14px">
-  <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="pc" value="<?= h($pc) ?>"><input type="hidden" name="prog" value="<?= h($prog) ?>"><input type="hidden" name="a" value="num">
+  <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="pc" value="<?= h($pc) ?>"><input type="hidden" name="prog" value="<?= h($prog) ?>"><input type="hidden" name="a" value="num"><input type="hidden" name="us_g" value="<?= h($prog) ?>">
   <p style="font-weight:700;font-size:20px;margin:0 0 6px">¿Qué terminal es? (ya creado en la Oficina)</p>
   <div class="itnum"><div>
   <label class="c">Número de terminal
@@ -383,7 +392,7 @@ body.it{height:auto;min-height:100vh;margin:0;display:flex;align-items:center;ju
  <script>(function () {
    var f = document.getElementById('itF'), t = document.getElementById('itTie');
    function ok() { var r = f.querySelector('input[name=prog]:checked'); if (!r) { alert('Elige Caja, Obrador u Oficina.'); return false; } if (r.value === 'tpv' && !f.querySelector('input[name=tie]:checked')) { alert(f.querySelector('input[name=tie]') ? 'Elige la tienda.' : 'Esta empresa no tiene tiendas: primero créala en Oficina › Botigues Caixa › Botigues.'); return false; } return true; }
-   f.addEventListener('change', function () { var r = f.querySelector('input[name=prog]:checked'); t.hidden = !r || r.value !== 'tpv'; });
+   f.addEventListener('change', function () { var r = f.querySelector('input[name=prog]:checked'), us = document.querySelector('input[name=us_g]'); if (us && r) us.value = r.value; t.hidden = !r || r.value !== 'tpv'; });
    f.addEventListener('submit', function (e) { if (!ok()) e.preventDefault(); });
    document.getElementById('itClau').onclick = function () { if (!f.codi.value.trim()) { f.codi.focus(); return; } if (!ok()) return; document.getElementById('itA').value = 'clau'; f.submit(); };
  })();</script>

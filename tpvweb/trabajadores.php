@@ -1,7 +1,7 @@
 <?php
 require __DIR__ . '/inc/app.php'; require_login();
 $TIPUS = [1 => 'CAIXER/A', 2 => 'Supervisor', 3 => 'Altres', 4 => 'Extern'];
-$PRE_CAIXERA = 'NNSSSSNNNNNSNNNNNNNNNNNNNNNNNNNSSSSNNNSN'; $PRE_SUPER = str_repeat('S', 40);   // 5.03: 40 lletres, 39 = DEVOLUCIONS
+$PRE_CAIXERA = 'NNNNNSNNNNNNNNNNNNNNNSNNNNNNNNNNNNNNNNSS'; /* 5.98: la mateixa plantilla que l'Oficina (CAIXERA_ACC): 6, 22, 39 i 40 */ $PRE_SUPER = str_repeat('S', 40);   // 5.03: 40 lletres, 39 = DEVOLUCIONS
 $err = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
