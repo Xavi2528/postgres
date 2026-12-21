@@ -2315,5 +2315,6 @@ return [
     'Les impressores d\'aquest ordinador' => 'Las impresoras de este ordenador', 'Tornar a connectar' => 'Volver a conectar', 'no connecta' => 'no conecta',   // 2.866–2.868
     '(de dilluns a diumenge de la data inicial)' => '(de lunes a domingo de la fecha inicial)',   // 2.872
     'Modificar albarà' => 'Modificar albarán', 'Modificar previsió' => 'Modificar previsión',   // 2.873
+    'Modificar comanda' => 'Modificar pedido', 'Modificar factura' => 'Modificar factura', 'Triar un document de qualsevol proveïdor per modificar-lo' => 'Elegir un documento de cualquier proveedor para modificarlo',   // 2.875
     'Triar un albarà de qualsevol client per modificar-lo' => 'Elegir un albarán de cualquier cliente para modificarlo', 'Triar una previsió de qualsevol client per modificar-la' => 'Elegir una previsión de cualquier cliente para modificarla',
 ];
