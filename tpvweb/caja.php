@@ -411,7 +411,7 @@ tr.wnou td{background:#c8f7d0!important;font-weight:800}
 <div class="modal" id="mEnc"><div class="box encbox"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div>
   <div id="encV1" style="display:flex;flex-direction:column;flex:1;min-height:0">
     <h2 class="enctit enctitd"><span class="enctl"><input id="encQ" placeholder="🔍 client (nom, telèfon o nº)" readonly inputmode="none" style="width:220px;cursor:pointer;background:#fff"></span>
-      <span class="enctc"><button type="button" class="sec" id="encAnt" title="Dia anterior">◀</button><span class="encdt">ENCARRECS <span id="encDia"></span></span><button type="button" class="sec" id="encSeg" title="Dia següent">▶</button></span>
+      <span class="enctc"><button type="button" class="sec" id="encAnt" title="Dia anterior">◀</button><span class="encdt"><b class="encrot">ENCÀRRECS</b> <span id="encDia"></span></span><button type="button" class="sec" id="encSeg" title="Dia següent">▶</button></span>
       <span class="enctr"><input type="date" id="encFecD" title="Canviar dia"> <button type="button" class="sec" id="encHoy">Avui</button></span></h2>
     <!-- a l'esquerra, tot de la mateixa amplada: la llista, la llegenda i les línies + la fitxa (SERVIT); a la dreta, tota l'alçada per als botons grans -->
     <div class="encmid">
@@ -533,6 +533,7 @@ tr.wnou td{background:#c8f7d0!important;font-weight:800}
 #btnTotal:has(small.encl){font-size:28px;line-height:1.15;padding:3px 4px;display:flex;flex-direction:column;justify-content:center;align-items:stretch;overflow:hidden}
 #bandLbl.plband{font-size:17px;font-weight:700;color:#7a3c00;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #bandLbl.plband.encband{color:#000}
+#mEnc .encrot{background:#3cb43c;color:#000;font-weight:800;letter-spacing:.08em;padding:1px 10px;border-radius:4px}   /* 5.108: a la llista, com el rètol REAL */
 .band b.modeb.enc{background:#3cb43c;color:#000;margin-left:auto;margin-right:8px}
 #mEnc .plmid{flex:1;display:flex;gap:8px;min-height:0}
 #mEnc .pllst{width:260px;overflow:auto;background:#fff;border:1px solid #999}
