@@ -1524,10 +1524,9 @@
     if (ev.target === cl && cl.value.trim() !== '') { ev.preventDefault(); ev.stopImmediatePropagation(); cl.dispatchEvent(new Event('change', { bubbles: true })); pa.focus(); }
     else if (ev.target === pa) { ev.preventDefault(); ev.stopImmediatePropagation(); aLinies(); }
   }, true);
-  // 2.889 (l'usuari: «hago un F2 en el botón escondido… como tengo el cliente 2 activo, los albaranes tendrían de ser todos del cliente 2»): F2 a la parada = Modificar (només els del client)
+  // 2.890 (l'usuari: «podrías anular el F2… tenemos el copiar albarán o el modificar»): F2 a la parada no fa res (2.889 obria Modificar)
   document.addEventListener('keydown', function (ev) {
     if (ev.key !== 'F2' || ev.target !== pa) return;
-    var bm = document.getElementById('bmodif') || document.getElementById('bmodc'); if (!bm) return;
-    ev.preventDefault(); ev.stopImmediatePropagation(); bm.click();
+    ev.preventDefault(); ev.stopImmediatePropagation();
   }, true);
 })();
