@@ -43,7 +43,7 @@ function efac_envia_signada(int $any, string $k, string $a): array {
         return [false, sprintf(t('La factura %s s\'ha canviat després de signar-la: torna a baixar l\'XML, signa\'l i puja\'l.'), $num)];
     if (!correu_compte()) return [false, t('Falta el compte de correu: posa\'l a Treballadors › Oficina (servidor, port, compte i contrasenya).')];
     $em = ficha_empresa() ?? [];
-    [$ok, $msg] = correu_envia($a, t('Factura') . ' ' . $num . (!empty($em['em_nom']) ? ' · ' . $em['em_nom'] : ''),
+    [$ok, $msg] = correu_envia($a, ($GLOBALS['LLISTAT_ASSUMPTE'] ?? '') !== '' ? $GLOBALS['LLISTAT_ASSUMPTE'] : t('Factura') . ' ' . $num . (!empty($em['em_nom']) ? ' · ' . $em['em_nom'] : ''),   /* 2.877: l'assumpte escrit */
         sprintf(t('Adjunta la factura %s del %s, de %s €, en format electrònic (Facturae) signada.'), $num, date('d/m/Y', (int)strtotime((string)$cab['alb_fec'])), number_format((float)$cab['alb_pts'], 2, ',', '.')),
         [[efac_fitxer_sig($cab, $any), 'application/xml', $dades]]);
     if ($ok) {
