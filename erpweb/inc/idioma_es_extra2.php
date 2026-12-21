@@ -2314,4 +2314,6 @@ return [
     'Amagar Utilitats' => 'Esconder Utilidades', 'Sense connexió amb el servidor.' => 'Sin conexión con el servidor.',   // 2.857
     'Les impressores d\'aquest ordinador' => 'Las impresoras de este ordenador', 'Tornar a connectar' => 'Volver a conectar', 'no connecta' => 'no conecta',   // 2.866–2.868
     '(de dilluns a diumenge de la data inicial)' => '(de lunes a domingo de la fecha inicial)',   // 2.872
+    'Modificar albarà' => 'Modificar albarán', 'Modificar previsió' => 'Modificar previsión',   // 2.873
+    'Triar un albarà de qualsevol client per modificar-lo' => 'Elegir un albarán de cualquier cliente para modificarlo', 'Triar una previsió de qualsevol client per modificar-la' => 'Elegir una previsión de cualquier cliente para modificarla',
 ];

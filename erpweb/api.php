@@ -39,6 +39,11 @@ try {
                     FROM `$tc` a WHERE a.`any` = ? AND a.alb_cli = ? AND a.alb_clave <> ? ORDER BY a.alb_fec DESC, a.alb_num DESC LIMIT 40",
                    [any_actual(), (int)($_GET['c'] ?? 0), (string)($_GET['no'] ?? '')]);
             json_out(['ok' => 1, 'files' => $r]);
+        case 'albarans_tots':     // 2.873 (l'usuari: «al lado de copiar, uno de modificar albarán y que salga la misma pantalla pero de todos»): els últims albarans de tots els clients
+            $tc = ($_GET['d'] ?? '') === 'com' ? 'comcab' : 'albcab';
+            $r = q("SELECT a.alb_clave c, a.alb_serie s, a.alb_num nu, a.alb_via v, a.alb_fec f, a.alb_pts t, a.alb_ref rf, a.alb_cli cl, c.cli_raz cn
+                    FROM `$tc` a LEFT JOIN clients c ON c.cli_cod = a.alb_cli WHERE a.`any` = ? ORDER BY a.alb_fec DESC, a.alb_num DESC LIMIT 400", [any_actual()]);
+            json_out(['ok' => 1, 'files' => $r]);
         case 'comandesv_pend':    // 1.60: albarà › Comandes: comandes de venda del client encara no passades a albarà
             $r = q("SELECT a.alb_clave c, CONCAT(a.alb_serie, '-', a.alb_num, ' · ', DATE_FORMAT(a.alb_fec, '%d/%m/%Y'), IF(COALESCE(a.alb_via, '') <> '', CONCAT(' · V', a.alb_via), ''), IF(COALESCE(a.alb_ref, '') <> '', CONCAT(' · ', a.alb_ref), '')) r,
                            CONCAT(FORMAT(COALESCE(a.alb_pts, 0), 2, 'de_DE'), ' € · ', (SELECT COUNT(*) FROM comlin l WHERE l.`any` = a.`any` AND l.lin_clave = a.alb_clave), ' lín.') n

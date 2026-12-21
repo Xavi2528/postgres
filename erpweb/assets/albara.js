@@ -201,21 +201,22 @@
   }
   // 2.873 (l'usuari, captura del FACWIN «COPIAR del Client»): a dalt els albarans del client (Sèrie, Núm., Viatge, Data, Total, Referència),
   //      el més nou a baix i marcat; a baix les línies de l'albarà marcat. Fletxes per moure's, Intro o ✔ copia, Esc surt.
-  function triaCopia(fs, c) {
+  // 2.873 (l'usuari: «al lado de copiar, uno de modificar albarán, la misma pantalla pero de todos»): tots = albarans de tots els clients, ✔ l'obre per modificar-lo
+  function triaCopia(fs, c, tots) {
     return new Promise(function (resol) {
       var es = document.documentElement.lang === 'es', T = function (ca, cs) { return es ? cs : ca; };
       var n2 = function (x) { x = +x || 0; return x ? String(Math.round(x * 100) / 100) : '0'; };
       var dt = function (f) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(f || ''); return m ? m[3] + '/' + m[2] + '/' + m[1] : (f || ''); };
       fs = fs.slice().reverse();   // com el FACWIN: el més antic a dalt, el més nou a baix
       var d = document.createElement('dialog'); d.className = 'dcopia';
-      d.innerHTML = '<div class="dchead"><b></b><span class="sp"></span><button type="button" class="dcok" title="' + T('Copiar', 'Copiar') + '">✔</button><button type="button" class="dcno bsurt" title="' + T('Sortir', 'Salir') + '">✖</button></div>'
-        + '<div class="dcalb"><table><thead><tr><th>' + T('SÈRIE', 'SERIE') + '</th><th>' + T('NÚM.', 'NÚM.') + '</th><th>' + T('VIATGE', 'VIAJE') + '</th><th>' + T('DATA', 'FECHA') + '</th><th class="n">TOTAL</th><th>' + T('REFERÈNCIA', 'REFERENCIA') + '</th></tr></thead><tbody></tbody></table></div>'
+      d.innerHTML = '<div class="dchead"><b></b><span class="sp"></span><button type="button" class="dcok" title="' + (tots ? T('Modificar', 'Modificar') : T('Copiar', 'Copiar')) + '">✔</button><button type="button" class="dcno bsurt" title="' + T('Sortir', 'Salir') + '">✖</button></div>'
+        + '<div class="dcalb"><table><thead><tr><th>' + T('SÈRIE', 'SERIE') + '</th><th>' + T('NÚM.', 'NÚM.') + '</th><th>' + T('VIATGE', 'VIAJE') + '</th><th>' + T('DATA', 'FECHA') + '</th><th>CLIENT</th><th class="n">TOTAL</th><th>' + T('REFERÈNCIA', 'REFERENCIA') + '</th></tr></thead><tbody></tbody></table></div>'
         + '<div class="dclin"><table><thead><tr><th>Art.</th><th>' + T('Descripció', 'Descripción') + '</th><th class="n">' + T('Quantitat', 'Cantidad') + '</th><th class="n">Dev.</th><th class="n">' + T('Preu', 'Precio') + '</th><th class="n">Dte</th><th class="n">%IVA</th><th class="n">TOTAL</th></tr></thead><tbody></tbody></table></div>';
-      d.querySelector('b').textContent = T('COPIAR del Client ', 'COPIAR del Cliente ') + c;
+      d.querySelector('b').textContent = tots ? (D ? T('MODIFICAR previsió', 'MODIFICAR previsión') : T('MODIFICAR albarà', 'MODIFICAR albarán')) : T('COPIAR del Client ', 'COPIAR del Cliente ') + c;
       var tbA = d.querySelector('.dcalb tbody'), tbL = d.querySelector('.dclin tbody'), sel = fs.length - 1, triat = null, cache = {}, nreq = 0;
       fs.forEach(function (f, i) {
         var tr = document.createElement('tr'); tr.dataset.i = i;
-        [f.s, f.nu, f.v, dt(f.f), n2(f.t), f.rf].forEach(function (v, j) { var td = document.createElement('td'); td.textContent = v == null ? '' : v; if (j === 4) td.className = 'n'; if (j < 3) td.className = 'c'; tr.appendChild(td); });
+        [f.s, f.nu, f.v, dt(f.f), tots ? (f.cl || '') + ' ' + (f.cn || '') : c, n2(f.t), f.rf].forEach(function (v, j) { var td = document.createElement('td'); td.textContent = v == null ? '' : v; if (j === 5) td.className = 'n'; if (j < 3) td.className = 'c'; tr.appendChild(td); });
         tbA.appendChild(tr);
       });
       function linies(ls) {
@@ -234,7 +235,7 @@
         var k = fs[sel].c, my = ++nreq;
         if (cache[k]) { linies(cache[k]); return; }
         tbL.textContent = '';
-        api('f=albara_linies&preus=com&k=' + encodeURIComponent(k) + '&cli=' + encodeURIComponent(c) + D).then(function (r) { cache[k] = r.linies || []; if (my === nreq) linies(cache[k]); }).catch(function () {});
+        api('f=albara_linies&preus=com&k=' + encodeURIComponent(k) + '&cli=' + encodeURIComponent(tots ? (fs[sel].cl || '') : c) + D).then(function (r) { cache[k] = r.linies || []; if (my === nreq) linies(cache[k]); }).catch(function () {});
       }
       d.addEventListener('keydown', function (ev) {
         ev.stopPropagation();
@@ -262,6 +263,15 @@
         if (!a) return;
         api('f=albara_linies&k=' + encodeURIComponent(a.c) + '&cli=' + encodeURIComponent(c) + D).then(function (d2) { posaLinies(d2.linies || []); }).catch(function () {});
       });
+    }).catch(function () {});
+  });
+  // 2.873: Modificar albarà: la mateixa finestra amb els albarans de tots els clients; ✔ / Intro l'obre
+  var bmodif = document.getElementById('bmodif');
+  if (bmodif) bmodif.addEventListener('click', function () {
+    api('f=albarans_tots' + D).then(function (d) {
+      var fs = d.files || [];
+      if (!fs.length) { pregunta(form.dataset.msgCopiaCap || '—', true); return; }
+      triaCopia(fs, '', true).then(function (a) { if (a) location = SELF + '?k=' + encodeURIComponent(a.c); });
     }).catch(function () {});
   });
   // 1.60: ALBARÀ › Comandes: les comandes de venda pendents del client; se'n porten les línies (amb els preus de la comanda)
