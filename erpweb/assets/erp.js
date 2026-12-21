@@ -282,7 +282,12 @@
       // 2.384 NORMA GENERAL (l'usuari: «en todos los códigos… si está vacío y damos al intro damos uno nuevo»): o la pantalla d'alta (data-nou-url)
       if (t.dataset.anar && t.value.trim() === '' && (t.dataset.seguent || t.dataset.nouUrl)) { location = t.dataset.seguent ? t.dataset.anar + encodeURIComponent(t.dataset.seguent) : t.dataset.nouUrl; return; }
       var l = enfocables(t.form), i = l.indexOf(t);
-      var sig = l.slice(i + 1).find(function (e) { return e.tagName !== 'BUTTON'; }) || l[i + 1];
+      var sigCamp = l.slice(i + 1).find(function (e) { return e.tagName !== 'BUTTON'; });
+      // 2.885 (21/12/2026, l'usuari: Intro a l'últim camp d'una fitxa també fa la pregunta «És correcte? Sí / No»): com la ✓ verda (no als documents)
+      if (!sigCamp && t.form.id === 'fitxa' && !window.__sortidaDoc && !t.form.hasAttribute('data-llistat') && !t.form.hasAttribute('data-no-pregunta')) {
+        var bd = document.querySelector('.finestra .feines button.fdesar[form="fitxa"]'); if (bd && !bd.disabled) { bd.click(); return; }
+      }
+      var sig = sigCamp || l[i + 1];
       if (sig) { sig.focus(); if (sig.select && sig.tagName === 'INPUT' && sig.type !== 'checkbox' && sig.type !== 'radio') sig.select(); }
     }
     // Ctrl+S = Desar
