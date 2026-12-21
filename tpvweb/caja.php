@@ -3119,6 +3119,7 @@ $('busRes').onclick = e => { const b = e.target.closest('[data-a]'); if (!b) ret
 // ---------- cobro ----------
 $('btnTotal').onclick = () => { if (fitRef) { fitDesa(); return; }   // 5.86: fitxa de regularitzar
   if (planRef) { abrePlanForm(); return; }                    // plantilla: el TOTAL obre la fitxa del dia (també buit, per esborrar-lo)
+  if (!lines.length && encModo()) { encNou = null; encRef = null; pintaTicket(); pintaTarifa(); abreEnc(); return; }   // 5.120 (l'usuari: «de encargo se sale haciendo el total de caja, aunque esté en 00» · «el total en modo encargo va a encargos»): encàrrec buit + TOTAL = surt del mode i torna a la pantalla d'Encàrrecs
   if (!lines.length) return;
   cliCobro = null;
   if (encRef && encRef.mod && encRef.efe > 0 && total() < encRef.efe - 0.004) { toast('El total (' + es(total()) + ' €) no pot ser menor que el que ja s\'ha donat a compte (' + es(encRef.efe) + ' €).'); return; }
