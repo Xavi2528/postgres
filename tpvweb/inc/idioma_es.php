@@ -234,6 +234,7 @@ return [
     'ENCARREC Nº' => 'ENCARGO Nº',
     'ENCARRECS' => 'ENCARGOS',
     'ENCÀRREC' => 'ENCARGO',
+    'ENCÀRRECS' => 'ENCARGOS',   // 5.108: rètol verd
     'Encàrrec' => 'Encargo',
     'encàrrec' => 'encargo',
     'ENCÀRREC del' => 'ENCARGO del',
