@@ -262,8 +262,7 @@ $m = fn($x) => number_format((float)$x, 2, ',', '.');
     <label class="c"><span><?= h(t($COM ? 'Previsió' : 'Albarà')) ?></span><input id="codi" value="<?= h($cab['alb_num']) ?>" inputmode="numeric" class="n" style="width:8ch" placeholder="<?= h(t('(nou)')) ?>"
       title="<?= h(t('Escriu un número i prem Enter')) ?>"<?= $numNou ? '' : ' autofocus' ?>></label>
     <label class="c"><span><?= h(t('Data')) ?></span><input type="date" name="alb_fec" id="alb_fec" value="<?= h($cab['alb_fec']) ?>" required<?= $numNou ? ' autofocus' : '' ?>></label>
-    <?= $ant ? '<a class="fl" href="' . $SELF . '?k=' . rawurlencode($ant['k']) . '" title="' . h(t('Anterior')) . '">' . icona_f('ant', 22) . '</a>' : '<span class="fl off">' . icona_f('ant', 22) . '</span>' ?>
-    <?= $seg ? '<a class="fl" href="' . $SELF . '?k=' . rawurlencode($seg['k']) . '" title="' . h(t('Següent')) . '">' . icona_f('seg', 22) . '</a>' : '<span class="fl off">' . icona_f('seg', 22) . '</span>' ?>
+    <?php /* 2.888 (21/12/2026, l'usuari: «esas dos flechas ya las puedes eliminar, no sirven para nada, porque tenemos buscar, F2»): fora les fletxes anterior/següent dels documents */ ?>
   </div>
   <div class="fila">
     <label class="c"><span><?= h(t('Client')) ?></span><input name="alb_cli" id="alb_cli" data-cerca="clients" data-cerca-titol="<?= h(t('Cercar client')) ?> (F2)" title="F2: <?= h(t('Cercar client')) ?>" value="<?= h($cab['alb_cli']) ?>" inputmode="numeric" class="n" style="width:8ch" required></label>
