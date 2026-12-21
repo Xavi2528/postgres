@@ -156,6 +156,36 @@ try {
                     FROM `$tc` a WHERE a.`any` = ? AND a.alb_cli = ? AND a.alb_clave <> ? ORDER BY a.alb_fec DESC, a.alb_num DESC LIMIT 40",
                    [any_actual(), (int)($_GET['prov'] ?? 0), (string)($_GET['no'] ?? '')]);
             json_out(['ok' => 1, 'files' => $r]);
+        case 'docs':            // 2.878 (l'usuari: «en albaranes de compra, venta y facturas, cuando hacemos F2, que se vean cabeceras y líneas»): cerca de documents
+                                //       amb les columnes de la finestra erpTriaDoc. doc = alb/com/fac (vendes) o calb/ccom/cfac (compres); q = text; cli = només aquest client/proveïdor
+            $dd = (string)($_GET['doc'] ?? 'alb');
+            $T = ['alb' => ['albcab', 0], 'com' => ['comcab', 0], 'fac' => ['faccabc', 0], 'calb' => ['albmc', 1], 'ccom' => ['albmped', 1], 'cfac' => ['facmc', 1]][$dd] ?? ['albcab', 0];
+            [$tc, $esC] = $T;
+            $join = $esC ? 'LEFT JOIN proveed v ON v.g_cod = a.alb_cli' : 'LEFT JOIN clients v ON v.cli_cod = a.alb_cli'; $nomC = $esC ? 'v.g_des' : 'v.cli_raz';
+            $w = ['a.`any` = ?']; $p = [any_actual()];
+            if ($q !== '') {
+                $o = 'CAST(a.alb_num AS CHAR) = ? OR CONCAT(a.alb_serie, a.alb_num) = ? OR a.alb_clave = ? OR CAST(a.alb_cli AS CHAR) = ? OR ' . $nomC . ' LIKE ? OR a.alb_ref LIKE ?';
+                $pp = [$q, strtoupper($q), strtoupper($q), $q, $like, $like];
+                if (preg_match('~^(\d{1,2})/(\d{1,2})$~', $q, $mm)) { $o .= ' OR a.alb_fec = ?'; $pp[] = sprintf('%04d-%02d-%02d', any_actual(), $mm[2], $mm[1]); }
+                $w[] = "($o)"; $p = array_merge($p, $pp);
+            }
+            if ((int)($_GET['cli'] ?? 0)) { $w[] = 'a.alb_cli = ?'; $p[] = (int)$_GET['cli']; }
+            if (($_GET['no'] ?? '') !== '') { $w[] = 'a.alb_clave <> ?'; $p[] = (string)$_GET['no']; }
+            if (!veu_serie()) { $w[] = 'UPPER(a.alb_serie) <> ?'; $p[] = SERIE_PRIVADA; }
+            $r = [];
+            foreach (q("SELECT a.*, $nomC cn FROM `$tc` a $join WHERE " . implode(' AND ', $w) . ' ORDER BY a.alb_fec DESC, a.alb_num DESC LIMIT 300', $p) as $x)
+                $r[] = ['c' => $x['alb_clave'], 's' => $x['alb_serie'], 'nu' => $x['alb_num'], 'v' => $x['alb_via'] ?? '', 'f' => $x['alb_fec'], 't' => $x['alb_pts'], 'rf' => $x['alb_ref'] ?? '', 'cl' => $x['alb_cli'], 'cn' => $x['cn']];
+            json_out(['ok' => 1, 'files' => $r]);
+        case 'doc_linies':      // 2.878: línies d'un document per a la finestra erpTriaDoc (els preus del document)
+            $dd = (string)($_GET['doc'] ?? 'alb'); $k = (string)($_GET['k'] ?? '');
+            if ($dd === 'fac') { require_once __DIR__ . '/inc/factura.php'; $ls = fac_linies(any_actual(), $k); }
+            else {
+                $tl = ['alb' => 'alblin', 'com' => 'comlin', 'calb' => 'albml', 'ccom' => 'albmlp', 'cfac' => 'facml'][$dd] ?? 'alblin';
+                $ls = q("SELECT * FROM `$tl` WHERE `any` = ? AND lin_clave = ? ORDER BY lin_num", [any_actual(), $k]);
+            }
+            $r = array_map(fn($l) => ['art' => (string)($l['lin_art'] ?? '') . (!empty($l['lin_numc']) ? '/' . $l['lin_numc'] : ''), 'des' => $l['lin_des'] ?? '', 'can' => $l['lin_can'] ?? 0, 'dev' => $l['lin_dev'] ?? 0,
+                                      'pre' => $l['lin_pre'] ?? 0, 'dto' => $l['lin_dto'] ?? 0, 'iva' => $l['lin_iva'] ?? null, 'tot' => $l['lin_imp'] ?? null], $ls);
+            json_out(['ok' => 1, 'linies' => $r]);
         case 'compres_tots':    // 2.875 (l'usuari: «en albaranes de compra también ha de estar modificar albarán»): els últims documents de tots els proveïdors
             $tc = ['alb' => 'albmc', 'com' => 'albmped', 'fac' => 'facmc'][$_GET['t'] ?? 'alb'] ?? 'albmc';
             $r = q("SELECT a.alb_clave c, a.alb_serie s, a.alb_num nu, a.alb_fec f, a.alb_pts t, a.alb_ref rf, a.alb_cli cl, v.g_des cn

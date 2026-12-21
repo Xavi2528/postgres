@@ -194,7 +194,7 @@ if ($COM) {   // 1.60: comanda de venda
         ['desar', 'Desar (Ctrl+S)', $bloquejat ? null : 'submit:desar'], ['cercar', 'Cercar previsió (F2)', 'id:bcerca'], ['inf', 'INF', 'id:ainfb'], ['sortir', 'Sortir', 'href:inici.php'],
     ], $avis);
     echo imp_rang_dades('com', $nou ? null : $cab);
-    finestra_cerca('Cercar previsió', 'api.php?f=albarans&d=com', 'comanda.php?k=', 'Número, codi o nom del client, data (dd/mm)...');
+    finestra_cerca('Cercar previsió', 'api.php?f=albarans&d=com', 'comanda.php?k=', 'Número, codi o nom del client, data (dd/mm)...', 'com');
 } else {
 finestra('Albarans de Venda', 'albara', [
     ['menys', 'Esborrar línia (F8)', $bloquejat ? null : 'id:bf8'], ['mes', 'Inserir línia (Ins)', $bloquejat ? null : 'id:bins'], ['txt', 'Envàs SÍ', 'id:bcxenv'], '|',
@@ -205,7 +205,7 @@ finestra('Albarans de Venda', 'albara', [
     ['desar', 'Desar (Ctrl+S)', $bloquejat ? null : 'submit:desar'], ['cercar', 'Cercar albarà (F2)', 'id:bcerca'], ['inf', 'INF', 'id:ainfb'], ['sortir', 'Sortir', 'href:inici.php'],
 ], $avis);
 echo imp_rang_dades('alb', $nou ? null : $cab);
-finestra_cerca('Cercar albarà', 'api.php?f=albarans', 'albara.php?k=', 'Número, codi o nom del client, data (dd/mm)...');
+finestra_cerca('Cercar albarà', 'api.php?f=albarans', 'albara.php?k=', 'Número, codi o nom del client, data (dd/mm)...', 'alb');
 }
 $m = fn($x) => number_format((float)$x, 2, ',', '.');
 ?>

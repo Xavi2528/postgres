@@ -370,8 +370,8 @@ function llistat_botons_tornar(): array {
     return $t ? [['imprimir', 'Impressora', 'id:bimp'], ['pantalla', 'Pantalla', 'id:bpant'], '|', $t] : llistat_botons();
 }
 /** Finestra de cerca (s'obre amb la lupa o F2): escrivint surt la llista al moment; fletxes i Enter per obrir. */
-function finestra_cerca(string $titol, string $api, string $url, string $placeholder): void {
-    echo '<dialog id="dcerca" class="dcerca ample" aria-label="' . h(t($titol)) . '"><div class="ftitol"><b>' . h(t($titol)) . '</b><span class="sp"></span>'
+function finestra_cerca(string $titol, string $api, string $url, string $placeholder, string $doc = ''): void {   // 2.878: $doc = finestra de capçaleres i línies (erp.js erpCercaDocs)
+    echo '<dialog id="dcerca" class="dcerca ample" aria-label="' . h(t($titol)) . '"' . ($doc !== '' ? ' data-doc="' . h($doc) . '"' : '') . '><div class="ftitol"><b>' . h(t($titol)) . '</b><span class="sp"></span>'
        . '<form method="dialog"><button class="ftancar" aria-label="' . h(t('Tancar')) . '"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button></form></div>'
        . '<div class="dcos"><input type="search" id="cerca" placeholder="' . h(t($placeholder)) . '" autocomplete="off" data-api="' . h($api) . '" data-url="' . h($url) . '" aria-label="' . h(t($titol)) . '">'
        . '<ul id="resultats" class="resultats cols" role="listbox"></ul></div></dialog>';

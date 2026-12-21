@@ -206,7 +206,7 @@
     // 2.875: la finestra és comuna (erp.js erpTriaDoc), la mateixa a les compres
     var es = document.documentElement.lang === 'es', T = function (ca, cs) { return es ? cs : ca; }, E = window.erpTriaDoc;
     return E({
-      titol: tots ? (D ? T('MODIFICAR previsió', 'MODIFICAR previsión') : T('MODIFICAR albarà', 'MODIFICAR albarán')) : T('COPIAR del Client ', 'COPIAR del Cliente ') + c,
+      titol: tots ? (D ? T('MODIFICAR previsió', 'MODIFICAR previsión') : T('MODIFICAR albarà', 'MODIFICAR albarán')) + (c ? T(' del Client ', ' del Cliente ') + c : '') : T('COPIAR del Client ', 'COPIAR del Cliente ') + c,
       ok: tots ? T('Modificar', 'Modificar') : T('Copiar', 'Copiar'), files: fs,
       cols: [[T('SÈRIE', 'SERIE'), 's', 'c'], ['NÚM.', 'nu', 'c'], [T('VIATGE', 'VIAJE'), 'v', 'c'], [T('DATA', 'FECHA'), function (f) { return E.data(f.f); }, ''],
              ['CLIENT', function (f) { return tots ? (f.cl || '') + ' ' + (f.cn || '') : c; }, ''], ['TOTAL', function (f) { return E.n2(f.t); }, 'n'], [T('REFERÈNCIA', 'REFERENCIA'), 'rf', '']],
@@ -229,10 +229,13 @@
   // 2.873: Modificar albarà: la mateixa finestra amb els albarans de tots els clients; ✔ / Intro l'obre
   var bmodif = document.getElementById('bmodif');
   if (bmodif) bmodif.addEventListener('click', function () {
-    api('f=albarans_tots' + D).then(function (d) {
+    // 2.878 (l'usuari: «en copiar y modificar lo que se ve es solo del cliente o del proveedor»): amb client, només els seus; sense, tots (F2 també els busca tots)
+    var c = cli ? cli.value.trim() : '';
+    api(c ? 'f=albarans_client&c=' + encodeURIComponent(c) + '&no=' + encodeURIComponent(form.dataset.k || '') + D : 'f=albarans_tots' + D).then(function (d) {
       var fs = d.files || [];
       if (!fs.length) { pregunta(form.dataset.msgCopiaCap || '—', true); return; }
-      triaCopia(fs, '', true).then(function (a) { if (a) location = SELF + '?k=' + encodeURIComponent(a.c); });
+      if (c) fs.forEach(function (f) { f.cl = f.cl || c; });
+      triaCopia(fs, c, true).then(function (a) { if (a) location = SELF + '?k=' + encodeURIComponent(a.c); });
     }).catch(function () {});
   });
   // 1.60: ALBARÀ › Comandes: les comandes de venda pendents del client; se'n porten les línies (amb els preus de la comanda)

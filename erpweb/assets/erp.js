@@ -808,7 +808,9 @@
 
   // Finestra de cerca (lupa de la barra o F2), com FACWIN: la cerca no ocupa la pantalla fins que la demanes
   var dcerca = document.getElementById('dcerca'), bcerca = document.getElementById('bcerca');
-  function obrirCerca() { if (!dcerca || dcerca.open) return; dcerca.showModal(); if (cerca) { cerca.focus(); cerca.select(); } }
+  function obrirCerca() { if (!dcerca || dcerca.open) return;
+    if (dcerca.dataset.doc && window.erpCercaDocs && !document.querySelector('dialog.dcopia[open]')) { window.erpCercaDocs(dcerca.dataset.doc, cerca ? cerca.dataset.url : '', dcerca.getAttribute('aria-label') || ''); return; }   // 2.878
+    dcerca.showModal(); if (cerca) { cerca.focus(); cerca.select(); } }
   if (bcerca) bcerca.addEventListener('click', obrirCerca);
   if (dcerca) dcerca.addEventListener('click', function (ev) { if (ev.target === dcerca) dcerca.close(); });   // clic fora: tanca
 
@@ -1393,18 +1395,26 @@
       var n2 = function (x) { x = +x || 0; return x ? String(Math.round(x * 100) / 100) : '0'; };
       var fs = (o.files || []).slice().reverse();
       var d = document.createElement('dialog'); d.className = 'dcopia';
-      d.innerHTML = '<div class="dchead"><b></b><span class="sp"></span><button type="button" class="dcok">✔</button><button type="button" class="dcno bsurt">✖</button></div>'
+      d.innerHTML = '<div class="dchead"><b></b><span class="sp"></span>' + (o.cerca ? '<input type="search" class="dcq" autocomplete="off" placeholder="' + T('Número, codi o nom, data (dd/mm)...', 'Número, código o nombre, fecha (dd/mm)...') + '">' : '') + '<button type="button" class="dcok">✔</button><button type="button" class="dcno bsurt">✖</button></div>'
         + '<div class="dcalb"><table><thead><tr></tr></thead><tbody></tbody></table></div>'
         + '<div class="dclin"><table><thead><tr><th>Art.</th><th>' + T('Descripció', 'Descripción') + '</th><th class="n">' + T('Quantitat', 'Cantidad') + '</th><th class="n">Dev.</th><th class="n">' + T('Preu', 'Precio') + '</th><th class="n">Dte</th><th class="n">%IVA</th><th class="n">TOTAL</th></tr></thead><tbody></tbody></table></div>';
       d.querySelector('b').textContent = o.titol || '';
       d.querySelector('.dcok').title = o.ok || T('Copiar', 'Copiar'); d.querySelector('.dcno').title = T('Sortir', 'Salir');
       var hA = d.querySelector('.dcalb thead tr'), tbA = d.querySelector('.dcalb tbody'), tbL = d.querySelector('.dclin tbody'), sel = fs.length - 1, triat = null, cache = {}, nreq = 0;
       o.cols.forEach(function (c) { var th = document.createElement('th'); th.textContent = c[0]; if (c[2] === 'n') th.className = 'n'; hA.appendChild(th); });
-      fs.forEach(function (f, i) {
-        var tr = document.createElement('tr'); tr.dataset.i = i;
-        o.cols.forEach(function (c) { var td = document.createElement('td'), v = typeof c[1] === 'function' ? c[1](f) : f[c[1]]; td.textContent = v == null ? '' : v; if (c[2]) td.className = c[2]; tr.appendChild(td); });
-        tbA.appendChild(tr);
-      });
+      function omple() {
+        tbA.textContent = '';
+        fs.forEach(function (f, i) {
+          var tr = document.createElement('tr'); tr.dataset.i = i;
+          o.cols.forEach(function (c) { var td = document.createElement('td'), v = typeof c[1] === 'function' ? c[1](f) : f[c[1]]; td.textContent = v == null ? '' : v; if (c[2]) td.className = c[2]; tr.appendChild(td); });
+          tbA.appendChild(tr);
+        });
+        if (!fs.length) tbL.textContent = '';
+      }
+      omple();
+      // 2.878: amb o.cerca(text) → Promise(files): la casella de dalt torna a buscar mentre s'escriu (F2 dels documents)
+      var qi = d.querySelector('.dcq'), tq = 0;
+      if (qi) qi.addEventListener('input', function () { clearTimeout(tq); tq = setTimeout(function () { o.cerca(qi.value.trim()).then(function (nf) { fs = (nf || []).slice().reverse(); sel = fs.length - 1; omple(); marca(sel); }).catch(function () {}); }, 250); });
       function linies(ls) {
         tbL.textContent = '';
         ls.forEach(function (l) {
@@ -1428,14 +1438,29 @@
         ev.stopPropagation();
         if (ev.key === 'ArrowDown') { ev.preventDefault(); marca(sel + 1); } else if (ev.key === 'ArrowUp') { ev.preventDefault(); marca(sel - 1); }
         else if (ev.key === 'PageDown') { ev.preventDefault(); marca(sel + 8); } else if (ev.key === 'PageUp') { ev.preventDefault(); marca(sel - 8); }
-        else if (ev.key === 'Enter') { ev.preventDefault(); triat = fs[sel]; d.close(); }
+        else if (ev.key === 'Enter') { ev.preventDefault(); if (fs[sel]) { triat = fs[sel]; d.close(); } }
       });
       tbA.addEventListener('click', function (ev) { var tr = ev.target.closest('tr'); if (tr) marca(+tr.dataset.i); });
       tbA.addEventListener('dblclick', function (ev) { var tr = ev.target.closest('tr'); if (tr) { triat = fs[+tr.dataset.i]; d.close(); } });
-      d.querySelector('.dcok').addEventListener('click', function () { triat = fs[sel]; d.close(); });
+      d.querySelector('.dcok').addEventListener('click', function () { if (fs[sel]) { triat = fs[sel]; d.close(); } });
       d.querySelector('.dcno').addEventListener('click', function () { d.close(); });
       d.addEventListener('close', function () { d.remove(); resol(triat); });
-      document.body.appendChild(d); d.showModal(); d.tabIndex = -1; d.focus(); marca(sel);
+      document.body.appendChild(d); d.showModal(); d.tabIndex = -1; if (qi) qi.focus(); else d.focus(); marca(sel);
+    });
+  };
+  // 2.878 (l'usuari: «en albaranes de compra, venta y facturas, cuando hacemos F2, que se vean cabeceras y líneas»): la cerca de la pantalla
+  //       (finestra_cerca amb data-doc) obre aquesta finestra amb TOTS els documents i un cercador; ✔ / Intro obre el triat
+  window.erpCercaDocs = function (doc, url, titol) {
+    var es = document.documentElement.lang === 'es', T = function (ca, cs) { return es ? cs : ca; }, E = window.erpTriaDoc, compra = doc.charAt(0) === 'c';
+    var cerca = function (q) { return fetch('api.php?f=docs&doc=' + encodeURIComponent(doc) + '&q=' + encodeURIComponent(q || ''), { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (j) { return j.files || []; }); };
+    return cerca('').then(function (fs) {
+      var cols = [[T('SÈRIE', 'SERIE'), 's', 'c'], ['NÚM.', 'nu', 'c']];
+      if (!compra && doc !== 'fac') cols.push([T('VIATGE', 'VIAJE'), 'v', 'c']);
+      cols.push([T('DATA', 'FECHA'), function (f) { return E.data(f.f); }, ''], [compra ? T('PROVEÏDOR', 'PROVEEDOR') : 'CLIENT', function (f) { return (f.cl || '') + ' ' + (f.cn || ''); }, ''],
+                ['TOTAL', function (f) { return E.n2(f.t); }, 'n'], [T('REFERÈNCIA', 'REFERENCIA'), 'rf', '']);
+      return E({ titol: titol, ok: T('Obrir', 'Abrir'), files: fs, cols: cols, cerca: cerca,
+                 linies: function (f) { return fetch('api.php?f=doc_linies&doc=' + encodeURIComponent(doc) + '&k=' + encodeURIComponent(f.c), { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (j) { return j.linies || []; }); } })
+        .then(function (a) { if (a) location = url + encodeURIComponent(a.c); });
     });
   };
   window.erpTriaDoc.data = function (f) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(f || ''); return m ? m[3] + '/' + m[2] + '/' + m[1] : (f || ''); };

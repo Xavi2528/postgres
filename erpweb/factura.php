@@ -177,7 +177,7 @@ finestra('Factures Emeses', 'factura', [
     ['desar', 'Desar (Ctrl+S)', $bloc ? null : 'submit:desar'], ['cercar', 'Cercar factura (F2)', 'id:bcerca'], ['sortir', 'Sortir', 'href:inici.php'],
 ], $avis);
 echo imp_rang_dades('fac', $nou ? null : ($cab ?? null));   // 2.151: filtres de document a document i de data a data
-finestra_cerca('Cercar factura', 'api.php?f=factures', 'factura.php?k=', 'Número, codi o nom del client, data (dd/mm)...');
+finestra_cerca('Cercar factura', 'api.php?f=factures', 'factura.php?k=', 'Número, codi o nom del client, data (dd/mm)...', 'fac');
 $m = fn($x) => number_format((float)$x, 2, '.', ',');
 $q3 = fn($x) => number_format((float)$x, 3, '.', ',');
 $fv = fn($x, $d = 2) => $x === null || $x === '' ? '' : number_format((float)$x, $d, '.', '');
