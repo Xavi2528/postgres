@@ -593,7 +593,12 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   }
   window.botTanca = tanca;
+  // 2.882 (21/12/2026, l'usuari: «en tarifas, cuando marcas pedir clientes o pedir trabajadores o no enseñar en el visor, no guarda la
+  // información; ha de haber un aceptar»): cada quadre (menys el Visor, que desa sol) té ACCEPTAR, que desa la fitxa al moment
+  function accepta(d) { var b = document.createElement('button'); b.name = 'desar'; b.value = '1'; b.hidden = true; fx.appendChild(b); d.close(); fx.requestSubmit ? fx.requestSubmit(b) : b.click(); }
   document.querySelectorAll('dialog.botpop').forEach(function (d) {
+    if (d.id !== 'tv') { var tc = d.querySelector('.bptanca'), ac = document.createElement('button'); ac.type = 'button'; ac.className = 'bpaccepta'; ac.textContent = <?= json_encode(t('Acceptar')) ?>;
+      ac.style.cssText = 'margin-left:auto;font-size:14px;padding:4px 14px;border-radius:6px;border:1px solid #fff;background:#dff3df;color:#000;font-weight:700;cursor:pointer'; ac.addEventListener('click', function (e) { e.stopPropagation(); accepta(d); }); tc.parentNode.insertBefore(ac, tc); }
     d.addEventListener('input', function () { d.dataset.canvi = '1'; }); d.addEventListener('change', function () { d.dataset.canvi = '1'; });
     d.querySelector('.bptanca').addEventListener('click', function () { tanca(d); });
     d.addEventListener('click', function (e) { if (e.target === d) tanca(d); });   // clicar fora del quadre
