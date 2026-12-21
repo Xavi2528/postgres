@@ -1595,7 +1595,7 @@ $('encTxL').onclick = e => {
   if (e.target.closest('[data-lliure]')) { $('encTxL').style.display = 'none'; encKbAbre('tx', document.querySelector(`#encTx [data-l="${encTxDe}"]`)); return; }   // 5.09
   const b = e.target.closest('[data-t]'); if (!b) return; if (b.dataset.t) document.querySelector(`#encTx [data-l="${encTxDe}"]`).value = b.dataset.t; $('encTxL').style.display = 'none'; };
 $('encAtras').onclick = () => shut('mEnc');
-// ACCEPTAR: desa l'encàrrec; el a compte (encàrrec nou) entra a caixa en efectiu, sense pantalla de cobrament
+// ACCEPTAR: desa l'encàrrec; el a compte (encàrrec nou) es cobra amb la pantalla de cobrament del tiquet (5.114)
 $('encOk').onclick = async () => {
   const r = encRef && encRef.mod ? encRef : null, acu = r2(parseFloat(($('encAcu').value || '0').replace(',', '.')) || 0);
   $('encErr').textContent = '';
@@ -1603,11 +1603,15 @@ $('encOk').onclick = async () => {
   const hn = horaNorm($('encHor').value); if (hn === null) { $('encErr').textContent = 'Hora no vàlida (p. ex. 1030 = 10:30).'; encNumTria($('encHor')); return; } $('encHor').value = hn;
   if (telNorm($('encTel').value).length !== 9) { await avisGran('FALTA EL TELÈFON\nDEL CLIENT\n(9 xifres)'); encNumTria($('encTel')); return; }
   $('encTel').value = telNorm($('encTel').value);
-  // el a compte es dona sempre en EFECTIU: no es demana la forma de pagament (decidit 19/11/2026)
   if (!r && acu > total()) { $('encErr').textContent = 'El a compte no pot superar el total (' + es(total()) + ' €).'; return; }
-  // Si ha donat a compte i encara queda saldo: es pregunta si ho paga tot ara; si diu SÍ, la resta amb una ALTRA forma (targeta, fiat...)
-  const resta = r2(total() - acu);
-  if (!r && acu > 0 && resta > 0.004 && await siNo('A compte ' + es(acu) + ' € en efectiu.\nQueda per pagar ' + es(resta) + ' €.\n\nHo paga tot ara?')) { encPagAbre(acu, resta); return; }
+  // 5.114 (21/12/2026, l'usuari: «los encargos ha de pasar como están a cuenta si son efectivo o tarjeta igual que un ticket»): abans el a compte
+  // era sempre en efectiu (19/11/2026). Ara el a compte obre la pantalla de cobrament del tiquet: EFECTIU ple, CAIXA (canvi), DATÀFON,
+  // 0 + CAIXA = targeta i les altres formes (també una part en efectiu i la resta amb targeta). CAIXA/IMPRIMIR = imprimeix el del client.
+  if (!r && acu > 0) {
+    abreCobro({t: acu, lbl: 'A COMPTE ENCÀRREC', sub: $('encNom').value.trim() + ' · total ' + es(total()) + ' €', acompte: true,
+      paga: (forma, efe, imp) => encGuarda(forma === null ? null : forma, forma === null ? 0 : r2(+efe || 0), imp, acu)});
+    return;
+  }
   const err = await encGuarda(null, 0, false); if (err) $('encErr').textContent = err;
 };
 // La resta del encàrrec amb una altra forma de pagament (no efectiu, que ja és el a compte): el encàrrec queda pagat del tot
