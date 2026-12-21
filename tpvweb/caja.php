@@ -532,7 +532,8 @@ tr.wnou td{background:#c8f7d0!important;font-weight:800}
 #btnTotal small.encl.plan{background:#ffd59a}
 #btnTotal:has(small.encl){font-size:28px;line-height:1.15;padding:3px 4px;display:flex;flex-direction:column;justify-content:center;align-items:stretch;overflow:hidden}
 #bandLbl.plband{font-size:17px;font-weight:700;color:#7a3c00;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#bandLbl.plband.encband{color:#000;background:#bfe8bf;padding:1px 8px;border-radius:4px}
+#bandLbl.plband.encband{color:#000;font-size:20px;font-weight:800;letter-spacing:.04em}
+.band.encmode{background:linear-gradient(#c8f0c8,#7fd07f);border-color:#2e8b2e;color:#000}
 #mEnc .plmid{flex:1;display:flex;gap:8px;min-height:0}
 #mEnc .pllst{width:260px;overflow:auto;background:#fff;border:1px solid #999}
 #mEnc #plClis tr{cursor:pointer}#mEnc #plClis tr.on td{background:#cfe3ff;color:#000}
@@ -960,15 +961,15 @@ function pintaTicket() {
   if (!lines.length && encRef) { encRef = null; pintaTarifa(); }
   if (encNou) { if (lines.length) encNou.t = true; else if (encNou.t) encNou = null; }   // buidar el tiquet surt del mode encàrrec
   const t = aPagar(); $('btnTotal').textContent = t === 0 && !lines.length ? '0' : es(t);
-  if (encModo()) $('btnTotal').innerHTML = '<small class="encl">ENCÀRREC</small>' + es(total());
+  if (encModo()) $('btnTotal').innerHTML = '<small class="encl">ENCÀRRECS</small>' + es(total());
   if (planRef) $('btnTotal').innerHTML = '<small class="encl plan">' + PDIES[planRef.dia] + '</small>' + es(total());
   if (fitRef) $('btnTotal').innerHTML = '<small class="encl plan">FITXA</small>' + lines.length;
   const cont = document.querySelector('.tkt'); cont.scrollTop = cont.scrollHeight;
   $('buf').textContent = buf; $('bandLbl').textContent = buf ? 'cantidad / importe' : '';
   $('bandLbl').classList.toggle('plband', !buf && !!(planRef || fitRef || encModo()));   // la barra groga diu de qui i de quin dia és la plantilla
-  $('bandLbl').classList.toggle('encband', !buf && encModo());   // 5.105 (l'usuari: «cuando modificamos un encargo también ha de poner en verde el letrero»): verd, nou i modificar
+  $('bandLbl').classList.toggle('encband', !buf && encModo()); $('bandLbl').parentNode.classList.toggle('encmode', encModo());   // 5.106: tota la línia de sobre del TOTAL, verda   // 5.105 (l'usuari: «cuando modificamos un encargo también ha de poner en verde el letrero»): verd, nou i modificar
   // 5.104 (l'usuari: «cuando hacemos encargos en la línea de total ha de poner encàrrecs»)
-  if (!buf && encModo()) $('bandLbl').textContent = '💬 ENCÀRREC' + (encRef && encRef.mod ? ' Nº ' + encRef.doc : '') + (encNou && encNou.fec ? ' · ' + encNou.fec.split('-').reverse().join('/') : (encRef && encRef.fec ? ' · ' + String(encRef.fec).split('-').reverse().join('/') : ''));
+  if (!buf && encModo()) $('bandLbl').textContent = '💬 ENCÀRRECS' + (encRef && encRef.mod ? ' Nº ' + encRef.doc : '') + (encNou && encNou.fec ? ' · ' + encNou.fec.split('-').reverse().join('/') : (encRef && encRef.fec ? ' · ' + String(encRef.fec).split('-').reverse().join('/') : ''));
   if (!buf && planRef) $('bandLbl').textContent = '📅 PLANTILLA · ' + planRef.n + ' · ' + PDIES[planRef.dia];  if (!buf && fitRef) $('bandLbl').textContent = '📋 FITXA ' + fitRef.num + (fitRef.nom ? ' · ' + fitRef.nom : '');
   if (!fitRef) { visorTicket(); setTimeout(feNomObre, 0); }   // 4.38
 }
