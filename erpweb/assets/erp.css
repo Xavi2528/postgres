@@ -1171,3 +1171,22 @@ form.albara.enlinies .albcap *{cursor:not-allowed!important}
 /* 2.868: 🖨 Impressores d'aquest ordinador, a la primera fila (lletres negres, fons clar) */
 a.impbtn{background:#e6f0fb;color:#000!important;font:700 14px system-ui,sans-serif;border:2px solid #7aa6d6;border-radius:6px;padding:3px 12px;margin-left:10px;cursor:pointer;white-space:nowrap;text-decoration:none}
 a.impbtn:hover{background:#cfe2f7}
+
+/* 2.873: Copiar albarà com el FACWIN (albara.js triaCopia): albarans a dalt, línies a baix */
+dialog.dcopia{padding:0;border:1px solid #9fb3d6;border-radius:6px;width:min(1000px,97vw);height:min(720px,94vh);box-shadow:0 8px 30px rgba(0,0,0,.3);color:#000;background:#fff;display:flex;flex-direction:column;outline:none}
+dialog.dcopia:not([open]){display:none}
+dialog.dcopia::backdrop{background:rgba(0,0,0,.25)}
+dialog.dcopia .dchead{display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid #c9d6ea}
+dialog.dcopia .dchead b{font-size:1.35em;color:#000}
+dialog.dcopia .dchead .sp{flex:1}
+dialog.dcopia .dchead button{font:700 22px Arial;color:#000;background:#e8f5e8;border:1px solid #7bb07b;border-radius:6px;padding:4px 16px;cursor:pointer}
+dialog.dcopia .dchead button.dcno{background:#fbe9e9;border-color:#d39a9a}
+dialog.dcopia .dcalb{flex:0 0 38%;overflow:auto;margin:8px 12px 4px;border:1px solid #9fb3d6}
+dialog.dcopia .dclin{flex:1;overflow:auto;margin:4px 12px 12px;border:1px solid #9fb3d6}
+dialog.dcopia table{border-collapse:collapse;width:100%;font:600 14px Arial;color:#000}
+dialog.dcopia th{position:sticky;top:0;background:#dfe8f6;color:#000;text-align:left;padding:3px 6px;border:1px solid #b9c8e0}
+dialog.dcopia td{padding:3px 6px;border:1px solid #e1e1e1;background:#fffde8;color:#000}
+dialog.dcopia .n{text-align:right}
+dialog.dcopia td.c{text-align:center}
+dialog.dcopia .dcalb tbody tr{cursor:pointer}
+dialog.dcopia .dcalb tbody tr.on td{background:#bcd9ff;font-weight:800}
