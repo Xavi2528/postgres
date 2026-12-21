@@ -1348,7 +1348,8 @@ async function pintaEncLista(doc) {
   $('encFil').style.color = encFil === 1 ? '#7b1fa2' : encFil === 3 ? '#0057b8' : '';
   encL = j.l.filter(e => (!q || String(e.n || '').toLowerCase().includes(q) || String(e.cli) === q)
     && (!encFil || encFil === 4 || (encFil === 1 ? !!+e.pl : encFil === 3 ? !!+e.wb : !+e.pl && !+e.wb)));
-  encL.sort((a, b) => k === 'doc' ? encOrdN(a.doc) - encOrdN(b.doc) : num ? (+a[k] || 0) - (+b[k] || 0) : String(a[k] || '').localeCompare(String(b[k] || '')));
+  // 5.109 (l'usuari: «en la lista de encàrrecs lo primero que se ve siempre son los pendientes»): els no servits primer, després l'ordre triat
+  encL.sort((a, b) => ((a.tic === 'SI') - (b.tic === 'SI')) || (k === 'doc' ? encOrdN(a.doc) - encOrdN(b.doc) : num ? (+a[k] || 0) - (+b[k] || 0) : String(a[k] || '').localeCompare(String(b[k] || ''))));
   if (doc) encSel = String(j.doc || doc); else if (!encE()) encSel = encL.length ? String(encL[0].doc) : null;
   $('encLista').innerHTML = encL.length ? encL.map(e => `<tr data-r="${e.doc}" class="${String(e.doc) === encSel ? 'on' : ''}${encWVistos.has(String(e.doc)) ? ' wnou' : ''}${e.tic === 'SI' ? ' serv' : +e.prep ? ' prep' : (+e.pl ? ' plan' : (+e.wb ? ' web' : ''))}"><td>${+e.pl ? '📅 ' : ''}${+e.wb ? '<span class="mwb">WEB</span>' : ''}${+e.ob ? '<span class="mob">A 🎁</span>' : ''}${e.doc}</td><td>${esc(e.caj || '')}</td><td class="n">${e.cli ?? ''}</td><td>${esc(e.n || '')}</td><td class="n">${es(+e.t)}</td><td class="n">${+e.efe > 0 ? es(+e.efe) : ''}</td><td>${esc(e.h || '')}</td><td>${esc(e.tel || '')}</td><td class="n">${+e.per ? +e.per : ''}</td></tr>`).join('') : '<tr><td colspan="9">' + (encFil ? 'No hi ha encàrrecs ' + (encFil === 1 ? 'de plantilla' : encFil === 3 ? 'per internet' : 'fets a mà') + ' aquest dia.' : 'No hi ha encàrrecs aquest dia.') + '</td></tr>';
   pintaEncDet();
