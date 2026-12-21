@@ -528,8 +528,8 @@ tr.wnou td{background:#c8f7d0!important;font-weight:800}
 #mEnc .tq{display:flex;flex-direction:column;flex:1;min-height:150px;max-height:300px}#mEnc .tq-f{display:flex;flex:1}
 #mEnc .tq button{font:700 clamp(14px,2.4vh,24px) system-ui,sans-serif;border:1px solid #aaa;background:linear-gradient(#fff,#e8e8e8);min-width:0;color:#111}
 #mEnc .tq button.vac{visibility:hidden}#mEnc .tq button.on,#mEnc .tq button:active{background:#ffe08a}
-#btnTotal small.encl{display:block;background:#080;color:#fff;font-size:13px;line-height:1.35;padding:1px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;letter-spacing:.02em}
-#btnTotal small.encl.plan{background:#b45f00}
+#btnTotal small.encl{display:block;background:#bfe8bf;color:#000;font-size:13px;line-height:1.35;padding:1px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;letter-spacing:.02em}
+#btnTotal small.encl.plan{background:#ffd59a}
 #btnTotal:has(small.encl){font-size:28px;line-height:1.15;padding:3px 4px;display:flex;flex-direction:column;justify-content:center;align-items:stretch;overflow:hidden}
 #bandLbl.plband{font-size:17px;font-weight:700;color:#7a3c00;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #mEnc .plmid{flex:1;display:flex;gap:8px;min-height:0}
@@ -964,7 +964,9 @@ function pintaTicket() {
   if (fitRef) $('btnTotal').innerHTML = '<small class="encl plan">FITXA</small>' + lines.length;
   const cont = document.querySelector('.tkt'); cont.scrollTop = cont.scrollHeight;
   $('buf').textContent = buf; $('bandLbl').textContent = buf ? 'cantidad / importe' : '';
-  $('bandLbl').classList.toggle('plband', !buf && !!(planRef || fitRef));                // la barra groga diu de qui i de quin dia és la plantilla
+  $('bandLbl').classList.toggle('plband', !buf && !!(planRef || fitRef || encModo()));   // la barra groga diu de qui i de quin dia és la plantilla
+  // 5.104 (l'usuari: «cuando hacemos encargos en la línea de total ha de poner encàrrecs»)
+  if (!buf && encModo()) $('bandLbl').textContent = '💬 ENCÀRREC' + (encRef && encRef.mod ? ' Nº ' + encRef.doc : '') + (encNou && encNou.fec ? ' · ' + encNou.fec.split('-').reverse().join('/') : (encRef && encRef.fec ? ' · ' + String(encRef.fec).split('-').reverse().join('/') : ''));
   if (!buf && planRef) $('bandLbl').textContent = '📅 PLANTILLA · ' + planRef.n + ' · ' + PDIES[planRef.dia];  if (!buf && fitRef) $('bandLbl').textContent = '📋 FITXA ' + fitRef.num + (fitRef.nom ? ' · ' + fitRef.nom : '');
   if (!fitRef) { visorTicket(); setTimeout(feNomObre, 0); }   // 4.38
 }
