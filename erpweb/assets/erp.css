@@ -1191,3 +1191,7 @@ dialog.dcopia td.c{text-align:center}
 dialog.dcopia .dcalb tbody tr{cursor:pointer}
 dialog.dcopia .dcalb tbody tr.on td{background:#bcd9ff;font-weight:800}
 dialog.dcopia .dchead input.dcq{font:16px Arial;color:#000;padding:6px 10px;border:1px solid #9fb3d6;border-radius:6px;width:min(380px,40vw)}   /* 2.878 */
+/* 2.879 (l'usuari, captura: el títol verd «Llistat Encàrrecs» tapava el botó Impressores): el títol ja no va per sobre, va a la línia,
+   centrat a l'espai que queda; lletres negres sobre verd clar (norma: lletres negres) */
+header.titol .ptitol{position:static;transform:none;margin:0 auto;flex:0 1 auto;min-width:0;background:#bfe8bf;color:#000;border:1px solid #2e7d32}
+header.titol:has(.ptitol:not([hidden])) > .sp{display:none}
