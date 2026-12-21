@@ -197,7 +197,7 @@ function marc_franges(string $p): void {
     $pend = pot_entrar('terminal.php') ? terminals_pendents() : 0;
     $avis = pot_entrar('terminal.php') ? '<button type="button" class="avis-term" id="avisTerm"' . ($pend ? '' : ' hidden') . '>⚠ ' . h(t('Aparells esperant autorització')) . ': <span id="avisTermN">' . $pend . '</span></button>' : '';
     echo '<link rel="stylesheet" href="assets/franges.css?v=' . rawurlencode(ERP_VERSION) . '">'
-       . '<header class="titol"><b>' . h(empresa_actual() . ' - ' . ($f['em_nom'] ?? '(sense empresa)') . ' - ' . any_actual() . capcalera_qui()) . '</b>' . $avis . avis_web_boto() . avis_inc_boto() . '<span class="sp"></span><span class="ptitol" id="ptitol" hidden></span>'
+       . '<header class="titol"><b>' . h(empresa_actual() . ' - ' . ($f['em_nom'] ?? '(sense empresa)') . ' - ' . any_actual() . capcalera_qui()) . '</b>' . $avis . avis_web_boto() . avis_inc_boto() . imp_boto() . '<span class="sp"></span><span class="ptitol" id="ptitol" hidden></span>'
        . '<button type="button" class="fresc" id="fresc"><kbd>Esc</kbd> ' . h(t('Enrere')) . '</button>'
        . '<span class="hbase' . (web_proves() ? ' hprov' : '') . '" title="' . h(t('Base de dades amb què treballa aquesta Oficina') . ': ' . (string)cfg('base')) . '">' . h(base_nom() . ' · ' . motor_nom()) . (web_real() ? '' : ' · ' . h(t('PROVES'))) . '</span></header>';
     echo '<script>try { sessionStorage.removeItem("erp_submenu"); } catch (e) {}</script><div class="frbar"><b>' . h(t('Menú general')) . '</b><small>Ctrl + ' . h(t('número')) . '</small>' . utilitats_icona() . '<span class="sp"></span>' . boto_usuari()

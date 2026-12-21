@@ -477,6 +477,12 @@ function avis_web_boto(): string {
     return '<button type="button" class="avis-term avis-web" id="avisWeb" hidden>🌐 ' . h(t('Encàrrecs nous per internet')) . ': <span id="avisWebN">0</span></button>';
 }
 /** 2.601 (l'usuari): avís parpellejant de les incidències sense llegir de qui hi ha ara (Oficina i Obrador); sense cap pendent, el botó es queda quiet per crear-ne o mirar-les. */
+/** 2.868 (l'usuari: «cada ordenador ha de tener su icono de impresoras», «en la Oficina, sin llave»): 🖨 a la primera fila, obre les impressores
+ *  d'aquest aparell (impressores.php ja només ensenya les seves); no demana la llave ni el permís del semàfor. */
+function imp_boto(): string {
+    if (empty($_SESSION['term']) || !empty($_SESSION['botiga'])) return '';
+    return '<a class="impbtn" href="impressores.php" target="pantalla" title="' . h(t('Les impressores d\'aquest ordinador')) . '">🖨 ' . h(t('Impressores')) . '</a>';
+}
 function avis_inc_boto(): string { return !empty($_SESSION['treb']) || !empty($_SESSION['mestra']) ? '<button type="button" class="incbtn" id="avisInc" hidden></button>' : ''; }
 function avis_inc_js(): string {
     if (avis_inc_boto() === '') return '';
@@ -871,7 +877,7 @@ header.titol .obcur{display:flex;align-items:center;gap:6px;margin-left:10px;bac
     // el nombre del obrador solo en la línea de arriba, al lado de terminal»): fora el títol gran; el nom de l'obrador, a la barra
     $obN = ''; if (!empty($_SESSION['obr'])) { try { $obN = trim((string)(q1('SELECT g_des FROM proveed WHERE g_cod = ?', [(int)$_SESSION['obr']])['g_des'] ?? '')); } catch (Throwable $e) {} }
     echo '<header class="titol"><span class="logo">fleca360</span><b>' . h(empresa_actual() . ' - ' . ($f['em_nom'] ?? '') . ' - ' . any_actual()) . '</b><span class="term">' . h(t('Terminal') . ' ' . (int)($_SESSION['term'] ?? 0) . ' ' . ($tr['em_des'] ?? '')) . ($obN !== '' ? ' · 🏭 <b>' . h($obN) . '</b>' : '') . '</span><span class="sp"></span>'
-       . '<a href="inici.php" target="pantalla" id="obtorna" class="obtorna">⌂ ' . h(t('Botons')) . '</a>' . avis_inc_boto()
+       . '<a href="inici.php" target="pantalla" id="obtorna" class="obtorna">⌂ ' . h(t('Botons')) . '</a>' . avis_inc_boto() . imp_boto()
        . '<button type="button" class="obcur" id="obCur" data-csrf="' . h(csrf()) . '" title="' . h(t('Treballadors actius')) . '">👤 ' . h((string)($_SESSION['usuari'] ?? '—')) . '</button>'
        . '<button type="button" class="bsurt" style="margin-left:10px" onclick="document.getElementById(\'obCur\').click()" title="' . h(t('Sortir')) . '">' . icona_f('sortir', 26) . '<span>' . h(t('Sortir')) . '</span></button></header>';   // 2.626: obre els treballadors actius, on cadascú fitxa la sortida
     echo '<div class="obbotons">';   // 2.298: sense el títol gran (h2.obnom); el nom de l'obrador és a la barra de dalt

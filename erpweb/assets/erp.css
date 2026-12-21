@@ -1167,3 +1167,7 @@ form.albara.enlinies .albcap *{cursor:not-allowed!important}
 .aseq .aseqe{min-width:2ch;font-weight:700}
 .aseq .aseqok{color:#2e7d32}
 .aseq .aseqko{color:#c62828;white-space:normal;max-width:30ch}
+
+/* 2.868: 🖨 Impressores d'aquest ordinador, a la primera fila (lletres negres, fons clar) */
+a.impbtn{background:#e6f0fb;color:#000!important;font:700 14px system-ui,sans-serif;border:2px solid #7aa6d6;border-radius:6px;padding:3px 12px;margin-left:10px;cursor:pointer;white-space:nowrap;text-decoration:none}
+a.impbtn:hover{background:#cfe2f7}

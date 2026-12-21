@@ -12,6 +12,9 @@ terminal_taula();
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     csrf_check();
     $a = (string)($_POST['a'] ?? '');
+    // 2.868: sense permís d'Impressores (semàfor) es poden triar les impressores i tornar a connectar aquest ordinador, però no afegir-ne ni treure'n
+    $potGest = utilitats_obert() || !in_array('impressores.php', (array)($_SESSION['nega'] ?? []), true);
+    if (!$potGest && (($a === 'nou' && (int)($_POST['id'] ?? 0) <= 0) || $a === 'treure' || $a === 'nom')) json_out(['error' => t('No tens permís per entrar en aquesta opció.')]);
     try {
         if ($a === 'nou') {
             $nom = mb_substr(trim((string)($_POST['nom'] ?? '')), 0, 40);
@@ -83,6 +86,7 @@ $terms = [];
 try { foreach (q('SELECT em_ter, em_des, em_tpv, em_tie, em_ofi, em_obr, em_pan, em_pc, em_tipo FROM terminal ORDER BY em_ter') as $r) $terms[(int)$r['em_ter']] = $r; }
 catch (Throwable $e) { foreach (q('SELECT em_ter, em_des FROM terminal ORDER BY em_ter') as $r) $terms[(int)$r['em_ter']] = $r; }
 $meu = imp_terminal_aparell();
+$potGest = utilitats_obert() || !in_array('impressores.php', (array)($_SESSION['nega'] ?? []), true);   // 2.868
 // 2.685 (l'usuari: «en impresoras només es pot veure las impresoras del terminal propi»): cada aparell només veu el seu ordinador i les seves impressores,
 //   i només en tria per a ell mateix (els altres terminals ni «Tots els aparells» no surten). Els codis d'alta pendents sí, per poder posar un ordinador nou.
 $ter = $meu;
@@ -130,13 +134,13 @@ finestra('Impressores', 'imprimir', [['exit', 'Sortir', 'href:inici.php']]);
    <td class="est <?= $on ? 'on' : 'off' ?>"><?= $on ? '● ' . h(t('connectat')) : '○ ' . h(t('no connectat')) . ($a['vist'] ? ' · ' . h(t('vist')) . ' ' . date('d/m H:i', strtotime($a['vist'])) : '') ?></td>
    <td><?= $a['llista'] ? h(implode(' · ', $a['llista'])) : '<span class="mut">' . h(t('encara no les ha dit')) . '</span>' ?> <button type="button" class="pet bimps" title="<?= h(t('Tornar a llegir les impressores de l\'ordinador')) ?>">↻</button></td>
    <td><?= h((string)$a['versio']) ?></td>
-   <td><button type="button" class="pet btreu">🗑 <?= h(t('Treure')) ?></button></td></tr>
+   <td><?php if ($potGest): ?><button type="button" class="pet btreu">🗑 <?= h(t('Treure')) ?></button><?php endif; ?></td></tr>
  <?php endforeach; ?>
  <?php foreach ($pendents as $p): ?>
   <tr class="hered"><td><?= h($p['nom'] ?: t('(ordinador nou)')) ?></td><td colspan="4"><?= h(t('Esperant el codi')) ?> <b><?= h($p['codi']) ?></b> · <?= h(t('fins a les')) ?> <?= date('H:i', strtotime($p['codi_fins'])) ?></td></tr>
  <?php endforeach; ?>
  </tbody></table>
- <div class="fila">
+ <div class="fila"<?= $potGest ? '' : ' hidden' ?>>
   <input type="text" id="nNom" placeholder="<?= h(t('Nom (p. ex. OFICINA, BOTIGA 1)')) ?>" maxlength="40" style="width:230px">
   <button type="button" class="btn" id="bNou">＋ <?= h(t('Afegir ordinador')) ?></button>
   <a class="btn sec" href="descarregues/fleca360-impressio.exe" download>⬇ <?= h(t('Descarregar el programa')) ?></a>
