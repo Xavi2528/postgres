@@ -1393,7 +1393,7 @@ $('encFil').onclick = async () => {   // 4.99: en lloc de passar d'un a l'altre,
   const op = await triaOp('Quins encàrrecs vols veure?', [{c: 1, d: '📋 TOTS'}, {c: 5, d: '⏳ PENDENTS'}, {c: 2, d: '📅 DE PLANTILLA'}, {c: 3, d: '✍ FETS A MÀ'}, {c: 4, d: '🌐 PER INTERNET'}]);
   if (!op) return; encFil = [0, 0, 1, 2, 3, 4][op]; encSel = null; pintaEncLista(); };
 $('encBus').onclick = async () => { const n = ((await demana('Número d\'encàrrec', '', 'num')) || '').trim(); if (/^(20\d\d\s*-\s*)?\d+$/.test(n)) { $('encQ').value = ''; pintaEncLista(n); } };
-const encPas = n => { const i = encL.findIndex(x => String(x.doc) === encSel); const t = encL[Math.min(encL.length - 1, Math.max(0, i + n))]; if (t) { encSel = String(t.doc); pintaEncDet(); } };
+const encPas = n => { const i = encL.findIndex(x => String(x.doc) === encSel); const t = encL[Math.min(encL.length - 1, Math.max(0, i + n))]; if (t) { encSel = String(t.doc); pintaEncDet(); const tr = document.querySelector('#encLista tr.on'); if (tr) tr.scrollIntoView({block: 'nearest'}); } };   // 5.103 (l'usuari: «al ir hacia abajo con las flechas los encargos no suben»)
 $('encUp').onclick = () => encPas(-1); $('encDown').onclick = () => encPas(1);
 $('encSer').onclick = async () => {
   const e = encE(); if (!e || e.tic === 'SI') return;
