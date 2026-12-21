@@ -17,6 +17,14 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $nom = mb_substr(trim((string)($_POST['nom'] ?? '')), 0, 40);
             do { $codi = str_pad((string)random_int(0, 999999), 6, '0', STR_PAD_LEFT); } while (q1('SELECT 1 x FROM imp_agent WHERE codi = ?', [$codi]));
             ex('DELETE FROM imp_agent WHERE token_h IS NULL AND codi_fins < NOW()');
+            // 2.866 (l'usuari: «no imprimo albaranes»; el programa deia «ja no està donat d'alta» des del 12/12): tornar a connectar el MATEIX ordinador,
+            // amb un codi nou a la seva fila, i així es queden les impressores triades per a cada document
+            $reId = (int)($_POST['id'] ?? 0);
+            if ($reId > 0 && q1('SELECT 1 x FROM imp_agent WHERE id = ?', [$reId])) {
+                ex('UPDATE imp_agent SET codi = ?, codi_fins = NOW() + INTERVAL 30 MINUTE WHERE id = ?', [$codi, $reId]);
+                registre('impressio_codi', 'Tornar a connectar ' . ($nom ?: 'l\'ordinador ' . $reId));
+                json_out(['ok' => 1, 'codi' => $codi]);
+            }
             ex('INSERT INTO imp_agent (nom, codi, codi_fins, creat) VALUES (?, ?, NOW() + INTERVAL 30 MINUTE, NOW())', [$nom, $codi]);
             registre('impressio_codi', 'Codi d\'alta per a ' . ($nom ?: 'un ordinador'));
             json_out(['ok' => 1, 'codi' => $codi]);
@@ -233,7 +241,8 @@ finestra('Impressores', 'imprimir', [['exit', 'Sortir', 'href:inici.php']]);
   setInterval(refresca, 5000);
 
   // ---- 2.162: el programa d'aquest ordinador (respon a 127.0.0.1:47360 des de la versió 1.3) ----
-  var lb = document.getElementById('locbox'), PCS = <?= json_encode(array_values(array_map(fn($a) => strtoupper((string)$a['pc']), $agents))) ?>;
+  var lb = document.getElementById('locbox'), PCS = <?= json_encode(array_values(array_map(fn($a) => strtoupper((string)$a['pc']), $agents))) ?>,
+      PCA = <?= json_encode((object)array_column(array_map(fn($a) => [strtoupper((string)$a['pc']), ['id' => (int)$a['id'], 'on' => imp_connectat($a['vist']) ? 1 : 0]], $agents), 1, 0)) ?>;   // 2.866
   var esc2 = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var WIN = /Windows/i.test(navigator.userAgent) && !/Android|Mobile/i.test(navigator.userAgent);
   var DESC = 'descarregues/fleca360-impressio.exe';
@@ -259,14 +268,16 @@ finestra('Impressores', 'imprimir', [['exit', 'Sortir', 'href:inici.php']]);
   if (st === 'prompt') lb.textContent = <?= json_encode(t('El navegador pregunta si aquesta pàgina pot parlar amb els aparells de la xarxa local: digues «Permetre» per veure el programa d\'impressió.')) ?>;
   fetch('http://127.0.0.1:47360/estat', ctl ? { signal: ctl.signal } : {}).then(function (r) { return r.json(); }).then(function (e) {
     if (!e || e.app !== 'fleca360-impressio') { senseProg(); return; }
-    var aqui = PCS.indexOf(String(e.pc || '').toUpperCase()) >= 0;
+    var aqui = PCS.indexOf(String(e.pc || '').toUpperCase()) >= 0, fila = PCA[String(e.pc || '').toUpperCase()] || null;
+    var reconn = aqui && fila && !fila.on;   // 2.866: és a la llista però no connecta (la clau ja no val): es torna a connectar la mateixa fila
+    if (reconn) aqui = false;
     lb.className = 'locbox si';
     lb.innerHTML = '✔ ' + <?= json_encode(t('Aquest ordinador')) ?> + ' (<b>' + esc2(e.pc) + '</b>) ' + <?= json_encode(t('té el programa')) ?> + ' v' + esc2(e.versio) + ' · ' + <?= json_encode(t('impressores')) ?> + ': ' + esc2((e.imps || []).join(' · '))
-      + (aqui ? ' · <b>' + <?= json_encode(t('ja treballa per a aquesta empresa')) ?> + '</b>' : ' <button type="button" class="btn" id="localta">＋ ' + <?= json_encode(t('Connectar-lo a aquesta empresa')) ?> + '</button>');
+      + (aqui ? ' · <b>' + <?= json_encode(t('ja treballa per a aquesta empresa')) ?> + '</b>' : reconn ? ' · <b class="ko">' + <?= json_encode(t('no connecta')) ?> + '</b> <button type="button" class="btn" id="localta">↻ ' + <?= json_encode(t('Tornar a connectar')) ?> + '</button>' : ' <button type="button" class="btn" id="localta">＋ ' + <?= json_encode(t('Connectar-lo a aquesta empresa')) ?> + '</button>');
     var b = document.getElementById('localta');
     if (b) b.addEventListener('click', function () {
       b.disabled = true; b.textContent = '…';
-      post({ a: 'nou', nom: e.pc || '' }).then(function (d) {
+      post({ a: 'nou', nom: e.pc || '', id: reconn ? fila.id : 0 }).then(function (d) {
         if (d.error) throw new Error(d.error);
         return fetch('http://127.0.0.1:47360/alta?codi=' + encodeURIComponent(d.codi)).then(function (r) { return r.json(); });
       }).then(function (r) {
