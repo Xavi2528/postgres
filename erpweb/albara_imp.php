@@ -15,7 +15,19 @@ if (empty($_GET['senzill'])) {
         $claus = array_values(array_filter(array_map(fn($x) => preg_replace('/[^A-Za-z0-9.]/', '', $x), explode(',', (string)($_GET['ks'] ?? $k)))));   // 2.152: «2025.A123»
         $f = isset($_GET['f']) ? basename(str_replace('\\', '/', (string)$_GET['f'])) : null;
         $r = $claus ? imp_albarans($any, $claus, $f, 'alb', null, $TC, $TL) : null;
-        if ($r && $r['pagines']) { echo qr2_pagina($r, $NOMDOC . ' ' . implode(', ', $claus)); exit; }
+        if ($r && $r['pagines']) {
+            // 2.876 (l'usuari: «cuando vamos a imprimir un albarán por pantalla, al hacer e-mail ya tendría de escribir el e-mail del cliente»):
+            //       surt amb la barra dels llistats (e-mail, Guardar com) i el correu del client ja escrit si tots els albarans són del mateix client
+            require_once __DIR__ . '/inc/llistat.php';
+            $mails = [];
+            foreach ($claus as $kc) {
+                [$ac, $kk] = preg_match('/^(\d{4})\.([A-Za-z0-9]+)$/', $kc, $mk) ? [(int)$mk[1], $mk[2]] : [$any, $kc];
+                $cc = q1("SELECT c.cli_cod, c.cli_mail FROM `$TC` a JOIN clients c ON c.cli_cod = a.alb_cli WHERE a.`any` = ? AND a.alb_clave = ?", [$ac, $kk]);
+                if ($cc) $mails[(int)$cc['cli_cod']] = trim((string)$cc['cli_mail']);
+            }
+            if (count($mails) === 1 && filter_var(reset($mails), FILTER_VALIDATE_EMAIL)) $GLOBALS['LLISTAT_MAIL'] = reset($mails);
+            llistat_sortida($r['pagines'], $NOMDOC . ' ' . implode(', ', $claus), '', (float)$r['ample'], (float)$r['alt']); exit;
+        }
         if ($r && $r['falten']) $avisMotor = t('Falta pujar el format') . ': ' . implode(', ', $r['falten']) . ' (' . t('Utilitats > Pujar formats d\'impressió') . ')';
     } catch (Throwable $e) { error_log('erpweb motor impressio: ' . $e->getMessage() . ' @' . $e->getFile() . ':' . $e->getLine()); $avisMotor = t('Error del motor d\'impressió') . ': ' . $e->getMessage(); }
 }

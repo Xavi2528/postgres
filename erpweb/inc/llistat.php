@@ -89,9 +89,10 @@ function llistat_sortida(array $pagines, string $titol, string $cssExtra = '', f
     $js = '<script>(function(){var d=document.getElementById("dlmail"),i=document.getElementById("lmail"),b=document.getElementById("blmail"),ok=document.getElementById("lmok"),u=new URL(location.href),fet=' . json_encode($email, JSON_HEX_TAG | JSON_HEX_AMP) . ';'
         . 'var EMP=' . json_encode($emMail) . ',cer=document.getElementById("lmcerca"),q=document.getElementById("lmq"),res=document.getElementById("lmres"),ncli=document.getElementById("lmcli"),tmr=0;'
         . 'u.searchParams.delete("email");u.searchParams.delete("imprimir");try{history.replaceState(null,"",u.toString());}catch(e){}'
-        . 'try{i.value=fet||localStorage.getItem("erp_email")||EMP;}catch(e){}'
+        . 'var DEF=' . json_encode($GLOBALS['LLISTAT_MAIL'] ?? '', JSON_HEX_TAG | JSON_HEX_AMP) . ';'   // 2.876: correu del client / proveïdor del document
+        . 'try{i.value=fet||DEF||localStorage.getItem("erp_email")||EMP;}catch(e){}'
         . 'function marca(k){d.querySelectorAll(".dlqui button").forEach(function(x){x.classList.toggle("on",x.dataset.q===k);});cer.hidden=k!=="cli";}'
-        . 'function obre(){try{d.showModal();}catch(e){d.setAttribute("open","");}marca(i.value&&i.value===EMP?"emp":"");i.focus();i.select();}'
+        . 'function obre(){try{d.showModal();}catch(e){d.setAttribute("open","");}marca(i.value&&i.value===EMP?"emp":(DEF&&i.value===DEF?"cli":""));if(DEF&&i.value===DEF){cer.hidden=true;ncli.textContent=DEF;}i.focus();i.select();}'
         . 'if(u.searchParams.get("mail"))obre();'
         . 'function esc(t){return String(t==null?"":t).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c];});}'
         . 'function busca(){fetch("api.php?f=clients_mail&q="+encodeURIComponent(q.value.trim()),{credentials:"same-origin"}).then(function(r){return r.json();}).then(function(j){var f=(j&&j.files)||[];'
