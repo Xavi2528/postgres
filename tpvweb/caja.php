@@ -3126,8 +3126,8 @@ $('payKeys').onclick = e => {
   cobMarcat = false; $('payErr').textContent = ''; pintaCobro();
 };
 $('efe').oninput = () => { efeNou = false; cobMarcat = false; $('payErr').textContent = ''; pintaCobro(); };
-$('efe').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('payEfe').click(); } else if (e.key === 'Escape') shut('mPay'); };   // ENTER = CAIXA
-$('payNo').onclick = () => { if (cdJa) toast('CASHDRO: els ' + es(cdJa.net) + ' € que ja han entrat es faran servir quan tornis a cobrar aquest tiquet.', 6000); shut('mPay'); };
+$('efe').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('payEfe').click(); } else if (e.key === 'Escape') $('payNo').click(); };   // ENTER = CAIXA
+$('payNo').onclick = () => { if (cdJa) toast('CASHDRO: els ' + es(cdJa.net) + ' € que ja han entrat es faran servir quan tornis a cobrar aquest tiquet.', 6000); shut('mPay'); if (cob && cob.tanca) cob.tanca(); };   // 5.113: l'albarà sense cobrar
 $('payEfe').onclick = () => caixa(false);
 $('payImp').onclick = () => caixa(true);
 async function caixa(imp) {
@@ -3632,7 +3632,31 @@ async function albaraClient() {
   if (await siNo('ALBARÁN ' + ref + ' · ' + nom + '\n\n¿Imprimir el albarán?'))
     window.open('albtic.php?any=' + j.any + '&k=' + encodeURIComponent(j.k) + '&caj=' + encodeURIComponent(cajero.n || '') + '&print=1', '_blank');
 }
-async function albaraCobra(j, ref, nom, ext) {
+// 5.113 (21/12/2026, l'usuari: «para caixa pagar albaranes ha de ser igual que un encargo o un ticket»): el cobrament de l'albarà obre la
+// mateixa pantalla de cobrament del tiquet (EFECTIU ple amb el total, CAIXA, canvi, DATÀFON, CashDro; 0 + CAIXA = les altres formes).
+// CANCEL·LAR = sense cobrar (anirà a la seva factura). Abans: «¿El cliente PAGA AHORA?», llista de formes i import a part (albaraCobraVell).
+function albaraCobra(j, ref, nom, ext) {
+  return new Promise(async res => {
+    let fl = [{c: 0, d: 'EFECTIVO'}]; try { const fr = await api('albara_formes', ''); if (Array.isArray(fr) && fr.length) fl = fr; } catch (e) {}
+    const formes = fl.filter(x => +x.c !== 0).map(x => ({c: +x.c, n: x.d}));   // l'efectiu és el de la pantalla; les altres, a 0 + CAIXA
+    const imp = r2(+j.total || 0); let fet = 0, acabat = false;
+    if (!(imp > 0)) { res(); return; }
+    const crida = (forma, importe, arr) => apiPost('albara_cobra', {cajero: cajero.c, any: j.any, k: j.k, cli: ext.c, importe: importe, forma: forma, arrod5: arr || 0});
+    abreCobro({lbl: 'ALBARÀ ' + ref, t: imp, sub: nom, formes: formes, cd: 1,
+      tanca: () => { if (acabat) return; acabat = true; toast('Albarán ' + ref + ' · ' + nom + ' · ' + (fet ? 'cobrado ' + es(fet) + ' € de ' : '') + es(imp) + ' €' + (fet ? '' : ' (sin cobrar: irá a su factura)'), 6000); res(); },
+      paga: async (forma, efe, _imp, extra) => {
+        const cash = fet || (forma === null ? imp : Math.min(r2(efe || 0), imp)), rest = r2(imp - cash);
+        if (forma === null && rest > 0) return 'Ja s\'han cobrat ' + es(fet) + ' € en efectiu: falten ' + es(rest) + ' €. Posa 0 i tria com es paga la resta.';
+        if (cash > 0 && !fet) { const c = await crida(0, cash, extra && extra.arrod5 ? r2(imp - baix5(imp)) : 0); if (!c || c.error) return (c && c.error) || 'Error'; fet = cash; }
+        if (rest > 0) { const c = await crida(forma, rest); if (!c || c.error) return (cash > 0 ? 'Efectiu cobrat (' + es(cash) + ' €); la resta no: ' : '') + ((c && c.error) || 'Error'); }
+        acabat = true; shut('mPay'); shut('mForma');
+        try { visorFi(imp, forma === null ? Math.max(0, r2(efe - imp)) : 0, forma === null ? r2(+efe || 0) : null); } catch (e) {}
+        toast('Albarán ' + ref + ' · cobrado ' + es(imp) + ' €' + (forma === null && efe > imp ? ' · canvi ' + es(r2(efe - imp)) + ' €' : ''), 6000);
+        res(); return '';
+      }});
+  });
+}
+async function albaraCobraVell(j, ref, nom, ext) {
   if (await siNo('ALBARÁN ' + ref + ' · ' + nom + ' · ' + es(j.total) + ' €\n\n¿El cliente PAGA AHORA? (queda como cobro de este albarán)')) {
     // com paga: les mateixes formes que els tiquets (efectiu → caixa de la botiga; la resta → compte de Tipus Moviments)
     let formes = [{c: 0, d: 'EFECTIVO'}]; try { const fr = await api('albara_formes', ''); if (Array.isArray(fr) && fr.length) formes = fr; } catch (e) {}

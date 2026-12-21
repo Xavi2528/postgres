@@ -1152,10 +1152,14 @@ if (($a === 'albara_cli' || $a === 'albara_cobra') && $_SERVER['REQUEST_METHOD']
         albt_cob_nou($pd, $any, $k, date('Y-m-d'), $imp, $cta, $tie);   // 2.98: cada cobrament, la seva fila (dia, import, subcompta)
         albt_saldo($pd, $any, $cli);
         // 2) moviment de FACTURACIÓ a la caixa (entrada d'efectiu): si falla, es desfà el cobrament de l'albarà
+        // 5.113: com Cobros (cob_docs_cobrar): en efectiu amb el CashDro, arrodonit a 5 cèntims a la baixa (arrod5); targeta... = informatiu (g_tip 2)
+        $arr = !$forma ? round((float)($in['arrod5'] ?? 0), 2) : 0.0; if ($arr < 0 || $arr > 0.04 || $arr >= $imp) $arr = 0.0;
         try {
+            $impM = $imp;
+            if ($arr > 0 && !cd_arrod_mov($z, $arr, $ref, $caj, null, $nomC)) $impM = round($imp - $arr, 2);   // sense cap tipus de sortida: es treu del moviment
             ex('INSERT INTO t42mov (g_numz, g_doc, g_fec, g_hor, g_cod, g_des, g_nom, g_imp, g_cli, g_nomc, g_caj, g_nomj, g_tip, g_any) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-               [$z, (int)$alb['alb_num'], date('Y-m-d'), date('G:i'), (int)$tp['g_cod'], mb_substr((string)$tp['g_des'], 0, 20), mb_substr($ref, 0, 30), $imp, null, mb_substr($nomC, 0, 30),
-                (int)$caj['g_cod'], mb_substr((string)$caj['g_des'], 0, 20), (int)$tp['g_tip'], null]);   // 2.84: el tipus del moviment (targeta = informatiu, no suma efectiu)
+               [$z, (int)$alb['alb_num'], date('Y-m-d'), date('G:i'), (int)$tp['g_cod'], mb_substr((string)$tp['g_des'], 0, 20), mb_substr($ref, 0, 30), $impM, null, mb_substr($nomC, 0, 30),
+                (int)$caj['g_cod'], mb_substr((string)$caj['g_des'], 0, 20), $forma ? 2 : (int)$tp['g_tip'], null]);   // 2.84: el tipus del moviment · 5.113: targeta... = informatiu, no suma efectiu
         } catch (Throwable $e) { $pd->rollBack(); throw $e; }
         $pd->commit();
     } catch (Throwable $e) { if (isset($pd) && $pd->inTransaction()) $pd->rollBack(); error_log('tpvweb albara_cobra: ' . $e->getMessage()); json_out(['error' => 'No se pudo cobrar: ' . err_msg($e)], 500); }
