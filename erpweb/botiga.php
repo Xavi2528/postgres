@@ -595,10 +595,18 @@ document.addEventListener('DOMContentLoaded', function () {
   window.botTanca = tanca;
   // 2.882 (21/12/2026, l'usuari: «en tarifas, cuando marcas pedir clientes o pedir trabajadores o no enseñar en el visor, no guarda la
   // información; ha de haber un aceptar»): cada quadre (menys el Visor, que desa sol) té ACCEPTAR, que desa la fitxa al moment
-  function accepta(d) { var b = document.createElement('button'); b.name = 'desar'; b.value = '1'; b.hidden = true; fx.appendChild(b); d.close(); fx.requestSubmit ? fx.requestSubmit(b) : b.click(); }
+  // 2.883 (l'usuari: «con un escape o con un intro solo una pregunta: ¿es correcto sí o no?»): Acceptar i Intro pregunten; Sí desa, No torna a la fitxa desada
+  function desaFitxa(d) { var b = document.createElement('button'); b.name = 'desar'; b.value = '1'; b.hidden = true; fx.appendChild(b); d.close(); fx.requestSubmit ? fx.requestSubmit(b) : b.click(); }
+  function accepta(d) {
+    if (!window.erpSortida) { desaFitxa(d); return; }
+    window.erpSortida(true).then(function (r) { if (r === 'desar') desaFitxa(d); else if (r === 'sortir') location = 'botiga.php?c=<?= (int)$cod ?>'; });
+  }
   document.querySelectorAll('dialog.botpop').forEach(function (d) {
     if (d.id !== 'tv') { var tc = d.querySelector('.bptanca'), ac = document.createElement('button'); ac.type = 'button'; ac.className = 'bpaccepta'; ac.textContent = <?= json_encode(t('Acceptar')) ?>;
       ac.style.cssText = 'margin-left:auto;font-size:14px;padding:4px 14px;border-radius:6px;border:1px solid #fff;background:#dff3df;color:#000;font-weight:700;cursor:pointer'; ac.addEventListener('click', function (e) { e.stopPropagation(); accepta(d); }); tc.parentNode.insertBefore(ac, tc); }
+    if (d.id !== 'tv') d.addEventListener('keydown', function (e) {   // 2.883: Intro dins el quadre = Acceptar (no envia el formulari sense preguntar)
+      if (e.key !== 'Enter' || e.target.tagName === 'BUTTON' || e.target.tagName === 'TEXTAREA' || d.querySelector('dialog[open]')) return;
+      e.preventDefault(); e.stopPropagation(); accepta(d); });
     d.addEventListener('input', function () { d.dataset.canvi = '1'; }); d.addEventListener('change', function () { d.dataset.canvi = '1'; });
     d.querySelector('.bptanca').addEventListener('click', function () { tanca(d); });
     d.addEventListener('click', function (e) { if (e.target === d) tanca(d); });   // clicar fora del quadre

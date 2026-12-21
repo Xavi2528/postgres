@@ -105,7 +105,21 @@
     function ves() { location = enrere(); }
     function tornada(doc) { try { sessionStorage.setItem('erp_sortir', String(Date.now())); sessionStorage.setItem('erp_sortir_url', enrere()); if (doc) sessionStorage.setItem('erp_sortir_doc', '1'); } catch (x) {} }
     function camp(form) { var s = form.querySelector('input[name="sortir"]'); if (!s) { s = document.createElement('input'); s.type = 'hidden'; s.name = 'sortir'; form.appendChild(s); } s.value = '1'; }
-    function demana(desar) { window.erpSortida().then(function (r) { if (r === 'desar') desar(); else if (r === 'sortir') ves(); }); }
+    function demana(desar, noDesar) { window.erpSortida().then(function (r) { if (r === 'desar') desar(); else if (r === 'sortir') (noDesar || ves)(); }); }
+    // 2.883 (l'usuari: «si es sí, me pongo en el código para entrar otro nuevo; si es no, me pongo en el código sin grabar; si estás en el código
+    // y haces escape, vas a la pantalla anterior»): on és el codi en blanc d'aquesta pantalla (null = pantalla d'un sol registre: Sí/No en surten)
+    function urlCodi(form) {
+      if (window.__urlNou) return window.__urlNou;
+      if (!form) return null;
+      if (form.dataset.urlNou) return form.dataset.urlNou;
+      if (form.dataset.blanc) return form.dataset.blanc;
+      return form.querySelector('input[name="seguent"]') ? location.pathname.split('/').pop() : null;
+    }
+    function desaICodi(form, b, url) {   // desa i, si no hi ha error, al codi en blanc
+      var s = form.querySelector('input[name="seguent"]');
+      if (s) s.value = '1'; else try { sessionStorage.setItem('erp_nou', JSON.stringify({ t: Date.now(), url: url })); } catch (x) {}
+      if (b) { b.dataset.directe = '1'; b.click(); } else form.submit();
+    }
     function visible(e) { if (!e || e.disabled || !e.getClientRects().length) return false; var r = e.getBoundingClientRect(), q = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !q || e.contains(q); }
     window.erpEscMenu = function () {
       if (document.querySelector('dialog[open]')) return;
@@ -120,12 +134,18 @@
         if (d.ocupat && d.ocupat()) return;
         var q = new URLSearchParams(location.search), nou = !q.get('k') && !q.get('n');
         if (!d.potDesar || !d.teContingut() || !(nou || tocat || err || canviats().length)) { ves(); return; }
+        var uD = d.urlNou;   // 2.883: el document desat (o no) torna al codi en blanc (document nou)
+        if (uD) { demana(function () { desaICodi(d.form, null, uD); }, function () { location = uD; }); return; }
         demana(function () { tornada(true); camp(d.form); d.form.submit(); }); return;
       }
       var form = document.querySelector('form#fitxa'), x = document.querySelector('.finestra > .ftitol a.ftancar'), ch = canviats();
       if (form && form.method === 'post' && !form.hasAttribute('data-llistat') && !form.hasAttribute('data-no-pregunta') && !form.hasAttribute('data-buida')) {
         var b = document.querySelector('.finestra .feines button.fb[form="fitxa"]');
-        if (b && (ch.indexOf(form) >= 0 || tocat || err)) { demana(function () { tornada(); camp(form); b.dataset.directe = '1'; b.click(); }); return; }
+        if (b && (ch.indexOf(form) >= 0 || tocat || err)) {
+          var uF = urlCodi(form);   // 2.883: amb codi d'entrada → Sí desa i al codi en blanc; No, al codi en blanc sense desar
+          if (uF) { demana(function () { desaICodi(form, b, uF); }, function () { location = uF; }); return; }
+          demana(function () { tornada(); camp(form); b.dataset.directe = '1'; b.click(); }); return;
+        }
       } else if (x) {
         // pantalles amb la seva pròpia pregunta a la X: es fa aquella; si no en té, l'Esc torna a la pantalla anterior
         var seva = false, prova = function (ev) { seva = ev.defaultPrevented; ev.preventDefault(); };
@@ -415,12 +435,13 @@
     return new Promise(function (resol) {
       var es = document.documentElement.lang === 'es';
       var d = document.createElement('dialog'); d.className = 'dpregunta';
-      d.innerHTML = '<p></p><div class="botons"><button type="button" class="si"></button><button type="button" class="no sec"></button></div>' + (acceptar ? '' : '<button type="button" class="queda" style="display:block;margin:14px auto 0;background:none;border:0;box-shadow:none;color:#000;text-decoration:underline;font-size:15px;min-height:0;cursor:pointer"></button>');
-      var vEsc = acceptar || escQueda ? null : 'sortir', bq = d.querySelector('.queda'); if (bq) bq.textContent = 'Continuar aquí';
-      d.querySelector('p').textContent = acceptar ? (es ? '¿Quieres grabar los cambios?' : 'Vols desar els canvis?') : (es ? '¿Quieres grabar los cambios antes de salir?' : 'Vols desar els canvis abans de sortir?');
-      // 2.487 (l'usuari: «és Desar i sortir o Sortir sense desar»)
-      d.querySelector('.si').textContent = acceptar ? (es ? 'Grabar' : 'Desar') : (es ? 'Sí, grabar y salir' : 'Sí, desar i sortir');
-      d.querySelector('.no').textContent = acceptar ? (es ? 'No grabar' : 'No desar') : (es ? 'No, salir sin grabar' : 'No, sortir sense desar');
+      // 2.883 (21/12/2026, l'usuari: «con un escape o con un intro solo hemos de tener una pregunta» · «no hace falta el salir sin grabar o grabar
+      // y seguir, sino ¿es correcto sí o no?»): UNA sola pregunta a totes les pantalles. Sí = desar; No = no desar (cada pantalla sap on va després)
+      // 2.883 (l'usuari: «dos iconos, el sí y el no, que se puedan hacer con el teclado, con el ratón o con el dedo» · «norma general»)
+      d.className = 'dpregunta dcorrecte';
+      d.innerHTML = '<p></p><div class="botons"><button type="button" class="si"><span class="ic">✔</span><span>Sí</span></button><button type="button" class="no sec"><span class="ic">✖</span><span>No</span></button></div>';
+      var vEsc = acceptar || escQueda ? null : 'sortir', bq = null;
+      d.querySelector('p').textContent = es ? '¿Es correcto?' : 'És correcte?';
       var fet = false; function fi(v) { if (fet) return; fet = true; d.close(); d.remove(); resol(v); }
       d.querySelector('.si').addEventListener('click', function () { fi('desar'); });
       d.querySelector('.no').addEventListener('click', function () { fi('sortir'); });
@@ -428,7 +449,9 @@
       if (bq) bq.addEventListener('click', function () { fi(null); });
       d.addEventListener('keydown', function (ev) { ev.stopPropagation();
         if (ev.key === 'Escape') { ev.preventDefault(); if (!ev.repeat) fi(vEsc); return; }   // 2.604: Esc mantingut no compta
-        if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') { var bs = d.querySelectorAll('button'), i = Array.prototype.indexOf.call(bs, document.activeElement); bs[(i + 1) % bs.length].focus(); } });
+        if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') { var bs = d.querySelectorAll('button'), i = Array.prototype.indexOf.call(bs, document.activeElement); bs[(i + 1) % bs.length].focus(); return; }
+        var k = (ev.key || '').toLowerCase(); if (ev.ctrlKey || ev.altKey) return;   // 2.883: S = Sí, N = No
+        if (k === 's' || k === 'y') { ev.preventDefault(); fi('desar'); } else if (k === 'n') { ev.preventDefault(); fi('sortir'); } });
       document.body.appendChild(d); d.showModal(); d.querySelector('.si').focus();
     });
   };
