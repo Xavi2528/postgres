@@ -75,8 +75,17 @@ $zs = []; foreach (q(sal_te_calaix() ? 'SELECT num_z, COALESCE(num_cal, 1) c FRO
 $tiAg = []; $tiAs = [];
 if ($tiTer) {
     try {
-        foreach (q("SELECT id, nom, imps, vist FROM `$tiB`.imp_agent WHERE token_h IS NOT NULL ORDER BY nom, id") as $a) { $a['llista'] = json_decode((string)$a['imps'], true) ?: []; $tiAg[(int)$a['id']] = $a; }
         foreach (q("SELECT * FROM `$tiB`.imp_assign WHERE ter IN (0, ?) AND doc LIKE 'tpv%'", [$tiTer]) as $r) $tiAs[(int)$r['ter']][$r['doc']] = $r;
+        // 5.112 (l'usuari, Manlleu: surten les impressores de FUJI, FUJIXAVI...): només les del propi ordinador del terminal (em_agpc / em_pc),
+        //       i les que aquest terminal ja té triades (perquè no desapareguin sense avisar)
+        $pcs = []; try { $tr = q1("SELECT * FROM `$tiB`.terminal WHERE em_ter = ?", [$tiTer]) ?: [];
+            foreach (['em_agpc', 'em_pc'] as $c) { $x = strtoupper(trim((string)($tr[$c] ?? ''))); if ($x !== '') $pcs[$x] = 1; } } catch (Throwable $e) {}
+        $usats = []; foreach (($tiAs[$tiTer] ?? []) as $r) $usats[(int)$r['agent']] = 1;
+        foreach (q("SELECT id, nom, pc, imps, vist FROM `$tiB`.imp_agent WHERE token_h IS NOT NULL ORDER BY nom, id") as $a) {
+            $propi = isset($pcs[strtoupper(trim((string)$a['pc']))]) || isset($pcs[strtoupper(trim((string)$a['nom']))]);
+            if (!$propi && !isset($usats[(int)$a['id']])) continue;
+            $a['fora'] = !$propi; $a['llista'] = json_decode((string)$a['imps'], true) ?: []; $tiAg[(int)$a['id']] = $a;
+        }
     } catch (Throwable $e) { error_log('tpvweb terminals impressores: ' . $e->getMessage()); $tiAg = null; }   // l'Oficina encara no té impressores
 }
 $tiCon = fn($a) => !empty($a['vist']) && strtotime((string)$a['vist']) > time() - 60;
@@ -88,7 +97,7 @@ $tiOpc = function (string $doc) use (&$tiAg, $tiAs, $tiTer, $tiCon): string {
     $o = '<option value="">— ' . h($her['de'] ?? 'com Tots els aparells') . ': ' . h($her && (int)$her['agent'] ? $her['imp'] : 'finestra del navegador') . ' —</option>'
        . '<option value="-1"' . ($sel && !(int)$sel['agent'] ? ' selected' : '') . '>Finestra del navegador (triar a mà)</option>';
     foreach ($tiAg as $id => $a) {
-        $o .= '<optgroup label="' . h($a['nom'] . ($tiCon($a) ? '' : ' · no connectat')) . '">'; $vist = false;
+        $o .= '<optgroup label="' . h($a['nom'] . (!empty($a['fora']) ? " · d'un altre ordinador" : '') . ($tiCon($a) ? '' : ' · no connectat')) . '">'; $vist = false;
         foreach ($a['llista'] as $imp) { $s = $sel && (int)$sel['agent'] === $id && $sel['imp'] === (string)$imp; $vist = $vist || $s; $o .= '<option value="' . $id . '|' . h((string)$imp) . '"' . ($s ? ' selected' : '') . '>' . h((string)$imp) . '</option>'; }
         if ($sel && (int)$sel['agent'] === $id && !$vist && $sel['imp'] !== '') $o .= '<option value="' . $id . '|' . h($sel['imp']) . '" selected>' . h($sel['imp']) . ' (ja no hi és)</option>';
         $o .= '</optgroup>';
