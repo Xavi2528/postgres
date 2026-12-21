@@ -76,7 +76,9 @@ if ($tiTer) {
             foreach (['em_agpc', 'em_pc'] as $c) { $x = strtoupper(trim((string)($tr[$c] ?? ''))); if ($x !== '') $pcs[$x] = 1; } } catch (Throwable $e) {}
         foreach (q("SELECT id, nom, pc, ip, imps, vist, versio FROM `$tiB`.imp_agent WHERE token_h IS NOT NULL ORDER BY nom, id") as $a) {
             $propi = isset($pcs[strtoupper(trim((string)$a['pc']))]) || isset($pcs[strtoupper(trim((string)$a['nom']))]);
-            $enXarxa = $propi || ($jo !== '' && $xarxa((string)$a['ip']) === $jo);
+            // 5.111 (l'usuari, Manlleu: «me salen todas las impresoras, solo tendrían de haber las de su ordenador»): només el propi ordinador
+            //       (em_agpc / em_pc del terminal); la xarxa ja no compta (al servidor totes les botigues semblaven de la mateixa xarxa)
+            $enXarxa = $propi;
             $assig = $tiSel && (int)$tiSel['agent'] === (int)$a['id'];
             if (!$enXarxa && !$assig) continue;
             $a['fora'] = !$enXarxa; $a['llista'] = json_decode((string)$a['imps'], true) ?: []; $tiAg[(int)$a['id']] = $a;
@@ -86,7 +88,7 @@ if ($tiTer) {
 $tiImps = 0; $tiOpc = '<option value="">— Cap (finestra del navegador) —</option>';
 foreach ((array)$tiAg as $id => $a) {
     $exe = strncmp((string)($a['versio'] ?? ''), 'exe', 3) === 0; $con = !empty($a['vist']) && strtotime((string)$a['vist']) > time() - 60;
-    $tiOpc .= '<optgroup label="' . h($a['nom'] . ($a['fora'] ? ' · fora de la xarxa' : '') . ($exe ? ' · programa fleca360' : ($con ? '' : ' · no connectat'))) . '">'; $vist = false;
+    $tiOpc .= '<optgroup label="' . h($a['nom'] . ($a['fora'] ? ' · d\'un altre ordinador' : '') . ($exe ? ' · programa fleca360' : ($con ? '' : ' · no connectat'))) . '">'; $vist = false;
     foreach ($a['llista'] as $imp) { if (!$a['fora']) $tiImps++; $s = $tiSel && (int)$tiSel['agent'] === $id && $tiSel['imp'] === (string)$imp; $vist = $vist || $s; $tiOpc .= '<option value="' . $id . '|' . h((string)$imp) . '"' . ($s ? ' selected' : '') . '>' . h((string)$imp) . '</option>'; }
     if ($tiSel && (int)$tiSel['agent'] === $id && !$vist && $tiSel['imp'] !== '') $tiOpc .= '<option value="' . $id . '|' . h($tiSel['imp']) . '" selected>' . h($tiSel['imp']) . ' (ja no hi és)</option>';
     $tiOpc .= '</optgroup>';
@@ -179,7 +181,7 @@ form.ge{flex:1;display:flex;flex-direction:column;min-height:0;max-width:1220px}
       <?php // 4.64 (l'usuari: «configuració impresora tendría de estar en comunicacions i manda sobre oficina, es la configuració de este terminal»): la resta de documents ?>
       <div class="row"><button class="ib" name="ir" value="terminals.php" title="Impressora de cada document d'aquesta caixa (Z, albarà, previsió…)"><b>🖨️</b>Configuració IMPRESORA</button>
         <span style="font-size:14px;color:#555">Z, albarà, previsió… Mana aquesta caixa: a l'Oficina només es veu.</span></div>
-<?php if (!$tiImps): ?>      <div class="aviso">No hi ha cap impressora a la xarxa d'aquesta caixa: a l'ordinador de la impressora cal el programa «fleca360 Impressió» (o fleca360.exe) donat d'alta a l'Oficina › Utilitats › Impressores.</div>
+<?php if (!$tiImps): ?>      <div class="aviso">No hi ha cap impressora d'aquest ordinador: obre la Caixa amb el programa fleca360 (icona de l'escriptori), no amb el navegador. Si encara no hi és, instal·la'l des de /recoger/xavi/install.</div>
 <?php endif; endif; ?>    </div>
     <?php // 4.63 (l'usuari: «se ha de eliminar de la pantalla el cuadrado de visor»): el visor ja no es veu; els seus valors es conserven en desar ?>
     <?php foreach (['visor', 'visor_port', 'visor_1', 'visor_2', 'visor_tipo'] as $k) if (isset(AJUSTES[$k])) echo '<input type="hidden" name="' . $k . '" value="' . h(AJUSTES[$k][1] === 'chk' ? ($v[$k] ? '1' : '') : (string)$v[$k]) . '">'; ?>
