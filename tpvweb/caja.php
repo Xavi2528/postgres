@@ -1498,7 +1498,7 @@ async function encKbBusca() {
     const r = await api('enc_cerca', '&q=' + encodeURIComponent(q)); if (!r || t !== encKbN || encKbM !== 'cerca') return;
     $('encKbR').innerHTML = r.length ? r.map(e => `<button type="button" data-ed="${e.doc}"><b>${esc(fDMY(e.f))}${e.h ? ' ' + esc(e.h) : ''}</b> ${+e.wb ? '<span class="mwb">WEB</span>' : ''}${+e.ob ? '<span class="mob">A</span>' : ''}${esc(e.n || '')} <small>nº ${e.doc}${e.tel ? ' · ' + esc(e.tel) : ''} · ${es(+e.t)} €${+e.efe > 0 ? ' (a compte ' + es(+e.efe) + ')' : ''}</small></button>`).join('')
       : '<p class="mut">Cap encàrrec pendent amb això.</p>';
-    encwPinta(q, t);
+    encwPinta(q, t); encxPinta(q, t);
     return;
   }
   const r = cliQBusca(q);
@@ -1526,8 +1526,29 @@ async function encwPinta(q, t) {
   const r = await api('encw_cerca', '&q=' + encodeURIComponent(q)); if (!r || !r.length || t !== encKbN || encKbM !== 'cerca') return;
   encW = r;
   // TPV 4.04: a la mateixa llista que els d'aquesta botiga, amb la marca WEB i la botiga on es recull
-  if (!$('encKbR').querySelector('[data-ed]')) $('encKbR').innerHTML = '';
+  if (!$('encKbR').querySelector('[data-ed]')) { const p = $('encKbR').querySelector('p.mut'); if (p) p.remove(); }   // 5.119: sense esborrar els de l'altra web
   $('encKbR').insertAdjacentHTML('beforeend', r.map((e, i) => `<button type="button" data-ew="${i}"><b>${esc(fDMY(e.f))}${e.h ? ' ' + esc(e.h) : ''}</b> <span class="mwb">WEB</span>${esc(e.n || '')} <small>🏪 ${esc(e.bn)} · nº ${e.doc}${e.tel ? ' · ' + esc(e.tel) : ''} · ${es(+e.t)} €${+e.efe > 0 ? ' (pagat ' + es(+e.efe) + ')' : ''}</small></button>`).join(''));
+}
+// 5.119 (21/12/2026, l'usuari: «cangirabent solo consulta los encargos» de riera.fleca360.com): a la lupa també els de l'altra web
+// (enllaç de Botiga web), amb el nom de l'empresa; tocant-ne un es veu què porta. NOMÉS CONSULTA: no es cobra ni es porta aquí.
+let encX = [];
+async function encxPinta(q, t) {
+  let j; try { j = await api('encx_cerca', '&q=' + encodeURIComponent(q)); } catch (e) { return; }
+  if (t !== encKbN || encKbM !== 'cerca' || !j) return;
+  if (j.error) { $('encKbR').insertAdjacentHTML('beforeend', '<p class="mut">🔗 ' + esc(j.web || '') + ': ' + esc(j.error) + '</p>'); return; }
+  const r = j.l || []; if (!r.length) return;
+  encX = r.map(e => ({...e, emp: j.emp || j.web}));
+  const p = $('encKbR').querySelector('p.mut'); if (p && !$('encKbR').querySelector('[data-ed],[data-ew]')) p.remove();
+  $('encKbR').insertAdjacentHTML('beforeend', encX.map((e, i) => `<button type="button" data-ex="${i}" style="border-left:6px solid #6a1b9a"><b>${esc(fDMY(e.f))}${e.h ? ' ' + esc(e.h) : ''}</b> ${+e.wb ? '<span class="mwb">WEB</span>' : ''}${esc(e.n || '')} <small>🔗 ${esc(e.emp)} · 🏪 ${esc(e.bn)} · nº ${e.y}-${e.doc}${e.tel ? ' · ' + esc(e.tel) : ''} · ${es(+e.t)} €${+e.efe > 0 ? ' (a compte ' + es(+e.efe) + ')' : ''}</small></button>`).join(''));
+}
+async function encxVeure(e) {
+  let j; try { j = await api('encx_lin', '&tienda=' + e.tda + '&any=' + e.y + '&doc=' + e.doc); } catch (x) { j = null; }
+  if (!j || j.error) { await avis((j && j.error) || 'No es pot llegir l\'encàrrec de l\'altra web.'); return; }
+  const l = (j.l || []).map(x => es(+x.c) + ' × ' + (x.d || x.art) + '  ' + es(+x.i) + ' €').join('\n');
+  await avis('🔗 ' + e.emp + ' · NOMÉS CONSULTA\nEncàrrec nº ' + e.y + '-' + e.doc + ' · ' + (e.n || '') + (e.tel ? ' · ' + e.tel : '')
+    + '\n🏪 Es recull a ' + e.bn + ' el ' + fDMY(e.f) + (e.h ? ' ' + e.h : '') + '\n\n' + l
+    + '\n\nTOTAL ' + es(+e.t) + ' € · a compte ' + es(+e.efe) + ' € · falta ' + es(r2(+e.t - +e.efe)) + ' €'
+    + ((j.obs || []).length ? '\n\n' + j.obs.join('\n') : ''));
 }
 function triaOp(tit, l) {
   return new Promise(res => {
@@ -1562,6 +1583,7 @@ async function encwAccio(w) {
 $('encKbQ').addEventListener('input', () => { if (encKbM === 'nom' || encKbM === 'cerca') { clearTimeout(encKbTm); encKbTm = setTimeout(encKbBusca, 250); } });
 $('encKbR').onclick = e => {
   const ew = e.target.closest('[data-ew]'); if (ew) { encwAccio(encW[+ew.dataset.ew]); return; }
+  const ex = e.target.closest('[data-ex]'); if (ex) { encxVeure(encX[+ex.dataset.ex]); return; }
   const ed = e.target.closest('[data-ed]');                      // un encàrrec trobat: s'obre el seu dia amb ell marcat
   if (ed) { $('encKb').style.display = 'none'; $('encQ').value = ''; pintaEncLista(ed.dataset.ed); return; }
   const f = e.target.closest('[data-cq]'); if (!f || Date.now() - cliQObert < 600) return; const c = cliQL.find(x => String(x.c) === f.dataset.cq); if (!c) return;

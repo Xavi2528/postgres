@@ -11,7 +11,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/enc_hores.php';    // 2.576: control d'encàrrecs per hores (fitxa de l'article › Dades Caixa)
 require_once __DIR__ . '/artcontrol.php';   // 2.429: actl_albarans() (els albarans també compten al màxim)
 
-const BW_CONF_DEF = ['actiu' => '0', 'titol' => 'Encàrrecs', 'text' => '', 'bizum_tel' => '', 'bizum_nom' => '', 'hores' => '24', 'dies' => '30', 'tarifa' => '1', 'botigues' => '', 'hores_rec' => '', 'externes' => '', 'email_de' => '', 'smtp_host' => '', 'smtp_port' => '587', 'smtp_cta' => '', 'smtp_pw' => '', 'prova_a' => ''];
+const BW_CONF_DEF = ['actiu' => '0', 'titol' => 'Encàrrecs', 'text' => '', 'bizum_tel' => '', 'bizum_nom' => '', 'hores' => '24', 'dies' => '30', 'tarifa' => '1', 'botigues' => '', 'hores_rec' => '', 'externes' => '', 'email_de' => '', 'smtp_host' => '', 'smtp_port' => '587', 'smtp_cta' => '', 'smtp_pw' => '', 'prova_a' => '', 'enl_web' => '', 'enl_clau' => ''];   // 2.881: enllaç amb l'altra web (inc/enllac.php)
 
 /** Taules (abans de cap transacció: CREATE / ALTER fan commit). */
 function bw_taules(): void {

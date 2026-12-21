@@ -221,6 +221,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && !$err) {
                 if ($nom === '') throw new RuntimeException("Botiga d'una altra empresa $i: posa el nom de la botiga.");
                 $ext[] = ['emp' => $emp, 'nom' => $nom, 'web' => $web, 'bot' => (int)$bt];
             }
+            // 2.881: enllaç amb l'altra web (consultar encàrrecs). Clau buida = es queda la que hi havia; «treure» = sense enllaç
+            $enlW = bw_web_net((string)($_POST['enl_web'] ?? '')); $enlK = trim((string)($_POST['enl_clau'] ?? ''));
+            if ($enlW !== '' && !bw_web_ok($enlW)) throw new RuntimeException("Enllaç: posa l'adreça de l'altra web (p. ex. riera.fleca360.com).");
+            if ($enlK === '') $enlK = (string)bw_conf()['enl_clau'];
+            if ($enlW !== '' && !preg_match('/^[A-Za-z0-9]{24,80}$/', $enlK)) throw new RuntimeException("Enllaç: la clau ha de tenir de 24 a 80 lletres o números (prem «Clau nova» i posa la mateixa a l'altra web).");
+            if ($enlW === '' || !empty($_POST['enl_treure'])) { $enlW = ''; $enlK = ''; }
             $grups = [];
             for ($g = 1; $g <= BW_GRUPS; $g++) {
                 $nom = mb_substr(trim((string)($_POST['gnom'][$g] ?? '')), 0, 40); $arts = [];
@@ -259,7 +265,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && !$err) {
                 bw_conf_desar(['actiu' => !empty($_POST['actiu']) ? '1' : '0', 'titol' => mb_substr(trim((string)($_POST['titol'] ?? '')), 0, 60), 'text' => mb_substr(trim((string)($_POST['text'] ?? '')), 0, 600),
                     'bizum_tel' => $btel, 'bizum_nom' => mb_substr(trim((string)($_POST['bizum_nom'] ?? '')), 0, 60), 'hores' => (string)(int)$hores, 'dies' => (string)(int)$dies,
                     'tarifa' => (string)max(1, (int)($_POST['tarifa'] ?? 1)), 'botigues' => implode(',', $bots), 'hores_rec' => mb_substr(trim((string)($_POST['hores_rec'] ?? '')), 0, 200),
-                    'externes' => json_encode($ext, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);   // 2.811: el correu ja no es desa aquí (Empresa › Correu de l'empresa)
+                    'externes' => json_encode($ext, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 'enl_web' => $enlW, 'enl_clau' => $enlK]);   // 2.811: el correu ja no es desa aquí (Empresa › Correu de l'empresa)
                 // 2.497: logo (ja reduït al navegador, PNG / JPEG / WebP; no SVG)
                 $ld = (string)($_POST['logo_dada'] ?? '');
                 if (!empty($_POST['logo_treure'])) ex('DELETE FROM web_logo WHERE id = 1');
@@ -509,6 +515,23 @@ finestra('Botiga web', 'tresoreria', [['desar', 'Desar', 'submit:desar'], ['inf'
      <td><input name="xbot[<?= $i ?>]" inputmode="numeric" value="<?= h((string)$x['bot']) ?>" style="width:7ch"><?= $x['web'] !== '' ? ' <a class="bt" href="' . h(bw_externa_url($x)) . '" target="_blank" rel="noopener" title="Obrir la seva botiga web">↗</a>' : '' ?></td></tr>
    <?php endfor; ?>
    </tbody></table>
+
+   <h3 style="margin-top:14px">🔗 Enllaç amb l'altra web (consultar encàrrecs)</h3>
+   <p class="mut">Per veure els encàrrecs de l'altra empresa (Caixa › Encàrrecs › lupa i Oficina › Encàrrecs de l'altra web). Posa aquí l'adreça de l'altra web i, a l'altra, l'adreça d'aquesta. La clau ha de ser <b>la mateixa a les dues</b>: prem «Clau nova», copia-la i enganxa-la a l'altra web. Només es consulta: no es toca res de l'altra.</p>
+   <?php $enlK0 = (string)$c['enl_clau']; ?>
+   <p><label>Web de l'altra empresa <input name="enl_web" maxlength="100" value="<?= h((string)$c['enl_web']) ?>" placeholder="riera.fleca360.com" autocapitalize="off" spellcheck="false" style="width:28ch"></label>
+    <label>Clau <input name="enl_clau" id="enlK" class="pwd" maxlength="80" value="" placeholder="<?= $enlK0 !== '' ? '•••••• (desada)' : 'cap' ?>" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore style="width:34ch"></label>
+    <button type="button" class="bt" id="enlNova">🔑 Clau nova</button> <button type="button" class="bt" id="enlCopia">📋 Copiar</button>
+    <?php if ($c['enl_web'] !== ''): ?><label><input type="checkbox" name="enl_treure" value="1"> Treure l'enllaç</label> <a class="bt" href="enllac_enc.php">📋 Veure els seus encàrrecs</a><?php endif; ?></p>
+   <script>
+   (function () {
+     const k = document.getElementById('enlK'), avisa = t => window.erpPregunta ? window.erpPregunta(t, true) : alert(t);
+     document.getElementById('enlNova').onclick = () => { const a = new Uint8Array(24); crypto.getRandomValues(a); const s = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+       k.value = Array.from(a, x => s[x % s.length]).join('') + Array.from(crypto.getRandomValues(new Uint8Array(8)), x => s[x % s.length]).join(''); k.classList.remove('pwd'); k.select(); };
+     document.getElementById('enlCopia').onclick = async () => { if (!k.value) { avisa('La clau desada no es mostra: prem «Clau nova», copia-la i desa a les dues webs.'); return; }
+       try { await navigator.clipboard.writeText(k.value); avisa('Clau copiada. Enganxa-la a l\'altra web i desa a les dues.'); } catch (e) { k.classList.remove('pwd'); k.select(); } };
+   })();
+   </script>
   </details>
  <div class="bwc">
   <h3>✉️ Correu de prova</h3>

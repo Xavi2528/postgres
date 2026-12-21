@@ -1672,6 +1672,20 @@ if ($a === 'encw_cerca') {
     foreach ($r as &$x) { $x['bn'] = encw_botiga($B, (int)$x['tienda']); $x['doc'] = enc_codi((int)$x['doc'], (int)$x['any']); } unset($x);
     json_out($r);
 }
+// 5.119 (21/12/2026, l'usuari: «hemos de consultar los encargos entre cangirabent i riera.fleca360.com» · «cangirabent solo consulta los
+// encargos»): la lupa també busca a l'altra web per l'enllaç de Botiga web (erpweb/inc/enllac.php). NOMÉS CONSULTA.
+function encx_conf(): array {
+    try { $B = encw_base(); $r = []; foreach (q("SELECT clau, valor FROM `$B`.web_conf WHERE clau IN ('enl_web', 'enl_clau')") as $x) $r[(string)$x['clau']] = (string)$x['valor']; return $r; }
+    catch (Throwable $e) { return []; }
+}
+if ($a === 'encx_cerca' || $a === 'encx_lin') {
+    require_once dirname(__DIR__) . '/erpweb/inc/enllac.php';
+    $cf = encx_conf(); if (($cf['enl_web'] ?? '') === '') json_out($a === 'encx_cerca' ? ['l' => []] : ['error' => "No hi ha enllaç amb l'altra web."]);
+    $p = $a === 'encx_cerca' ? ['acc' => 'cerca', 'q' => mb_substr(trim((string)($_GET['q'] ?? '')), 0, 40)]
+                             : ['acc' => 'lin', 'tienda' => (int)($_GET['tienda'] ?? 0), 'any' => (int)($_GET['any'] ?? 0), 'doc' => (int)($_GET['doc'] ?? 0)];
+    $j = enl_crida($cf['enl_web'], $cf['enl_clau'] ?? '', $p); $j['web'] = $cf['enl_web'];
+    json_out($j);
+}
 if (($a === 'encw_cobrar' || $a === 'encw_portar') && $_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     $in = json_decode(file_get_contents('php://input'), true) ?: [];
