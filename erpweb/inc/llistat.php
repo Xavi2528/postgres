@@ -58,6 +58,13 @@ function llistat_lletra_css(): string {
 /** 2.666: $enviaMail (opcional) envia el correu en lloc del llistat: rep l'adreça i torna [bé?, missatge] (factura electrònica signada). */
 function llistat_sortida(array $pagines, string $titol, string $cssExtra = '', float $ample = 210, float $alt = 297, ?callable $enviaMail = null): void {
     if (!empty($_GET['excel']) || !empty($_GET['csv'])) { llistat_excel($pagines, $titol, !empty($_GET['csv'])); return; }
+    // 2.871 (l'usuari: «en los listados debajo de la fecha se ha de poner el nombre de los filtros que lleva»): els filtres triats (erp.js, &_filt=), sota la capçalera de cada pàgina
+    $filt = trim(mb_substr((string)($_GET['_filt'] ?? ''), 0, 400));
+    if ($filt !== '') {
+        $lf = '<div class="lfilt">' . h(t('Filtres') . ': ' . $filt) . '</div>';
+        $pagines = array_map(fn($p) => preg_replace('~(<div class="lcap">(?:(?!<div).)*?</div>)~s', '$1' . str_replace(['\\', '$'], ['\\\\', '\\$'], $lf), $p, 1), $pagines);
+        $cssExtra .= '.lfilt{font-size:.92em;color:#000;margin:-2px 0 6px;font-style:italic}';
+    }
     $html = str_replace('</head>', llistat_css($cssExtra) . '</head>', qr2_pagina(['pagines' => $pagines, 'ample' => $ample, 'alt' => $alt], $titol . ' - ' . count($pagines) . ' ' . t('Pag')));
     $email = ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && is_string($_POST['email'] ?? null) ? trim($_POST['email']) : '';
     if ($email !== '') {

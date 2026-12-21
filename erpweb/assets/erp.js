@@ -757,9 +757,32 @@
     var il = lb.querySelector('input'); try { var gl = localStorage.getItem(clauL); if (gl) il.value = gl; } catch (e) {}
     il.addEventListener('change', function () { var v = parseFloat(String(il.value).replace(',', '.')); if (!(v >= 6 && v <= 20)) v = 8.6; il.value = v; try { if (v === 8.6) localStorage.removeItem(clauL); else localStorage.setItem(clauL, String(v)); } catch (e) {} });
   }
+  // 2.871 (l'usuari: «en los listados debajo de la fecha se ha de poner el nombre de los filtros que lleva»): el que s'ha triat al formulari
+  //      (botigues marcades, torn, sèrie, grups, opcions…), en text, va al llistat com &_filt= (inc/llistat.php el posa sota la capçalera)
+  var filtresLl = function (f) {
+    var net = function (s) { return String(s || '').replace(/\s+/g, ' ').trim(); }, parts = [], grups = {};
+    Array.prototype.forEach.call(f.elements, function (el) {
+      if (!el.name || el.disabled || /^(lletra|des|fin|csrf|_filt)$/.test(el.name) || el.type === 'hidden' || el.type === 'date' || el.type === 'button' || el.type === 'submit') return;
+      var lab = el.closest('label'), nom = '';
+      if (lab) { var sp = lab.querySelector('span'); nom = net(sp ? sp.textContent : ''); }
+      if (el.type === 'checkbox' || el.type === 'radio') {
+        if (!el.checked) return;
+        var tr = el.closest('tr');
+        if (tr) {   // llista de botigues, grups... amb casella: el text de la fila, agrupat pel títol de la taula
+          var th = tr.closest('table') && tr.closest('table').querySelector('thead th:last-child'), g = net(th ? th.textContent : el.name);
+          (grups[g] = grups[g] || []).push(net(tr.textContent)); return;
+        }
+        var tx = net(lab ? lab.textContent : el.value); if (tx) parts.push(tx); return;
+      }
+      if (el.tagName === 'SELECT') { if (el.selectedIndex <= 0) return; parts.push((nom ? nom + ': ' : '') + net(el.options[el.selectedIndex].textContent)); return; }
+      var v = net(el.value); if (v === '') return; parts.push((nom ? nom + ': ' : '') + v);
+    });
+    Object.keys(grups).forEach(function (g) { parts.push(g + ': ' + grups[g].join(', ')); });
+    return parts.join(' · ').slice(0, 400);
+  };
   if (fl) {
     var obreLl = function (extra) {
-      var url = fl.dataset.llistat + '?' + new URLSearchParams(new FormData(fl)).toString() + (extra || '');
+      var url = fl.dataset.llistat + '?' + new URLSearchParams(new FormData(fl)).toString() + '&_filt=' + encodeURIComponent(filtresLl(fl)) + (extra || '');
       if (extra === '&imprimir=1' && window.F360imp && F360imp.marc && F360imp.marc(url)) return;   // 2.153: Impressora = directe, sense passar per la pantalla
       var a = document.createElement('a'); a.href = '#'; a.dataset.pdf = url; a.dataset.titol = document.title; document.body.appendChild(a); a.click(); a.remove();
     };
@@ -777,7 +800,7 @@
         + '</div><div style="text-align:right;margin-top:14px"><button type="button" data-f="" style="font:15px Arial;color:#000;padding:6px 14px;cursor:pointer">' + (es ? 'Cancelar' : 'Cancel·lar') + '</button></div>';
       d.addEventListener('close', function () { d.remove(); });
       d.addEventListener('click', function (ev) { var b = ev.target.closest('button[data-f]'); if (!b) return; var f = b.dataset.f; d.close(); if (!f) return;
-        var u = fl.dataset.llistat + '?' + new URLSearchParams(new FormData(fl)).toString(); F360imp.desa(document.title.replace(/ - Oficina$/, ''), f === 'excel' ? 'xlsx' : f, f === 'pdf' ? { pag: u } : { url: u + '&' + f + '=1' }); });
+        var u = fl.dataset.llistat + '?' + new URLSearchParams(new FormData(fl)).toString() + '&_filt=' + encodeURIComponent(filtresLl(fl)); F360imp.desa(document.title.replace(/ - Oficina$/, ''), f === 'excel' ? 'xlsx' : f, f === 'pdf' ? { pag: u } : { url: u + '&' + f + '=1' }); });
       document.body.appendChild(d); d.showModal();
     });
     document.addEventListener('keydown', function (ev) { if ((ev.ctrlKey || ev.metaKey) && /^[sp]$/i.test(ev.key) && !document.querySelector('dialog[open]')) { ev.preventDefault(); obreLl(ev.key.toLowerCase() === 'p' ? '&imprimir=1' : ''); } });
