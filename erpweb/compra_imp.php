@@ -18,6 +18,7 @@ foreach ($claus as $k) {
     if (strtoupper((string)$cab['alb_serie']) === SERIE_PRIVADA && !veu_serie()) continue;
     $lin = q("SELECT * FROM `$tl` WHERE `any` = ? AND lin_clave = ? ORDER BY lin_num", [$any, $k]);
     $pr = q1('SELECT * FROM proveed WHERE g_cod = ?', [(int)$cab['alb_cli']]) ?? [];
+    $mails[(int)$cab['alb_cli']] = trim((string)($pr['g_mail'] ?? ''));   // 2.876 (l'usuari: «al hacer e-mail ya tendría de escribir el e-mail del cliente o del proveedor»)
     $cap = function (int $n) use ($cab, $pr, $emp, $nomDoc, $t) {
         $adr = array_filter([(string)($pr['g_dir'] ?? $pr['g_dom'] ?? ''), trim((string)($pr['g_cpo'] ?? '') . ' ' . (string)($pr['g_pob'] ?? '')), !empty($pr['g_dni']) ? 'NIF ' . $pr['g_dni'] : '']);
         return '<div class="fcap"><div><b>' . h((string)($emp['em_nom'] ?? '')) . '</b><br>' . h((string)($emp['em_dir'] ?? '')) . '<br>' . h((string)($emp['em_pob'] ?? '')) . '<br>NIF ' . h((string)($emp['em_dni'] ?? '')) . '</div>'
@@ -36,5 +37,6 @@ foreach ($claus as $k) {
     $files[] = $tt;
     $pagines = array_merge($pagines, llistat_pagines($cap, $files, 40));
 }
+$mails = array_unique($mails ?? []); if (count($mails) === 1 && filter_var(reset($mails), FILTER_VALIDATE_EMAIL)) $GLOBALS['LLISTAT_MAIL'] = reset($mails);   // 2.876: un sol proveïdor amb correu
 if (!$pagines) $pagines = ['<div class="lfull"><p>' . h(t('Aquest document no existeix.')) . '</p></div>'];
 llistat_sortida($pagines, t($nomDoc) . ' ' . implode(', ', $claus), '.fcap{display:flex;justify-content:space-between;margin-bottom:6mm}.fcli{border:.3mm solid #000;padding:2mm 4mm;min-width:80mm}');

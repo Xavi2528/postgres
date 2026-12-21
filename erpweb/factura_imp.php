@@ -15,7 +15,7 @@ $pagines = []; $ample = 210; $alt = 297; $cache = [];
 foreach ($claus as $k) {
     [$any, $k] = imp_any_clau($anyTreball, $k);
     $cab = q1('SELECT * FROM faccabc WHERE `any` = ? AND alb_clave = ?', [$any, $k]); if (!$cab) continue;
-    $lin = fac_linies($any, $k); $cli = q1('SELECT * FROM clients WHERE cli_cod = ?', [(int)$cab['alb_cli']]) ?? [];
+    $lin = fac_linies($any, $k); $cli = q1('SELECT * FROM clients WHERE cli_cod = ?', [(int)$cab['alb_cli']]) ?? []; $mails[(int)$cab['alb_cli']] = trim((string)($cli['cli_mail'] ?? ''));   // 2.876
     $pago = $cab['alb_pago'] ? (q1('SELECT * FROM fpago WHERE g_cod = ?', [(int)$cab['alb_pago']]) ?? []) : [];
     $vfQr = VF_DISPONIBLE ? vf_qr_html(vf_de(db(), '', vf_origen_fac((int)$any, $k))) : '';   // 2.546: VeriFactu (apagat). Registrada: factura senzilla (els formats QR2 encara no porten el QR)
     $rec = fac_rect((int)$any, $k);   // 2.547: rectificativa (si no ho és, null)
@@ -59,4 +59,5 @@ $enviaMail = !$efac ? null : function (string $a) use ($efac, $claus): array {
     if (count($claus) > 1) return [false, t('Hi ha factures de clients amb factura electrònica (XML): envia-les d\'una en una.')];
     return efac_envia_signada($efac[0][0], $efac[0][1], $a);
 };
+$mails = array_unique($mails ?? []); if (count($mails) === 1 && filter_var(reset($mails), FILTER_VALIDATE_EMAIL)) $GLOBALS['LLISTAT_MAIL'] = reset($mails);   // 2.876: correu del client
 llistat_sortida($pagines, t('Factura') . ' ' . implode(', ', $claus), '.fcap{display:flex;justify-content:space-between;margin-bottom:6mm}.fcli{border:.3mm solid #000;padding:2mm 4mm;min-width:80mm}', $ample, $alt, $enviaMail);

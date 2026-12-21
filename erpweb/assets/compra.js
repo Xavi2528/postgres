@@ -411,10 +411,14 @@
       if (buida(dest)) { enfoca(dest); return; }
       var x = q(dest, m[1]); if (x) { actual = dest; x.focus(); x.select(); }
     });
-    // F2 al codi d'article: amb proveïdor, els seus articles; sense, tots
+    // 2.876 (l'usuari: «en albaranes, en artículos el F2 nos enseña los artículos y la tecla F3 los artículos del proveedor mismo»):
+    //       al codi d'article, F2 = tots els articles de compra; F3 = només els del proveïdor. Si amb F2 es tria un article que el proveïdor
+    //       no té, ja pregunta si se li dona d'alta la fila a la fitxa de l'article (el «change» de més amunt, 2.87)
     tbody.addEventListener('keydown', function (ev) {
-      if (ev.key !== 'F2' || !ev.target.classList.contains('art') || ev.target.readOnly || !prov.value.trim() || !window.erpCercaCamp) return;
+      if ((ev.key !== 'F2' && ev.key !== 'F3') || !ev.target.classList.contains('art') || ev.target.readOnly || !window.erpCercaCamp) return;
       ev.preventDefault(); ev.stopPropagation();
+      if (ev.key === 'F2') { window.erpCercaCamp(ev.target, { tipus: 'artcompra', titol: form.dataset.msgArts }); return; }
+      if (senseProv()) return;
       window.erpCercaCamp(ev.target, { tipus: 'artprov', titol: form.dataset.msgArtp, extra: '&prov=' + encodeURIComponent(prov.value.trim()) });
     });
     // Sempre que ens movem es recalcula (també en sortir d'un camp de la línia)
