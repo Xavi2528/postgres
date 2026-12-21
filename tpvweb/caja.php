@@ -1220,6 +1220,7 @@ const aPagar = () => encRef ? r2(Math.max(0, total() - encRef.efe)) : total();  
 const isoD = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 const DIES = ['Diumenge', 'Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres', 'Dissabte'];
 let encF = isoD(new Date()), encTots = true, encOrd = 'n', encSel = null, encL = [];
+let encPendPrimer = true;   // 5.110 (l'usuari: «si vols veure d'una altra manera cliques el que vols veure»): pendents primer només en obrir la llista
 // 3.25 (l'usuari: «la data dels encàrrecs, quan sortim d'un, sempre torna a la data del dia»): es recorda el dia del darrer encàrrec
 // en aquest aparell (també si se surt de la caixa); el següent encàrrec surt amb aquell dia, si encara no ha passat
 const encUlt = {get: () => { try { const v = localStorage.getItem('tpv_enc_fec') || ''; return /^\d{4}-\d{2}-\d{2}$/.test(v) && v >= isoD(new Date()) ? v : ''; } catch (e) { return ''; } },
@@ -1304,7 +1305,7 @@ async function miraCredMati() {
 setTimeout(miraCredMati, 6000); setInterval(miraCredMati, 15000);
 async function abreEnc() {
   if (!cajero) { abreCajeros(true); return; }
-  encFil = 0; encV(1);
+  encFil = 0; encV(1); encPendPrimer = true; encOrd = 'n';
   encF = isoD(new Date()); encSel = null;   // 5.22 (l'usuari: «cuando entramos en encargos siempre ha de salir la del dia»)
   const nous = encWNous.slice();
   if (nous.length) {
@@ -1349,7 +1350,7 @@ async function pintaEncLista(doc) {
   encL = j.l.filter(e => (!q || String(e.n || '').toLowerCase().includes(q) || String(e.cli) === q)
     && (!encFil || encFil === 4 || (encFil === 1 ? !!+e.pl : encFil === 3 ? !!+e.wb : !+e.pl && !+e.wb)));
   // 5.109 (l'usuari: «en la lista de encàrrecs lo primero que se ve siempre son los pendientes»): els no servits primer, després l'ordre triat
-  encL.sort((a, b) => ((a.tic === 'SI') - (b.tic === 'SI')) || (k === 'doc' ? encOrdN(a.doc) - encOrdN(b.doc) : num ? (+a[k] || 0) - (+b[k] || 0) : String(a[k] || '').localeCompare(String(b[k] || ''))));
+  encL.sort((a, b) => (encPendPrimer && ((a.tic === 'SI') - (b.tic === 'SI'))) || (k === 'doc' ? encOrdN(a.doc) - encOrdN(b.doc) : num ? (+a[k] || 0) - (+b[k] || 0) : String(a[k] || '').localeCompare(String(b[k] || ''))));
   if (doc) encSel = String(j.doc || doc); else if (!encE()) encSel = encL.length ? String(encL[0].doc) : null;
   $('encLista').innerHTML = encL.length ? encL.map(e => `<tr data-r="${e.doc}" class="${String(e.doc) === encSel ? 'on' : ''}${encWVistos.has(String(e.doc)) ? ' wnou' : ''}${e.tic === 'SI' ? ' serv' : +e.prep ? ' prep' : (+e.pl ? ' plan' : (+e.wb ? ' web' : ''))}"><td>${+e.pl ? '📅 ' : ''}${+e.wb ? '<span class="mwb">WEB</span>' : ''}${+e.ob ? '<span class="mob">A 🎁</span>' : ''}${e.doc}</td><td>${esc(e.caj || '')}</td><td class="n">${e.cli ?? ''}</td><td>${esc(e.n || '')}</td><td class="n">${es(+e.t)}</td><td class="n">${+e.efe > 0 ? es(+e.efe) : ''}</td><td>${esc(e.h || '')}</td><td>${esc(e.tel || '')}</td><td class="n">${+e.per ? +e.per : ''}</td></tr>`).join('') : '<tr><td colspan="9">' + (encFil ? 'No hi ha encàrrecs ' + (encFil === 1 ? 'de plantilla' : encFil === 3 ? 'per internet' : 'fets a mà') + ' aquest dia.' : 'No hi ha encàrrecs aquest dia.') + '</td></tr>';
   pintaEncDet();
@@ -1390,7 +1391,7 @@ async function encMenu(e, lin) {
   else if (op === 's') { const j = await apiPost('enc_servit', {doc: e.doc}); if (j.error) { $('encErr').textContent = j.error; return; } pintaEncLista(); }
   else if (op === 'p') { const j = await apiPost('enc_preparat', {doc: e.doc, on: !+e.prep}); if (j.error) { $('encErr').textContent = j.error; return; } pintaEncLista(); }
 }
-document.querySelectorAll('#mEnc th[data-o]').forEach(th => th.onclick = () => { encOrd = th.dataset.o; pintaEncLista(); });
+document.querySelectorAll('#mEnc th[data-o]').forEach(th => th.onclick = () => { encOrd = th.dataset.o; encPendPrimer = false; pintaEncLista(); });
 $('encAnt').onclick = () => encMou(-1); $('encSeg').onclick = () => encMou(1);
 $('encHoy').onclick = () => { encF = isoD(new Date()); encSel = null; pintaEncLista(); };
 $('encFecD').onchange = () => { if ($('encFecD').value) { encF = $('encFecD').value; encSel = null; pintaEncLista(); } };
@@ -1398,7 +1399,7 @@ $('encQ').onclick = () => encKbAbre('cerca');   // la lupa: teclat gran i cerca 
 let encFil = 0;                                   // 0 = tots, 1 = només els de plantilla, 2 = només els fets a mà, 3 = els de la botiga web, 4 = pendents (4.98, l'usuari: el botó PENDENTS fora, va dins de VEURE)
 $('encFil').onclick = async () => {   // 4.99: en lloc de passar d'un a l'altre, surten totes les opcions per triar
   const op = await triaOp('Quins encàrrecs vols veure?', [{c: 1, d: '📋 TOTS'}, {c: 5, d: '⏳ PENDENTS'}, {c: 2, d: '📅 DE PLANTILLA'}, {c: 3, d: '✍ FETS A MÀ'}, {c: 4, d: '🌐 PER INTERNET'}]);
-  if (!op) return; encFil = [0, 0, 1, 2, 3, 4][op]; encSel = null; pintaEncLista(); };
+  if (!op) return; encFil = [0, 0, 1, 2, 3, 4][op]; encPendPrimer = false; encSel = null; pintaEncLista(); };
 $('encBus').onclick = async () => { const n = ((await demana('Número d\'encàrrec', '', 'num')) || '').trim(); if (/^(20\d\d\s*-\s*)?\d+$/.test(n)) { $('encQ').value = ''; pintaEncLista(n); } };
 const encPas = n => { const i = encL.findIndex(x => String(x.doc) === encSel); const t = encL[Math.min(encL.length - 1, Math.max(0, i + n))]; if (t) { encSel = String(t.doc); pintaEncDet(); const tr = document.querySelector('#encLista tr.on'); if (tr) tr.scrollIntoView({block: 'nearest'}); } };   // 5.103 (l'usuari: «al ir hacia abajo con las flechas los encargos no suben»)
 $('encUp').onclick = () => encPas(-1); $('encDown').onclick = () => encPas(1);
