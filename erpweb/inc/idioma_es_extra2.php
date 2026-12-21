@@ -2313,4 +2313,5 @@ return [
     'Clients de facturació' => 'Clientes de facturación', 'Clients de botigues' => 'Clientes de tiendas',   // 2.855
     'Amagar Utilitats' => 'Esconder Utilidades', 'Sense connexió amb el servidor.' => 'Sin conexión con el servidor.',   // 2.857
     'Les impressores d\'aquest ordinador' => 'Las impresoras de este ordenador', 'Tornar a connectar' => 'Volver a conectar', 'no connecta' => 'no conecta',   // 2.866–2.868
+    '(de dilluns a diumenge de la data inicial)' => '(de lunes a domingo de la fecha inicial)',   // 2.872
 ];

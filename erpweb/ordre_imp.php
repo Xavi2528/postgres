@@ -8,14 +8,16 @@ require_login();
 $g = $_GET; $any = any_actual();
 $des = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($g['des'] ?? '')) ? $g['des'] : date('Y-m-d');
 $fin = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($g['fin'] ?? '')) ? $g['fin'] : $des;
+// 2.872 (l'usuari, captura del FACWIN): Setmana = de dilluns a diumenge de la setmana de la data inicial
+if (!empty($g['setm'])) { $des = date('Y-m-d', strtotime($des . ' -' . ((int)date('N', strtotime($des)) - 1) . ' days')); $fin = date('Y-m-d', strtotime($des . ' +6 days')); }
 $w = ['a.`any` BETWEEN ? AND ?', 'a.alb_fec BETWEEN ? AND ?']; $p = [(int)substr($des, 0, 4), (int)substr($fin, 0, 4), $des, $fin];
 series_filtre($g, 'a.alb_serie', $w, $p);   // (2.25) una o vàries sèries
-foreach (['num' => 'a.alb_num', 'cli' => 'a.alb_cli', 'via' => 'CAST(a.alb_via AS UNSIGNED)', 'ruta' => 'a.alb_ruta'] as $k => $c) {
+foreach (['num' => 'a.alb_num', 'cli' => 'a.alb_cli', 'via' => 'CAST(a.alb_via AS UNSIGNED)', 'ruta' => 'a.alb_ruta', 'rep' => 'a.alb_rep'] as $k => $c) {   // 2.872: Repartidor
     if ((int)($g[$k . '_i'] ?? 0)) { $w[] = "$c >= ?"; $p[] = (int)$g[$k . '_i']; } if ((int)($g[$k . '_f'] ?? 0)) { $w[] = "$c <= ?"; $p[] = (int)$g[$k . '_f']; }
 }
 if (($g['gven'] ?? '') !== '') { $w[] = 'c.cli_ven = ?'; $p[] = (int)$g['gven']; }
 filtre_grup_cam($g, 'c.cli_gcli', "COALESCE(NULLIF(a.alb_veh, ''), c.cli_veh)", $w, $p);   // 2.571
-$rep = !empty($g['rep']); $zero = !empty($g['zero']); $gart = (string)($g['gart'] ?? ''); $gprod = (string)($g['gprod'] ?? '');
+$rep = !empty($g['rep']); $zero = !empty($g['zero']); $gart = (string)($g['gart'] ?? ''); $gprod = (string)($g['gprod'] ?? ''); $cfab = (string)($g['cfab'] ?? '');   // 2.872
 $err = ''; $cabs = []; $gruArt = [];
 try {
     $cabs = q('SELECT a.alb_clave, a.alb_serie, a.alb_num, a.alb_fec, a.alb_cli, a.alb_via, a.alb_pts, c.cli_raz FROM albcab a LEFT JOIN clients c ON c.cli_cod = a.alb_cli WHERE ' . implode(' AND ', $w)
@@ -23,7 +25,8 @@ try {
     if ($gart !== '') foreach (q('SELECT art_cod, art_gru FROM articles') as $x) $gruArt[(int)$x['art_cod']] = (string)$x['art_gru'];
 } catch (Throwable $e) { error_log('erpweb ordre: ' . $e->getMessage()); $err = motivo_bd($e); }
 // línies que surten: no les de 0 (si no es demana), i del grup d'article / de producció triat
-$filtre = function (array $l) use ($zero, $gart, $gprod, $gruArt): bool {
+$filtre = function (array $l) use ($zero, $gart, $gprod, $gruArt, $cfab): bool {
+    if ($cfab !== '' && (string)(int)($l['lin_cfab'] ?? 0) !== (string)(int)$cfab) return false;   // 2.872: Centre Fabricació de la línia
     if (!$zero && (float)($l['lin_can'] ?? 0) == 0 && (float)($l['lin_dev'] ?? 0) == 0) return false;
     if ($gart !== '' && (!(int)($l['lin_art'] ?? 0) || ($gruArt[(int)$l['lin_art']] ?? '') !== $gart)) return false;
     if ($gprod !== '' && (string)($l['lin_gru1'] ?? '') !== $gprod) return false;
