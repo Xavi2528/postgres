@@ -1441,7 +1441,8 @@ function abreEncForm() {
   $('encTit').textContent = r ? 'ENCARREC Nº ' + r.doc : 'TOTAL ENCARREC'; $('encTot').textContent = es(total());
   $('encNom').value = r ? r.nom || '' : (cli ? cli.n : ''); $('encTel').value = r ? r.tel : (cli && cli.tel ? cli.tel : '');
   $('encFec').value = r ? r.fec : encNou.fec; $('encHor').value = r && /^\d{1,2}:\d\d$/.test(r.hor) ? r.hor.padStart(5, '0') : '';
-  $('encAcu').value = r && r.efe > 0 ? r.efe : ''; $('encAcu').disabled = !!r; $('encPer').value = r ? r.per || '' : '';
+  $('encAcu').value = r && r.efe > 0 ? String(r.efe).replace('.', ',') : ''; $('encAcu').disabled = false;   // 5.115: també en modificar (es torna a cobrar)
+$('encPer').value = r ? r.per || '' : '';
   $('encImpC').checked = !r;   // 5.57.5 (16/12/2026, l'usuari: «los encargos manuales… son gente que no viene nunca: el código de barras es necesario»): encàrrec nou → el paper del client surt marcat
    $('encImpO').checked = r ? r.ob : false;
   const lin = r ? r.lin : [];
@@ -1607,10 +1608,28 @@ $('encOk').onclick = async () => {
   // 5.114 (21/12/2026, l'usuari: «los encargos ha de pasar como están a cuenta si son efectivo o tarjeta igual que un ticket»): abans el a compte
   // era sempre en efectiu (19/11/2026). Ara el a compte obre la pantalla de cobrament del tiquet: EFECTIU ple, CAIXA (canvi), DATÀFON,
   // 0 + CAIXA = targeta i les altres formes (també una part en efectiu i la resta amb targeta). CAIXA/IMPRIMIR = imprimeix el del client.
+  encRepaga = false;
   if (!r && acu > 0) {
     abreCobro({t: acu, lbl: 'A COMPTE ENCÀRREC', sub: $('encNom').value.trim() + ' · total ' + es(total()) + ' €', acompte: true,
       paga: (forma, efe, imp) => encGuarda(forma === null ? null : forma, forma === null ? 0 : r2(+efe || 0), imp, acu)});
     return;
+  }
+  // 5.115 (21/12/2026, l'usuari: «en modificar se ha de poder modificar cómo lo han pagado»): si té a compte (o se n'hi posa), es pot tornar a
+  // cobrar: el d'abans es treu de la caixa i es grava el nou (import i forma) amb la pantalla de cobrament. Només dins la mateixa Z.
+  const vell = r ? r2(+r.efe || 0) : 0;
+  if (r && (vell > 0 || acu > 0)) {
+    if (acu > total() + 0.004) { $('encErr').textContent = 'El a compte no pot superar el total (' + es(total()) + ' €).'; return; }
+    const canvia = Math.abs(acu - vell) > 0.004 || await siNo('A cuenta ' + es(vell) + ' €.\n\n¿Cambiar cómo lo ha pagado (efectivo, tarjeta...)?');
+    if (canvia) {
+      encRepaga = true;
+      if (acu > 0) {
+        abreCobro({t: acu, lbl: 'A COMPTE ENCÀRREC Nº ' + r.doc, sub: (vell > 0 ? 'Abans ' + es(vell) + ' € (es treu) · ' : '') + 'total ' + es(total()) + ' €', acompte: true,
+          paga: (forma, efe, imp) => encGuarda(forma === null ? null : forma, forma === null ? 0 : r2(+efe || 0), imp, acu)});
+        return;
+      }
+      if (!await siNo('¿Quitar el a cuenta de ' + es(vell) + ' €? (hay que devolver el dinero al cliente)')) { encRepaga = false; return; }
+      const e0 = await encGuarda(null, 0, false, 0); if (e0) $('encErr').textContent = e0; return;
+    }
   }
   const err = await encGuarda(null, 0, false); if (err) $('encErr').textContent = err;
 };
@@ -1658,11 +1677,12 @@ function encConfirma(j) {
     open('mEncConf'); setTimeout(() => $('ecfQ').focus(), 50);
   });
 }
+let encRepaga = false;   // 5.115: modificar tornant a cobrar el a compte
 async function encGuarda(cobro, efectivo, impCob, acuTot, claveOfer, conf) {
   const r = encRef && encRef.mod ? encRef : null;
   const lin = [...document.querySelectorAll('#encTx [data-l]')].map(i => i.value);
   if (impCob) $('encImpC').checked = true;                    // CAIXA/IMPRIMIR = imprimir el del client
-  const j = await apiPost('enc_guardar', {doc: r ? r.doc : null, cajero: cajero.c, cliente: cli ? cli.c : null, nombre: $('encNom').value, tel: $('encTel').value, fecha: $('encFec').value, hora: $('encHor').value, acuenta: acuTot !== undefined ? acuTot : (parseFloat(($('encAcu').value || '0').replace(',', '.')) || 0), cobro, efectivo, per: $('encPer').value, ob: $('encImpO').checked, imp: $('encImpC').checked, obs: lin, clave_ofer: claveOfer || ofertaClau || '', conf: conf || null, lineas: lines.map(l => ({art: l.art, can: l.can, pre: l.pre, tar: l.tar, nota: l.nota || ''}))});
+  const j = await apiPost('enc_guardar', {doc: r ? r.doc : null, cajero: cajero.c, cliente: cli ? cli.c : null, nombre: $('encNom').value, tel: $('encTel').value, fecha: $('encFec').value, hora: $('encHor').value, acuenta: acuTot !== undefined ? acuTot : (parseFloat(($('encAcu').value || '0').replace(',', '.')) || 0), cobro, efectivo, per: $('encPer').value, ob: $('encImpO').checked, imp: $('encImpC').checked, obs: lin, clave_ofer: claveOfer || ofertaClau || '', conf: conf || null, repaga: r && encRepaga ? 1 : 0, lineas: lines.map(l => ({art: l.art, can: l.can, pre: l.pre, tar: l.tar, nota: l.nota || ''}))});
   if (j.error && j.confirma) { const c = await encConfirma(j); if (!c) return 'No confirmat per l\'obrador: l\'encàrrec NO s\'ha desat.'; return encGuarda(cobro, efectivo, impCob, acuTot, claveOfer, c); }
   if (j.error && j.oferta) { const c = await clauOferta(j); if (!c) return j.error; return encGuarda(cobro, efectivo, impCob, acuTot, c, conf); }
   if (j.error) return j.error;
