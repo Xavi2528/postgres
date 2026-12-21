@@ -1206,3 +1206,10 @@ header.titol:has(.ptitol:not([hidden])) > .sp{display:none}
 /* 2.887: capçalera dels documents bloquejada amb el client posat */
 input.bloc,select.bloc{background:#eceff3!important;color:#000!important;cursor:not-allowed}
 .paradacli{display:inline-block;width:16px;height:16px;margin:0 2px;align-self:center;border:1px dashed transparent;border-radius:3px}.paradacli:focus{outline:3px solid #2b6cb0;background:#fff3c4;border-color:#2b6cb0}
+/* 2.891 (l'usuari: «pruébame todo a 16»): documents (capçalera i línies) a 16 i el calendari més gran a tot arreu */
+.albcap,.albcap input,.albcap select,.albcap button,.albcap .cd{font-size:16px}
+.rej.linies input,.rej.linies td{font-size:16px}
+.rej.linies th{font-size:15px}
+.rej.linies input.art{width:8ch;max-width:8ch}
+.dtcal{font-size:24px;padding:0 4px}
+.dtcalp{font-size:19px}.dtcalp.e2{font-size:18px}.dtcalp td button{width:2.5em;height:2.5em}

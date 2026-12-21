@@ -1509,7 +1509,12 @@
       if (e.tagName === 'SELECT') e.style.pointerEvents = b ? 'none' : ''; else e.readOnly = b || e.id === 'serie';
       e.tabIndex = (b || e.id === 'serie') ? -1 : 0; e.classList.toggle('bloc', b);
     });
-    if (b && (document.activeElement === co || document.activeElement === fe)) { cl.focus(); if (cl.select) cl.select(); }
+    // 2.891: la data que es veu és el camp de text del calendari (.dtx) i el botó 📅: també bloquejats
+    var w = fe.closest('.dtw'), tx = w && w.querySelector('input.dtx'), bc = w && w.querySelector('.dtcal');
+    if (tx) { tx.readOnly = b; tx.tabIndex = b ? -1 : 0; tx.classList.toggle('bloc', b); }
+    if (bc) bc.disabled = b;
+    var ae = document.activeElement;
+    if (b && (ae === co || ae === fe || (tx && ae === tx))) { cl.focus(); if (cl.select) cl.select(); }
   }
   bloca(); cl.addEventListener('change', bloca);
   window.addEventListener('load', function () { setTimeout(bloca, 0); });
