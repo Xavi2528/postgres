@@ -1495,3 +1495,33 @@
   window.erpTriaDoc.data = function (f) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(f || ''); return m ? m[3] + '/' + m[2] + '/' + m[1] : (f || ''); };
   window.erpTriaDoc.n2 = function (x) { x = +x || 0; return x ? String(Math.round(x * 100) / 100) : '0'; };
 })();
+// 2.887 (21/12/2026, l'usuari: «cuando ya tiene el cliente abajo, lo de arriba no se puede modificar: sèrie, albarà i data bloquejades; una secretaria amb el ratolí ha anat a albarà»)
+// Previsió, Comandes, Albarans, Factures i Compres: amb el client (o proveïdor) posat, la sèrie, el número i la data ja no es poden tocar
+(function () {
+  'use strict';
+  var cl = document.getElementById('alb_cli'), co = document.getElementById('codi'), fe = document.getElementById('alb_fec');
+  if (!cl || !co || !fe || !cl.form) return;
+  var se = document.getElementById('alb_serie') || document.getElementById('serie');
+  function bloca() {
+    var b = cl.value.trim() !== '';
+    [se, co, fe].forEach(function (e) {
+      if (!e) return;
+      if (e.tagName === 'SELECT') e.style.pointerEvents = b ? 'none' : ''; else e.readOnly = b || e.id === 'serie';
+      e.tabIndex = (b || e.id === 'serie') ? -1 : 0; e.classList.toggle('bloc', b);
+    });
+    if (b && (document.activeElement === co || document.activeElement === fe)) { cl.focus(); if (cl.select) cl.select(); }
+  }
+  bloca(); cl.addEventListener('change', bloca);
+  window.addEventListener('load', function () { setTimeout(bloca, 0); });
+  // 2.887 (l'usuari: «cuando le doy intro a cliente, un cuadrado falso para poder copiar albarán o modificar albarán»): Intro al client → la parada;
+  // des d'allà Tab va a Copiar / Modificar i un altre Intro a les línies (dos Intros = directe als codis)
+  var lin = document.querySelector('#linies tbody'); if (!lin || cl.readOnly) return;
+  var pa = document.createElement('span'); pa.className = 'paradacli'; pa.tabIndex = 0; pa.title = 'Intro → línies · Tab → Copiar / Modificar';
+  var lb = cl.closest('label') || cl; lb.parentNode.insertBefore(pa, lb.nextSibling);
+  function aLinies() { var a = lin.querySelector('input.art:not([readonly])') || lin.querySelector('input:not([readonly]):not([type=hidden])'); if (a) { a.focus(); if (a.select) a.select(); } }
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key !== 'Enter' || ev.ctrlKey || ev.altKey) return;
+    if (ev.target === cl && cl.value.trim() !== '') { ev.preventDefault(); ev.stopImmediatePropagation(); cl.dispatchEvent(new Event('change', { bubbles: true })); pa.focus(); }
+    else if (ev.target === pa) { ev.preventDefault(); ev.stopImmediatePropagation(); aLinies(); }
+  }, true);
+})();

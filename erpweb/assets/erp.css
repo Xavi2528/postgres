@@ -1203,3 +1203,6 @@ dialog.dcopia .dchead input.dcq{font:16px Arial;color:#000;padding:6px 10px;bord
    centrat a l'espai que queda; lletres negres sobre verd clar (norma: lletres negres) */
 header.titol .ptitol{position:static;transform:none;margin:0 auto;flex:0 1 auto;min-width:0;background:#bfe8bf;color:#000;border:1px solid #2e7d32}
 header.titol:has(.ptitol:not([hidden])) > .sp{display:none}
+/* 2.887: capçalera dels documents bloquejada amb el client posat */
+input.bloc,select.bloc{background:#eceff3!important;color:#000!important;cursor:not-allowed}
+.paradacli{display:inline-block;width:16px;height:16px;margin:0 2px;align-self:center;border:1px dashed transparent;border-radius:3px}.paradacli:focus{outline:3px solid #2b6cb0;background:#fff3c4;border-color:#2b6cb0}
