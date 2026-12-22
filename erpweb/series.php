@@ -33,6 +33,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         header('Location: ' . $AQ . 'ok=1&c=' . rawurlencode($c)); exit;
     } catch (Throwable $e) { error_log('erpweb series: ' . $e->getMessage()); $err = $e instanceof PDOException ? motivo_bd($e) : $e->getMessage(); $cod = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($_POST['g_cod'] ?? ''))); }
 }
+serie_regul_alta();   // 2.928
 $ls = []; try { $ls = q('SELECT * FROM gserie ORDER BY g_cod'); } catch (Throwable $e) { $err = $err ?: motivo_bd($e); }
 if (!veu_serie()) $ls = array_values(array_filter($ls, fn($s) => strtoupper((string)$s['g_cod']) !== SERIE_PRIVADA));   // la B, només amb el permís
 // documents d'aquest exercici per sèrie (també les que no són a la taula, p. ex. la F dels obradors)

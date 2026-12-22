@@ -166,6 +166,7 @@ function rec_albara(int $tie, int $rec, string $nom, string $fec, array $ls): ?s
 }
 /** Acaba el recompte: l'estoc de la Caixa queda com s'ha comptat. $valida = nom de qui ha validat les diferències grans (null = ningú). Torna quants articles. */
 function rec_acaba(int $rec, int $tie, ?string $valida): int {
+    serie_regul_alta();   // 2.928: la sèrie G, donada d'alta (fora de la transacció)
     db()->beginTransaction();
     try {
         $r = q1('SELECT * FROM recompte WHERE id = ? AND tie = ? FOR UPDATE', [$rec, $tie]); if (!$r) throw new RuntimeException('Aquest recompte no existeix.');
