@@ -190,9 +190,11 @@ finestra($titD, 'tresoreria', [['txt', 'Pantalla', 'href:botigues.php'], '|', ['
 .diadia .caixa details.det{margin-top:6px;font-size:12px}.diadia .caixa details.det td{font-weight:400}
 .diadia .caixa details.det summary{cursor:pointer;color:#1d3f73}
 .diadia .caixa .altres{margin-top:6px;border-top:1px dashed #999;padding-top:4px;font-size:12px;color:#444}
+/* 2.916 (l'usuari, amb foto: «el ticket ha de ser más ancho y ha de poner el cliente»): Imprimir Tiquets sense la columna Caixa ni el refresc */
+.diadia.tiq .dcols{grid-template-columns:minmax(620px,1.1fr) minmax(460px,1fr)}.diadia.tiq .dcols>.dcol:nth-child(3),.diadia.tiq .drefr{display:none}.diadia.tiq .dtic{font-size:16px}
 @media (max-width:900px){.diadia .dcols{grid-template-columns:1fr}}
 </style>
-<div class="diadia" id="diadia" data-tx="<?= h(json_encode($TX, JSON_UNESCAPED_UNICODE)) ?>">
+<div class="diadia<?= isset($_GET['tiq']) ? ' tiq' : '' ?>" id="diadia" data-tx="<?= h(json_encode($TX, JSON_UNESCAPED_UNICODE)) ?>">
  <div class="dbar">
   <div class="dbots" id="dbots"><?php $obertes = botigues_obertes();
    foreach ($bots as $k => $n) { $ob = in_array((int)$k, $obertes, true);
@@ -203,7 +205,7 @@ finestra($titD, 'tresoreria', [['txt', 'Pantalla', 'href:botigues.php'], '|', ['
  </div>
  <div class="dcols">
   <div class="dcol"><h3><?= h(t('Tiquets')) ?> <b id="dntic"></b></h3>
-   <div class="rej" id="dllista" tabindex="0"><table><thead><tr><th class="n"><?= h(t('Núm.')) ?></th><th><?= h(t('Hora')) ?></th><th><?= h(t('Term.')) ?></th><th><?= h(t('Treballador')) ?></th><th><?= h(t('Forma')) ?></th><th class="n"><?= h(t('Total')) ?></th></tr></thead><tbody id="dtics"></tbody></table></div></div>
+   <div class="rej" id="dllista" tabindex="0"><table><thead><tr><th class="n"><?= h(t('Núm.')) ?></th><th><?= h(t('Hora')) ?></th><th><?= h(t('Term.')) ?></th><th><?= h(t('Treballador')) ?></th><th><?= h(t('Client')) ?></th><th><?= h(t('Forma')) ?></th><th class="n"><?= h(t('Total')) ?></th></tr></thead><tbody id="dtics"></tbody></table></div></div>
   <?php // 2.913 (22/12/2026, l'usuari: «imprimir tickets: tienda y fecha, todos los tickets de arriba abajo, iluminamos el que queremos y al lado lo que tiene; después lo imprimimos o lo miramos»): botó per imprimir el tiquet triat ?>
   <div class="dcol"><h3><?= h(t('Tiquet')) ?> <b id="dtnum"></b><button type="button" id="dtimp"<?= isset($_GET['tiq']) ? '' : ' hidden' ?> style="margin-left:8px;font-size:14px;font-weight:700;color:#000;padding:2px 10px;cursor:pointer" title="<?= h(t('Imprimir aquest tiquet')) ?>">🖨 <?= h(t('Imprimir')) ?></button></h3><div class="dtic" id="dtic"></div></div>
   <div class="dcol"><h3><?= h(t('Caixa')) ?> <b id="dzn"></b></h3>
@@ -215,7 +217,7 @@ finestra($titD, 'tresoreria', [['txt', 'Pantalla', 'href:botigues.php'], '|', ['
 <script>
 (function () {
   var $ = function (i) { return document.getElementById(i); }, TX = JSON.parse($('diadia').dataset.tx);
-  var tda = 0, tics = [], sel = -1, req = 0, reqL = 0;
+  var tda = 0, tics = [], sel = -1, req = 0, reqL = 0, TIQ = $('diadia').classList.contains('tiq');
   var avui = function (x) { x = x || new Date(); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
   var eu = function (v) { return (+v || 0).toLocaleString('es-ES', {minimumFractionDigits: 2, maximumFractionDigits: 2}); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); };
@@ -244,6 +246,7 @@ finestra($titD, 'tresoreria', [['txt', 'Pantalla', 'href:botigues.php'], '|', ['
       if (!igual) { tics = j.tics; pintaTics(); pintaCaixes(j.caixes); if (sol) $('dcaixes').scrollTop = scrC; }
       if (!tics.length) { sel = -1; $('dtic').innerHTML = '<p class="mut">' + esc(TX.cap) + '</p>'; $('dtnum').textContent = ''; return; }
       var i = tics.length - 1;
+      if (sol && abans) { for (var q = 0; q < tics.length; q++) if (clau(tics[q]) === abans && q < i) { sel = q; var tq = document.querySelector('#dtics tr[data-i="' + q + '"]'); if (tq) tq.classList.add('on'); return; } }   // 2.916: el que s'ha triat a mà es queda (abans saltava a l'últim)
       if (sol && clau(tics[i]) === abans) { sel = i; var tr = document.querySelector('#dtics tr[data-i="' + i + '"]'); if (tr) { tr.classList.add('on'); tr.scrollIntoView({block: 'nearest'}); } return; }   // ja era l'últim: no es tornen a demanar les línies
       tria(i);
     });
@@ -252,17 +255,18 @@ finestra($titD, 'tresoreria', [['txt', 'Pantalla', 'href:botigues.php'], '|', ['
   var falta = 10, hhmmss = function () { var d = new Date(); return [d.getHours(), d.getMinutes(), d.getSeconds()].map(function (x) { return String(x).padStart(2, '0'); }).join(':'); };
   setInterval(function () {
     if (document.hidden) { $('drel').textContent = '⏸'; return; }
+    if (TIQ) return;   // 2.916: a Imprimir Tiquets no es refresca sol (no canvia el tiquet triat)
     if (--falta <= 0) { falta = 10; carrega(true); $('dult').textContent = hhmmss(); }
     $('drel').textContent = falta;
   }, 1000);
   function pintaTics() {
     var h = '', zAnt = null, tot = 0;
     tics.forEach(function (t, i) {
-      if (t.z !== zAnt) { h += '<tr class="zsep"><td colspan="6">Z ' + t.z + '</td></tr>'; zAnt = t.z; }
+      if (t.z !== zAnt) { h += '<tr class="zsep"><td colspan="7">Z ' + t.z + '</td></tr>'; zAnt = t.z; }
       tot += +t.tot;
-      h += '<tr class="ttic" data-i="' + i + '"><td class="n">' + t.d + (t.off ? ' <span title="' + esc(TX.Sense + ' · ' + t.off) + '">📴</span>' : '') + '</td><td>' + esc(t.h) + '</td><td>' + esc(t.ter) + '</td><td>' + esc(t.nom) + '</td><td>' + esc(t.cob || TX.Efectiu) + '</td><td class="n">' + eu(t.tot) + '</td></tr>';
+      h += '<tr class="ttic" data-i="' + i + '"><td class="n">' + t.d + (t.off ? ' <span title="' + esc(TX.Sense + ' · ' + t.off) + '">📴</span>' : '') + '</td><td>' + esc(t.h) + '</td><td>' + esc(t.ter) + '</td><td>' + esc(t.nom) + '</td><td>' + (t.cli ? esc((t.clin || '').trim() || '#' + t.cli) : '') + '</td><td>' + esc(t.cob || TX.Efectiu) + '</td><td class="n">' + eu(t.tot) + '</td></tr>';
     });
-    $('dtics').innerHTML = h || '<tr><td colspan="6" class="mut">' + esc(TX.cap) + '</td></tr>';
+    $('dtics').innerHTML = h || '<tr><td colspan="7" class="mut">' + esc(TX.cap) + '</td></tr>';
     $('dntic').textContent = tics.length ? tics.length + ' · ' + eu(tot) + ' €' : '';
   }
   function tria(i) {
