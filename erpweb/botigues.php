@@ -335,7 +335,7 @@ finestra($titD, 'tresoreria', [['txt', 'Pantalla', 'href:botigues.php'], '|', ['
       // 2.921 (22/12/2026, l'usuari: «en la Z, que lo ves todo, tiene que haber monedas»): sortida i canvi de cada moneda i bitllet
       if (c.mon && c.mon.length) h += '<details class="det" data-z="m' + c.z + '"' + ' open' + '><summary>' + esc(TX.Monedes) + '</summary><table><tr class="mov"><td></td><td class="n"><b>' + esc(TX.Sortida) + '</b></td><td class="n"><b>' + esc(TX.Canvi) + '</b></td></tr>' + c.mon.map(function (m) {
         return '<tr class="mov"><td>' + esc(m[0]) + '</td><td class="n">' + (m[1] || '') + '</td><td class="n">' + (m[2] || '') + '</td></tr>';
-      }).join('') + '</table></details>';
+      }).join('') + '<tr class="tot"><td>' + esc(TX.Total) + '</td><td class="n">' + eu(c.tsal || 0) + '</td><td class="n">' + eu(c.tcan || 0) + '</td></tr></table></details>';   // 2.924 (l'usuari: «el total de sortida y el total de cambio»)
       if (c.movs.length) h += '<details class="det" data-z="' + c.z + '"' + (obertes[c.z] ? ' open' : '') + '><summary>' + esc(TX.Moviments) + ' (' + c.movs.length + ')</summary><table>' + c.movs.map(function (m) {
         return '<tr class="mov"><td>' + esc(m.h) + ' ' + esc(m.d) + (m.n ? ' · ' + esc(m.n) : '') + (m.c ? ' · ' + esc(m.c) : '') + (m.j ? ' <span class="mut">(' + esc(m.j) + ')</span>' : '') + '</td><td class="n">' + eu(m.i) + '</td></tr>';
       }).join('') + '</table></details>';
