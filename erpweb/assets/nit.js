@@ -210,6 +210,12 @@
     var a = n.closest('a'); if (!a || a.dataset.nit) return; a.dataset.nit = '1';
     a.addEventListener('click', function (ev) { if (ocupat) { ev.preventDefault(); return; } ev.preventDefault();   // 2.907 (l'usuari: «cuando sales de la pantalla, siempre te ha de preguntar si los guardas sí o no»): sempre, no només si hi ha canvis pregunta('<p><b>' + esc(T.desa) + '</b></p>', '✔').then(function (si) { if (!si) { location.href = 'inici.php'; return; } fm.elements.surt.value = '1'; fm.requestSubmit(); }); });
   });
+  // 2.908 (l'usuari: «estoy haciendo escape y no hace nada»): Esc també pregunta Desar sí/no i surt
+  window.addEventListener('keydown', function (ev) {
+    if (ev.key !== 'Escape' || ev.repeat || ocupat || document.querySelector('dialog[open]') || document.querySelector('.modal.on')) return;
+    ev.preventDefault(); ev.stopImmediatePropagation();
+    pregunta('<p><b>' + esc(T.desa) + '</b></p>', '✔').then(function (si) { if (!si) { location.href = 'inici.php'; return; } fm.elements.surt.value = '1'; fm.requestSubmit(); });
+  }, true);
   document.getElementById('infb').addEventListener('click', function (e) { e.preventDefault(); var p = document.getElementById('infp'); p.hidden = !p.hidden; });
   pinta();
   Promise.all(['ofi_albara', 'ofi_llistat'].map(carrega)).then(function () { files().forEach(impressores); });
