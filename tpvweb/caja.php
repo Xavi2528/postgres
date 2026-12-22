@@ -7,7 +7,8 @@ echo idioma_js();   // 5.34 (l'usuari): amb l'empresa en Castellano, la pantalla
 $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 'real') : ''; ?>
 <style>/* 2.48: la barra de dalt no salta de línia i amaga el que no hi cap: el text llarg (botiga · base) s'escurça amb «…» i els botons es veuen sempre */
 .hdr>span:first-child{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}.hdr>span:not(:first-child),.hdr>button{flex:none}
-#btnVisor{margin-left:4px;font-weight:700}.hdr button[hidden]{display:none!important}#btnCli[hidden],#btnPes[hidden]{display:none!important}/* 5.141: fora del menú */
+#btnVisor{margin-left:4px;font-weight:700}.hdr button[hidden]{display:none!important}#btnCli[hidden],#btnPes[hidden]{display:none!important}
+.movtiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;margin:8px 0}.movtile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:130px;padding:10px;border-radius:12px;border:2px solid #999;background:#f4f4f4;color:#000;font-size:18px;text-align:center;cursor:pointer}.movtile .ic{font-size:44px;line-height:1}.movtile small{font-size:13px;color:#000}.movtile.s0{background:#e3f4e3;border-color:#2e7d32}.movtile.s1{background:#fde4e4;border-color:#c62828}.movtile.s2{background:#e3ecfb;border-color:#1565c0}.movtile.cob{background:#fff3c4;border-color:#b8860b}/* 5.141: fora del menú */
 .band b.modeb{font-size:15px;font-weight:800;letter-spacing:.08em;padding:1px 10px;border-radius:4px;color:#fff}.band b.modeb.proves{background:#c00}.band b.modeb.real{background:#1b7a1b}</style>
 <div class="pos" id="pos">
   <section class="L">
@@ -2936,7 +2937,12 @@ async function abreMov() {
   $('movCaja').textContent = j.caja.toLocaleString('es-ES', {minimumFractionDigits: 2}) + ' €';
   $('movTipos').style.display = ''; $('movForm').style.display = 'none';
   const sig = t => t == 1 ? '➖' : (t == 0 ? '➕' : '⚪');
-  $('movTipos').innerHTML = j.tipos.length ? j.tipos.map(t => `<button type="button" class="mrow" data-t="${t.c}" data-n="${esc(t.d)}" data-s="${t.t}" data-cli="${+t.cli ? 1 : 0}">${sig(t.t)} ${esc(t.d)}${+t.cli && t.t != 2 ? (t.t == 1 ? ' · <small>proveedor</small>' : ' · <small>cliente</small>') : ''}</button>`).join('')
+  // 5.154 (22/12/2026, l'usuari: «cuando entramos en movimientos, has de hacer los iconos de cada cosa; y aparte un botón de cobros y pagos»)
+  const ico = (d, s) => { const x = String(d || '').toLowerCase();
+    return /targ|tarj|visa|dat[aà]f/.test(x) ? '💳' : /cashdro/.test(x) ? '🏧' : /canvi|cambio|fons|fondo/.test(x) ? '🪙' : /bizum/.test(x) ? '📱' : /prove|compra|pagam|pago/.test(x) ? '🚚'
+      : /retir|recoll|recog|banc|ingr/.test(x) ? '🏦' : /cr[eè]dit|fiat|fiad/.test(x) ? '🧾' : /encàrr|encarr|encarg|compte|cuenta/.test(x) ? '📦' : /sou|n[oò]mina|treball|trabaj/.test(x) ? '👤' : s == 1 ? '📤' : s == 0 ? '📥' : '📝'; };
+  $('movTipos').innerHTML = j.tipos.length ? '<div class="movtiles">' + j.tipos.map(t => `<button type="button" class="movtile s${t.t}" data-t="${t.c}" data-n="${esc(t.d)}" data-s="${t.t}" data-cli="${+t.cli ? 1 : 0}"><span class="ic">${ico(t.d, t.t)}</span><b>${esc(t.d)}</b><small>${t.t == 1 ? '− SORTIDA' : (t.t == 0 ? '+ ENTRADA' : 'NO MOU EFECTIU')}${+t.cli && t.t != 2 ? (t.t == 1 ? ' · proveïdor' : ' · client') : ''}</small></button>`).join('')
+    + '<button type="button" class="movtile cob" id="movCob"><span class="ic">💶</span><b>COBROS I PAGAMENTS</b><small>clients · tiquets · albarans</small></button></div>'
     : '<p class="err">No hi ha cap tipus de moviment per al botó. Posa-ho a Gestió &gt; TIPUS MOVIMENTS (casella «Sale en el botón Moviment»).</p>';
   $('movLista').innerHTML = j.movs.length ? '<table style="width:100%">' + j.movs.map(m => `<tr><td>${esc(m.h)}</td><td>${esc(m.d)}<br><small>${esc(m.n || '')}</small></td><td style="text-align:right;color:${m.t == 1 ? '#b00020' : (m.t == 0 ? '#1b7f2a' : '#666')}">${m.t == 1 ? '−' : (m.t == 0 ? '+' : '')}${Number(m.i).toFixed(2).replace('.', ',')}</td></tr>`).join('') + '</table>' : '<small>Ninguno todavía.</small>';
   open('mMov');
@@ -2949,7 +2955,8 @@ if (new URLSearchParams(location.search).has('mov')) {
 }
 // 2.93: client (cobrament) o proveïdor (pagament) del moviment, i els documents marcats
 let movX = {s: null, cli: 0, prov: 0, docs: []};
-$('movTipos').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; movTipo = b.dataset.t; $('movTipTxt').textContent = (b.dataset.s == 1 ? 'SALIDA · ' : (b.dataset.s == 0 ? 'ENTRADA · ' : 'NEUTRE (no mou efectiu) · ')) + b.dataset.n; $('movImp').value = ''; $('movTxt').value = ''; $('movEnc').value = ''; $('movEncL').style.display = b.dataset.s == 1 ? '' : 'none'; $('movErr').textContent = ''; $('movTipos').style.display = 'none'; $('movForm').style.display = '';
+$('movTipos').onclick = e => { if (e.target.closest('#movCob')) { shut('mMov'); abreCredit(); return; }   // 5.154: Cobros (TIQUETS / ALBARANS / FACTURES)
+  const b = e.target.closest('[data-t]'); if (!b) return; movTipo = b.dataset.t; $('movTipTxt').textContent = (b.dataset.s == 1 ? 'SALIDA · ' : (b.dataset.s == 0 ? 'ENTRADA · ' : 'NEUTRE (no mou efectiu) · ')) + b.dataset.n; $('movImp').value = ''; $('movTxt').value = ''; $('movEnc').value = ''; $('movEncL').style.display = b.dataset.s == 1 ? '' : 'none'; $('movErr').textContent = ''; $('movTipos').style.display = 'none'; $('movForm').style.display = '';
   movX = {s: +b.dataset.s, cli: 0, prov: 0, docs: []}; $('movDocs').innerHTML = ''; $('movCliNom').textContent = '';
   const demana = b.dataset.cli == 1 && (b.dataset.s == 0 || b.dataset.s == 1);   // «Demana client»: entrada → client, sortida → proveïdor
   $('movCliB').style.display = demana ? '' : 'none'; $('movCliLbl').textContent = b.dataset.s == 1 ? 'Buscar proveedor' : 'Buscar cliente';
