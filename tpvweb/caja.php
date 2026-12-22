@@ -1485,6 +1485,10 @@ async function encATiquet(mod) {
   parkRef = null; setCli(j.cli ? {c: +j.cli.c, n: j.cli.n, t: j.cli.t ? +j.cli.t : 1} : null);
   // 5.123 (l'usuari: «passem un encàrrec a tiquet, afegim un cafè i no surt a la pantalleta dels cafès»): les línies de l'encàrrec ja = can (no van a la tauleta); el que s'hi afegeixi, sí
   lines = j.lineas.map(l => ({art: +l.art, d: l.d, can: +l.can, pre: +l.pre, tar: +l.tar || tarifa, man: 1, nota: l.nota || '', ja: mod ? 0 : +l.can})); sel = lines.length - 1; buf = '';
+  // 5.151 (22/12/2026, l'usuari: «cuando pasamos un encàrrec a modificar ha de mirar qué tarifa tenía y no modificarla, sea de un trabajador o de un cliente»):
+  //   el tiquet agafa la tarifa de l'encàrrec (la de més línies), sense preguntar res; el que s'hi afegeix va al mateix preu i les línies no es tornen a preuar
+  { const n = {}; j.lineas.forEach(l => { const t = +l.tar; if (t > 0 && D.tarifas.some(x => x.c === t)) n[t] = (n[t] || 0) + 1; });
+    const tE = Object.keys(n).sort((a, b) => n[b] - n[a])[0]; if (tE) tarifa = +tE; }
   encNou = null; encRef = {doc: e.doc, efe: j.efe, nom: j.nomc, tel: j.tel || '', fec: j.fec, hor: j.hor || '', lin: j.lin || [], per: j.per || '', ob: !!+j.ob, mod: !!mod}; pintaTicket(); pintaTarifa(); shut('mEnc');
   toast(mod ? 'Encàrrec nº ' + e.doc + ' carregat: canvia el tiquet (toca 2 cops una línia per posar-hi una NOTA) i prem el TOTAL per guardar-lo.' :'Encargo cargado. ' + (j.efe > 0 ? 'A cuenta ' + es(j.efe) + ' €: se descontará al cobrar.' : 'Cóbralo.'));
 }
