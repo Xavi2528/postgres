@@ -1124,7 +1124,9 @@ if (($a === 'albara_cli' || $a === 'albara_cobra') && $_SERVER['REQUEST_METHOD']
     $tie = (int)($_SESSION['tienda_cod'] ?? 0);
     if ($a === 'albara_cli') {
         $x = $in['cliext'] ?? null; if (!is_array($x) || ($x['o'] ?? '') !== 'F' || (int)($x['c'] ?? 0) < 1) json_out(['error' => 'Falta el cliente de facturación.'], 400);
-        try { $r = albt_crear($B, (int)$x['c'], is_array($in['lineas'] ?? null) ? $in['lineas'] : []); }
+        // 5.127 (l'usuari: «¿quién ha hecho el albarán?»): Referència = codi botiga/nom/dependenta, p. ex. «2/FIGARO/ANNA VILA» (FACWIN hi posava la botiga, el client, la Z i el tiquet)
+        $refA = $tie . '/' . trim((string)($_SESSION['tienda_nom'] ?? cfg('nombre'))) . '/' . trim((string)$caj['g_des']);   // l'usuari: «el código de la tienda barra nombre barra dependienta»
+        try { $r = albt_crear($B, (int)$x['c'], is_array($in['lineas'] ?? null) ? $in['lineas'] : [], $refA); }
         catch (RuntimeException $e) { json_out(['error' => $e->getMessage()], 400); }
         catch (Throwable $e) { error_log('tpvweb albara_cli: ' . $e->getMessage()); json_out(['error' => 'No se pudo hacer el albarán: ' . err_msg($e)], 500); }
         registre_tpv('albara', $r['serie'] . '-' . $r['num'] . ' · client fact. ' . (int)$x['c'] . ' · ' . number_format($r['total'], 2, ',', '.'), (int)$caj['g_cod']);

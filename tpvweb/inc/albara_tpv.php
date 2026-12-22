@@ -161,7 +161,7 @@ function albt_preu(PDO $pd, int $art, array $cli): ?array {
  * Crea l'albarà. $ls: [['art' => codi, 'can' => quantitat, 'pre' => preu de la caixa (si la tarifa no en té)]].
  * Torna ['k' => clau, 'serie', 'num', 'total', 'cli' => nom]. Llança RuntimeException si no es pot.
  */
-function albt_crear(string $B, int $cliCod, array $ls): array {
+function albt_crear(string $B, int $cliCod, array $ls, string $ref = ''): array {   // 5.127: $ref = «codi/BOTIGA/DEPENDENTA» (Referència de l'albarà)
     $pd = pdo_mysql($B);
     $cli = albt_q1($pd, 'SELECT cli_cod, cli_raz, cli_nom, cli_baj, cli_tar, cli_esp, cli_serie, cli_for, cli_albc FROM clients WHERE cli_cod = ?', [$cliCod]);
     if (!$cli) throw new RuntimeException('El cliente de facturación ' . $cliCod . ' no existe.');
@@ -182,8 +182,8 @@ function albt_crear(string $B, int $cliCod, array $ls): array {
     try {
         $num = (int)(albt_q1($pd, 'SELECT COALESCE(MAX(alb_num), 0) + 1 n FROM albcab WHERE `any` = ? AND alb_serie = ? FOR UPDATE', [$any, $serie])['n'] ?? 1);
         $k = $serie . $num;
-        albt_ex($pd, "INSERT INTO albcab (`any`, alb_clave, alb_num, alb_serie, alb_cli, alb_fec, alb_tip, alb_via, alb_abo, alb_pago, alb_dto, alb_pts) VALUES (?,?,?,?,?,?, 'T', NULL, ?, ?, 0, 0)",
-            [$any, $k, $num, $serie, $cliCod, $fec, $fec, $pago]);
+        albt_ex($pd, "INSERT INTO albcab (`any`, alb_clave, alb_num, alb_serie, alb_cli, alb_fec, alb_tip, alb_via, alb_abo, alb_pago, alb_dto, alb_pts, alb_ref) VALUES (?,?,?,?,?,?, 'T', NULL, ?, ?, 0, 0, ?)",
+            [$any, $k, $num, $serie, $cliCod, $fec, $fec, $pago, $ref !== '' ? mb_substr($ref, 0, 40) : null]);
         $n = 0; $per = [];
         foreach ($lin as $l) {
             albt_ex($pd, "INSERT INTO alblin (`any`, lin_clave, lin_num, lin_serie, lin_doc, lin_art, lin_des, lin_can, lin_can1, lin_dev, lin_pre, lin_iva, lin_dto, lin_imp, lin_imp1, lin_fec, lin_cli, lin_gru1, lin_via, lin_abo, lin_artp, lin_alm, lin_cfab, lin_mod, lin_car, lin_env, lin_enc, lin_st)
