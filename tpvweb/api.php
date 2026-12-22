@@ -1476,7 +1476,7 @@ if ($a === 'cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             if (!empty($in['df']) && ($devT || ($cob && $resto > 0))) tic_df_desa($in['df'], $z, $doc, $devT ? 'D' : 'P', $devT ? $tot : $resto);   // 5.60: fora de la transacció (mai atura la venda)
             // 4.36: el que es cobra i s'ha de preparar (cafeteria, cuina...) surt a l'aparell. Ni encàrrecs, ni devolucions, ni tiquets fets sense connexió. Mai no para la venda
             $feErr = 0;
-            $vivC = !$enc && !$off && is_array($in['viva'] ?? null) ? $in['viva'] : null;   // 4.37: ja ha anat sortint a la tauleta mentre es feia el tiquet; ara se li posa el número
+            $vivC = !$off && is_array($in['viva'] ?? null) ? $in['viva'] : null;   // 5.123: també un encàrrec passat a tiquet (la Caixa només hi posa el que s'ha afegit)   // 4.37: ja ha anat sortint a la tauleta mentre es feia el tiquet; ara se li posa el número
             if ($vivC) { try { if (($B = feina_base()) !== '' && feina_viva($B, $vivC, $z, $doc)['no']) $feErr = 1; } catch (Throwable $e) { $feErr = 1; error_log('tpvweb feina cobrar: ' . $e->getMessage()); } }
             if (!$vivC && !$enc && !$dev && !$devT && !$off) { try { if (($B = feina_base()) !== '') {
                 $tieF = (int)($_SESSION['tienda_cod'] ?? 0); $lsF = []; $noF = [];
