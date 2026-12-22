@@ -37,6 +37,15 @@ function fac_modificable(int $any, string $f): bool {
 // 2.903 (22/12/2026, l'usuari: «ha de haber la papelera para borrar de tal albarán a tal albarán»): esborrar de cop d'un número a un altre
 // d'una sèrie. Demana la contrasenya de qui ho fa (util = esb..., control central 2.513). Se salten els facturats, els rebuts per la botiga
 // i els de recompte d'stock (sèrie G): es diu quants.
+// 2.904 (l'usuari: «hago intro, no me enseña nada; tendría de ver qué albaranes son, la cabecera al menos»): la llista abans d'esborrar
+if (isset($_GET['rang_veure'])) {
+    $sr = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($_GET['s'] ?? ''))); $de = (int)($_GET['de'] ?? 0); $fins = (int)($_GET['a'] ?? 0);
+    if ($fins < $de) [$de, $fins] = [$fins, $de];
+    $l = ($sr !== '' && $de > 0 && $fins - $de <= 499) ? q("SELECT a.alb_serie, a.alb_num, a.alb_clave, a.alb_fec, a.alb_cli, c.cli_raz, a.alb_via, a.alb_pts, a.alb_fact, a.alb_ref FROM `$TC` a LEFT JOIN clients c ON c.cli_cod = a.alb_cli WHERE a.`any` = ? AND a.alb_serie = ? AND a.alb_num BETWEEN ? AND ? ORDER BY a.alb_num", [$any, $sr, $de, $fins]) : [];
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode(array_map(fn($r) => ['n' => $r['alb_serie'] . '-' . $r['alb_num'], 'f' => $r['alb_fec'] ? date('d/m/y', strtotime((string)$r['alb_fec'])) : '', 'c' => $r['alb_cli'], 'r' => trim((string)$r['cli_raz']), 'v' => $r['alb_via'], 't' => number_format((float)$r['alb_pts'], 2, ',', '.'), 'fa' => (string)($r['alb_fact'] ?? ''), 're' => trim((string)($r['alb_ref'] ?? '')), 'rb' => !$COM && alb_rebut($any, (string)$r['alb_clave']) ? 1 : 0], $l), JSON_UNESCAPED_UNICODE);
+    exit;
+}
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['util'] ?? '') === 'esb_rang') {
     csrf_check();
     try {
@@ -236,7 +245,7 @@ finestra('Albarans de Venda', 'albara', [
     ['compra', 'Previsions', $bloquejat ? null : 'id:bcom'], ['etiqueta', 'Etiqueta'], ['calendari', 'Albarans del dia', 'href:albarans.php?des=' . rawurlencode((string)$cab['alb_fec']) . '&fin=' . rawurlencode((string)$cab['alb_fec'])],
     ['llistat', 'Llistat Albarans', 'href:llistalb.php?doc=alb&torna=' . rawurlencode('albara.php' . ($nou ? '' : '?k=' . $k))],   // 2.199 (l'usuari): amb Impressora, Pantalla i Tornar
     ['eines', 'Utilitats', $nou ? null : 'id:butil'],   // 2.522: havia quedat dins del comentari de dalt i no sortia
-    ['esborrar', 'Esborrar albarans (de… a…)', 'id:besbr'],   // 2.903
+    ['esb_rang', 'Esborrar albarans (de… a…)', 'id:besbr'],   // 2.903 · 2.904: icona pròpia (paperera DEL·AL)
     ['imprimir', 'Imprimir', 'id:bimprang'], '|',   // 2.151: filtres de document a document i de data a data
     ['desar', 'Desar (Ctrl+S)', $bloquejat ? null : 'submit:desar'], ['cercar', 'Cercar albarà (F2)', 'id:bcerca'], ['inf', 'INF', 'id:ainfb'], ['sortir', 'Sortir', 'href:inici.php'],
 ], $avis);
@@ -267,11 +276,32 @@ $m = fn($x) => number_format((float)$x, 2, ',', '.');
   <button type="submit" style="color:#000;background:#ffd6d6;border:1px solid #c00"><?= h(t('Esborrar')) ?></button>
   <button type="button" class="sec" id="fesbr_no" style="color:#000"><?= h(t('Cancel·lar')) ?></button>
   <span class="mut"><?= h(t('Els facturats o rebuts per la botiga no s\'esborren.')) ?></span>
+  <div id="fesbr_l" style="margin-top:8px;max-height:45vh;overflow:auto"></div>
 </form>
 <script>(function () { var f = document.getElementById('fesbr'), b = document.getElementById('besbr'); if (!f || !b) return;
+  var bE = f.querySelector('button[type="submit"]'), caixa = document.getElementById('fesbr_l'), nE = 0;
+  var e_ = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; }); };
+  // 2.904: Intro passa de camp; a «al», ensenya els albarans (capçalera) abans d'esborrar
+  function veure() {
+    var s = f.elements.r_serie.value.trim(), a = f.elements.r_de.value.trim(), z = f.elements.r_a.value.trim() || a; nE = 0; bE.disabled = true;
+    if (!s || !a) { caixa.innerHTML = ''; return; }
+    caixa.textContent = '…';
+    fetch('<?= $SELF ?>?rang_veure=1&s=' + encodeURIComponent(s) + '&de=' + encodeURIComponent(a) + '&a=' + encodeURIComponent(z), { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (l) {
+      if (!l.length) { caixa.innerHTML = '<b style="color:#c00"><?= h(t('No hi ha cap albarà en aquests números.')) ?></b>'; return; }
+      caixa.innerHTML = '<table style="border-collapse:collapse;background:#fff;color:#000;font-size:15px"><tr style="background:#f3d6d6"><th style="padding:2px 8px"><?= h(t('Albarà')) ?></th><th style="padding:2px 8px"><?= h(t('Data')) ?></th><th style="padding:2px 8px"><?= h(t('Client')) ?></th><th style="padding:2px 8px;text-align:left"><?= h(t('Raó Social')) ?></th><th style="padding:2px 8px"><?= h(t('Viatge')) ?></th><th style="padding:2px 8px;text-align:right"><?= h(t('Total')) ?></th><th style="padding:2px 8px;text-align:left"><?= h(t('Referència')) ?></th><th></th></tr>'
+        + l.map(function (x) { var no = x.fa ? '<?= h(t('facturat')) ?> ' + x.fa : x.rb ? '<?= h(t('rebut per la botiga')) ?>' : ''; if (!no) nE++;
+          return '<tr style="border-top:1px solid #ddd' + (no ? ';color:#888' : '') + '"><td style="padding:2px 8px"><b>' + e_(x.n) + '</b></td><td style="padding:2px 8px">' + e_(x.f) + '</td><td style="padding:2px 8px;text-align:right">' + e_(x.c) + '</td><td style="padding:2px 8px">' + e_(x.r) + '</td><td style="padding:2px 8px;text-align:center">' + e_(x.v) + '</td><td style="padding:2px 8px;text-align:right">' + e_(x.t) + '</td><td style="padding:2px 8px">' + e_(x.re) + '</td><td style="padding:2px 8px;color:#c00">' + (no ? '<?= h(t('no s\'esborra')) ?>: ' + e_(no) : '') + '</td></tr>'; }).join('') + '</table>'
+        + '<p style="margin:6px 0 0"><b>' + nE + ' <?= h(t('albarans per esborrar')) ?></b></p>';
+      bE.disabled = !nE; if (nE) bE.focus();
+    }).catch(function () { caixa.textContent = '?'; });
+  }
+  ['r_serie', 'r_de', 'r_a'].forEach(function (n, i, a) { var el = f.elements[n];
+    el.addEventListener('keydown', function (ev) { if (ev.key !== 'Enter') return; ev.preventDefault(); ev.stopImmediatePropagation(); if (i < 2) { f.elements[a[i + 1]].focus(); f.elements[a[i + 1]].select(); } if (i > 0) veure(); }, true);
+    el.addEventListener('change', veure); });
+  bE.disabled = true;
   b.addEventListener('click', function (e) { e.preventDefault(); f.hidden = !f.hidden; if (!f.hidden) f.elements.r_de.focus(); });
   document.getElementById('fesbr_no').onclick = function () { f.hidden = true; };
-  var ok = false; f.addEventListener('submit', function (e) { if (ok) return; e.preventDefault(); e.stopImmediatePropagation();
+  var ok = false; f.addEventListener('submit', function (e) { if (ok) return; e.preventDefault(); e.stopImmediatePropagation(); if (!nE) return;
     var s = f.elements.r_serie.value.trim().toUpperCase(), a = f.elements.r_de.value.trim(), z = f.elements.r_a.value.trim();
     (window.erpPregunta ? window.erpPregunta('<?= h(t('Esborrar els albarans')) ?> ' + s + '-' + a + ' … ' + s + '-' + z + '?') : Promise.resolve(confirm('?')))
       .then(function (si) { if (si) { ok = true; if (f.requestSubmit) f.requestSubmit(); else f.submit(); } }); }, true);
