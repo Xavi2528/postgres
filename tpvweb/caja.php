@@ -2016,7 +2016,7 @@ async function plCarrega(c, tra) {
 function plPinta() {
   document.querySelectorAll('#plClis tr[data-pc]').forEach(t => t.classList.toggle('on', !!plC && +t.dataset.pc === +plC.c && t.dataset.pt === plC.tra));
   if (!plC) { $('plNom').innerHTML = ''; $('plVac').style.display = 'none'; $('plSem').innerHTML = '<p style="padding:20px;font-size:18px">Tria un client: 🔍 CANVIAR CLIENT, o un de la llista.</p>'; return; }
-  $('plNom').innerHTML = esc(plC.n) + ` <small>#${plC.c}</small> <button type="button" class="sec" id="plHist">📜 HISTORIAL</button>`;
+  $('plNom').innerHTML = esc(plC.n) + ` <small>#${plC.c}</small> <button type="button" class="sec" id="plHist">📜 HISTORIAL</button> <button type="button" class="sec" id="plTreu" style="color:#000;border-color:#e00000">🗑 TREURE PLANTILLA</button>`;
   let h = '';
   for (let d = 1; d <= 9; d++) {
     const x = plD[d], u = plC.ult ? plC.ult[d] : null;
@@ -2071,8 +2071,18 @@ $('plTorna').onclick = () => { encV(1); pintaEncLista(); };
 $('plClis').onclick = e => { const t = e.target.closest('[data-pc]'); if (t) plCarrega(+t.dataset.pc, t.dataset.pt); };
 $('plBus').onclick = plDemana;
 $('plRes').onclick = e => { const b = e.target.closest('[data-pk]'); if (b) $('plRes').style.display = 'none'; };   // tancar l'historial
+// 5.152: TREURE PLANTILLA (client donat de baixa): la plantilla de tots els dies i els seus encàrrecs de plantilla pendents, d'avui en endavant
+async function plTreu() {
+  const p = plC; if (!cajero) { abreCajeros(true); return; }
+  if (!await siNo('TREURE LA PLANTILLA de ' + p.n + ' (#' + p.c + ')?\n\nS\'esborra la plantilla de tots els dies i els seus encàrrecs de plantilla pendents d\'avui en endavant.')) return;
+  const c = ((await demana('Contraseña de ' + cajero.n + ':', '', 'password')) || '').trim(); if (!c) return;
+  const j = await apiPost('plan_treure', {cli: p.c, tra: p.tra, cajero: cajero.c, clave: c}); if (j.error) { await avis(j.error); return; }
+  toast('Plantilla de ' + p.n + ' treta' + (j.encs ? ' · ' + j.encs + ' encàrrec' + (j.encs > 1 ? 's' : '') + ' esborrat' + (j.encs > 1 ? 's' : '') : '') + '.', 5000);
+  plC = null; abrePlan();
+}
 // Historial: qui ha canviat la plantilla, quan, i com estava abans
 $('plNom').onclick = async e => {
+  if (e.target.id === 'plTreu' && plC) { plTreu(); return; }
   if (e.target.id !== 'plHist' || !plC) return;
   const l = await api('plan_hist', '&cli=' + plC.c + '&tra=' + encodeURIComponent(plC.tra)); if (!l) return;
   $('plRes').innerHTML = `<h3 style="margin:4px">HISTORIAL · ${esc(plC.n)}</h3>` + (l.length ? '<table class="encl"><tr><th>DATA</th><th>QUI</th><th>DIA</th><th>QUÈ</th><th>ABANS</th><th>ARA</th></tr>'
