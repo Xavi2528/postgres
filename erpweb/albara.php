@@ -12,6 +12,9 @@ require_login();
 comanda_taula();   // fora de cap transacció (CREATE fa commit)
 $COM = ($DOC ?? '') === 'com';
 [$TC, $TL, $SELF] = $COM ? ['comcab', 'comlin', 'comanda.php'] : ['albcab', 'alblin', 'albara.php'];
+// 2.912: columna lin_gpr (grup de producció triat a la línia), fora de cap transacció
+try { if (!q1("SELECT 1 x FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ? AND column_name = 'lin_gpr'", [$TL])) ex("ALTER TABLE `$TL` ADD COLUMN IF NOT EXISTS lin_gpr INT NULL"); }
+catch (Throwable $e) { error_log('erpweb lin_gpr col: ' . $e->getMessage()); }
 $any = any_actual();
 $k = preg_replace('/[^A-Za-z0-9]/', '', (string)($_GET['k'] ?? ''));
 if ($k === '' && isset($_GET['n'])) {   // Albarà: sèrie + número escrits a la capçalera
@@ -167,6 +170,7 @@ elseif (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                          'lin_gru1' => $info['gru'] ?? null, 'lin_alm' => (int)($l['alm'] ?? 0) ?: ($info['alm'] ?? 1), 'lin_artp' => (int)($l['artp'] ?? 0) ?: ($art ?: null),
                          'lin_cfab' => (int)($l['cfab'] ?? 0) ?: null, 'lin_mod' => (int)($l['mod'] ?? 0) ?: 1, 'lin_lot' => mb_substr(trim((string)($l['lot'] ?? '')), 0, 25) ?: null];
         }
+        $gprs = []; foreach ((array)($_POST['l'] ?? []) as $l) { if (!(int)($l['art'] ?? 0) && trim((string)($l['des'] ?? '')) === '') continue; $gprs[] = (string)($l['gpr'] ?? '') !== '' ? (int)$l['gpr'] : null; }   // 2.912
         $mEnc = $COM ? [] : enc_marques(array_map(fn($l) => [(int)$l['lin_art'], (float)$l['lin_can']], $linies), $any, $k);   // 2.577: les línies d'encàrrec ho continuen sent (abans es perdia la marca)
         ex("DELETE FROM `$TL` WHERE `any` = ? AND lin_clave = ?", [$any, $k]);
         foreach ($linies as $nl => $l) {
@@ -174,6 +178,8 @@ elseif (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'N','N','" . (isset($mEnc[$nl]) ? 'S' : 'N') . "', 1)",
                [$any, $k, $l['lin_num'], $cab['alb_serie'], $cab['alb_num'], $l['lin_art'], $l['lin_des'], $l['lin_can'], $l['lin_can1'], $l['lin_dev'], $l['lin_pre'], $l['lin_iva'], $l['lin_dto'],
                 $l['lin_imp'], $l['lin_imp1'], $fec, $cli, $l['lin_gru1'], $via, $fec, $l['lin_artp'], $l['lin_alm'], $l['lin_cfab'], $l['lin_mod'], $l['lin_lot'], $l['lin_uni'], $l['lin_en1']]);
+            // 2.912 (l'usuari: «producción como fabricación y tipo de artículo: con la flecha»): grup de producció triat a la línia (buit = el de l'article)
+            if (!empty($gprs[$nl])) { try { ex("UPDATE `$TL` SET lin_gpr = ? WHERE `any` = ? AND lin_clave = ? AND lin_num = ?", [$gprs[$nl], $any, $k, $l['lin_num']]); } catch (Throwable $e) { error_log('erpweb lin_gpr: ' . $e->getMessage()); } }
         }
         $t = alb_totals($linies, (string)($cab['alb_tip'] ?: 'T'), $dto);
         $set = []; $vals = []; foreach ($t as $c2 => $v) { $set[] = "`$c2` = ?"; $vals[] = $v; }
@@ -403,7 +409,14 @@ $ampla = fn(array $noms) => max(6, min(30, 1 + max(array_map(fn($x) => mb_strlen
 $wProd = min(25, 5 + $ampla(array_column($grupsProd, 'des')));   // 2.900 (l'usuari: «pa llarga fermentació no se ve» · «en lo que son letras, 5 espacios más»): 5 lletres més
 $usats = fn(string $k, array $noms) => array_map(fn($l) => $noms[(string)($l[$k] ?? '')] ?? '', $lin);
 $wFab = min(21, 5 + $ampla($usats('lin_cfab', $nomsFab))); $wTip = min(21, 5 + $ampla($usats('lin_mod', $nomsTip)));   // 2.900: 5 lletres més
-$fila = function (int $i, array $l) use ($bloquejat, $artsNo, $grupsProd, $nomsAlm, $nomsFab, $nomsTip, $wProd, $wFab, $wTip): string {
+// 2.912 (l'usuari: «producción, como fabricación y tipo de artículo: se abre la flecha y eliges»): desplegable dels grups de producció
+$nomsProd = f_opciones('gprod');
+$selProd = function (string $p, string $c, int $ample) use ($nomsProd): string {
+    $op = '<option value=""></option>'; if ($c !== '' && !isset($nomsProd[$c])) $op .= '<option value="' . h($c) . '" selected>' . h($c) . '</option>';
+    foreach ($nomsProd as $kk => $x) $op .= '<option value="' . h((string)$kk) . '"' . ((string)$kk === $c ? ' selected' : '') . '>' . h(trim((string)$x)) . '</option>';
+    return '<select name="' . $p . '[gpr]" class="gprod" title="' . h($c) . '" style="width:' . ($ample + 3) . 'ch;color:#000" tabindex="-1">' . $op . '</select>';
+};
+$fila = function (int $i, array $l) use ($bloquejat, $artsNo, $grupsProd, $nomsAlm, $nomsFab, $nomsTip, $wProd, $wFab, $wTip, $selProd): string {
     $gp = $grupsProd[(int)($l['lin_art'] ?? 0)] ?? ['cod' => '', 'des' => ''];
     // camp amagat amb el codi (el que es desa) + casella de només lectura amb el nom
     $amb = function (string $camp, $cod, array $noms, int $ample) use ($i): string {
@@ -430,7 +443,7 @@ $fila = function (int $i, array $l) use ($bloquejat, $artsNo, $grupsProd, $nomsA
          . '<td><input name="' . $p . '[iva]" class="n iva" value="' . h($v($l['lin_iva'] ?? '', 0)) . '" style="width:5ch" tabindex="-1" readonly></td>'
          . '<td><input name="' . $p . '[dto]" class="n dto" value="' . h($v($l['lin_dto'] ?? '')) . '" style="width:7ch"' . $ro . '></td>'
          . '<td class="n imp" style="min-width:9ch">' . h($v($l['lin_imp'] ?? '')) . '</td>'
-         . '<td><input type="hidden" name="' . $p . '[artp]" value="' . h($l['lin_artp'] ?? '') . '"><input class="gprod" value="' . h($gp['des'] !== '' ? $gp['des'] : (string)$gp['cod']) . '" title="' . h((string)$gp['cod']) . '" style="width:' . $wProd . 'ch" tabindex="-1" readonly></td>'
+         . '<td><input type="hidden" name="' . $p . '[artp]" value="' . h($l['lin_artp'] ?? '') . '">' . $selProd($p, ($l['lin_gpr'] ?? null) !== null && $l['lin_gpr'] !== '' ? (string)$l['lin_gpr'] : (string)$gp['cod'], $wProd) . '</td>'
          . $amb('alm', $l['lin_alm'] ?? null, $nomsAlm, 3)
          . $amb('cfab', $l['lin_cfab'] ?? null, $nomsFab, $wFab)
          . $amb('mod', $l['lin_mod'] ?? null, $nomsTip, $wTip)
