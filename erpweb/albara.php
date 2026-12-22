@@ -279,7 +279,7 @@ $m = fn($x) => number_format((float)$x, 2, ',', '.');
  ?></div>
 </div>
 
-<div class="rej linies" oncontextmenu="return false"><table id="linies"><thead><tr><th><?= h(t('Codi')) ?></th><th><?= h(t('Descripció')) ?></th><th class="n cx"><?= h(t('Caixa')) ?></th><th class="n cx"><?= h(t('Env.')) ?></th><th class="n"><?= h(t('Quantitat')) ?></th><th class="n"><?= h(t('Devol.')) ?></th>
+<div class="rej linies" oncontextmenu="return false"><table id="linies" style="width:auto"><?php /* 2.899 (l'usuari: «está muy desequilibrado»): cada columna tan ampla com necessita; abans la taula anava a tota la pantalla i el que sobrava es repartia entre totes */ ?><thead><tr><th><?= h(t('Codi')) ?></th><th><?= h(t('Descripció')) ?></th><th class="n cx"><?= h(t('Caixa')) ?></th><th class="n cx"><?= h(t('Env.')) ?></th><th class="n"><?= h(t('Quantitat')) ?></th><th class="n"><?= h(t('Devol.')) ?></th>
   <th class="n"><?= h(t('Preu')) ?></th><th class="n"><?= h(t('Iva')) ?></th><th class="n"><?= h(t('Dte')) ?></th><th class="n"><?= h(t('Import')) ?></th>
   <th><?= h(t('Prod')) ?></th><th><?= h(t('Alm')) ?></th><th><?= h(t('Fab')) ?></th><th><?= h(t('T.Art')) ?></th><th><?= h(t('Lote')) ?></th></tr></thead><tbody>
 <?php
