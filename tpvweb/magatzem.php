@@ -8,6 +8,7 @@ head(tr('MAGATZEM'), 'funciones.php', true, true);
 $c = [];
 if (puede(35)) $c[] = ['regul.php', '📋', 'REGULARITZAR', 'Comptar el que hi ha'];
 if (puede(34)) $c[] = ['entrar_alb.php', '🚚', 'ENTRAR ALBARANS', 'Els de l\'Oficina: sumen en tocar REBUT'];
+$c[] = ['estoc.php', '📦', 'STOCK', 'El que queda de cada article'];   // 5.160
 if (puede(35)) $c[] = ['oficina.php?a=com', '🧾', 'ALBARANS DE COMPRA', 'Els del proveïdor'];
 ?>
 <style>.rgm{display:flex;flex-wrap:wrap;gap:22px;justify-content:center;max-width:980px;margin:5vh auto}.rgm a{width:270px;min-height:230px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;border:3px solid #8a5a1f;border-radius:18px;background:#fff6e6;color:#000;font:800 25px system-ui;text-align:center;text-decoration:none;padding:12px}.rgm a b{font-size:72px;line-height:1}.rgm a small{font:400 17px system-ui}.rgm a.sur{background:#ffd6d1;border-color:#b3261e;min-height:90px;width:100%;max-width:854px;flex-direction:row}.rgm a.sur b{font-size:38px}</style>
