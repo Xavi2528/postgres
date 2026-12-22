@@ -128,6 +128,15 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
 <?php // 4.38 (l'usuari: «quan demani alguna cosa per cafeteria, demana un nom per avisar la persona»): un cop per tiquet, en marcar el primer article que s'hi prepara ?>
 <div class="modal" id="mFeNom" style="place-items:start center"><div class="box" style="width:min(620px,96vw);max-width:none;margin-top:3vh;color:#000"><h2>¿A nombre de quién?</h2><p style="font-size:18px;margin:0 0 8px">Para avisar a la persona cuando esté preparado.</p>
   <input id="feNomI" maxlength="30" autocomplete="off" spellcheck="false" data-tecflot aria-label="Nombre" style="width:100%;font-size:30px;font-weight:800;text-align:center;padding:8px;box-sizing:border-box"><div class="feb"><button type="button" id="feNomSi" style="color:#000;background:#c8e9cb;border-color:#2e7d32">✔ Aceptar</button><button type="button" id="feNomNo" style="color:#000">Sin nombre</button></div></div></div>
+<?php // 5.125 (l'usuari: «a las 12 de la noche, si hay alguien conectado, una pantalla con unos letreros que ocupen media pantalla: estás, a la derecha no estás»):
+      // ESTOY = 2 hores sense tornar a preguntar; NO ESTOY o 30 minuts sense tocar = es tanca la sessió (inc/tanca_nit.php) ?>
+<div class="modal" id="mNit" style="z-index:99999;place-items:stretch;padding:0"><div style="display:flex;flex-direction:column;width:100vw;height:100vh;background:#fff;color:#000">
+  <div style="padding:2vh 3vw;text-align:center"><div style="font-size:clamp(24px,4vw,44px);font-weight:800">🌙 Son más de las 12 de la noche</div>
+    <div id="nitQui" style="font-size:clamp(18px,2.4vw,28px);margin-top:6px"></div><div id="nitCompte" style="font-size:clamp(16px,2vw,24px);margin-top:6px;font-weight:700"></div></div>
+  <div style="flex:1;display:flex;gap:2vw;padding:0 2vw 2vh">
+    <button type="button" id="nitSi" style="flex:1;font-size:clamp(40px,9vw,120px);font-weight:900;color:#000;background:#c8e9cb;border:6px solid #2e7d32;border-radius:24px">✋ ESTOY</button>
+    <button type="button" id="nitNo" style="flex:1;font-size:clamp(40px,9vw,120px);font-weight:900;color:#000;background:#ffd6d6;border:6px solid #c62828;border-radius:24px">🚪 NO ESTOY</button>
+  </div></div></div>
 <?php // 2.99 (l'usuari): COBROS (abans Crèdit), com Cobraments i Pagaments: TIQUETS fiats, ALBARANS i FACTURES; ENTRAR DADES demana el client
       // i surt el que té per cobrar; es marca, l'import i la forma de cobrament. ?>
 <div class="modal" id="mCre"><div class="box" style="width:min(900px,96vw);max-width:none"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div><h2>Cobros</h2>
@@ -2554,6 +2563,36 @@ async function feCarrega() {
   if (FEI && feVell && CSRF) { const v = feVell; feVell = ''; if (v !== FL.lot) apiPost('feina_viva', {lot: v, ls: []}); }
 }
 setTimeout(feCarrega, 1200); setInterval(feCarrega, 60000);
+// 5.125: MITJANIT. Cada minut (de 0 a 8 h) es pregunta si hi ha algú dins des d'ahir: el letrero ESTOY / NO ESTOY (mNit) surt 30 minuts abans de l'hora
+// límit; si ningú no el toca, el servidor tanca a l'hora límit. Quan ja l'han tancada: si no en queda cap de dins, la caixa surt; si no, torna a carregar
+let nitOc = false, nitSeg = 0, nitT = null;
+async function nitMira() {
+  if (nitOc || senseXarxa || new Date().getHours() >= 8) return;
+  nitOc = true; let j = null; try { j = await (await fetchT('api.php?a=nit_estat', {}, 8000)).json(); } catch (e) {} nitOc = false;
+  if (!j) return;
+  if (j.fora && j.fora.length) { nitFi(j); return; }
+  if (!+j.preg) { if ($('mNit').classList.contains('on')) shut('mNit'); return; }
+  $('nitQui').textContent = (j.noms || []).length ? 'Todavía dentro: ' + j.noms.join(', ') : '';
+  nitSeg = +j.seg || 0; nitCompte(); open('mNit');
+}
+function nitCompte() {
+  const m = Math.ceil(nitSeg / 60);
+  $('nitCompte').textContent = '¿Hay alguien en la tienda? Si nadie lo toca, la sesión se cerrará en ' + m + ' minuto' + (m === 1 ? '' : 's') + '.';
+}
+setInterval(() => { if ($('mNit').classList.contains('on') && nitSeg > 0) { nitSeg = Math.max(0, nitSeg - 1); nitCompte(); if (!nitSeg) nitMira(); } }, 1000);
+function nitFi(j) {
+  shut('mNit'); toast('🔒 Sesión cerrada: ' + (j.fora || []).join(', '), 5000);
+  setTimeout(() => { if (+j.queden) location.replace('caja.php'); else { sorQueden = false; finSortir(); } }, 1500);
+}
+$('nitSi').onclick = async () => {
+  const j = await apiPost('nit_estoy', {}); if (j.error) { toast(j.error, 5000); return; }
+  shut('mNit'); toast('Vale. Se volverá a preguntar a las ' + (j.torna || '') + '.', 5000);
+};
+$('nitNo').onclick = async () => {
+  const j = await apiPost('nit_noestoy', {}); if (j.error) { toast(j.error, 5000); return; }
+  nitFi(j);
+};
+setTimeout(nitMira, 3000); setInterval(nitMira, 60000);
 // 4.41 (l'usuari: «sigue sin salir el nombre del que pide»): una Caixa oberta tot el dia es quedava amb el programa d'abans. Quan n'hi ha un de nou, es torna a
 // carregar sola, només amb la caixa lliure (res a mig fer) i 10 segons sense tocar-la. Un sol intent per versió cada 10 minuts
 const VER = <?= json_encode(strtok(VERSION, ' ')) ?>; let verNova = '', tocT = Date.now();
