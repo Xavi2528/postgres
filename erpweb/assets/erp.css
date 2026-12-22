@@ -1213,5 +1213,7 @@ input.bloc,select.bloc{background:#eceff3!important;color:#000!important;cursor:
 .rej.linies input.art{width:8ch;max-width:8ch}
 .dtcal{font-size:24px;padding:0 4px}
 .dtcalp{font-size:19px}.dtcalp.e2{font-size:18px}.dtcalp td button{width:2.5em;height:2.5em}
+/* 2.895 (l'usuari: «el calendario ha de salir casi el doble»): ~1,7 vegades */
+.dtcalp{font-size:32px}.dtcalp.e2{font-size:28px}
 /* 2.892 (l'usuari: «la referencia es muy pequeña, caben muy poca cosa»): es veuen les 40 lletres */
 .albcap input[name=alb_ref]{width:40ch!important;max-width:100%}
