@@ -3746,7 +3746,8 @@ function triaForma(tit, l) {
 }
 async function albaraClient() {
   if (albFent) return;
-  if (total() <= 0) { await avis('Un albarán de venta ha de tener importe (las devoluciones de un cliente de facturación se hacen en la Oficina).'); return; }
+  // 5.132: con devoluciones (líneas en negativo) sí: se descuentan de los albaranes de hoy del cliente (el servidor no deja nada en negativo)
+  if (total() === 0 || (total() < 0 && !lines.some(l => +l.can < 0))) { await avis('Un albarán de venta ha de tener importe.'); return; }
   if (!await siNo('Cliente de facturación: ' + cli.n + '.\n¿Hacer ALBARÁN DE VENTA con sus precios? No cuenta en las ventas de la caja.')) return;
   albFent = true;
   const nom = cli.n, ext = cli.ext;
@@ -3756,7 +3757,9 @@ async function albaraClient() {
   const vA = await feTanca(); if (vA && feSig(vA) !== FL.sig && (vA.ls.length || FL.env)) await feEnvia(FL, vA, feSig(vA));   // 4.37: els clients de facturació també prenen cafè
   feDeixa(); netejaTicket();
   const ref = j.serie + '-' + j.num;
-  await albaraCobra(j, ref, nom, ext);
+  // 5.132: una devolució no fa albarà en negatiu: es descompta dels albarans d'avui del client (primer viatge, després el 2n i el 3r)
+  if (j.dev && !(+j.total > 0)) await avis('Devolución descontada del albarán ' + ref + ' de ' + nom + ' (y de los otros viajes de hoy si hacía falta).');
+  else await albaraCobra(j, ref, nom, ext);
   // 2.88 (l'usuari): en acabar, imprimir l'albarà com un tiquet de la botiga, amb el nom del client
   if (await siNo('ALBARÁN ' + ref + ' · ' + nom + '\n\n¿Imprimir el albarán?'))
     window.open('albtic.php?any=' + j.any + '&k=' + encodeURIComponent(j.k) + '&caj=' + encodeURIComponent(cajero.n || '') + '&print=1', '_blank');
