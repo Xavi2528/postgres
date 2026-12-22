@@ -304,9 +304,9 @@ $nomsAlm = []; $nomsFab = f_opciones('gfab'); $nomsTip = f_opciones('gtipo');   
 // 2.894 (l'usuari: «aún me falta sitio para los letreros» · «en producción, tipo de artículo y fabricación sí que ha de caber»): cada columna tan ampla com el nom més llarg de la seva taula
 $ampla = fn(array $noms) => max(6, min(30, 1 + max(array_map(fn($x) => mb_strlen(trim((string)$x)), $noms ?: ['']))));
 // 2.894 (l'usuari: «la producción la has hecho muy ancha» · «fabricación como producción son muy grandes»): només els noms de les línies d'aquest albarà
-$wProd = min(20, $ampla(array_column($grupsProd, 'des')));
+$wProd = min(23, 3 + $ampla(array_column($grupsProd, 'des')));   // 2.900 (l'usuari: «pa llarga fermentació no se ve»): 3 lletres més
 $usats = fn(string $k, array $noms) => array_map(fn($l) => $noms[(string)($l[$k] ?? '')] ?? '', $lin);
-$wFab = min(16, $ampla($usats('lin_cfab', $nomsFab))); $wTip = min(16, $ampla($usats('lin_mod', $nomsTip)));
+$wFab = min(19, 3 + $ampla($usats('lin_cfab', $nomsFab))); $wTip = min(19, 3 + $ampla($usats('lin_mod', $nomsTip)));   // 2.900: 3 lletres més
 $fila = function (int $i, array $l) use ($bloquejat, $artsNo, $grupsProd, $nomsAlm, $nomsFab, $nomsTip, $wProd, $wFab, $wTip): string {
     $gp = $grupsProd[(int)($l['lin_art'] ?? 0)] ?? ['cod' => '', 'des' => ''];
     // camp amagat amb el codi (el que es desa) + casella de només lectura amb el nom
@@ -322,17 +322,17 @@ $fila = function (int $i, array $l) use ($bloquejat, $artsNo, $grupsProd, $nomsA
          . '<td><input name="' . $p . '[des]" class="des" value="' . h($l['lin_des'] ?? '') . '" maxlength="35" style="width:35ch"' . $ro . '>' . (($l['lin_enc'] ?? '') === 'S' ? ' <b title="' . h(t('Línia d\'encàrrec')) . '" style="background:#ffe4c4;color:#111;padding:1px 5px;border-radius:4px">ENC</b>' : '') . '</td>'
          . '<td class="cx"><input name="' . $p . '[uni]" class="n uni" value="' . h($v($l['lin_uni'] ?? '', 0)) . '" style="width:5ch"' . $ro . '></td>'
          . '<td class="cx"><input name="' . $p . '[en1]" class="n en1" value="' . h($v($l['lin_en1'] ?? '', 2)) . '" style="width:6ch"' . $ro . '></td>'
-         . '<td><input name="' . $p . '[can]" class="n can" value="' . h($v($l['lin_can'] ?? '', 3)) . '" style="width:8ch"' . $ro . '></td>'
-         . '<td><input name="' . $p . '[dev]" class="n dev" value="' . h($v($l['lin_dev'] ?? '', 3)) . '" style="width:6ch"' . $ro . '></td>'
-         . '<td><input name="' . $p . '[pre]" class="n pre" value="' . h($v($l['lin_pre'] ?? '')) . '" style="width:6ch"' . $ro . '></td>'
-         . '<td><input name="' . $p . '[iva]" class="n iva" value="' . h($v($l['lin_iva'] ?? '', 0)) . '" style="width:3ch" tabindex="-1" readonly></td>'
-         . '<td><input name="' . $p . '[dto]" class="n dto" value="' . h($v($l['lin_dto'] ?? '')) . '" style="width:5ch"' . $ro . '></td>'
-         . '<td class="n imp">' . h($v($l['lin_imp'] ?? '')) . '</td>'
+         . '<td><input name="' . $p . '[can]" class="n can" value="' . h($v($l['lin_can'] ?? '', 3)) . '" style="width:10ch"' . $ro . '></td>'
+         . '<td><input name="' . $p . '[dev]" class="n dev" value="' . h($v($l['lin_dev'] ?? '', 3)) . '" style="width:8ch"' . $ro . '></td>'
+         . '<td><input name="' . $p . '[pre]" class="n pre" value="' . h($v($l['lin_pre'] ?? '')) . '" style="width:8ch"' . $ro . '></td>'
+         . '<td><input name="' . $p . '[iva]" class="n iva" value="' . h($v($l['lin_iva'] ?? '', 0)) . '" style="width:5ch" tabindex="-1" readonly></td>'
+         . '<td><input name="' . $p . '[dto]" class="n dto" value="' . h($v($l['lin_dto'] ?? '')) . '" style="width:7ch"' . $ro . '></td>'
+         . '<td class="n imp" style="min-width:9ch">' . h($v($l['lin_imp'] ?? '')) . '</td>'
          . '<td><input type="hidden" name="' . $p . '[artp]" value="' . h($l['lin_artp'] ?? '') . '"><input class="gprod" value="' . h($gp['des'] !== '' ? $gp['des'] : (string)$gp['cod']) . '" title="' . h((string)$gp['cod']) . '" style="width:' . $wProd . 'ch" tabindex="-1" readonly></td>'
          . $amb('alm', $l['lin_alm'] ?? null, $nomsAlm, 3)
          . $amb('cfab', $l['lin_cfab'] ?? null, $nomsFab, $wFab)
          . $amb('mod', $l['lin_mod'] ?? null, $nomsTip, $wTip)
-         . '<td><input name="' . $p . '[lot]" value="' . h($l['lin_lot'] ?? '') . '" maxlength="25" style="width:10ch" tabindex="-1"' . $ro . '></td></tr>';
+         . '<td><input name="' . $p . '[lot]" value="' . h($l['lin_lot'] ?? '') . '" maxlength="25" style="width:13ch" tabindex="-1"' . $ro . '></td></tr>';
 };
 foreach ($lin as $i => $l) echo $fila($i, $l);
 if (!$bloquejat) echo $fila(count($lin), []);
