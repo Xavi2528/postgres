@@ -74,7 +74,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($tCan == 0.0) { $cua = 0.0; $next = max(0.0, $totSal); }
         // 5.15 (l'usuari: «un cuadrament a ciegas, dicen que hay errores, y solo pone el dinero que hemos recogido»): a cegues no es pregunta
         // «ERROR QUADRAMENT» (diu si quadra o no): es tanca i només surt el que s'ha recollit; el quadrament el veu l'Oficina
-        elseif (!$TZ['ceg'] && abs($cua) > 3 && empty($_POST['rev'])) $quadErr = true;
+        // 5.142 (22/12/2026, l'usuari: «con un error gordo ya no pregunta ¿vols revisar?»): també a cegues es pregunta (sense dir quant falla)
+        elseif (abs($cua) > 3 && empty($_POST['rev'])) $quadErr = true;
     }
     if (!$err && empty($quadErr)) {
         $hora = date('G:i'); $fecha = date('Y-m-d');
