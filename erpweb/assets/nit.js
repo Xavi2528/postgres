@@ -208,7 +208,7 @@
   fm.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && ev.target.tagName === 'INPUT') ev.preventDefault(); });   // un Intro no desa ni imprimeix
   document.querySelectorAll('.finestra .fexit, .finestra .ftancar, .finestra .feines a[href="inici.php"]').forEach(function (n) {
     var a = n.closest('a'); if (!a || a.dataset.nit) return; a.dataset.nit = '1';
-    a.addEventListener('click', function (ev) { if (ocupat) { ev.preventDefault(); return; } if (!canvi) return; ev.preventDefault(); pregunta('<p><b>' + esc(T.desa) + '</b></p>', '✔').then(function (si) { if (!si) { location.href = 'inici.php'; return; } fm.elements.surt.value = '1'; fm.requestSubmit(); }); });
+    a.addEventListener('click', function (ev) { if (ocupat) { ev.preventDefault(); return; } ev.preventDefault();   // 2.907 (l'usuari: «cuando sales de la pantalla, siempre te ha de preguntar si los guardas sí o no»): sempre, no només si hi ha canvis pregunta('<p><b>' + esc(T.desa) + '</b></p>', '✔').then(function (si) { if (!si) { location.href = 'inici.php'; return; } fm.elements.surt.value = '1'; fm.requestSubmit(); }); });
   });
   document.getElementById('infb').addEventListener('click', function (e) { e.preventDefault(); var p = document.getElementById('infp'); p.hidden = !p.hidden; });
   pinta();
