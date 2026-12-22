@@ -586,6 +586,29 @@ function mov_pendents(PDO $pd, int $cli): array {
     usort($o, fn($x, $y) => strcmp($x['fec'], $y['fec']));
     return $o;
 }
+// 5.159 (l'usuari: «si no hay ningún albarán ni ninguna factura por cobrar pendiente, no ha de salir en los letreros»): Cobros › hi ha albarans (A) / factures (F) per cobrar en aquesta botiga?
+if ($a === 'cob_hi') {
+    $B = base_empresa(); if ($B === '' || !nombre_base_ok($B)) json_out(['A' => 0, 'F' => 0]);
+    $tie = (int)($_SESSION['tienda_cod'] ?? 0); $nA = 0;
+    try { $cs = [];
+        foreach (q("SELECT cli_cod c, cli_pob1 p FROM `  $('creTip').querySelectorAll('[data-k]').forEach(x => { x.classList.remove('on'); if (x.dataset.k !== 'T') x.hidden = true; });
+  open('mCre');
+  // 5.159 (l'usuari: «si no hay ningún albarán ni ninguna factura por cobrar pendiente, no ha de salir en los letreros»)
+  api('cob_hi', '').then(r => { if (!r || r.error) return; $('creTip').querySelectorAll('[data-k]').forEach(x => { if (x.dataset.k !== 'T') x.hidden = !r[x.dataset.k]; }); }).catch(() => {});
+}`.clients WHERE cli_baj IS NULL AND cli_cod > 0 AND COALESCE(cli_pob1, '') <> ''") as $r) if (cob_botiga_pob((string)$r['p']) === $tie) $cs[(int)$r['c']] = 1;
+        if ($cs) foreach (q("SELECT a.alb_cli c FROM `  $('creTip').querySelectorAll('[data-k]').forEach(x => { x.classList.remove('on'); if (x.dataset.k !== 'T') x.hidden = true; });
+  open('mCre');
+  // 5.159 (l'usuari: «si no hay ningún albarán ni ninguna factura por cobrar pendiente, no ha de salir en los letreros»)
+  api('cob_hi', '').then(r => { if (!r || r.error) return; $('creTip').querySelectorAll('[data-k]').forEach(x => { if (x.dataset.k !== 'T') x.hidden = !r[x.dataset.k]; }); }).catch(() => {});
+}`.albcab a WHERE a.`any` >= ? AND COALESCE(a.alb_fact, '') = '' AND a.alb_pts > 0
+                  AND a.alb_pts - COALESCE((SELECT SUM(p.lin_can) FROM `  $('creTip').querySelectorAll('[data-k]').forEach(x => { x.classList.remove('on'); if (x.dataset.k !== 'T') x.hidden = true; });
+  open('mCre');
+  // 5.159 (l'usuari: «si no hay ningún albarán ni ninguna factura por cobrar pendiente, no ha de salir en los letreros»)
+  api('cob_hi', '').then(r => { if (!r || r.error) return; $('creTip').querySelectorAll('[data-k]').forEach(x => { if (x.dataset.k !== 'T') x.hidden = !r[x.dataset.k]; }); }).catch(() => {});
+}`.albpag p WHERE p.`any` = a.`any` AND p.lin_clave = a.alb_clave), 0) > 0.004", [(int)date('Y') - 1]) as $r) if (isset($cs[(int)$r['c']])) { $nA = 1; break; }
+    } catch (Throwable $e) { error_log('tpvweb cob_hi A: ' . $e->getMessage()); $nA = 1; }
+    json_out(['A' => $nA, 'F' => fac_clients_botiga($B, $tie) ? 1 : 0]);
+}
 if ($a === 'mov_pend') {
     $B = base_empresa(); if ($B === '' || !nombre_base_ok($B)) json_out(['docs' => []]);
     if (!empty($_GET['prov'])) { try { json_out(['docs' => mov_pend_prov(pdo_mysql($B), (int)$_GET['prov'])]); } catch (Throwable $e) { error_log('tpvweb mov_pend prov: ' . $e->getMessage()); json_out(['docs' => []]); } }   // 5.156
