@@ -554,6 +554,23 @@ function mov_pend_prov(PDO $pd, int $prov): array {
         $o[] = ['id' => 'P|' . (int)$r['any'] . '|' . $r['alb_clave'], 'tip' => 'P', 'ref' => 'ALB ' . $r['alb_serie'] . '-' . $r['alb_num'], 'fec' => (string)$r['alb_fec'], 'pen' => $pen]; }
     return $o;
 }
+/** 5.158 (22/12/2026, l'usuari: «en facturas, si en Referència ponemos el número de la tienda (2, 5 Centelles), en los cobros de clientes de esa caja tendría de salir esa factura»):
+ *  de les factures pendents (F|clavef|any|num), només les que tenen aquesta botiga al començament de la Referència (faccabc.alb_ref: «5», «5 CENTELLES»). */
+function fac_docs_botiga(PDO $pd, array $docs, int $tie): array {
+    $o = []; $st = $pd->prepare('SELECT alb_ref FROM faccabc WHERE alb_clave = ? AND `any` = ?');
+    foreach ($docs as $d) { $p = explode('|', (string)$d['id']); if (count($p) < 4) continue;
+        try { $st->execute([$p[1], (int)$p[2]]); $ref = (string)($st->fetch()['alb_ref'] ?? ''); } catch (Throwable $e) { $ref = ''; }
+        if (cob_botiga_pob($ref) === $tie) $o[] = $d; }
+    return $o;
+}
+/** 5.158: els clients de facturació amb alguna factura pendent d'aquesta botiga (per la llista de Cobros › FACTURES). [cli => 1] */
+function fac_clients_botiga(string $B, int $tie): array {
+    $o = [];
+    try { foreach (q("SELECT DISTINCT f.alb_cli c, f.alb_ref r FROM ``.faccabc f JOIN ``.facrec v ON v.alb_clavef = f.alb_clave AND v.alb_any = f.`any`
+                      WHERE COALESCE(v.alb_cta, '') = '' AND COALESCE(v.alb_rem, 0) = 0 AND v.alb_pts > 0 AND f.alb_ref IS NOT NULL") as $r) if (cob_botiga_pob((string)$r['r']) === $tie) $o[(int)$r['c']] = 1; }
+    catch (Throwable $e) { error_log('tpvweb fac_clients_botiga: ' . $e->getMessage()); }
+    return $o;
+}
 function mov_pendents(PDO $pd, int $cli): array {
     $o = []; $any = (int)date('Y');
     $st = $pd->prepare("SELECT a.`any`, a.alb_clave, a.alb_serie, a.alb_num, a.alb_fec, a.alb_pts, COALESCE((SELECT SUM(p.lin_can) FROM albpag p WHERE p.`any` = a.`any` AND p.lin_clave = a.alb_clave), 0) cob
@@ -928,7 +945,9 @@ if ($a === 'cob_tiq') {                                        // TIQUETS fiats 
         try { $cb = cob_botiga_pob((string)(q1("SELECT cli_pob1 FROM `$B`.clients WHERE cli_cod = ?", [(int)($_GET['cli'] ?? 0)])['cli_pob1'] ?? '')); } catch (Throwable $e) { $cb = null; }
         if ($cb !== $tieA) json_out(['error' => $cb === null ? 'Este cliente no tiene tienda en Dades Repartiment › Població: sus albaranes no se cobran en ninguna tienda.' : 'Los albaranes de este cliente se cobran en la tienda ' . $cb . '.'], 400);
     }
-    try { json_out(['docs' => array_values(array_filter(mov_pendents(pdo_mysql($B), (int)($_GET['cli'] ?? 0)), fn($d) => $d['tip'] === $t))]); }
+    try { $pdB = pdo_mysql($B); $ds = array_values(array_filter(mov_pendents($pdB, (int)($_GET['cli'] ?? 0)), fn($d) => $d['tip'] === $t));
+          if ($t === 'F') $ds = fac_docs_botiga($pdB, $ds, (int)($_SESSION['tienda_cod'] ?? 0));   // 5.158: només les factures amb aquesta botiga a Referència
+          json_out(['docs' => $ds]); }
     catch (Throwable $e) { error_log('tpvweb cob_docs: ' . $e->getMessage()); json_out(['error' => 'No se pudo leer la Oficina: ' . err_msg($e)], 500); }
 }
 if ($a === 'cob_docs_cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -957,6 +976,7 @@ if ($a === 'cob_docs_cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         $nomC = (string)(albt_q1($pdB, "SELECT COALESCE(NULLIF(TRIM(cli_raz), ''), cli_nom) n FROM clients WHERE cli_cod = ?", [$cliF])['n'] ?? '');
         if ($nomC === '') throw new RuntimeException('Cliente no encontrado.');
         $sel = array_values(array_filter(mov_pendents($pdB, $cliF), fn($d) => in_array($d['id'], $docsSel, true)));
+        $sel = array_merge(array_values(array_filter($sel, fn($d) => $d['tip'] !== 'F')), fac_docs_botiga($pdB, array_values(array_filter($sel, fn($d) => $d['tip'] === 'F')), $tie));   // 5.158
         if (!$sel) throw new RuntimeException('Los documentos marcados ya no están pendientes.');
         $totP = round(array_sum(array_column($sel, 'pen')), 2);
         if ($imp > $totP + 0.004) throw new RuntimeException('El importe es mayor que lo pendiente de los documentos marcados (' . number_format($totP, 2, ',', '.') . ' €).');
@@ -1090,6 +1110,7 @@ if ($a === 'clientes') {
         // 5.129 (22/12/2026, l'usuari: «Dades Repartiment › Població marca la tienda que puede ver los albaranes para cobrar»; «si no lleva nada, no sale en ninguna parte»):
         //   Cobros › ALBARANS (&cob=A): només els clients amb el número d'aquesta botiga al començament de la Població de repartiment («2 FIGARO»)
         if (($_GET['cob'] ?? '') === 'A') { $tieA = (int)($_SESSION['tienda_cod'] ?? 0); $rows = array_values(array_filter($rows, fn($r) => cob_botiga_pob($r['pob1'] ?? '') === $tieA)); }
+        if (($_GET['cob'] ?? '') === 'F') { $cF = fac_clients_botiga($B, (int)($_SESSION['tienda_cod'] ?? 0)); $rows = array_values(array_filter($rows, fn($r) => isset($cF[(int)$r['c']]))); }   // 5.158
         json_out(array_map(fn($r) => ['c' => 0, 'n' => trim((string)$r['n']), 't' => 1, 'tel' => $r['tel'], 'pob' => $r['pob'], 'pl' => 0, 'ext' => ['o' => 'F', 'c' => (int)$r['c'], 'tie' => 0]], $rows));
     }
     if (!empty($_GET['tots'])) {
@@ -1122,6 +1143,7 @@ if ($a === 'clientes') {
                     ORDER BY n LIMIT 40", [$l, $l, $s, $l, $lt]);
                 // 5.138 (l'usuari: «para que en la tienda salgan los clientes de albarans: Població de entrega con el número de tienda»): &cob=A, només els d'aquesta botiga
                 if (($_GET['cob'] ?? '') === 'A') $rows = array_values(array_filter($rows, fn($r) => cob_botiga_pob($r['pob1'] ?? '') === $tieAra));
+                if (($_GET['cob'] ?? '') === 'F') { $cF = fac_clients_botiga($B, $tieAra); $rows = array_values(array_filter($rows, fn($r) => isset($cF[(int)$r['c']]))); }   // 5.158
             }
         } catch (Throwable $e) { error_log('tpvweb clientes ' . $o . ': ' . $e->getMessage()); json_out([]); }
         json_out(array_map(fn($r) => ['c' => 0, 'n' => (string)$r['n'], 't' => 1, 'tel' => $r['tel'], 'pob' => $r['pob'], 'pl' => 0,
