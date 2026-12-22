@@ -299,7 +299,9 @@ $m = fn($x) => number_format((float)$x, 2, ',', '.');
     el.addEventListener('keydown', function (ev) { if (ev.key !== 'Enter') return; ev.preventDefault(); ev.stopImmediatePropagation(); if (i < 2) { f.elements[a[i + 1]].focus(); f.elements[a[i + 1]].select(); } if (i > 0) veure(); }, true);
     el.addEventListener('change', veure); });
   bE.disabled = true;
-  b.addEventListener('click', function (e) { e.preventDefault(); f.hidden = !f.hidden; if (!f.hidden) f.elements.r_de.focus(); });
+  // 2.905 (l'usuari: «cuando entras en un albarán y lo quieres borrar, también te lo tendría de dejar borrar»): dins d'un albarà, la paperera ja ve amb aquest
+  b.addEventListener('click', function (e) { e.preventDefault(); f.hidden = !f.hidden; if (f.hidden) return;
+    <?php if (!$nou): ?>f.elements.r_serie.value = <?= json_encode((string)$cab['alb_serie']) ?>; f.elements.r_de.value = f.elements.r_a.value = <?= json_encode((string)$cab['alb_num']) ?>; veure();<?php else: ?>f.elements.r_de.focus();<?php endif; ?> });
   document.getElementById('fesbr_no').onclick = function () { f.hidden = true; };
   var ok = false; f.addEventListener('submit', function (e) { if (ok) return; e.preventDefault(); e.stopImmediatePropagation(); if (!nE) return;
     var s = f.elements.r_serie.value.trim().toUpperCase(), a = f.elements.r_de.value.trim(), z = f.elements.r_a.value.trim();
