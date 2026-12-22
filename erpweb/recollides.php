@@ -59,7 +59,7 @@ function rc_zticket(array $c, string $botiga, string $caixera, bool $mon = true,
     $e2 = fn($x) => number_format((float)$x, 2, ',', '.');
     $z = (int)$c['num_z'];
     $h = '<h2 class="c">CIERRE DE CAJA · Z ' . $z . '</h2><p class="c"><b>' . h($botiga) . '</b><br>' . h(trim(date('d/m/Y', strtotime((string)$c['num_fec'])) . ' ' . trim((string)$c['num_hor']) . ($caixera !== '' ? ' · ' . $caixera : ''), ' ·')) . '</p>';
-    $h .= '<table class="r"><tr class="t"><td>TOTAL Z (ventas)</td><td class="n">' . $e2($c['tic_tot'] ?? 0) . '</td></tr><tr><td>Tickets</td><td class="n">' . (int)($c['num_tic'] ?? 0) . '</td></tr></table>';
+    $h .= '<table class="r"><tr class="t"><td>TOTAL Z (ventas)</td><td class="n">' . $e2($c['tic_tot'] ?? 0) . '</td></tr><tr><td>Tickets</td><td class="n">' . (int)($c['num_tic'] ?? 0) . '</td></tr>' . rc_zcaixa($c, false) . '</table>';
     foreach (['' => 'SALIDA (lo que se retira)', 'c' => 'CAMBIO (lo que queda)'] as $suf => $tit) {
         $tt = 0.0; $f = '';
         foreach (RC_DEN as $k => $v) { $q = (int)round((float)($c['em_' . $k . $suf] ?? 0)); if ($q <= 0) continue; $tt += $q * $v; if (!$mon) continue;
@@ -92,6 +92,7 @@ function rc_zfiles(array $c, bool $mon, bool $mov): array {
     $e2 = fn($x) => number_format((float)$x, 2, ',', '.'); $z = (int)$c['num_z']; $f = [];
     $f[] = '<tr class="ltot"><td>TOTAL Z (ventas)</td><td></td><td class="n">' . $e2($c['tic_tot'] ?? 0) . '</td></tr>';
     $f[] = '<tr><td>Tickets</td><td></td><td class="n">' . (int)($c['num_tic'] ?? 0) . '</td></tr>';
+    $f[] = rc_zcaixa($c, true);
     foreach (['' => 'SALIDA (lo que se retira)', 'c' => 'CAMBIO (lo que queda)'] as $suf => $tit) {
         $f[] = '<tr class="lgrup"><td colspan="3">' . $tit . '</td></tr>'; $tt = 0.0; $hi = false;
         foreach (RC_DEN as $k => $v) { $q = (int)round((float)($c['em_' . $k . $suf] ?? 0)); if ($q <= 0) continue; $tt += $q * $v; $hi = true; if (!$mon) continue;
@@ -123,6 +124,14 @@ function rc_zfiles(array $c, bool $mon, bool $mov): array {
     }
     return $f;
 }
+/** 2.921 (22/12/2026, l'usuari: «el informe de tesorería ha de enseñar todo lo que se ha hecho en la tienda»): saldo anterior, efectiu, crèdit i a compte */
+function rc_zcaixa(array $c, bool $a4): string {
+    $e2 = fn($x) => number_format((float)$x, 2, ',', '.'); $o = '';
+    $rs = [['Saldo anterior', $c['tic_zant'] ?? 0, true], ['Efectivo', $c['tic_efe'] ?? null, true], ['Crédito (fiado)', $c['tic_cre'] ?? 0, false], ['A cuenta', $c['tic_por'] ?? 0, false]];
+    foreach ($rs as [$n, $v, $sempre]) { if ($v === null || (!$sempre && (float)$v == 0.0)) continue;
+        $o .= '<tr><td>' . $n . '</td>' . ($a4 ? '<td></td>' : '') . '<td class="n">' . $e2($v) . '</td></tr>'; }
+    return $o;
+}
 function rc_conf(string $k): string { try { return (string)(q1('SELECT v FROM tres_conf WHERE k = ?', [$k])['v'] ?? ''); } catch (Throwable $e) { return ''; } }
 function rc_z(int $tie, int $any, int $z): ?array { return q1('SELECT * FROM t24cie WHERE tienda = ? AND `any` = ? AND num_z = ? AND num_fec IS NOT NULL LIMIT 1', [$tie, $any, $z]); }
 function rc_botiga(int $tie): array { try { return q1('SELECT em_nom, em_cta, em_cai FROM t49ten WHERE em_cod = ? LIMIT 1', [$tie]) ?: []; } catch (Throwable $e) { return []; } }
@@ -145,7 +154,7 @@ if ($api) {
         if ($a === 'moviments') json_out(['ok' => 1] + rc_moviments($c));
         if ($a === 'zticket') {   // 2.771
             $bo = rc_botiga($tie); $cai = ''; try { $cai = trim((string)(q1('SELECT g_des FROM trabajo WHERE g_cod = ?', [(int)$c['num_cai']])['g_des'] ?? '')); } catch (Throwable $e) {}
-            json_out(['ok' => 1, 'html' => rc_zticket($c, $tie . ' · ' . (trim((string)($bo['em_nom'] ?? '')) ?: (t('Botiga') . ' ' . $tie)), $cai, ($_POST['mon'] ?? '1') !== '0', ($_POST['mov'] ?? '0') === '1')]);
+            json_out(['ok' => 1, 'html' => rc_zticket($c, $tie . ' · ' . (trim((string)($bo['em_nom'] ?? '')) ?: (t('Botiga') . ' ' . $tie)), $cai, ($_POST['mon'] ?? '1') !== '0', ($_POST['mov'] ?? '1') === '1')]);
         }
         if ($a === 'desar') {
             if ($ja) throw new RuntimeException(t('Aquesta Z ja està recollida.'));
@@ -217,7 +226,7 @@ if (preg_match('/^(\d+)\|(\d+)\|(\d+)$/', (string)($_GET['zimp'] ?? ''), $m)) {
     $cap = fn(int $n) => '<div class="lcap"><h1>' . h($titol) . '</h1><span class="rang">' . h($sub) . '</span></div>'
         . '<div class="lemp"><b>' . h((string)(ficha_empresa()['em_nom'] ?? '')) . '</b><span>' . h(t('Botiga')) . ': <b>' . h($nomB) . '</b></span></div><div class="lpag">' . h(t('Pag.')) . ' ' . $n . '</div>'
         . '<table class="ll zl"><colgroup><col style="width:80mm"><col style="width:20mm"><col style="width:30mm"></colgroup><tbody>';
-    $pagines = llistat_pagines($cap, rc_zfiles($c, ($_GET['mon'] ?? '1') !== '0', ($_GET['mov'] ?? '0') === '1'), 58);
+    $pagines = llistat_pagines($cap, rc_zfiles($c, ($_GET['mon'] ?? '1') !== '0', ($_GET['mov'] ?? '1') === '1'), 58);
     llistat_sortida($pagines, $titol, '.ll.zl{width:130mm}.ll.zl td{height:4.2mm}');
     exit;
 }
@@ -412,16 +421,16 @@ dialog.rcz{width:min(420px,94vw);padding:12px 14px;color:#000}
   function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
   // 2.771: la Z com surt impresa en tancar la caixa (monedes, totals i quadrament), amb IMPRIMIR
   // Monedes Sí/No i Moviments Sí/No (es recorden en aquest ordinador)
-  var zop = function (k, d) { try { var v = localStorage.getItem('rcz_' + k); return v === null ? d : v; } catch (e) { return d; } };
+  var zop = function (k, d) { try { var v = localStorage.getItem('rcz2_' + k); return v === null ? d : v; } catch (e) { return d; } };
   document.getElementById('rczb').addEventListener('click', function () {
-    post({ a: 'zticket', mon: zop('mon', '1'), mov: zop('mov', '0') }).then(function (j) {
+    post({ a: 'zticket', mon: zop('mon', '1'), mov: zop('mov', '1') }).then(function (j) {
       var dl = document.createElement('dialog'); dl.className = 'rcz';
       var sn = function (k, txt, d) { var v = zop(k, d); return '<label style="margin-right:14px;font-weight:700">' + txt + ' <select data-op="' + k + '" style="font-size:16px;color:#000"><option value="1"' + (v === '1' ? ' selected' : '') + '><?= h(t('Sí')) ?></option><option value="0"' + (v === '0' ? ' selected' : '') + '>No</option></select></label>'; };
-      dl.innerHTML = '<div style="margin-bottom:8px">' + sn('mon', <?= json_encode(t('Monedes')) ?>, '1') + sn('mov', <?= json_encode(t('Moviments')) ?>, '0') + '</div><div class="zimp">' + j.html + '</div><div class="botons"><button type="button" class="boto" data-p="1">🖨️ <?= h(t('Imprimir')) ?></button> <button type="button" class="boto" data-x="1"><?= h(t('Tancar')) ?></button></div>';
+      dl.innerHTML = '<div style="margin-bottom:8px">' + sn('mon', <?= json_encode(t('Monedes')) ?>, '1') + sn('mov', <?= json_encode(t('Moviments')) ?>, '1') + '</div><div class="zimp">' + j.html + '</div><div class="botons"><button type="button" class="boto" data-p="1">🖨️ <?= h(t('Imprimir')) ?></button> <button type="button" class="boto" data-x="1"><?= h(t('Tancar')) ?></button></div>';
       document.body.appendChild(dl);
       dl.querySelectorAll('select[data-op]').forEach(function (s) { s.addEventListener('change', function () {
-        try { localStorage.setItem('rcz_' + s.dataset.op, s.value); } catch (e) {}
-        post({ a: 'zticket', mon: zop('mon', '1'), mov: zop('mov', '0') }).then(function (j2) { dl.querySelector('.zimp').innerHTML = j2.html; })
+        try { localStorage.setItem('rcz2_' + s.dataset.op, s.value); } catch (e) {}
+        post({ a: 'zticket', mon: zop('mon', '1'), mov: zop('mov', '1') }).then(function (j2) { dl.querySelector('.zimp').innerHTML = j2.html; })
           .catch(function (e) { window.erpPregunta ? window.erpPregunta(e.message, true) : alert(e.message); });
       }); });
       var tanca = function () { dl.close(); dl.remove(); };
@@ -431,7 +440,7 @@ dialog.rcz{width:min(420px,94vw);padding:12px 14px;color:#000}
         if (ev.target.closest('[data-x]')) { tanca(); return; }
         if (!ev.target.closest('[data-p]')) return;
         // 2.772: com els altres llistats de l'Oficina (A4, vista prèvia amb impressora, e-mail i Guardar com)
-        window.open('recollides.php?zimp=' + encodeURIComponent(rc.dataset.tie + '|' + rc.dataset.any + '|' + rc.dataset.z) + '&mon=' + zop('mon', '1') + '&mov=' + zop('mov', '0'), '_blank');
+        window.open('recollides.php?zimp=' + encodeURIComponent(rc.dataset.tie + '|' + rc.dataset.any + '|' + rc.dataset.z) + '&mon=' + zop('mon', '1') + '&mov=' + zop('mov', '1'), '_blank');
       });
       dl.showModal();
     }).catch(function (e) { window.erpPregunta ? window.erpPregunta(e.message, true) : alert(e.message); });
