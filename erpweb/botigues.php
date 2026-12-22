@@ -84,7 +84,7 @@ if ($api) {
         // (la taula la crea el tpvweb amb el primer tiquet; si encara no hi és, no es mira). Per Z + nº + data: el nº de Z pot repetir-se d'un any a l'altre.
         $ambOff = false; try { q('SELECT ref FROM tpw_tic_uuid LIMIT 1'); $ambOff = true; } catch (Throwable $e) {}
         $tics = q('SELECT h.`any` y, h.tpv_z z, h.tpv_doc d, h.tpv_fec f, h.tpv_hor h, h.tpv_nom nom,
-                          COALESCE((SELECT MAX(l.tpv_term) FROM t21lin l WHERE l.tienda = h.tienda AND l.`any` = h.`any` AND l.tpv_z = h.tpv_z AND l.tpv_doc = h.tpv_doc), h.tpv_win) ter, h.tpv_cli cli, c.cli_nom clin, p.g_des cob, ' . tic_tot('h.') . ' tot, ' . EFE_TIC . ' efe'
+                          COALESCE(NULLIF(CONCAT(\'\', (SELECT MAX(l.tpv_term) FROM t21lin l WHERE l.tienda = h.tienda AND l.`any` = h.`any` AND l.tpv_z = h.tpv_z AND l.tpv_doc = h.tpv_doc)), \'\'), CONCAT(\'\', h.tpv_win)) ter, h.tpv_cli cli, c.cli_nom clin, p.g_des cob, ' . tic_tot('h.') . ' tot, ' . EFE_TIC . ' efe'
                    . ($ambOff ? ', (SELECT MAX(u.ref) FROM tpw_tic_uuid u WHERE u.tienda = h.tienda AND u.tpv_z = h.tpv_z AND u.tpv_doc = h.tpv_doc AND u.ref IS NOT NULL AND DATE(u.fec_off) = h.tpv_fec) `off`,
                           (SELECT MAX(u.creat) FROM tpw_tic_uuid u WHERE u.tienda = h.tienda AND u.tpv_z = h.tpv_z AND u.tpv_doc = h.tpv_doc AND u.ref IS NOT NULL AND DATE(u.fec_off) = h.tpv_fec) `offe`' : '') . '
                    FROM t21cab h LEFT JOIN t12cli c ON c.tienda = h.tienda AND c.cli_cod = h.tpv_cli
@@ -115,7 +115,10 @@ if ($api) {
                          'tsal' => $cie ? round((float)$cie['tic_sal'], 2) : null, 'tcan' => $cie ? round((float)$cie['tic_can'], 2) : null, 'tcua' => $cie ? round((float)$cie['tic_cua'], 2) : null];
         }
         json_out(['ok' => 1, 'tics' => $tics, 'caixes' => $caixes]);
-    } catch (Throwable $e) { error_log('erpweb botigues: ' . $e->getMessage()); json_out(['error' => $e instanceof PDOException ? motivo_bd($e) : $e->getMessage()]); }
+    } catch (Throwable $e) { error_log('erpweb botigues: ' . $e->getMessage());
+        // 2.915 (22/12/2026, Centelles: «No es pot llegir la base… error 0»): es diu també el motiu de la base (sense el SQL) per poder-ho arreglar
+        $det = $e instanceof PDOException ? trim(preg_replace('/\s+/', ' ', preg_replace('/(?s)(LINE|LÍNEA) \d+:.*$/u', '', (string)$e->getMessage()))) : '';
+        json_out(['error' => $e instanceof PDOException ? motivo_bd($e) . ($det !== '' ? ' · ' . mb_substr($det, 0, 220) : '') : $e->getMessage()]); }
 }
 
 // 2.370 (04/12/2026, l'usuari: «quería la pantalla oficina en el día a día»): Dia a dia Botigues ensenya la PANTALLA OFICINA
