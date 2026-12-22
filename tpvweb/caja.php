@@ -1484,7 +1484,7 @@ $('encNou').onclick = async () => {
     const m = document.createElement('div'); m.className = 'modal on'; m.style.zIndex = '60';
     const b = (c, ic, txt, st) => `<button type="button" data-f="${c}" style="flex:1;min-height:180px;font-size:24px;font-weight:800;color:#000;border-radius:14px;${st}"><div style="font-size:64px">${ic}</div>${txt}</button>`;
     m.innerHTML = '<div class="box" style="max-width:720px"><h2 style="margin-top:0;color:#000">💬 Encàrrec nou</h2><div style="display:flex;gap:16px">'
-      + b('B', '🧾', 'CLIENTS DE BOTIGA', 'background:#d9f5d9;border:3px solid #2e7d32') + b('A', '📄', 'CLIENTS D\'ALBARÀ', 'background:#ffcc80;border:3px solid #e65100')
+      + b('B', '🧾', 'CLIENT D\'ENCÀRREC', 'background:#d9f5d9;border:3px solid #2e7d32') + b('A', '📄', 'CLIENT D\'ALBARÀ', 'background:#ffcc80;border:3px solid #e65100')
       + '</div><p><button type="button" class="sec" data-f="x" style="font-size:18px;padding:10px 18px;color:#000">Cancel·lar</button></p></div>';
     document.body.appendChild(m);
     m.onclick = e => { const k = e.target.closest('[data-f]'); if (!k) return; m.remove(); res(k.dataset.f === 'x' ? null : k.dataset.f); };
