@@ -3009,7 +3009,21 @@ function repreua() {
 }
 const repreuaCal = () => lines.some(l => !l.tb && l.tar !== tarifa && tarDem(l.tar));   // línies amb preu de treballador / client que ja no toca
 function setCli(c) { cli = c; if (c && tarPend) tarifa = tarPend; else if (c) tarifa = D.tarifas.some(t => t.c === c.t) ? c.t : tarIni(); else tarifa = tarIni(); tarPend = 0; pintaTarifa(); }
-$('btnCli').onclick = () => { cliCobro = null; cliAbre('Client'); };
+// 5.133 (22/12/2026, l'usuari: «cuando das clients, te ha de preguntar: clients de tickets y clients de albarà»): dues icones grans
+$('btnCli').onclick = async () => {
+  const t = await new Promise(res => {
+    const m = document.createElement('div'); m.className = 'modal on'; m.style.zIndex = '60';
+    const b = (c, ic, txt, st) => `<button type="button" data-f="${c}" style="flex:1;min-height:180px;font-size:24px;font-weight:800;color:#000;border-radius:14px;${st}"><div style="font-size:64px">${ic}</div>${txt}</button>`;
+    m.innerHTML = '<div class="box" style="max-width:720px"><h2 style="margin-top:0;color:#000">👥 Clients</h2><div style="display:flex;gap:16px">'
+      + b('T', '🧾', 'CLIENTS DE TIQUETS', 'background:#e3f2fd;border:3px solid #1565c0') + b('A', '📄', 'CLIENTS D\'ALBARÀ', 'background:#fff3e0;border:3px solid #e65100')
+      + '</div><p><button type="button" class="sec" data-f="x" style="font-size:18px;padding:10px 18px;color:#000">Cancel·lar</button></p></div>';
+    document.body.appendChild(m);
+    m.onclick = e => { const k = e.target.closest('[data-f]'); if (!k) return; m.remove(); res(k.dataset.f === 'x' ? null : k.dataset.f); };
+  });
+  if (!t) return;
+  cliCobro = null; cliPerMov = null;
+  if (t === 'A') cliAbre('Client d\'albarà (facturació)', 'F'); else cliAbre('Client de tiquets');
+};
 $('cliNo').onclick = () => { if (cliPerMov) { cliPerMov = null; shut('mCli'); return; }   // 2.93: des de Moviments, només es tanca
   setCli(null); shut('mCli'); if (!cliCobro && repreuaCal()) repreua(); if (cliCobro) { cliCobro = null; open('mForma'); $('formErr').textContent = 'Sense client no es pot fiar: tria un altre cobrament.'; } };
 let tm, cliL = [], cliOrig = 'B';   // 2.79: on es busca (B aquesta botiga, A altres botigues, F facturació)
