@@ -290,7 +290,17 @@ if ($codis) {
     $hi = array_map('intval', array_column(q('SELECT art_cod FROM articles WHERE art_cod IN (' . implode(',', array_fill(0, count($codis), '?')) . ')', $codis), 'art_cod'));
     $artsNo = array_flip(array_diff($codis, $hi));
 }
-$fila = function (int $i, array $l) use ($bloquejat, $artsNo): string {
+// 2.893 (l'usuari): la columna Prod ensenya el GRUP DE PRODUCCIÓ de l'article (art_prod, taula gprod), no l'equivalència.
+// lin_artp (equivalència) es continua desant amagat: el fan servir els llistats de producció.
+$grupsProd = [];
+if ($codis) {
+    try {
+        foreach (q('SELECT a.art_cod, a.art_prod, g.g_des FROM articles a LEFT JOIN gprod g ON g.g_cod = a.art_prod WHERE a.art_cod IN (' . implode(',', array_fill(0, count($codis), '?')) . ')', $codis) as $r)
+            $grupsProd[(int)$r['art_cod']] = ['cod' => $r['art_prod'], 'des' => (string)($r['g_des'] ?? '')];
+    } catch (Throwable $e) { error_log('albara grups producció: ' . $e->getMessage()); }
+}
+$fila = function (int $i, array $l) use ($bloquejat, $artsNo, $grupsProd): string {
+    $gp = $grupsProd[(int)($l['lin_art'] ?? 0)] ?? ['cod' => '', 'des' => ''];
     $ro = $bloquejat ? ' readonly' : '';
     $v = fn($x, $d = 2) => $x === null || $x === '' ? '' : number_format((float)$x, $d, '.', '');
     $p = 'l[' . $i . ']';
@@ -305,7 +315,7 @@ $fila = function (int $i, array $l) use ($bloquejat, $artsNo): string {
          . '<td><input name="' . $p . '[iva]" class="n iva" value="' . h($v($l['lin_iva'] ?? '', 0)) . '" style="width:4ch" tabindex="-1" readonly></td>'
          . '<td><input name="' . $p . '[dto]" class="n dto" value="' . h($v($l['lin_dto'] ?? '')) . '" style="width:5ch"' . $ro . '></td>'
          . '<td class="n imp">' . h($v($l['lin_imp'] ?? '')) . '</td>'
-         . '<td><input name="' . $p . '[artp]" class="n" value="' . h($l['lin_artp'] ?? '') . '" style="width:6ch" tabindex="-1" readonly></td>'
+         . '<td><input type="hidden" name="' . $p . '[artp]" value="' . h($l['lin_artp'] ?? '') . '"><input class="n gprod" value="' . h((string)$gp['cod']) . '" title="' . h($gp['des']) . '" style="width:6ch" tabindex="-1" readonly></td>'
          . '<td><input name="' . $p . '[alm]" class="n" value="' . h($l['lin_alm'] ?? '') . '" style="width:3ch" tabindex="-1" readonly></td>'
          . '<td><input name="' . $p . '[cfab]" class="n" value="' . h($l['lin_cfab'] ?? '') . '" style="width:3ch" tabindex="-1" readonly></td>'
          . '<td><input name="' . $p . '[mod]" class="n" value="' . h($l['lin_mod'] ?? '') . '" style="width:3ch" tabindex="-1" readonly></td>'
