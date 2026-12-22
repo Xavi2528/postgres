@@ -675,7 +675,8 @@ if ($a === 'parking_ver') {
     if (!$c) json_out(['error' => 'Ticket no encontrado (quizá ya se cobró).'], 404);
     $cn = $c['tpv_cli'] ? q1('SELECT cli_cod c, cli_nom n, cli_tarf t FROM t12cli WHERE cli_cod = ?', [(int)$c['tpv_cli']]) : null;
     $fe = ['taula' => '', 'nom' => '', 'env' => []]; try { if (($B = feina_base()) !== '') $fe = tb_com_tiquet($B, (int)($_SESSION['tienda_cod'] ?? 0), $z, $d); } catch (Throwable $e) {}
-    json_out(['taula' => $fe['taula'], 'nom' => $fe['nom'], 'env' => (object)$fe['env'], 'cli' => $cn, 'tar' => max(1, (int)$c['tpv_ser']), 'lineas' => q('SELECT tpv_art art, tpv_des d, tpv_can can, tpv_pre pre, tpv_ser tar FROM t22plin WHERE tpv_z = ? AND tpv_doc = ? ORDER BY tpv_num', [$z, $d])]);
+    $pe = park_enc_llegeix($z, $d);   // 5.149: l'encàrrec d'on ve
+    json_out(['enc' => $pe, 'taula' => $fe['taula'], 'nom' => $fe['nom'], 'env' => (object)$fe['env'], 'cli' => $cn, 'tar' => max(1, (int)$c['tpv_ser']), 'lineas' => q('SELECT tpv_art art, tpv_des d, tpv_can can, tpv_pre pre, tpv_ser tar FROM t22plin WHERE tpv_z = ? AND tpv_doc = ? ORDER BY tpv_num', [$z, $d])]);
 }
 if ($a === 'aparcar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
@@ -708,6 +709,9 @@ if ($a === 'aparcar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             // si venía de un ticket ya aparcado, se sustituye por esta versión
             if (!empty($in['reemplaza']['doc'])) { $rz = (int)($in['reemplaza']['z'] ?? 0); $rd = (int)$in['reemplaza']['doc']; ex('DELETE FROM t22plin WHERE tpv_z = ? AND tpv_doc = ?', [$rz, $rd]); ex('DELETE FROM t22pcab WHERE tpv_z = ? AND tpv_doc = ?', [$rz, $rd]); }
             $pdo->commit();
+            // 5.149 (22/12/2026, l'usuari: «el encargo se pasó a ticket, se puso en parking, se cobró… y en encargos ha quedado pendiente de recoger»):
+            //   el tiquet aparcat recorda de quin encàrrec ve; en recuperar-lo torna a ser la recollida de l'encàrrec i en cobrar-lo es marca recollit
+            park_enc_desa($z, $doc, is_array($in['enc'] ?? null) ? $in['enc'] : null, !empty($in['parcial']), !empty($in['reemplaza']['doc']) ? [(int)($in['reemplaza']['z'] ?? 0), (int)$in['reemplaza']['doc']] : null);
             $env = 0; $feErr = 0;   // el tiquet ja està aparcat: si l'enviament falla, només s'avisa
             try { $tie = (int)($_SESSION['tienda_cod'] ?? 0); $fei = array_filter((array)($in['feina'] ?? []), 'is_array');
                 if (($B = feina_base()) !== '' && tb_com_actiu($B, $tie)) {
@@ -1200,6 +1204,35 @@ if (($a === 'albara_cli' || $a === 'albara_cobra') && $_SERVER['REQUEST_METHOD']
 }
 /** 2.79: client d'una ALTRA BOTIGA o de FACTURACIÓ en un tiquet (no és al fitxer de la botiga: el tiquet porta tpv_cli buit).
  *  Ojo: CREATE TABLE fa commit implícit → cridar-la ABANS d'obrir la transacció. */
+/** 5.149: tiquet aparcat que ve d'un encàrrec (tpw_park_enc). Mai atura res. */
+function park_enc_taula(): bool {
+    static $ok = null; if ($ok !== null) return $ok;
+    try { db()->query('SELECT 1 FROM tpw_park_enc LIMIT 1'); return $ok = true; }
+    catch (Throwable $e) {
+        try { db()->exec("CREATE TABLE tpw_park_enc (tienda SMALLINT NOT NULL DEFAULT 0, tpv_z INT NOT NULL, tpv_doc INT NOT NULL, enc VARCHAR(20) NOT NULL, efe DECIMAL(12,2) NULL, nom VARCHAR(60) NULL, tel VARCHAR(30) NULL, creat DATETIME NOT NULL, PRIMARY KEY (tienda, tpv_z, tpv_doc))" . (cfg('driver') === 'mysql' ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4' : '')); return $ok = true; }
+        catch (Throwable $e2) { error_log('tpvweb tpw_park_enc: ' . $e2->getMessage()); return $ok = false; }
+    }
+}
+function park_enc_desa(int $z, int $doc, ?array $enc, bool $parcial, ?array $abans): void {   // parcial: la part cobrada ja ha recollit l'encàrrec
+    try {
+        if (!park_enc_taula()) return; $tie = !empty($_SESSION['en_empresa']) ? (int)($_SESSION['tienda_cod'] ?? 0) : 0;
+        if ($abans) {   // si es torna a aparcar, l'encàrrec passa al nou número
+            $v = q1('SELECT enc, efe, nom, tel FROM tpw_park_enc WHERE tienda = ? AND tpv_z = ? AND tpv_doc = ?', [$tie, $abans[0], $abans[1]]);
+            ex('DELETE FROM tpw_park_enc WHERE tienda = ? AND tpv_z = ? AND tpv_doc = ?', [$tie, $abans[0], $abans[1]]);
+            if (!$enc && $v && !$parcial) $enc = ['doc' => $v['enc'], 'efe' => $v['efe'], 'nom' => $v['nom'], 'tel' => $v['tel']];
+        }
+        if (!$enc || trim((string)($enc['doc'] ?? '')) === '') return;
+        ex('INSERT INTO tpw_park_enc (tienda, tpv_z, tpv_doc, enc, efe, nom, tel, creat) VALUES (?,?,?,?,?,?,?,?)',
+           [$tie, $z, $doc, mb_substr(trim((string)$enc['doc']), 0, 20), round((float)($enc['efe'] ?? 0), 2), mb_substr((string)($enc['nom'] ?? ''), 0, 60), mb_substr((string)($enc['tel'] ?? ''), 0, 30), date('Y-m-d H:i:s')]);
+    } catch (Throwable $e) { error_log('tpvweb park_enc_desa: ' . $e->getMessage()); }
+}
+function park_enc_llegeix(int $z, int $doc): ?array {
+    try {
+        if (!park_enc_taula()) return null; $tie = !empty($_SESSION['en_empresa']) ? (int)($_SESSION['tienda_cod'] ?? 0) : 0;
+        $v = q1('SELECT enc, efe, nom, tel FROM tpw_park_enc WHERE tienda = ? AND tpv_z = ? AND tpv_doc = ?', [$tie, $z, $doc]);
+        return $v ? ['doc' => (string)$v['enc'], 'efe' => (float)$v['efe'], 'nom' => (string)$v['nom'], 'tel' => (string)$v['tel']] : null;
+    } catch (Throwable $e) { return null; }
+}
 /** 5.148: d'on ve cada tiquet (encàrrec, plantilla, web, Amics o parking) a tpw_tic_orig. Mai atura la venda. */
 function tic_orig_desa(int $z, int $doc, string $o, string $ref): void {
     try {
