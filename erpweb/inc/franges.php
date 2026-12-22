@@ -167,7 +167,7 @@ function franges_menu(): void {
     echo '<div class="fr buida" aria-hidden="true"></div></nav>'   // 2.595 (l'usuari): una franja buida de reserva, i fora la línia de tecles de sota
        . '<script src="assets/franges.js?v=' . rawurlencode(ERP_VERSION) . '"></script>';
 }
-/** 2.857 (l'usuari): la icona invisible de dalt. En passar-hi el ratolí (o tocar-la) demana la llave maestra i surt la carpeta Utilitats; oberta, es veu el cadenat i un clic l'amaga. */
+/** 2.857 (l'usuari): la icona invisible de dalt. Amb doble clic (2.884; abans en passar-hi el ratolí) demana la llave maestra i surt la carpeta Utilitats; oberta, es veu el cadenat i un clic l'amaga. */
 function utilitats_icona(): string {
     // 2.864: amb les Utilitats obertes (o amb la llave maestra), el botó que n'obre el submenú
     $ob = utilitats_obert();
@@ -181,7 +181,8 @@ function utilitats_icona(): string {
   function envia(x) { var f = new FormData(), i; f.append("csrf", ' . json_encode(csrf()) . '); for (i in x) f.append(i, x[i]); return fetch("mestra_ut.php", { method: "POST", body: f, credentials: "same-origin" }).then(function (r) { return r.json(); }); }
   function obre() { if (d.open) return; k.value = ""; er.textContent = ""; d.showModal(); k.focus(); }
   if (ob) b.addEventListener("click", function () { envia({ tanca: 1 }).then(function () { location.reload(); }).catch(function () {}); });
-  else { b.addEventListener("mouseenter", function () { es = setTimeout(obre, 300); }); b.addEventListener("mouseleave", function () { clearTimeout(es); }); b.addEventListener("click", function () { clearTimeout(es); obre(); }); }
+  // 2.884 (21/12/2026, l\'usuari: «tendría que hacer 2 clics con el ratón para que me salga; no ha de salir solo porque paso por encima»): només amb doble clic (o dos tocs seguits)
+  else { b.addEventListener("dblclick", function (e) { e.preventDefault(); obre(); }); b.addEventListener("touchend", function (e) { var t = Date.now(); if (t - es < 400) { e.preventDefault(); es = 0; obre(); } else es = t; }); }
   document.getElementById("frutno").addEventListener("click", function () { d.close(); });
   d.addEventListener("close", function () { k.value = ""; });
   d.querySelector("form").addEventListener("submit", function (e) {

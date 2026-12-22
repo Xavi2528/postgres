@@ -226,8 +226,7 @@ document.addEventListener('DOMContentLoaded', function () {
     <?= $nou && !$rect ? f_sel('alb_serie', 'Sèrie', ['alb_serie' => $serieNova], f_opciones('gserie', 'g_cod', 'g_cod')) : '<label class="c"><span>' . h(t('Sèrie')) . '</span><input id="serie" value="' . h($cab['alb_serie']) . '" readonly tabindex="-1" style="width:4ch"></label>' ?>
     <label class="c"><span><?= h(t('Factura')) ?></span><input id="codi" value="<?= h((string)$cab['alb_num']) ?>" class="n" style="width:8ch" placeholder="<?= h(t('(nou)')) ?>"<?= $nou && $rect ? ' readonly tabindex="-1"' : ($numNou ? '' : ' autofocus') ?> title="<?= h(t('Escriu un número i prem Enter')) ?>"></label>
     <label class="c"><span><?= h(t('Data')) ?></span><input type="date" name="alb_fec" id="alb_fec" value="<?= h((string)$cab['alb_fec']) ?>" required<?= $bloc ? ' readonly' : '' ?><?= $numNou ? ' autofocus' : '' ?>></label>
-    <?= $ant ? '<a class="fl" href="factura.php?k=' . rawurlencode($ant['k']) . '">' . icona_f('ant', 22) . '</a>' : '<span class="fl off">' . icona_f('ant', 22) . '</span>' ?>
-    <?= $seg ? '<a class="fl" href="factura.php?k=' . rawurlencode($seg['k']) . '">' . icona_f('seg', 22) . '</a>' : '<span class="fl off">' . icona_f('seg', 22) . '</span>' ?>
+    <?php /* 2.888 (21/12/2026, l'usuari: «esas dos flechas ya las puedes eliminar, no sirven para nada, porque tenemos buscar, F2»): fora les fletxes anterior/següent dels documents */ ?>
   </div>
   <div class="fila">
     <label class="c"><span><?= h(t('Client')) ?></span><input name="alb_cli" id="alb_cli" value="<?= h((string)$cab['alb_cli']) ?>" class="n" style="width:8ch" required<?= ($albs || $bloc || ($nou && $rect)) ? ' readonly tabindex="-1"' : ' data-cerca="clients" data-cerca-titol="' . h(t('Cercar client')) . ' (F2)"' ?>></label>

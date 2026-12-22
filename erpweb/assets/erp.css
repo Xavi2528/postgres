@@ -644,6 +644,14 @@ dialog.dcarpeta .botons{display:flex;justify-content:flex-end}
 #avispactes .pacmes{color:#b71c1c;background:#ffd9d6;padding:3px 8px;border-radius:4px}
 #avispactes .pacmenys{color:#1b5e20;background:#d8f3dc;padding:3px 8px;border-radius:4px}
 dialog.dpregunta button{min-width:100px;padding:7px 18px;font-size:14px}
+/* 2.883 (l'usuari: «¿es correcto? sí o no: dos iconos, con el teclado, el ratón o el dedo», norma general): dues icones grans, lletra negra */
+dialog.dpregunta.dcorrecte p{font-size:22px;font-weight:700;margin:4px 0 20px}
+dialog.dpregunta.dcorrecte .botons{gap:28px}
+dialog.dpregunta.dcorrecte .botons button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;width:130px;height:120px;min-width:0;padding:10px;border-radius:14px;font-size:22px;font-weight:700;color:#000;cursor:pointer}
+dialog.dpregunta.dcorrecte .botons button .ic{font-size:44px;line-height:1}
+dialog.dpregunta.dcorrecte .botons button.si{background:#dff3df;border:3px solid #2e7d32}
+dialog.dpregunta.dcorrecte .botons button.no{background:#fde2e2;border:3px solid #c62828}
+dialog.dpregunta.dcorrecte .botons button:focus-visible,dialog.dpregunta.dcorrecte .botons button:focus{outline:4px solid #1d56a5;outline-offset:3px}
 .mutil{position:fixed;z-index:30;background:#fff;border:1px solid #9fb3d6;box-shadow:0 4px 12px rgba(0,0,0,.2);border-radius:4px;padding:3px 0}
 .mutil form{display:flex;flex-direction:column;margin:0}
 .mutil button{background:none;color:var(--ink);text-align:left;border-radius:0;padding:6px 16px}
@@ -1195,3 +1203,15 @@ dialog.dcopia .dchead input.dcq{font:16px Arial;color:#000;padding:6px 10px;bord
    centrat a l'espai que queda; lletres negres sobre verd clar (norma: lletres negres) */
 header.titol .ptitol{position:static;transform:none;margin:0 auto;flex:0 1 auto;min-width:0;background:#bfe8bf;color:#000;border:1px solid #2e7d32}
 header.titol:has(.ptitol:not([hidden])) > .sp{display:none}
+/* 2.887: capçalera dels documents bloquejada amb el client posat */
+input.bloc,select.bloc{background:#eceff3!important;color:#000!important;cursor:not-allowed}
+.paradacli{display:inline-block;width:16px;height:16px;margin:0 2px;align-self:center;border:1px dashed transparent;border-radius:3px}.paradacli:focus{outline:3px solid #2b6cb0;background:#fff3c4;border-color:#2b6cb0}
+/* 2.891 (l'usuari: «pruébame todo a 16»): documents (capçalera i línies) a 16 i el calendari més gran a tot arreu */
+.albcap,.albcap input,.albcap select,.albcap button,.albcap .cd{font-size:16px}
+.rej.linies input,.rej.linies td{font-size:16px}
+.rej.linies th{font-size:15px}
+.rej.linies input.art{width:8ch;max-width:8ch}
+.dtcal{font-size:24px;padding:0 4px}
+.dtcalp{font-size:19px}.dtcalp.e2{font-size:18px}.dtcalp td button{width:2.5em;height:2.5em}
+/* 2.892 (l'usuari: «la referencia es muy pequeña, caben muy poca cosa»): es veuen les 40 lletres */
+.albcap input[name=alb_ref]{width:40ch!important;max-width:100%}

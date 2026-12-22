@@ -1152,10 +1152,14 @@ if (($a === 'albara_cli' || $a === 'albara_cobra') && $_SERVER['REQUEST_METHOD']
         albt_cob_nou($pd, $any, $k, date('Y-m-d'), $imp, $cta, $tie);   // 2.98: cada cobrament, la seva fila (dia, import, subcompta)
         albt_saldo($pd, $any, $cli);
         // 2) moviment de FACTURACIÓ a la caixa (entrada d'efectiu): si falla, es desfà el cobrament de l'albarà
+        // 5.113: com Cobros (cob_docs_cobrar): en efectiu amb el CashDro, arrodonit a 5 cèntims a la baixa (arrod5); targeta... = informatiu (g_tip 2)
+        $arr = !$forma ? round((float)($in['arrod5'] ?? 0), 2) : 0.0; if ($arr < 0 || $arr > 0.04 || $arr >= $imp) $arr = 0.0;
         try {
+            $impM = $imp;
+            if ($arr > 0 && !cd_arrod_mov($z, $arr, $ref, $caj, null, $nomC)) $impM = round($imp - $arr, 2);   // sense cap tipus de sortida: es treu del moviment
             ex('INSERT INTO t42mov (g_numz, g_doc, g_fec, g_hor, g_cod, g_des, g_nom, g_imp, g_cli, g_nomc, g_caj, g_nomj, g_tip, g_any) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-               [$z, (int)$alb['alb_num'], date('Y-m-d'), date('G:i'), (int)$tp['g_cod'], mb_substr((string)$tp['g_des'], 0, 20), mb_substr($ref, 0, 30), $imp, null, mb_substr($nomC, 0, 30),
-                (int)$caj['g_cod'], mb_substr((string)$caj['g_des'], 0, 20), (int)$tp['g_tip'], null]);   // 2.84: el tipus del moviment (targeta = informatiu, no suma efectiu)
+               [$z, (int)$alb['alb_num'], date('Y-m-d'), date('G:i'), (int)$tp['g_cod'], mb_substr((string)$tp['g_des'], 0, 20), mb_substr($ref, 0, 30), $impM, null, mb_substr($nomC, 0, 30),
+                (int)$caj['g_cod'], mb_substr((string)$caj['g_des'], 0, 20), $forma ? 2 : (int)$tp['g_tip'], null]);   // 2.84: el tipus del moviment · 5.113: targeta... = informatiu, no suma efectiu
         } catch (Throwable $e) { $pd->rollBack(); throw $e; }
         $pd->commit();
     } catch (Throwable $e) { if (isset($pd) && $pd->inTransaction()) $pd->rollBack(); error_log('tpvweb albara_cobra: ' . $e->getMessage()); json_out(['error' => 'No se pudo cobrar: ' . err_msg($e)], 500); }
@@ -1668,6 +1672,20 @@ if ($a === 'encw_cerca') {
     foreach ($r as &$x) { $x['bn'] = encw_botiga($B, (int)$x['tienda']); $x['doc'] = enc_codi((int)$x['doc'], (int)$x['any']); } unset($x);
     json_out($r);
 }
+// 5.119 (21/12/2026, l'usuari: «hemos de consultar los encargos entre cangirabent i riera.fleca360.com» · «cangirabent solo consulta los
+// encargos»): la lupa també busca a l'altra web per l'enllaç de Botiga web (erpweb/inc/enllac.php). NOMÉS CONSULTA.
+function encx_conf(): array {
+    try { $B = encw_base(); $r = []; foreach (q("SELECT clau, valor FROM `$B`.web_conf WHERE clau IN ('enl_web', 'enl_clau')") as $x) $r[(string)$x['clau']] = (string)$x['valor']; return $r; }
+    catch (Throwable $e) { return []; }
+}
+if ($a === 'encx_cerca' || $a === 'encx_lin') {
+    require_once dirname(__DIR__) . '/erpweb/inc/enllac.php';
+    $cf = encx_conf(); if (($cf['enl_web'] ?? '') === '') json_out($a === 'encx_cerca' ? ['l' => []] : ['error' => "No hi ha enllaç amb l'altra web."]);
+    $p = $a === 'encx_cerca' ? ['acc' => 'cerca', 'q' => mb_substr(trim((string)($_GET['q'] ?? '')), 0, 40)]
+                             : ['acc' => 'lin', 'tienda' => (int)($_GET['tienda'] ?? 0), 'any' => (int)($_GET['any'] ?? 0), 'doc' => (int)($_GET['doc'] ?? 0)];
+    $j = enl_crida($cf['enl_web'], $cf['enl_clau'] ?? '', $p); $j['web'] = $cf['enl_web'];
+    json_out($j);
+}
 if (($a === 'encw_cobrar' || $a === 'encw_portar') && $_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     $in = json_decode(file_get_contents('php://input'), true) ?: [];
@@ -1828,6 +1846,34 @@ if ($a === 'enc_ver') {
               'lin' => array_map(fn($i) => (string)($e['tpv_des' . $i] ?? ''), range(1, 12)),
               'lineas' => enc_lin_notas($d, q('SELECT tpv_art art, tpv_des d, tpv_can can, tpv_pre pre, tpv_tar tar FROM t71encl WHERE tpv_doc = ? ORDER BY tpv_num', [$d]))]);
 }
+/** 5.115: forma de pagament del a compte (cobro + efectivo de la pantalla de cobrament) → [cob, efeA, restoA, tip]. Surt amb l'error si no val. */
+function enc_ac_valida(array $in, float $acu, ?array $cl): array {
+    $cob = null; $efeA = $acu; $restoA = 0.0;
+    if ($acu > 0 && !empty($in['cobro'])) {
+        $cob = q1('SELECT g_cod, g_des, g_cli, g_tip, g_val FROM t41tip WHERE g_cod = ? AND g_cobt = 1', [(int)$in['cobro']]);
+        if (!$cob || (int)$cob['g_val'] === 1) json_out(['error' => 'Forma de pago no válida para un a cuenta.'], 400);
+        if (((int)$cob['g_cod'] === 1 || (int)$cob['g_cli'] === 1) && !$cl) json_out(['error' => $cob['g_des'] . ': el encargo necesita la ficha del cliente (botón FITXA).'], 400);
+        $efeA = round(min($acu, max(0.0, (float)($in['efectivo'] ?? 0))), 2);
+        if ($efeA >= $acu) json_out(['error' => 'El efectivo ya cubre el a cuenta: cóbralo en efectivo.'], 400);
+        $restoA = round($acu - $efeA, 2);
+    }
+    $tip = $efeA > 0 ? q1('SELECT g_cod, g_des FROM t41tip WHERE g_enc = 1 AND g_tip = 0 ORDER BY g_cod LIMIT 1') : null;
+    if ($efeA > 0 && !$tip) json_out(['error' => 'Falta un tipo de movimiento de entrada marcado para encargos (Funciones → Tipus moviments).'], 500);
+    return [$cob, $efeA, $restoA, $tip];
+}
+/** 5.115: grava el a compte a la caixa (a l'any del calaix): efectiu → moviment d'encàrrecs; CRÈDIT → deute; targeta... → moviment g_pag 'T'. */
+function enc_ac_grava(int $z, int $doc, string $cod, string $nomc, ?array $cl, array $caj, float $acu, ?array $cob, float $efeA, float $restoA, ?array $tip): void {
+    $hoy = date('Y-m-d'); $hm = date('G:i');
+    if ($efeA > 0)
+        ex('INSERT INTO t42mov (g_numz, g_doc, g_fec, g_hor, g_cod, g_des, g_nom, g_imp, g_cli, g_nomc, g_caj, g_nomj, g_tip, g_any) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+           [$z, $doc, $hoy, $hm, (int)$tip['g_cod'], mb_substr((string)$tip['g_des'], 0, 20), mb_substr('ENC. ' . $cod . ' ' . $nomc, 0, 30), $efeA, $cl ? (int)$cl['cli_cod'] : 1, $nomc, (int)$caj['g_cod'], mb_substr((string)$caj['g_des'], 0, 20), 0, 'E']);
+    if ($cob && (int)$cob['g_cod'] === 1)          // a compte fiat: deute del client (es cobra amb Crèdit)
+        ex('INSERT INTO ' . tcre() . ' (g_numz, g_doc, g_fec, g_hor, g_cod, g_des, g_nom, g_imp, g_cli, g_nomc, g_caj, g_nomj, g_tip, g_tot, g_sal, g_any) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+           [$z, $doc, $hoy, $hm, 1, mb_substr((string)$cob['g_des'], 0, 20), mb_substr('ENC. ' . $cod . ' ' . $nomc, 0, 30), $restoA, (int)$cl['cli_cod'], mb_substr((string)$cl['cli_nom'], 0, 30), (int)$caj['g_cod'], mb_substr((string)$caj['g_des'], 0, 20), 2, $acu, $restoA, 'E']);
+    elseif ($cob)                                   // targeta, Cashdro...: moviment g_pag 'T' (no és efectiu del calaix)
+        ex('INSERT INTO t42mov (g_numz, g_doc, g_fec, g_hor, g_cod, g_des, g_nom, g_imp, g_cli, g_nomc, g_caj, g_nomj, g_tip, g_pag, g_any) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+           [$z, $doc, $hoy, $hm, (int)$cob['g_cod'], mb_substr((string)$cob['g_des'], 0, 20), mb_substr('ENC. ' . $cod . ' ' . $nomc, 0, 30), $restoA, $cl ? (int)$cl['cli_cod'] : 1, $nomc, (int)$caj['g_cod'], mb_substr((string)$caj['g_des'], 0, 20), (int)$cob['g_tip'], 'T', 'E']);
+}
 if ($a === 'enc_guardar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     $in = json_decode(file_get_contents('php://input'), true) ?: [];
@@ -1849,7 +1895,9 @@ if ($a === 'enc_guardar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!empty($in['doc'])) {                                                 // MODIFICAR: el encargo ya existe y sigue pendiente
         $mod = q1('SELECT tpv_doc, tpv_efe, tpv_tic, tpv_fec, tpv_win FROM t71enc WHERE tpv_doc = ?', [enc_doc($in['doc'])]);   // deixa la connexió a l'any de l'encàrrec
         if (!$mod || trim((string)$mod['tpv_tic']) !== '') json_out(['error' => 'Aquest encàrrec ja està servit o anul·lat.'], 409);
-        $in['acuenta'] = 0;                                                   // lo entregado a cuenta no cambia
+        // 5.115 (21/12/2026, l'usuari: «en modificar se ha de poder modificar cómo lo han pagado»): amb repaga, el a compte es torna a cobrar
+        // (import i forma); si no, lo entregado a cuenta no cambia
+        if (empty($in['repaga'])) $in['acuenta'] = 0;
     }
     if (!$mod) any_posa(enc_any_nou());                                       // 5.58: un encàrrec nou és de l'any d'avui
     $acu = round(max(0.0, (float)($in['acuenta'] ?? 0)), 2);
@@ -1900,12 +1948,35 @@ if ($a === 'enc_guardar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $tot = round($tot, 2);
     if ($acu > $tot) json_out(['error' => 'Lo entregado a cuenta no puede superar el total (' . number_format($tot, 2, ',', '.') . ' €).'], 400);
     if ($mod) {
-        if ((float)$mod['tpv_efe'] > $tot + 0.001) json_out(['error' => 'El total no pot ser menor que el que ja es va donar a compte (' . number_format((float)$mod['tpv_efe'], 2, ',', '.') . ' €).'], 400);
+        $repaga = !empty($in['repaga']);
+        if (!$repaga && (float)$mod['tpv_efe'] > $tot + 0.001) json_out(['error' => 'El total no pot ser menor que el que ja es va donar a compte (' . number_format((float)$mod['tpv_efe'], 2, ',', '.') . ' €).'], 400);
         enc_nota_tabla();
-        $doc = (int)$mod['tpv_doc']; $pdo = db(); $pdo->beginTransaction();
+        $doc = (int)$mod['tpv_doc'];
+        // 5.115: tornar a cobrar el a compte. Només si el que es va cobrar és a la Z oberta (si no, la caixa d'aquell dia ja està tancada)
+        $acR = null;
+        if ($repaga) {
+            $anyE = any_posat(); $codE = enc_codi($doc); $acuOld = round((float)$mod['tpv_efe'], 2);
+            any_torna(); $zr = z_abierto(); $zR = (int)($zr['num_z'] ?? 0); if (!$zR) json_out(['error' => 'No hay un Z abierto.'], 500);
+            $wR = "g_numz = ? AND g_doc = ? AND g_any = 'E' AND g_nom LIKE ?"; $pR = [$zR, $doc, 'ENC. ' . $codE . ' %'];
+            $sM = round((float)(q1("SELECT SUM(g_imp) s FROM t42mov WHERE $wR", $pR)['s'] ?? 0), 2);
+            $cr = q1('SELECT SUM(g_imp) i, SUM(g_sal) s FROM ' . tcre() . " WHERE $wR", $pR) ?: [];
+            if (abs((float)($cr['i'] ?? 0) - (float)($cr['s'] ?? 0)) > 0.004) { any_posa($anyE); json_out(['error' => 'Una parte del a cuenta fiado ya se ha cobrado: no se puede cambiar cómo se pagó.'], 400); }
+            if (abs(round($sM + (float)($cr['i'] ?? 0), 2) - $acuOld) > 0.004) { any_posa($anyE); json_out(['error' => 'El a cuenta (' . number_format($acuOld, 2, ',', '.') . ' €) se cobró en otro Z, que ya está cerrado: no se puede cambiar cómo se pagó. Haz un MOVIMIENTO.'], 400); }
+            $acR = [$zR, $wR, $pR, $codE] ; $acR = array_merge($acR, enc_ac_valida($in, $acu, $cl));
+            any_posa($anyE);
+        }
+        $pdo = db(); $pdo->beginTransaction();
         try {
             ex('UPDATE t71enc SET tpv_cli = ?, tpv_fec = ?, tpv_nomc = ?, tpv_tot = ?, tpv_hor = ?, tpv_tel = ?, tpv_per = ?, tpv_ob = ?, tpv_dia = ?, tpv_fecm = ?, tpv_horm = ?, ' . implode(' = ?, ', explode(', ', ENC_DES)) . ' = ? WHERE tpv_doc = ?',
                array_merge([$cl ? (int)$cl['cli_cod'] : 1, $fecha, $nomc, $tot, $hora !== '' ? $hora : null, $tel !== '' ? $tel : null, $per, $ob, $dia, date('Y-m-d'), date('H:i')], $obsC, [$doc]));
+            if ($acR) {
+                [$zR, $wR, $pR, $codE, $cob, $efeA, $restoA, $tip] = $acR; $anyE = any_posat();
+                ex('UPDATE t71enc SET tpv_efe = ? WHERE tpv_doc = ?', [$acu > 0 ? $acu : null, $doc]);
+                any_torna();
+                ex("DELETE FROM t42mov WHERE $wR", $pR); ex('DELETE FROM ' . tcre() . " WHERE $wR", $pR);
+                enc_ac_grava($zR, $doc, $codE, $nomc, $cl, $caj, $acu, $cob, $efeA, $restoA, $tip);
+                any_posa($anyE);
+            }
             ex('DELETE FROM t71encl WHERE tpv_doc = ?', [$doc]);
             foreach ($ls as $k => [$art, $can, $pre, $imp, $tar])
                 ex('INSERT INTO t71encl (tpv_doc, tpv_num, tpv_fec, tpv_art, tpv_des, tpv_can, tpv_pre, tpv_imp, tpv_tar, tpv_cli, tpv_hor, tpv_gru) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
@@ -1917,23 +1988,13 @@ if ($a === 'enc_guardar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         if (trim((string)$mod['tpv_win']) === 'OBS' && ($B = base_empresa()) !== '') try {
             ex("UPDATE `$B`.mkt_obs SET dia = ? WHERE tienda = ? AND `any` = ? AND tpv_doc = ?", [$fecha, (int)($_SESSION['tienda_cod'] ?? 0), (int)(q1('SELECT @any y')['y'] ?? 0), $doc]);
         } catch (Throwable $e) { error_log('tpvweb amics dia: ' . $e->getMessage()); }
-        json_out(['ok' => true, 'doc' => enc_codi($doc), 'total' => $tot, 'acuenta' => 0] + $encFi($doc));
+        json_out(['ok' => true, 'doc' => enc_codi($doc), 'total' => $tot, 'acuenta' => $acR ? $acu : 0] + $encFi($doc));
     }
     any_torna();                                                              // la Z i els moviments, de l'any del calaix
     $zr = z_abierto(); $z = (int)($zr['num_z'] ?? 0); if (!$z) json_out(['error' => 'No hay un Z abierto.'], 500);
     // Forma de pago del a compte (pantalla FALTA PER COBRAR): lo dado en efectivo va a caja con el tipo de encargos;
     // el resto, a la forma elegida (CRÈDIT = deuda del cliente en T44CRE; las otras = movimiento g_pag 'T', que no es efectivo).
-    $cob = null; $efeA = $acu; $restoA = 0.0;
-    if ($acu > 0 && !empty($in['cobro'])) {
-        $cob = q1('SELECT g_cod, g_des, g_cli, g_tip, g_val FROM t41tip WHERE g_cod = ? AND g_cobt = 1', [(int)$in['cobro']]);
-        if (!$cob || (int)$cob['g_val'] === 1) json_out(['error' => 'Forma de pago no válida para un a cuenta.'], 400);
-        if (((int)$cob['g_cod'] === 1 || (int)$cob['g_cli'] === 1) && !$cl) json_out(['error' => $cob['g_des'] . ': el encargo necesita la ficha del cliente (botón FITXA).'], 400);
-        $efeA = round(min($acu, max(0.0, (float)($in['efectivo'] ?? 0))), 2);
-        if ($efeA >= $acu) json_out(['error' => 'El efectivo ya cubre el a cuenta: cóbralo en efectivo.'], 400);
-        $restoA = round($acu - $efeA, 2);
-    }
-    $tip = $efeA > 0 ? q1('SELECT g_cod, g_des FROM t41tip WHERE g_enc = 1 AND g_tip = 0 ORDER BY g_cod LIMIT 1') : null;
-    if ($efeA > 0 && !$tip) json_out(['error' => 'Falta un tipo de movimiento de entrada marcado para encargos (Funciones → Tipus moviments).'], 500);
+    [$cob, $efeA, $restoA, $tip] = enc_ac_valida($in, $acu, $cl);
     $hoy = date('Y-m-d'); $hm = date('G:i'); $hms = date('H:i:s');
     enc_nota_tabla();
     $pdo = db();
@@ -1949,15 +2010,7 @@ if ($a === 'enc_guardar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
                 ex('INSERT INTO t71encl (tpv_doc, tpv_num, tpv_fec, tpv_art, tpv_des, tpv_can, tpv_pre, tpv_imp, tpv_tar, tpv_cli, tpv_hor, tpv_gru) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
                    [$doc, $k + 1, $fecha, (int)$art['art_cod'], mb_substr((string)$art['art_des'], 0, 30), $can, $pre, $imp, $tar, $cl ? (int)$cl['cli_cod'] : 1, $hora !== '' ? $hora : null, $art['art_ven']]);
             enc_notas_guardar($doc, $notas); any_torna();
-            if ($efeA > 0)
-                ex('INSERT INTO t42mov (g_numz, g_doc, g_fec, g_hor, g_cod, g_des, g_nom, g_imp, g_cli, g_nomc, g_caj, g_nomj, g_tip, g_any) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-                   [$z, $doc, $hoy, $hm, (int)$tip['g_cod'], mb_substr((string)$tip['g_des'], 0, 20), mb_substr('ENC. ' . $cod . ' ' . $nomc, 0, 30), $efeA, $cl ? (int)$cl['cli_cod'] : 1, $nomc, (int)$caj['g_cod'], mb_substr((string)$caj['g_des'], 0, 20), 0, 'E']);
-            if ($cob && (int)$cob['g_cod'] === 1)          // a compte fiat: deute del client (es cobra amb Crèdit)
-                ex('INSERT INTO ' . tcre() . ' (g_numz, g_doc, g_fec, g_hor, g_cod, g_des, g_nom, g_imp, g_cli, g_nomc, g_caj, g_nomj, g_tip, g_tot, g_sal, g_any) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-                   [$z, $doc, $hoy, $hm, 1, mb_substr((string)$cob['g_des'], 0, 20), mb_substr('ENC. ' . $cod . ' ' . $nomc, 0, 30), $restoA, (int)$cl['cli_cod'], mb_substr((string)$cl['cli_nom'], 0, 30), (int)$caj['g_cod'], mb_substr((string)$caj['g_des'], 0, 20), 2, $acu, $restoA, 'E']);
-            elseif ($cob)                                   // targeta, Cashdro...: moviment g_pag 'T' (no és efectiu del calaix)
-                ex('INSERT INTO t42mov (g_numz, g_doc, g_fec, g_hor, g_cod, g_des, g_nom, g_imp, g_cli, g_nomc, g_caj, g_nomj, g_tip, g_pag, g_any) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-                   [$z, $doc, $hoy, $hm, (int)$cob['g_cod'], mb_substr((string)$cob['g_des'], 0, 20), mb_substr('ENC. ' . $cod . ' ' . $nomc, 0, 30), $restoA, $cl ? (int)$cl['cli_cod'] : 1, $nomc, (int)$caj['g_cod'], mb_substr((string)$caj['g_des'], 0, 20), (int)$cob['g_tip'], 'T', 'E']);
+            enc_ac_grava($z, $doc, $cod, $nomc, $cl, $caj, $acu, $cob, $efeA, $restoA, $tip);
             $pdo->commit();
             json_out(['ok' => true, 'doc' => $cod, 'total' => $tot, 'acuenta' => $acu] + $encFi($doc));
         } catch (PDOException $e) {

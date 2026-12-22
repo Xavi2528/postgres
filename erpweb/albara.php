@@ -262,8 +262,7 @@ $m = fn($x) => number_format((float)$x, 2, ',', '.');
     <label class="c"><span><?= h(t($COM ? 'Previsió' : 'Albarà')) ?></span><input id="codi" value="<?= h($cab['alb_num']) ?>" inputmode="numeric" class="n" style="width:8ch" placeholder="<?= h(t('(nou)')) ?>"
       title="<?= h(t('Escriu un número i prem Enter')) ?>"<?= $numNou ? '' : ' autofocus' ?>></label>
     <label class="c"><span><?= h(t('Data')) ?></span><input type="date" name="alb_fec" id="alb_fec" value="<?= h($cab['alb_fec']) ?>" required<?= $numNou ? ' autofocus' : '' ?>></label>
-    <?= $ant ? '<a class="fl" href="' . $SELF . '?k=' . rawurlencode($ant['k']) . '" title="' . h(t('Anterior')) . '">' . icona_f('ant', 22) . '</a>' : '<span class="fl off">' . icona_f('ant', 22) . '</span>' ?>
-    <?= $seg ? '<a class="fl" href="' . $SELF . '?k=' . rawurlencode($seg['k']) . '" title="' . h(t('Següent')) . '">' . icona_f('seg', 22) . '</a>' : '<span class="fl off">' . icona_f('seg', 22) . '</span>' ?>
+    <?php /* 2.888 (21/12/2026, l'usuari: «esas dos flechas ya las puedes eliminar, no sirven para nada, porque tenemos buscar, F2»): fora les fletxes anterior/següent dels documents */ ?>
   </div>
   <div class="fila">
     <label class="c"><span><?= h(t('Client')) ?></span><input name="alb_cli" id="alb_cli" data-cerca="clients" data-cerca-titol="<?= h(t('Cercar client')) ?> (F2)" title="F2: <?= h(t('Cercar client')) ?>" value="<?= h($cab['alb_cli']) ?>" inputmode="numeric" class="n" style="width:8ch" required></label>
@@ -282,7 +281,7 @@ $m = fn($x) => number_format((float)$x, 2, ',', '.');
 
 <div class="rej linies" oncontextmenu="return false"><table id="linies"><thead><tr><th><?= h(t('Codi')) ?></th><th><?= h(t('Descripció')) ?></th><th class="n cx"><?= h(t('Caixa')) ?></th><th class="n cx"><?= h(t('Env.')) ?></th><th class="n"><?= h(t('Quantitat')) ?></th><th class="n"><?= h(t('Devol.')) ?></th>
   <th class="n"><?= h(t('Preu')) ?></th><th class="n"><?= h(t('Iva')) ?></th><th class="n"><?= h(t('Dte')) ?></th><th class="n"><?= h(t('Import')) ?></th>
-  <th class="n"><?= h(t('Prod')) ?></th><th class="n"><?= h(t('Alm')) ?></th><th class="n"><?= h(t('Fab')) ?></th><th class="n"><?= h(t('T.Art')) ?></th><th><?= h(t('Lote')) ?></th></tr></thead><tbody>
+  <th><?= h(t('Prod')) ?></th><th><?= h(t('Alm')) ?></th><th><?= h(t('Fab')) ?></th><th><?= h(t('T.Art')) ?></th><th><?= h(t('Lote')) ?></th></tr></thead><tbody>
 <?php
 // Articles de les línies que ja no existeixen: la línia surt en vermell
 $artsNo = [];
@@ -291,13 +290,30 @@ if ($codis) {
     $hi = array_map('intval', array_column(q('SELECT art_cod FROM articles WHERE art_cod IN (' . implode(',', array_fill(0, count($codis), '?')) . ')', $codis), 'art_cod'));
     $artsNo = array_flip(array_diff($codis, $hi));
 }
-$fila = function (int $i, array $l) use ($bloquejat, $artsNo): string {
+// 2.893 (l'usuari): la columna Prod ensenya el GRUP DE PRODUCCIÓ de l'article (art_prod, taula gprod), no l'equivalència.
+// lin_artp (equivalència) es continua desant amagat: el fan servir els llistats de producció.
+$grupsProd = [];
+if ($codis) {
+    try {
+        foreach (q('SELECT a.art_cod, a.art_prod, g.g_des FROM articles a LEFT JOIN gprod g ON g.g_cod = a.art_prod WHERE a.art_cod IN (' . implode(',', array_fill(0, count($codis), '?')) . ')', $codis) as $r)
+            $grupsProd[(int)$r['art_cod']] = ['cod' => $r['art_prod'], 'des' => (string)($r['g_des'] ?? '')];
+    } catch (Throwable $e) { error_log('albara grups producció: ' . $e->getMessage()); }
+}
+// 2.893: Alm, Fab i T.Art també amb el nom (magatzem, centre de fabricació, tipus d'article); el codi es desa amagat com sempre
+$nomsAlm = f_opciones('almacen'); $nomsFab = f_opciones('gfab'); $nomsTip = f_opciones('gtipo');
+$fila = function (int $i, array $l) use ($bloquejat, $artsNo, $grupsProd, $nomsAlm, $nomsFab, $nomsTip): string {
+    $gp = $grupsProd[(int)($l['lin_art'] ?? 0)] ?? ['cod' => '', 'des' => ''];
+    // camp amagat amb el codi (el que es desa) + casella de només lectura amb el nom
+    $amb = function (string $camp, $cod, array $noms, int $ample) use ($i): string {
+        $c = $cod === null ? '' : (string)$cod; $n = $c !== '' ? ($noms[$c] ?? $c) : '';
+        return '<td><input type="hidden" name="l[' . $i . '][' . $camp . ']" value="' . h($c) . '"><input class="nom-' . $camp . '" value="' . h($n) . '" title="' . h($c) . '" style="width:' . $ample . 'ch" tabindex="-1" readonly></td>';
+    };
     $ro = $bloquejat ? ' readonly' : '';
     $v = fn($x, $d = 2) => $x === null || $x === '' ? '' : number_format((float)$x, $d, '.', '');
     $p = 'l[' . $i . ']';
     $no = isset($artsNo[(int)($l['lin_art'] ?? 0)]);
     return '<tr' . ($no ? ' class="noexist" title="' . h(t('Aquest article no existeix.')) . '"' : '') . '><td><input name="' . $p . '[art]" class="n art" data-cerca="articles" data-cerca-extra="&amp;venda=1" data-cerca-titol="' . h(t('Cercar article')) . ' (F2)" title="F2: ' . h(t('Cercar article')) . '" value="' . h($l['lin_art'] ?? '') . '" style="width:7ch"' . $ro . '></td>'
-         . '<td><input name="' . $p . '[des]" class="des" value="' . h($l['lin_des'] ?? '') . '" maxlength="35" style="width:30ch"' . $ro . '>' . (($l['lin_enc'] ?? '') === 'S' ? ' <b title="' . h(t('Línia d\'encàrrec')) . '" style="background:#ffe4c4;color:#111;padding:1px 5px;border-radius:4px">ENC</b>' : '') . '</td>'
+         . '<td><input name="' . $p . '[des]" class="des" value="' . h($l['lin_des'] ?? '') . '" maxlength="35" style="width:22ch"' . $ro . '>' . (($l['lin_enc'] ?? '') === 'S' ? ' <b title="' . h(t('Línia d\'encàrrec')) . '" style="background:#ffe4c4;color:#111;padding:1px 5px;border-radius:4px">ENC</b>' : '') . '</td>'
          . '<td class="cx"><input name="' . $p . '[uni]" class="n uni" value="' . h($v($l['lin_uni'] ?? '', 0)) . '" style="width:5ch"' . $ro . '></td>'
          . '<td class="cx"><input name="' . $p . '[en1]" class="n en1" value="' . h($v($l['lin_en1'] ?? '', 2)) . '" style="width:6ch"' . $ro . '></td>'
          . '<td><input name="' . $p . '[can]" class="n can" value="' . h($v($l['lin_can'] ?? '', 3)) . '" style="width:8ch"' . $ro . '></td>'
@@ -306,10 +322,10 @@ $fila = function (int $i, array $l) use ($bloquejat, $artsNo): string {
          . '<td><input name="' . $p . '[iva]" class="n iva" value="' . h($v($l['lin_iva'] ?? '', 0)) . '" style="width:4ch" tabindex="-1" readonly></td>'
          . '<td><input name="' . $p . '[dto]" class="n dto" value="' . h($v($l['lin_dto'] ?? '')) . '" style="width:5ch"' . $ro . '></td>'
          . '<td class="n imp">' . h($v($l['lin_imp'] ?? '')) . '</td>'
-         . '<td><input name="' . $p . '[artp]" class="n" value="' . h($l['lin_artp'] ?? '') . '" style="width:6ch" tabindex="-1" readonly></td>'
-         . '<td><input name="' . $p . '[alm]" class="n" value="' . h($l['lin_alm'] ?? '') . '" style="width:3ch" tabindex="-1" readonly></td>'
-         . '<td><input name="' . $p . '[cfab]" class="n" value="' . h($l['lin_cfab'] ?? '') . '" style="width:3ch" tabindex="-1" readonly></td>'
-         . '<td><input name="' . $p . '[mod]" class="n" value="' . h($l['lin_mod'] ?? '') . '" style="width:3ch" tabindex="-1" readonly></td>'
+         . '<td><input type="hidden" name="' . $p . '[artp]" value="' . h($l['lin_artp'] ?? '') . '"><input class="gprod" value="' . h($gp['des'] !== '' ? $gp['des'] : (string)$gp['cod']) . '" title="' . h((string)$gp['cod']) . '" style="width:12ch" tabindex="-1" readonly></td>'
+         . $amb('alm', $l['lin_alm'] ?? null, $nomsAlm, 9)
+         . $amb('cfab', $l['lin_cfab'] ?? null, $nomsFab, 9)
+         . $amb('mod', $l['lin_mod'] ?? null, $nomsTip, 9)
          . '<td><input name="' . $p . '[lot]" value="' . h($l['lin_lot'] ?? '') . '" maxlength="25" style="width:10ch" tabindex="-1"' . $ro . '></td></tr>';
 };
 foreach ($lin as $i => $l) echo $fila($i, $l);

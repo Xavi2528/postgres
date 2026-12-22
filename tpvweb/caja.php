@@ -917,8 +917,12 @@ function preuOferta(art, tar) {
 function precioArt(art, tar) {
   const po = preuOferta(art, tar); if (po !== null) return po;
   const p = D.precios[art]; if (!p) return null;
-  const v = p[tar] ?? p[1]; return v === undefined ? null : v;
+  // 5.121 (21/12/2026, l'usuari: «sigue saliendo a cero» el CAFE 6000 a Manlleu): el botó porta una tarifa que la botiga no té (5 DEGUSTACIO).
+  // 5.122 (l'usuari: «si no tienen la tarifa, buscan la general»): → la 1 GENERAL (ara sempre ve a la Caixa); si tampoc, la del tiquet
+  const v = p[tar] ?? p[1] ?? p[tarifa] ?? p[tarIni()]; return v === undefined ? null : v;
 }
+/** 5.121/5.122: la tarifa d'un botó amb tarifa pròpia: la seva si la botiga hi té preu; si no, la 1 GENERAL; si tampoc, la del tiquet (0). */
+const tarBoto = (art, t) => { const p = D.precios[art] || {}; return !t ? 0 : p[t] !== undefined ? t : p[1] !== undefined ? 1 : 0; };
 function pintaGrid() {
   const rows = confBy[scr.tip + '|' + scr.cai + '|' + scr.n] || [];
   const slot = {}; rows.forEach(r => slot[r[3]] = r);
@@ -1095,6 +1099,7 @@ async function horesOk(art, can) {
 }
 function addArt(art, btnTar, etq) {   // etq: la 1a línia del QR de l'etiqueta de l'Obrador (4.22), per no posar la mateixa dues vegades
   const A = D.arts[art]; if (!A) return; if (fitRef) { if (fitRef.llest) fitArt(art, A[0]); return; }
+  btnTar = tarBoto(art, btnTar);   // 5.122: tarifa del botó que la botiga no té → la 1 GENERAL
   const tar = btnTar || tarifa;
   const push = async (can, pre, man) => { if (!(await horesOk(art, can)) || !(await oferOk(art, can))) { buf = ''; pintaTicket(); return; } lines.push({art, d: A[0], can, pre, tar, man: man ? 1 : 0, ...(btnTar ? {tb: 1} : {}), ...(etq ? {etq} : {})}); sel = lines.length - 1; buf = ''; pintaTicket(); if (can > 0) { fabComprova(art); packOmple(art, can, tar); } };
   const precio = precioArt(art, tar) || 0;
@@ -1225,7 +1230,6 @@ let encPendPrimer = true;   // 5.110 (l'usuari: «si vols veure d'una altra mane
 // en aquest aparell (també si se surt de la caixa); el següent encàrrec surt amb aquell dia, si encara no ha passat
 const encUlt = {get: () => { try { const v = localStorage.getItem('tpv_enc_fec') || ''; return /^\d{4}-\d{2}-\d{2}$/.test(v) && v >= isoD(new Date()) ? v : ''; } catch (e) { return ''; } },
                 set: v => { try { if (/^\d{4}-\d{2}-\d{2}$/.test(v || '')) localStorage.setItem('tpv_enc_fec', v); } catch (e) {} }};
-if (encUlt.get()) encF = encUlt.get();
 const encE = () => encL.find(x => String(x.doc) === encSel);
 // 5.58: el número d'encàrrec porta l'any davant («2027-15») → és un text. Codi de barres: ENC + any + 5 xifres (ENC202700015, sense guió: hi ha
 // lectors que el canvien); els papers d'abans només porten el número i són tots del 2026
@@ -1428,7 +1432,9 @@ async function encATiquet(mod) {
 }
 $('encTiq').onclick = () => encATiquet(false); $('encMod').onclick = () => encATiquet(true);
 // ENTRAR ENCARREC (com el tpvwin): demana la data, torna a la caixa amb el rètol ** ENCARREC ** i el TOTAL obre la fitxa
-$('encNou').onclick = () => { const hoy = isoD(new Date()), u = encUlt.get(); $('encFecN').value = u || (encF >= hoy ? encF : hoy); encV(3); };
+// 5.116 (21/12/2026, l'usuari: «cuando entras en encargos siempre ha de salir el mismo día» → «Encargo nuevo: hoy»): l'encàrrec nou surt sempre amb
+// el dia d'avui; ja no es recorda el dia del darrer encàrrec (3.25)
+$('encNou').onclick = () => { $('encFecN').value = isoD(new Date()); encV(3); };
 $('encV3no').onclick = () => encV(1);
 $('encV3ok').onclick = () => {
   if (!$('encFecN').value) return;
@@ -1441,7 +1447,8 @@ function abreEncForm() {
   $('encTit').textContent = r ? 'ENCARREC Nº ' + r.doc : 'TOTAL ENCARREC'; $('encTot').textContent = es(total());
   $('encNom').value = r ? r.nom || '' : (cli ? cli.n : ''); $('encTel').value = r ? r.tel : (cli && cli.tel ? cli.tel : '');
   $('encFec').value = r ? r.fec : encNou.fec; $('encHor').value = r && /^\d{1,2}:\d\d$/.test(r.hor) ? r.hor.padStart(5, '0') : '';
-  $('encAcu').value = r && r.efe > 0 ? r.efe : ''; $('encAcu').disabled = !!r; $('encPer').value = r ? r.per || '' : '';
+  $('encAcu').value = r && r.efe > 0 ? String(r.efe).replace('.', ',') : ''; $('encAcu').disabled = false;   // 5.115: també en modificar (es torna a cobrar)
+$('encPer').value = r ? r.per || '' : '';
   $('encImpC').checked = !r;   // 5.57.5 (16/12/2026, l'usuari: «los encargos manuales… son gente que no viene nunca: el código de barras es necesario»): encàrrec nou → el paper del client surt marcat
    $('encImpO').checked = r ? r.ob : false;
   const lin = r ? r.lin : [];
@@ -1496,7 +1503,7 @@ async function encKbBusca() {
     const r = await api('enc_cerca', '&q=' + encodeURIComponent(q)); if (!r || t !== encKbN || encKbM !== 'cerca') return;
     $('encKbR').innerHTML = r.length ? r.map(e => `<button type="button" data-ed="${e.doc}"><b>${esc(fDMY(e.f))}${e.h ? ' ' + esc(e.h) : ''}</b> ${+e.wb ? '<span class="mwb">WEB</span>' : ''}${+e.ob ? '<span class="mob">A</span>' : ''}${esc(e.n || '')} <small>nº ${e.doc}${e.tel ? ' · ' + esc(e.tel) : ''} · ${es(+e.t)} €${+e.efe > 0 ? ' (a compte ' + es(+e.efe) + ')' : ''}</small></button>`).join('')
       : '<p class="mut">Cap encàrrec pendent amb això.</p>';
-    encwPinta(q, t);
+    encwPinta(q, t); encxPinta(q, t);
     return;
   }
   const r = cliQBusca(q);
@@ -1524,8 +1531,29 @@ async function encwPinta(q, t) {
   const r = await api('encw_cerca', '&q=' + encodeURIComponent(q)); if (!r || !r.length || t !== encKbN || encKbM !== 'cerca') return;
   encW = r;
   // TPV 4.04: a la mateixa llista que els d'aquesta botiga, amb la marca WEB i la botiga on es recull
-  if (!$('encKbR').querySelector('[data-ed]')) $('encKbR').innerHTML = '';
+  if (!$('encKbR').querySelector('[data-ed]')) { const p = $('encKbR').querySelector('p.mut'); if (p) p.remove(); }   // 5.119: sense esborrar els de l'altra web
   $('encKbR').insertAdjacentHTML('beforeend', r.map((e, i) => `<button type="button" data-ew="${i}"><b>${esc(fDMY(e.f))}${e.h ? ' ' + esc(e.h) : ''}</b> <span class="mwb">WEB</span>${esc(e.n || '')} <small>🏪 ${esc(e.bn)} · nº ${e.doc}${e.tel ? ' · ' + esc(e.tel) : ''} · ${es(+e.t)} €${+e.efe > 0 ? ' (pagat ' + es(+e.efe) + ')' : ''}</small></button>`).join(''));
+}
+// 5.119 (21/12/2026, l'usuari: «cangirabent solo consulta los encargos» de riera.fleca360.com): a la lupa també els de l'altra web
+// (enllaç de Botiga web), amb el nom de l'empresa; tocant-ne un es veu què porta. NOMÉS CONSULTA: no es cobra ni es porta aquí.
+let encX = [];
+async function encxPinta(q, t) {
+  let j; try { j = await api('encx_cerca', '&q=' + encodeURIComponent(q)); } catch (e) { return; }
+  if (t !== encKbN || encKbM !== 'cerca' || !j) return;
+  if (j.error) { $('encKbR').insertAdjacentHTML('beforeend', '<p class="mut">🔗 ' + esc(j.web || '') + ': ' + esc(j.error) + '</p>'); return; }
+  const r = j.l || []; if (!r.length) return;
+  encX = r.map(e => ({...e, emp: j.emp || j.web}));
+  const p = $('encKbR').querySelector('p.mut'); if (p && !$('encKbR').querySelector('[data-ed],[data-ew]')) p.remove();
+  $('encKbR').insertAdjacentHTML('beforeend', encX.map((e, i) => `<button type="button" data-ex="${i}" style="border-left:6px solid #6a1b9a"><b>${esc(fDMY(e.f))}${e.h ? ' ' + esc(e.h) : ''}</b> ${+e.wb ? '<span class="mwb">WEB</span>' : ''}${esc(e.n || '')} <small>🔗 ${esc(e.emp)} · 🏪 ${esc(e.bn)} · nº ${e.y}-${e.doc}${e.tel ? ' · ' + esc(e.tel) : ''} · ${es(+e.t)} €${+e.efe > 0 ? ' (a compte ' + es(+e.efe) + ')' : ''}</small></button>`).join(''));
+}
+async function encxVeure(e) {
+  let j; try { j = await api('encx_lin', '&tienda=' + e.tda + '&any=' + e.y + '&doc=' + e.doc); } catch (x) { j = null; }
+  if (!j || j.error) { await avis((j && j.error) || 'No es pot llegir l\'encàrrec de l\'altra web.'); return; }
+  const l = (j.l || []).map(x => es(+x.c) + ' × ' + (x.d || x.art) + '  ' + es(+x.i) + ' €').join('\n');
+  await avis('🔗 ' + e.emp + ' · NOMÉS CONSULTA\nEncàrrec nº ' + e.y + '-' + e.doc + ' · ' + (e.n || '') + (e.tel ? ' · ' + e.tel : '')
+    + '\n🏪 Es recull a ' + e.bn + ' el ' + fDMY(e.f) + (e.h ? ' ' + e.h : '') + '\n\n' + l
+    + '\n\nTOTAL ' + es(+e.t) + ' € · a compte ' + es(+e.efe) + ' € · falta ' + es(r2(+e.t - +e.efe)) + ' €'
+    + ((j.obs || []).length ? '\n\n' + j.obs.join('\n') : ''));
 }
 function triaOp(tit, l) {
   return new Promise(res => {
@@ -1560,6 +1588,7 @@ async function encwAccio(w) {
 $('encKbQ').addEventListener('input', () => { if (encKbM === 'nom' || encKbM === 'cerca') { clearTimeout(encKbTm); encKbTm = setTimeout(encKbBusca, 250); } });
 $('encKbR').onclick = e => {
   const ew = e.target.closest('[data-ew]'); if (ew) { encwAccio(encW[+ew.dataset.ew]); return; }
+  const ex = e.target.closest('[data-ex]'); if (ex) { encxVeure(encX[+ex.dataset.ex]); return; }
   const ed = e.target.closest('[data-ed]');                      // un encàrrec trobat: s'obre el seu dia amb ell marcat
   if (ed) { $('encKb').style.display = 'none'; $('encQ').value = ''; pintaEncLista(ed.dataset.ed); return; }
   const f = e.target.closest('[data-cq]'); if (!f || Date.now() - cliQObert < 600) return; const c = cliQL.find(x => String(x.c) === f.dataset.cq); if (!c) return;
@@ -1595,7 +1624,7 @@ $('encTxL').onclick = e => {
   if (e.target.closest('[data-lliure]')) { $('encTxL').style.display = 'none'; encKbAbre('tx', document.querySelector(`#encTx [data-l="${encTxDe}"]`)); return; }   // 5.09
   const b = e.target.closest('[data-t]'); if (!b) return; if (b.dataset.t) document.querySelector(`#encTx [data-l="${encTxDe}"]`).value = b.dataset.t; $('encTxL').style.display = 'none'; };
 $('encAtras').onclick = () => shut('mEnc');
-// ACCEPTAR: desa l'encàrrec; el a compte (encàrrec nou) entra a caixa en efectiu, sense pantalla de cobrament
+// ACCEPTAR: desa l'encàrrec; el a compte (encàrrec nou) es cobra amb la pantalla de cobrament del tiquet (5.114)
 $('encOk').onclick = async () => {
   const r = encRef && encRef.mod ? encRef : null, acu = r2(parseFloat(($('encAcu').value || '0').replace(',', '.')) || 0);
   $('encErr').textContent = '';
@@ -1603,11 +1632,33 @@ $('encOk').onclick = async () => {
   const hn = horaNorm($('encHor').value); if (hn === null) { $('encErr').textContent = 'Hora no vàlida (p. ex. 1030 = 10:30).'; encNumTria($('encHor')); return; } $('encHor').value = hn;
   if (telNorm($('encTel').value).length !== 9) { await avisGran('FALTA EL TELÈFON\nDEL CLIENT\n(9 xifres)'); encNumTria($('encTel')); return; }
   $('encTel').value = telNorm($('encTel').value);
-  // el a compte es dona sempre en EFECTIU: no es demana la forma de pagament (decidit 19/11/2026)
   if (!r && acu > total()) { $('encErr').textContent = 'El a compte no pot superar el total (' + es(total()) + ' €).'; return; }
-  // Si ha donat a compte i encara queda saldo: es pregunta si ho paga tot ara; si diu SÍ, la resta amb una ALTRA forma (targeta, fiat...)
-  const resta = r2(total() - acu);
-  if (!r && acu > 0 && resta > 0.004 && await siNo('A compte ' + es(acu) + ' € en efectiu.\nQueda per pagar ' + es(resta) + ' €.\n\nHo paga tot ara?')) { encPagAbre(acu, resta); return; }
+  // 5.114 (21/12/2026, l'usuari: «los encargos ha de pasar como están a cuenta si son efectivo o tarjeta igual que un ticket»): abans el a compte
+  // era sempre en efectiu (19/11/2026). Ara el a compte obre la pantalla de cobrament del tiquet: EFECTIU ple, CAIXA (canvi), DATÀFON,
+  // 0 + CAIXA = targeta i les altres formes (també una part en efectiu i la resta amb targeta). CAIXA/IMPRIMIR = imprimeix el del client.
+  encRepaga = false;
+  if (!r && acu > 0) {
+    abreCobro({t: acu, lbl: 'A COMPTE ENCÀRREC', sub: $('encNom').value.trim() + ' · total ' + es(total()) + ' €', acompte: true,
+      paga: (forma, efe, imp) => encGuarda(forma === null ? null : forma, forma === null ? 0 : r2(+efe || 0), imp, acu)});
+    return;
+  }
+  // 5.115 (21/12/2026, l'usuari: «en modificar se ha de poder modificar cómo lo han pagado»): si té a compte (o se n'hi posa), es pot tornar a
+  // cobrar: el d'abans es treu de la caixa i es grava el nou (import i forma) amb la pantalla de cobrament. Només dins la mateixa Z.
+  const vell = r ? r2(+r.efe || 0) : 0;
+  if (r && (vell > 0 || acu > 0)) {
+    if (acu > total() + 0.004) { $('encErr').textContent = 'El a compte no pot superar el total (' + es(total()) + ' €).'; return; }
+    const canvia = Math.abs(acu - vell) > 0.004 || await siNo('A cuenta ' + es(vell) + ' €.\n\n¿Cambiar cómo lo ha pagado (efectivo, tarjeta...)?');
+    if (canvia) {
+      encRepaga = true;
+      if (acu > 0) {
+        abreCobro({t: acu, lbl: 'A COMPTE ENCÀRREC Nº ' + r.doc, sub: (vell > 0 ? 'Abans ' + es(vell) + ' € (es treu) · ' : '') + 'total ' + es(total()) + ' €', acompte: true,
+          paga: (forma, efe, imp) => encGuarda(forma === null ? null : forma, forma === null ? 0 : r2(+efe || 0), imp, acu)});
+        return;
+      }
+      if (!await siNo('¿Quitar el a cuenta de ' + es(vell) + ' €? (hay que devolver el dinero al cliente)')) { encRepaga = false; return; }
+      const e0 = await encGuarda(null, 0, false, 0); if (e0) $('encErr').textContent = e0; return;
+    }
+  }
   const err = await encGuarda(null, 0, false); if (err) $('encErr').textContent = err;
 };
 // La resta del encàrrec amb una altra forma de pagament (no efectiu, que ja és el a compte): el encàrrec queda pagat del tot
@@ -1654,11 +1705,12 @@ function encConfirma(j) {
     open('mEncConf'); setTimeout(() => $('ecfQ').focus(), 50);
   });
 }
+let encRepaga = false;   // 5.115: modificar tornant a cobrar el a compte
 async function encGuarda(cobro, efectivo, impCob, acuTot, claveOfer, conf) {
   const r = encRef && encRef.mod ? encRef : null;
   const lin = [...document.querySelectorAll('#encTx [data-l]')].map(i => i.value);
   if (impCob) $('encImpC').checked = true;                    // CAIXA/IMPRIMIR = imprimir el del client
-  const j = await apiPost('enc_guardar', {doc: r ? r.doc : null, cajero: cajero.c, cliente: cli ? cli.c : null, nombre: $('encNom').value, tel: $('encTel').value, fecha: $('encFec').value, hora: $('encHor').value, acuenta: acuTot !== undefined ? acuTot : (parseFloat(($('encAcu').value || '0').replace(',', '.')) || 0), cobro, efectivo, per: $('encPer').value, ob: $('encImpO').checked, imp: $('encImpC').checked, obs: lin, clave_ofer: claveOfer || ofertaClau || '', conf: conf || null, lineas: lines.map(l => ({art: l.art, can: l.can, pre: l.pre, tar: l.tar, nota: l.nota || ''}))});
+  const j = await apiPost('enc_guardar', {doc: r ? r.doc : null, cajero: cajero.c, cliente: cli ? cli.c : null, nombre: $('encNom').value, tel: $('encTel').value, fecha: $('encFec').value, hora: $('encHor').value, acuenta: acuTot !== undefined ? acuTot : (parseFloat(($('encAcu').value || '0').replace(',', '.')) || 0), cobro, efectivo, per: $('encPer').value, ob: $('encImpO').checked, imp: $('encImpC').checked, obs: lin, clave_ofer: claveOfer || ofertaClau || '', conf: conf || null, repaga: r && encRepaga ? 1 : 0, lineas: lines.map(l => ({art: l.art, can: l.can, pre: l.pre, tar: l.tar, nota: l.nota || ''}))});
   if (j.error && j.confirma) { const c = await encConfirma(j); if (!c) return 'No confirmat per l\'obrador: l\'encàrrec NO s\'ha desat.'; return encGuarda(cobro, efectivo, impCob, acuTot, claveOfer, c); }
   if (j.error && j.oferta) { const c = await clauOferta(j); if (!c) return j.error; return encGuarda(cobro, efectivo, impCob, acuTot, c, conf); }
   if (j.error) return j.error;
@@ -2184,10 +2236,12 @@ function finSortir() {            // se cierra la sesión, se quita la pantalla 
 let lecBuf = '', lecT = 0;
 // 3.52 (l'usuari: «si apuntamos un código manualmente con menos dígitos que un código de barras, buscaremos en el código de artículo»):
 // primer el codi de barres; si no, amb menys de 8 xifres, el CODI de l'article. Torna el codi de l'article o 0.
+// 5.117 (21/12/2026, l'usuari: «los códigos 2120 i 2123 enseñan lo mismo»): es mirava primer el codi de barres, i un article amb el codi
+// de barres «2120» passava davant de l'article 2120. Ara un codi curt (fins a 7 xifres) és primer el CODI de l'article, com deia la 3.52.
 function artDeCodi(c) {
   c = String(c).trim(); const B = D.bars || {};
-  const b = B[c] ?? B[c.replace(/^0+/, '')]; if (b && D.arts[b]) return +b;
   if (/^\d{1,7}$/.test(c) && D.arts[+c]) return +c;
+  const b = B[c] ?? B[c.replace(/^0+/, '')]; if (b && D.arts[b]) return +b;
   return 0;
 }
 document.addEventListener('keydown', e => {
@@ -3070,6 +3124,7 @@ $('busRes').onclick = e => { const b = e.target.closest('[data-a]'); if (!b) ret
 // ---------- cobro ----------
 $('btnTotal').onclick = () => { if (fitRef) { fitDesa(); return; }   // 5.86: fitxa de regularitzar
   if (planRef) { abrePlanForm(); return; }                    // plantilla: el TOTAL obre la fitxa del dia (també buit, per esborrar-lo)
+  if (!lines.length && encModo()) { encNou = null; encRef = null; pintaTicket(); pintaTarifa(); abreEnc(); return; }   // 5.120 (l'usuari: «de encargo se sale haciendo el total de caja, aunque esté en 00» · «el total en modo encargo va a encargos»): encàrrec buit + TOTAL = surt del mode i torna a la pantalla d'Encàrrecs
   if (!lines.length) return;
   cliCobro = null;
   if (encRef && encRef.mod && encRef.efe > 0 && total() < encRef.efe - 0.004) { toast('El total (' + es(total()) + ' €) no pot ser menor que el que ja s\'ha donat a compte (' + es(encRef.efe) + ' €).'); return; }
@@ -3126,8 +3181,8 @@ $('payKeys').onclick = e => {
   cobMarcat = false; $('payErr').textContent = ''; pintaCobro();
 };
 $('efe').oninput = () => { efeNou = false; cobMarcat = false; $('payErr').textContent = ''; pintaCobro(); };
-$('efe').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('payEfe').click(); } else if (e.key === 'Escape') shut('mPay'); };   // ENTER = CAIXA
-$('payNo').onclick = () => { if (cdJa) toast('CASHDRO: els ' + es(cdJa.net) + ' € que ja han entrat es faran servir quan tornis a cobrar aquest tiquet.', 6000); shut('mPay'); };
+$('efe').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('payEfe').click(); } else if (e.key === 'Escape') $('payNo').click(); };   // ENTER = CAIXA
+$('payNo').onclick = () => { if (cdJa) toast('CASHDRO: els ' + es(cdJa.net) + ' € que ja han entrat es faran servir quan tornis a cobrar aquest tiquet.', 6000); shut('mPay'); if (cob && cob.tanca) cob.tanca(); };   // 5.113: l'albarà sense cobrar
 $('payEfe').onclick = () => caixa(false);
 $('payImp').onclick = () => caixa(true);
 async function caixa(imp) {
@@ -3632,7 +3687,31 @@ async function albaraClient() {
   if (await siNo('ALBARÁN ' + ref + ' · ' + nom + '\n\n¿Imprimir el albarán?'))
     window.open('albtic.php?any=' + j.any + '&k=' + encodeURIComponent(j.k) + '&caj=' + encodeURIComponent(cajero.n || '') + '&print=1', '_blank');
 }
-async function albaraCobra(j, ref, nom, ext) {
+// 5.113 (21/12/2026, l'usuari: «para caixa pagar albaranes ha de ser igual que un encargo o un ticket»): el cobrament de l'albarà obre la
+// mateixa pantalla de cobrament del tiquet (EFECTIU ple amb el total, CAIXA, canvi, DATÀFON, CashDro; 0 + CAIXA = les altres formes).
+// CANCEL·LAR = sense cobrar (anirà a la seva factura). Abans: «¿El cliente PAGA AHORA?», llista de formes i import a part (albaraCobraVell).
+function albaraCobra(j, ref, nom, ext) {
+  return new Promise(async res => {
+    let fl = [{c: 0, d: 'EFECTIVO'}]; try { const fr = await api('albara_formes', ''); if (Array.isArray(fr) && fr.length) fl = fr; } catch (e) {}
+    const formes = fl.filter(x => +x.c !== 0).map(x => ({c: +x.c, n: x.d}));   // l'efectiu és el de la pantalla; les altres, a 0 + CAIXA
+    const imp = r2(+j.total || 0); let fet = 0, acabat = false;
+    if (!(imp > 0)) { res(); return; }
+    const crida = (forma, importe, arr) => apiPost('albara_cobra', {cajero: cajero.c, any: j.any, k: j.k, cli: ext.c, importe: importe, forma: forma, arrod5: arr || 0});
+    abreCobro({lbl: 'ALBARÀ ' + ref, t: imp, sub: nom, formes: formes, cd: 1,
+      tanca: () => { if (acabat) return; acabat = true; toast('Albarán ' + ref + ' · ' + nom + ' · ' + (fet ? 'cobrado ' + es(fet) + ' € de ' : '') + es(imp) + ' €' + (fet ? '' : ' (sin cobrar: irá a su factura)'), 6000); res(); },
+      paga: async (forma, efe, _imp, extra) => {
+        const cash = fet || (forma === null ? imp : Math.min(r2(efe || 0), imp)), rest = r2(imp - cash);
+        if (forma === null && rest > 0) return 'Ja s\'han cobrat ' + es(fet) + ' € en efectiu: falten ' + es(rest) + ' €. Posa 0 i tria com es paga la resta.';
+        if (cash > 0 && !fet) { const c = await crida(0, cash, extra && extra.arrod5 ? r2(imp - baix5(imp)) : 0); if (!c || c.error) return (c && c.error) || 'Error'; fet = cash; }
+        if (rest > 0) { const c = await crida(forma, rest); if (!c || c.error) return (cash > 0 ? 'Efectiu cobrat (' + es(cash) + ' €); la resta no: ' : '') + ((c && c.error) || 'Error'); }
+        acabat = true; shut('mPay'); shut('mForma');
+        try { visorFi(imp, forma === null ? Math.max(0, r2(efe - imp)) : 0, forma === null ? r2(+efe || 0) : null); } catch (e) {}
+        toast('Albarán ' + ref + ' · cobrado ' + es(imp) + ' €' + (forma === null && efe > imp ? ' · canvi ' + es(r2(efe - imp)) + ' €' : ''), 6000);
+        res(); return '';
+      }});
+  });
+}
+async function albaraCobraVell(j, ref, nom, ext) {
   if (await siNo('ALBARÁN ' + ref + ' · ' + nom + ' · ' + es(j.total) + ' €\n\n¿El cliente PAGA AHORA? (queda como cobro de este albarán)')) {
     // com paga: les mateixes formes que els tiquets (efectiu → caixa de la botiga; la resta → compte de Tipus Moviments)
     let formes = [{c: 0, d: 'EFECTIVO'}]; try { const fr = await api('albara_formes', ''); if (Array.isArray(fr) && fr.length) formes = fr; } catch (e) {}

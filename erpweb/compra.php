@@ -304,7 +304,7 @@ if ($difs) {
     <label class="c"><span><?= h(t('Data')) ?></span><input type="date" name="alb_fec" id="alb_fec" value="<?= h((string)$cab['alb_fec']) ?>" required<?= $numNou ? ' autofocus' : '' ?>></label>
     <?php if ($t !== 'com'): ?><label class="c"><span><?= h(t($t === 'fac' ? 'Factura' : 'Albarà')) ?></span><input name="alb_veh" value="<?= h((string)$cab['alb_veh']) ?>" style="width:14ch"></label>
     <label class="c"><span><?= h(t($t === 'fac' ? 'Data Fra' : 'Data Alb.')) ?></span><input type="date" name="alb_fecf" value="<?= h((string)$cab['alb_fecf']) ?>"></label><?php endif; ?>
-    <?= $ant ? '<a class="fl" href="' . h($url) . '&amp;k=' . rawurlencode($ant['k']) . '">' . icona_f('ant', 22) . '</a>' : '' ?><?= $seg ? '<a class="fl" href="' . h($url) . '&amp;k=' . rawurlencode($seg['k']) . '">' . icona_f('seg', 22) . '</a>' : '' ?>
+    <?php /* 2.888 (21/12/2026, l'usuari: «esas dos flechas ya las puedes eliminar, no sirven para nada, porque tenemos buscar, F2»): fora les fletxes anterior/següent dels documents */ ?>
   </div>
   <div class="fila">
     <label class="c"><span><?= h(t('Proveïdor')) ?></span><input name="alb_cli" id="alb_cli" value="<?= h((string)$cab['alb_cli']) ?>" class="n" style="width:8ch" required data-cerca="proveidors" data-cerca-titol="<?= h(t('Cercar proveïdor')) ?> (F2)"></label>
