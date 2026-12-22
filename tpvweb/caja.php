@@ -156,7 +156,7 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
     </div>
     <p><button class="sec" type="button" id="creAtras">Atrás</button></p></div>
   <p id="creErr" class="err"></p></div></div><style>.cretip{display:flex;gap:12px;margin:4px 0 12px}.cretip button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:60px;min-height:150px;padding:14px 6px;border:3px solid #bbb;border-radius:14px;background:#f6f6f6;cursor:pointer}
-.cretip button{color:#000}.cretip button b{font-size:24px;color:#000;font-weight:800}.cretip button.on{border-color:#1d5fd0;background:#e3ecfb}.cretip button:disabled{opacity:.35;cursor:default}</style>
+.cretip button{color:#000}.cretip button b{font-size:24px;color:#000;font-weight:800}.cretip button.on{border-color:#1d5fd0;background:#e3ecfb}.cretip button[hidden]{display:none}.cretip button:disabled{opacity:.35;cursor:default}</style>
 <div class="modal" id="mFun"><div class="box"><h2 id="funTit">Presència</h2><p>Contraseña de <b id="funQui"></b> (4 a 7 cifras):</p><input id="funIn" type="text" class="pwd" maxlength="9" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore inputmode="none" style="width:100%;font-size:26px;text-align:center"><p id="funErr" class="err"></p><div class="pin-k" id="funKeys"><button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="del" class="sec">⌫ Borrar</button><button type="button" data-k="0">0</button><button type="button" data-k="ok" class="okk">Aceptar ⏎</button></div><p><button class="sec" type="button" data-close>Cancelar</button></p></div></div>
 <div class="modal" id="mTar"><div class="box"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div><h2>Tarifa</h2><div id="tarList"></div></div></div>
 <!-- CLIENT: teclat numèric per al codi; la lupa obre el teclat sencer per buscar-lo pel nom -->
@@ -2836,8 +2836,10 @@ async function abreCredit() {
   creK = ''; creCli = null; $('creNom').textContent = ''; $('creErr').textContent = ''; $('creV2').style.display = 'none'; $('creTip').style.display = '';
   // 5.07 (l'usuari: «se queda el cliente de la última vez, has de refrescar los datos cuando vuelves a entrar»): cada vegada, de nou
   creNet();
-  $('creTip').querySelectorAll('[data-k]').forEach(x => x.classList.remove('on'));
+  $('creTip').querySelectorAll('[data-k]').forEach(x => { x.classList.remove('on'); if (x.dataset.k !== 'T') x.hidden = true; });
   open('mCre');
+  // 5.159 (l'usuari: «si no hay ningún albarán ni ninguna factura por cobrar pendiente, no ha de salir en los letreros»)
+  api('cob_hi', '').then(r => { if (!r || r.error) return; $('creTip').querySelectorAll('[data-k]').forEach(x => { if (x.dataset.k !== 'T') x.hidden = !r[x.dataset.k]; }); }).catch(() => {});
 }
 $('btnCre').onclick = abreCredit;
 function creNet() { creTiq = []; creFor = []; cliDeu = null; $('creItems').innerHTML = ''; $('creTipos').innerHTML = ''; $('creImp').value = ''; $('creSel').textContent = '0,00'; }
