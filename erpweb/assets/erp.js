@@ -1507,7 +1507,8 @@
     [se, co, fe].forEach(function (e) {
       if (!e) return;
       if (e.tagName === 'SELECT') e.style.pointerEvents = b ? 'none' : ''; else e.readOnly = b || e.id === 'serie';
-      e.tabIndex = (b || e.id === 'serie') ? -1 : 0; e.classList.toggle('bloc', b);
+      // 2.895 (l'usuari: «después de la data hace una parada que no existe»): el camp de data AMAGAT (dtamagat, el de veritat darrere el text dd/mm/aa) mai no és una parada
+      e.tabIndex = (b || e.id === 'serie' || e.classList.contains('dtamagat')) ? -1 : 0; e.classList.toggle('bloc', b);
     });
     // 2.891: la data que es veu és el camp de text del calendari (.dtx) i el botó 📅: també bloquejats
     var w = fe.closest('.dtw'), tx = w && w.querySelector('input.dtx'), bc = w && w.querySelector('.dtcal');
