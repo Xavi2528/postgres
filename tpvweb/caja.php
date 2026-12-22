@@ -2595,9 +2595,11 @@ $('btnPark').onclick = async () => { if (fitAvisa()) return;
   parkSel.clear(); await listaParking();                 // sin líneas: muestra los aparcados
 };
 async function aparca(mes) {
-  const j = await apiPost('aparcar', Object.assign({cajero: cajero.c, cliente: cli ? cli.c : null, tarifa, reemplaza: parkRef, lineas: lines.map(l => ({art: l.art, can: l.can, pre: l.pre, tar: l.tar}))}, mes));
+  // 5.149: si és la recollida d'un encàrrec, l'aparcat ho recorda (en recuperar-lo es torna a cobrar com a encàrrec i queda recollit)
+  const encP = encRef && !encRef.mod ? {doc: encRef.doc, efe: encRef.efe || 0, nom: encRef.nom || '', tel: encRef.tel || ''} : null;
+  const j = await apiPost('aparcar', Object.assign({enc: encP, cajero: cajero.c, cliente: cli ? cli.c : null, tarifa, reemplaza: parkRef, lineas: lines.map(l => ({art: l.art, can: l.can, pre: l.pre, tar: l.tar}))}, mes));
   if (j.error) { toast(j.error); return false; }
-  feDeixa(); lines = []; sel = -1; buf = ''; parkRef = null; setCli(null); pintaTicket(); refrescaParking();
+  feDeixa(); lines = []; sel = -1; buf = ''; parkRef = null; if (encP) encRef = null; setCli(null); pintaTicket(); refrescaParking();
   if (j.feErr) avis('El ticket está aparcado (nº ' + j.doc + '), pero NO se ha podido enviar todo a preparar. Avisa de palabra.');
   else toast('Ticket aparcado nº ' + j.doc + (mes.taula ? ' · Mesa ' + mes.taula : '') + ' (' + es(j.total) + ' €)' + (j.env ? ' · enviado a preparar' : ''));
   return true;
@@ -2786,6 +2788,7 @@ async function parkObre(z, doc, junts) {
   setCli(j.cli ? {c: +j.cli.c, n: j.cli.n, t: j.cli.t ? +j.cli.t : 1} : null); tarifa = j.tar; pintaTarifa();
   lines = j.lineas.map(l => ({art: +l.art, d: l.d, can: +l.can, pre: +l.pre, tar: +l.tar || tarifa, man: 1}));
   if (junts) { const m = new Map(); lines = lines.filter(l => { if (!Number.isInteger(l.can)) return true; const k = [l.art, l.d, l.pre, l.tar, l.can > 0].join('|'), x = m.get(k); if (x) { x.can += l.can; return false; } m.set(k, l); return true; }); }   // el mateix article i preu, en una sola línia (els de pes, no)
+  encRef = j.enc && j.enc.doc ? {doc: j.enc.doc, efe: +j.enc.efe || 0, nom: j.enc.nom || '', tel: j.enc.tel || '', fec: '', hor: '', lin: [], per: '', ob: false, mod: false} : null;   // 5.149
   sel = lines.length - 1; buf = ''; parkRef = {z, doc}; parkEnv = {taula: j.taula || '', env: j.env || {}, qt: {}}; lines.forEach(l => { parkEnv.qt[l.art] = (parkEnv.qt[l.art] || 0) + l.can; }); FL.taula = parkEnv.taula; FL.nom = j.nom || ''; FL.nomD = !!FL.nom;
   pintaTicket(); shut('mPark'); return true;
 }
