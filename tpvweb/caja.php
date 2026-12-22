@@ -3780,7 +3780,7 @@ async function albaraClient() {
   if (albFent) return;
   // 5.132: con devoluciones (líneas en negativo) sí: se descuentan de los albaranes de hoy del cliente (el servidor no deja nada en negativo)
   if (total() === 0 || (total() < 0 && !lines.some(l => +l.can < 0))) { await avis('Un albarán de venta ha de tener importe.'); return; }
-  if (!await siNo('Cliente de facturación: ' + cli.n + '.\n¿Hacer ALBARÁN DE VENTA con sus precios? No cuenta en las ventas de la caja.')) return;
+  if (!await siNo('Cliente de facturación: ' + cli.n + '.\n¿Hacer ALBARÁN DE VENTA con sus precios?')) return;
   albFent = true;
   const nom = cli.n, ext = cli.ext;
   const j = await apiPost('albara_cli', {cajero: cajero.c, cliext: ext, lineas: lines.map(l => ({art: l.art, can: l.can, pre: l.pre}))});
