@@ -83,8 +83,10 @@ if ($api) {
         // tpvweb 2.44+: els tiquets fets SENSE CONNEXIÓ porten a tpw_tic_uuid la referència del paper (T2-OFF-0015) i quan es van fer
         // (la taula la crea el tpvweb amb el primer tiquet; si encara no hi és, no es mira). Per Z + nº + data: el nº de Z pot repetir-se d'un any a l'altre.
         $ambOff = false; try { q('SELECT ref FROM tpw_tic_uuid LIMIT 1'); $ambOff = true; } catch (Throwable $e) {}
+        $ambExt = false; try { q('SELECT cli_nom FROM tpw_tic_cliext LIMIT 1'); $ambExt = true; } catch (Throwable $e) {}   // 2.917: clients d'altres botigues o de facturació
         $tics = q('SELECT h.`any` y, h.tpv_z z, h.tpv_doc d, h.tpv_fec f, h.tpv_hor h, h.tpv_nom nom,
                           COALESCE(NULLIF(CONCAT(\'\', (SELECT MAX(l.tpv_term) FROM t21lin l WHERE l.tienda = h.tienda AND l.`any` = h.`any` AND l.tpv_z = h.tpv_z AND l.tpv_doc = h.tpv_doc)), \'\'), CONCAT(\'\', h.tpv_win)) ter, h.tpv_cli cli, c.cli_nom clin, p.g_des cob, ' . tic_tot('h.') . ' tot, ' . EFE_TIC . ' efe'
+                   . ($ambExt ? ', (SELECT MAX(x.cli_nom) FROM tpw_tic_cliext x WHERE x.tienda = h.tienda AND x.tpv_z = h.tpv_z AND x.tpv_doc = h.tpv_doc) cxn' : '')
                    . ($ambOff ? ', (SELECT MAX(u.ref) FROM tpw_tic_uuid u WHERE u.tienda = h.tienda AND u.tpv_z = h.tpv_z AND u.tpv_doc = h.tpv_doc AND u.ref IS NOT NULL AND DATE(u.fec_off) = h.tpv_fec) `off`,
                           (SELECT MAX(u.creat) FROM tpw_tic_uuid u WHERE u.tienda = h.tienda AND u.tpv_z = h.tpv_z AND u.tpv_doc = h.tpv_doc AND u.ref IS NOT NULL AND DATE(u.fec_off) = h.tpv_fec) `offe`' : '') . '
                    FROM t21cab h LEFT JOIN t12cli c ON c.tienda = h.tienda AND c.cli_cod = h.tpv_cli
@@ -191,7 +193,7 @@ finestra($titD, 'tresoreria', [['txt', 'Pantalla', 'href:botigues.php'], '|', ['
 .diadia .caixa details.det summary{cursor:pointer;color:#1d3f73}
 .diadia .caixa .altres{margin-top:6px;border-top:1px dashed #999;padding-top:4px;font-size:12px;color:#444}
 /* 2.916 (l'usuari, amb foto: «el ticket ha de ser más ancho y ha de poner el cliente»): Imprimir Tiquets sense la columna Caixa ni el refresc */
-.diadia.tiq .dcols{grid-template-columns:minmax(620px,1.1fr) minmax(460px,1fr)}.diadia.tiq .dcols>.dcol:nth-child(3),.diadia.tiq .drefr{display:none}.diadia.tiq .dtic{font-size:16px}
+.diadia.tiq .dcols{grid-template-columns:minmax(700px,1.5fr) minmax(420px,1fr)}.diadia.tiq .dcols>.dcol:nth-child(3),.diadia.tiq .drefr{display:none}.diadia.tiq .dtic{font-size:16px}
 @media (max-width:900px){.diadia .dcols{grid-template-columns:1fr}}
 </style>
 <div class="diadia<?= isset($_GET['tiq']) ? ' tiq' : '' ?>" id="diadia" data-tx="<?= h(json_encode($TX, JSON_UNESCAPED_UNICODE)) ?>">
@@ -264,7 +266,7 @@ finestra($titD, 'tresoreria', [['txt', 'Pantalla', 'href:botigues.php'], '|', ['
     tics.forEach(function (t, i) {
       if (t.z !== zAnt) { h += '<tr class="zsep"><td colspan="7">Z ' + t.z + '</td></tr>'; zAnt = t.z; }
       tot += +t.tot;
-      h += '<tr class="ttic" data-i="' + i + '"><td class="n">' + t.d + (t.off ? ' <span title="' + esc(TX.Sense + ' · ' + t.off) + '">📴</span>' : '') + '</td><td>' + esc(t.h) + '</td><td>' + esc(t.ter) + '</td><td>' + esc(t.nom) + '</td><td>' + (t.cli ? esc((t.clin || '').trim() || '#' + t.cli) : '') + '</td><td>' + esc(t.cob || TX.Efectiu) + '</td><td class="n">' + eu(t.tot) + '</td></tr>';
+      h += '<tr class="ttic" data-i="' + i + '"><td class="n">' + t.d + (t.off ? ' <span title="' + esc(TX.Sense + ' · ' + t.off) + '">📴</span>' : '') + '</td><td>' + esc(t.h) + '</td><td>' + esc(t.ter) + '</td><td>' + esc(t.nom) + '</td><td>' + (t.cli ? esc((t.clin || '').trim() || '#' + t.cli) : esc(t.cxn || '')) + '</td><td>' + esc(t.cob || TX.Efectiu) + '</td><td class="n">' + eu(t.tot) + '</td></tr>';
     });
     $('dtics').innerHTML = h || '<tr><td colspan="7" class="mut">' + esc(TX.cap) + '</td></tr>';
     $('dntic').textContent = tics.length ? tics.length + ' · ' + eu(tot) + ' €' : '';
