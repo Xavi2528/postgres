@@ -1204,6 +1204,19 @@ if (($a === 'albara_cli' || $a === 'albara_cobra') && $_SERVER['REQUEST_METHOD']
 }
 /** 2.79: client d'una ALTRA BOTIGA o de FACTURACIÓ en un tiquet (no és al fitxer de la botiga: el tiquet porta tpv_cli buit).
  *  Ojo: CREATE TABLE fa commit implícit → cridar-la ABANS d'obrir la transacció. */
+/** 5.150: la contrasenya de la dependenta que hi ha a la caixa (Clau de la seva fitxa) o la llave maestra, com a parking_borrar. Si no, json_out amb l'error. */
+function clau_dependenta_ok(array $in): void {
+    $clau = trim((string)($in['clave'] ?? ''));
+    if ($clau === '') json_out(['error' => 'Escribe la contraseña.'], 400);
+    if (freno_bloqueado('cod') && !desbloquear_maestra($clau)) json_out(['error' => 'Demasiados intentos. Espera 15 minutos o escribe la llave maestra.'], 429);
+    if (es_maestra($clau)) return;
+    $t = q1('SELECT g_cod, g_des, g_cla FROM t13tra WHERE g_cod = ? AND g_baja IS NULL', [(int)($in['cajero'] ?? 0)]);
+    if (!$t) json_out(['error' => 'Elige primero la dependienta.'], 400);
+    $code = trim((string)($t['g_cla'] ?? ''));
+    if (directa_oficina() && ($B = base_empresa()) !== '') { try { $w = q1("SELECT g_cla FROM `$B`.trabajo WHERE g_cod = ?", [(int)$t['g_cod']]); if ($w) $code = trim((string)$w['g_cla']); } catch (Throwable $e) {} }
+    if ($code === '') json_out(['error' => $t['g_des'] . ' no tiene contraseña: ponla en la Oficina (Treballadors › Dades › Clau).'], 403);
+    if (!preg_match('/^\d{4,9}$/', $clau) || !seg_clau_treb((int)$t['g_cod'], $code, $clau)) { freno_fallo('cod'); usleep(700000); json_out(['error' => 'Contraseña incorrecta.'], 403); }
+}
 /** 5.149: tiquet aparcat que ve d'un encàrrec (tpw_park_enc). Mai atura res. */
 function park_enc_taula(): bool {
     static $ok = null; if ($ok !== null) return $ok;
@@ -1910,10 +1923,24 @@ if ($a === 'enc_lin') { $d = enc_doc($_GET['doc'] ?? ''); json_out(enc_lin_notas
 if ($a === 'enc_servit' && $_SERVER['REQUEST_METHOD'] === 'POST') {          // MARCAR SERVIT: como el tpvwin, TPV_TIC = 'SI' en cabecera y líneas
     csrf_check();
     $in = json_decode(file_get_contents('php://input'), true) ?: [];
+    clau_dependenta_ok($in);   // 5.150 (l'usuari: «el marcar servit también ha de pedir contraseña»)
     $d = enc_doc($in['doc'] ?? '');
     $e = q1('SELECT tpv_tic FROM t71enc WHERE tpv_doc = ?', [$d]);
     if (!$e || trim((string)$e['tpv_tic']) !== '') json_out(['error' => 'Encàrrec no disponible (ja servit o anul·lat).'], 404);
     ex("UPDATE t71enc SET tpv_tic = 'SI' WHERE tpv_doc = ?", [$d]); ex("UPDATE t71encl SET tpv_tic = 'SI' WHERE tpv_doc = ?", [$d]);
+    json_out(['ok' => true]);
+}
+// 5.150 (22/12/2026, l'usuari: «ha de haber un botón RECUPERAR ENCARGO, porque lo han marcado con equivocación; con la contraseña de la dependienta»):
+//   un encàrrec servit torna a estar pendent (TPV_TIC buit a capçalera i línies)
+if ($a === 'enc_recupera' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_check();
+    $in = json_decode(file_get_contents('php://input'), true) ?: [];
+    clau_dependenta_ok($in);
+    $d = enc_doc($in['doc'] ?? '');
+    $e = q1('SELECT tpv_tic FROM t71enc WHERE tpv_doc = ?', [$d]);
+    if (!$e) json_out(['error' => 'Encàrrec no trobat.'], 404);
+    if (trim((string)$e['tpv_tic']) !== 'SI') json_out(['error' => 'Aquest encàrrec no està servit.'], 409);
+    ex("UPDATE t71enc SET tpv_tic = '' WHERE tpv_doc = ?", [$d]); ex("UPDATE t71encl SET tpv_tic = '' WHERE tpv_doc = ?", [$d]);
     json_out(['ok' => true]);
 }
 // 5.00 (l'usuari: «si cliquem dues vegades un encàrrec, un botó de PREPARAT es posa les lletres blaves, i si el servim es posa verd»):

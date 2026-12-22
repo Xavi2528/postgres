@@ -1371,6 +1371,7 @@ async function pintaEncLista(doc) {
 }
 async function pintaEncDet() {
   const e = encE(); document.querySelectorAll('#encLista tr').forEach(t => t.classList.toggle('on', t.dataset.r === encSel));
+  $('encSer').textContent = e && !e.alb && e.tic === 'SI' ? '↩ RECUPERAR ENCÀRREC' : '✔ MARCAR SERVIT';   // 5.150
   if (!e) { $('encLin').innerHTML = ''; $('encInf').innerHTML = ''; return; }
   const l = e.alb ? await api('alb_lin', '&k=' + encodeURIComponent(e.k)) : await api('enc_lin', '&doc=' + e.doc); if (!l || String(e.doc) !== encSel) return;
   $('encLin').innerHTML = l.map(x => `<tr><td>${esc(x.d || '')}${x.nota ? '<br><small style="color:#7a00c0;font-weight:700">✎ ' + esc(x.nota) + '</small>' : ''}</td><td class="n">${+x.can}</td><td class="n">${es(+x.pre)}</td><td class="n">${es(+x.imp)}</td></tr>`).join('');
@@ -1393,7 +1394,7 @@ async function encMenu(e, lin) {
     const m = document.createElement('div'); m.className = 'modal on'; m.id = 'encFit'; m.style.zIndex = '60'; m.tanca = () => { m.remove(); res(null); };
     const b = (c, txt, st) => `<button type="button" data-f="${c}" style="font-size:21px;padding:16px;margin:6px 0;width:100%;text-align:left;color:#000;border-radius:10px;${st}">${txt}</button>`;
     m.innerHTML = '<div class="box" style="max-width:' + (lin ? 680 : 520) + 'px;max-height:96vh;overflow:auto;background:#efe3fb;border:3px solid #7b1fa2"><h2 style="margin-top:0;color:#000">Encàrrec nº ' + e.doc + ' · ' + esc(e.n || '') + '</h2>' + det
-      + (e.tic === 'SI' ? '<p style="color:#00b000;font-weight:700;font-size:18px">✔ Ja està servit</p>'
+      + (e.tic === 'SI' ? '<p style="color:#00b000;font-weight:700;font-size:18px">✔ Ja està servit</p>' + b('r', '↩ RECUPERAR ENCÀRREC <small>(torna a pendent)</small>', 'background:#fff;border:2px solid #7b1fa2')
         : b('p', +e.prep ? '↩ TREURE PREPARAT' : '📦 PREPARAT <small>(lletres vermelles)</small>', 'background:#ffe0e0;border:2px solid #e00000')
         + b('s', '✔ SERVIT <small>(lletres verdes)</small>', 'background:#d9f5d9;border:2px solid #00b000'))
       + b('t', '🎫 A TIQUET', 'background:#fff;border:2px solid #7b1fa2')
@@ -1402,7 +1403,8 @@ async function encMenu(e, lin) {
     m.onclick = x => { const k = x.target.closest('[data-f]'); if (!k) return; m.remove(); res(k.dataset.f === 'x' ? null : k.dataset.f); };
   });
   if (op === 't') encATiquet(false);
-  else if (op === 's') { const j = await apiPost('enc_servit', {doc: e.doc}); if (j.error) { $('encErr').textContent = j.error; return; } pintaEncLista(); }
+  else if (op === 's') { const c = await encClau(); if (!c) return; const j = await apiPost('enc_servit', {doc: e.doc, cajero: cajero.c, clave: c}); if (j.error) { await avis(j.error); return; } pintaEncLista(); }
+  else if (op === 'r') encRecupera(e);
   else if (op === 'p') { const j = await apiPost('enc_preparat', {doc: e.doc, on: !+e.prep}); if (j.error) { $('encErr').textContent = j.error; return; } pintaEncLista(); }
 }
 // 5.130 (22/12/2026, l'usuari: «cuando vengan a recogerlo controlamos la entrega del albarán, le damos a aceptar y lo podemos cobrar o no
@@ -1447,11 +1449,24 @@ $('encFil').onclick = async () => {   // 4.99: en lloc de passar d'un a l'altre,
 $('encBus').onclick = async () => { const n = ((await demana('Número d\'encàrrec', '', 'num')) || '').trim(); if (/^(20\d\d\s*-\s*)?\d+$/.test(n)) { $('encQ').value = ''; pintaEncLista(n); } };
 const encPas = n => { const i = encL.findIndex(x => String(x.doc) === encSel); const t = encL[Math.min(encL.length - 1, Math.max(0, i + n))]; if (t) { encSel = String(t.doc); pintaEncDet(); const tr = document.querySelector('#encLista tr.on'); if (tr) tr.scrollIntoView({block: 'nearest'}); } };   // 5.103 (l'usuari: «al ir hacia abajo con las flechas los encargos no suben»)
 $('encUp').onclick = () => encPas(-1); $('encDown').onclick = () => encPas(1);
+// 5.150 (22/12/2026, l'usuari: «marcar servit ha de pedir contraseña; y un botón RECUPERAR ENCARGO si lo han marcado con equivocación»)
+async function encClau() {
+  if (!cajero) { abreCajeros(true); return null; }
+  return ((await demana('Contraseña de ' + cajero.n + ':', '', 'password')) || '').trim() || null;
+}
+async function encRecupera(e) {
+  if (!await siNo('Encàrrec ' + (e.n || e.doc) + ': RECUPERAR?\nTorna a estar pendent de recollir.')) return;
+  const c = await encClau(); if (!c) return;
+  const j = await apiPost('enc_recupera', {doc: e.doc, cajero: cajero.c, clave: c}); if (j.error) { await avis(j.error); return; }
+  toast('Encàrrec recuperat: torna a estar pendent.'); pintaEncLista();
+}
 $('encSer').onclick = async () => {
-  const e = encE(); if (!e || e.tic === 'SI') return;
+  const e = encE(); if (!e) return;
   if (e.alb) { albMenu(e); return; }   // 5.130: un albarà es lliura des del seu menú (cobrar o no)
+  if (e.tic === 'SI') { encRecupera(e); return; }   // 5.150: ja servit → RECUPERAR
   if (!await siNo('Encàrrec ' + (e.n || e.doc) + ' servit?')) return;
-  const j = await apiPost('enc_servit', {doc: e.doc}); if (j.error) { $('encErr').textContent = j.error; return; } pintaEncLista();
+  const c = await encClau(); if (!c) return;
+  const j = await apiPost('enc_servit', {doc: e.doc, cajero: cajero.c, clave: c}); if (j.error) { await avis(j.error); return; } pintaEncLista();
 };
 $('encAnu').onclick = async () => {
   const e = encE(); if (!e) return; if (e.alb) { $('encErr').textContent = 'És un albarà de l\'Oficina: s\'anul·la a l\'Oficina.'; return; }
