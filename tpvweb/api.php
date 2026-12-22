@@ -1800,6 +1800,51 @@ function enc_obs_cols($obs): array {
     return $p;
 }
 if ($a === 'enc_textos') json_out(q('SELECT g_cod c, g_des d FROM t43texn WHERE g_des IS NOT NULL AND g_des <> \'\' ORDER BY g_des'));
+// 5.130 (22/12/2026, l'usuari: «en la ficha de encargos ha de salir este albarán, en un color de los que no tenemos; cuando vengan a recogerlo
+// controlamos la entrega del albarán, le damos a aceptar y lo podemos cobrar o no cobrar»): els ALBARANS DE L'OFICINA del dia dels clients
+// d'aquesta botiga (Dades Repartiment › Població «2 FIGARO», cob_botiga_pob) surten a la llista d'Encàrrecs. Lliurar-lo no és cap venda:
+// només es marca ENTREGAT (taula tpw_albent de la botiga); cobrar-lo és el cobrament d'albarà de sempre (Cobros › Albarans, albpag).
+function alb_ent_taula(): void {
+    static $fet = false; if ($fet) return; $fet = true;
+    try { db()->query('SELECT 1 FROM tpw_albent LIMIT 1'); return; } catch (Throwable $e) {}
+    $e = cfg('driver') === 'mysql' ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4' : '';
+    try { db()->exec("CREATE TABLE tpw_albent (tienda SMALLINT NOT NULL DEFAULT 0, `any` SMALLINT NOT NULL, alb_clave VARCHAR(12) NOT NULL, fet DATETIME NULL, caj VARCHAR(40) NULL, PRIMARY KEY (tienda, `any`, alb_clave))$e"); }
+    catch (Throwable $x) { error_log('tpvweb tpw_albent: ' . $x->getMessage()); }
+}
+/** Albarans de l'Oficina del dia $f per a aquesta botiga, amb el format de les files d'encàrrecs (alb = 1, k = «any|clau»). */
+function enc_albs(string $f, bool $pend): array {
+    $B = base_empresa(); if ($B === '' || !nombre_base_ok($B)) return [];
+    $tie = (int)($_SESSION['tienda_cod'] ?? 0); if ($tie < 1) return [];
+    try {
+        $rs = q("SELECT a.`any` y, a.alb_clave k, a.alb_serie s, a.alb_num num, a.alb_cli cli, a.alb_pts t, a.alb_fec f, COALESCE(NULLIF(TRIM(c.cli_raz), ''), c.cli_nom) n, c.cli_te1 tel, c.cli_pob1 pob1,
+                 COALESCE((SELECT SUM(p.lin_can) FROM `$B`.albpag p WHERE p.`any` = a.`any` AND p.lin_clave = a.alb_clave), 0) cob
+                 FROM `$B`.albcab a JOIN `$B`.clients c ON c.cli_cod = a.alb_cli WHERE a.alb_fec = ? ORDER BY n, a.alb_num", [$f]);
+    } catch (Throwable $e) { error_log('tpvweb enc_albs: ' . $e->getMessage()); return []; }
+    $rs = array_values(array_filter($rs, fn($r) => cob_botiga_pob((string)$r['pob1']) === $tie)); if (!$rs) return [];
+    alb_ent_taula(); $ent = [];
+    try { foreach (q('SELECT `any` y, alb_clave k FROM tpw_albent WHERE tienda = ?', [$tie]) as $r) $ent[(int)$r['y'] . '|' . $r['k']] = 1; } catch (Throwable $e) {}
+    $o = [];
+    foreach ($rs as $r) {
+        $k = (int)$r['y'] . '|' . $r['k']; $tic = isset($ent[$k]) ? 'SI' : ''; if ($pend && $tic) continue;
+        $o[] = ['doc' => 'ALB ' . $r['s'] . '-' . (int)$r['num'], 'k' => $k, 'alb' => 1, 'caj' => 'OFICINA', 'cli' => (int)$r['cli'], 'n' => trim((string)$r['n']), 't' => round((float)$r['t'], 2),
+                'efe' => round((float)$r['cob'], 2), 'h' => '', 'tel' => (string)($r['tel'] ?? ''), 'per' => 0, 'tic' => $tic, 'f' => (string)$r['f'], 'pl' => 0, 'wb' => 0, 'ob' => 0, 'prep' => 0, 'obs' => '', 'ol' => ''];
+    }
+    return $o;
+}
+function alb_k(string $k): ?array { return preg_match('/^(\d{4})\|([A-Za-z0-9]{1,12})$/', $k, $m) ? [(int)$m[1], $m[2]] : null; }
+if ($a === 'alb_lin') {
+    $B = base_empresa(); $kk = alb_k((string)($_GET['k'] ?? '')); if ($B === '' || !nombre_base_ok($B) || !$kk) json_out([]);
+    try { json_out(q("SELECT lin_art art, lin_des d, lin_can can, lin_pre pre, lin_imp imp FROM `$B`.alblin WHERE `any` = ? AND lin_clave = ? ORDER BY lin_num", $kk)); }
+    catch (Throwable $e) { error_log('tpvweb alb_lin: ' . $e->getMessage()); json_out([]); }
+}
+if ($a === 'alb_entregat' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_check(); $in = json_decode(file_get_contents('php://input'), true) ?: [];
+    $kk = alb_k((string)($in['k'] ?? '')); if (!$kk) json_out(['error' => 'Albarà no vàlid.'], 400);
+    $tie = (int)($_SESSION['tienda_cod'] ?? 0); alb_ent_taula();
+    ex('DELETE FROM tpw_albent WHERE tienda = ? AND `any` = ? AND alb_clave = ?', [$tie, $kk[0], $kk[1]]);
+    if (empty($in['treu'])) ex('INSERT INTO tpw_albent (tienda, `any`, alb_clave, fet, caj) VALUES (?,?,?,?,?)', [$tie, $kk[0], $kk[1], date('Y-m-d H:i:s'), mb_substr((string)($in['caj'] ?? ''), 0, 40)]);
+    json_out(['ok' => true]);
+}
 // Pantalla ENCARRECS del dia (como TpvEnc.pas): todos los del día o solo pendientes; ?doc= busca por número
 if ($a === 'enc_dia') {
     $doc = enc_doc($_GET['doc'] ?? ''); $cod = $doc ? enc_codi($doc) : null;   // 5.58: «2027-15», o només el número
@@ -1810,7 +1855,8 @@ if ($a === 'enc_dia') {
     enc_nota_tabla(); $prep = '0';
     try { db()->query('SELECT 1 FROM tpw_encnotes LIMIT 1'); $prep = "(SELECT COUNT(*) FROM tpw_encnotes p WHERE p.tienda = COALESCE(@tienda, 0) AND p.`any` = COALESCE(@any, 0) AND p.tpv_doc = e.tpv_doc AND p.tpv_num = -1)"; } catch (Throwable $x) {}
     // pl = 1: encàrrec generat de la plantilla (tpv_dia 'SI', com el tpvwin) → surt d'un altre color
-    json_out(['f' => $f, 'doc' => $cod, 'l' => enc_ordena(enc_anys(fn() => q("SELECT e.tpv_doc doc, e.tpv_nom caj, e.tpv_cli cli, e.tpv_nomc n, e.tpv_tot t, e.tpv_efe efe, e.tpv_hor h, e.tpv_tel tel, e.tpv_per per, e.tpv_tic tic, e.tpv_fec f, (CASE WHEN e.tpv_dia = 'SI' THEN 1 ELSE 0 END) pl, (CASE WHEN e.tpv_win = 'WEB' THEN 1 ELSE 0 END) wb, (CASE WHEN e.tpv_win = 'OBS' THEN 1 ELSE 0 END) ob, $prep prep, " . ENC_OBS . " obs, " . ENC_OBSL . " ol FROM t71enc e WHERE e.tpv_fec = ?$w ORDER BY e.tpv_nomc, e.tpv_doc", [$f])), ['n'])]);
+    $albs = $doc ? [] : enc_albs($f, !empty($_GET['pend']));   // 5.130: + els albarans de l'Oficina d'aquesta botiga
+    json_out(['f' => $f, 'doc' => $cod, 'l' => array_merge($albs, enc_ordena(enc_anys(fn() => q("SELECT e.tpv_doc doc, e.tpv_nom caj, e.tpv_cli cli, e.tpv_nomc n, e.tpv_tot t, e.tpv_efe efe, e.tpv_hor h, e.tpv_tel tel, e.tpv_per per, e.tpv_tic tic, e.tpv_fec f, (CASE WHEN e.tpv_dia = 'SI' THEN 1 ELSE 0 END) pl, (CASE WHEN e.tpv_win = 'WEB' THEN 1 ELSE 0 END) wb, (CASE WHEN e.tpv_win = 'OBS' THEN 1 ELSE 0 END) ob, $prep prep, " . ENC_OBS . " obs, " . ENC_OBSL . " ol FROM t71enc e WHERE e.tpv_fec = ?$w ORDER BY e.tpv_nomc, e.tpv_doc", [$f])), ['n']))]);
 }
 if ($a === 'enc_lin') { $d = enc_doc($_GET['doc'] ?? ''); json_out(enc_lin_notas($d, q('SELECT tpv_art art, tpv_des d, tpv_can can, tpv_pre pre, tpv_imp imp FROM t71encl WHERE tpv_doc = ? ORDER BY tpv_num', [$d]))); }
 if ($a === 'enc_servit' && $_SERVER['REQUEST_METHOD'] === 'POST') {          // MARCAR SERVIT: como el tpvwin, TPV_TIC = 'SI' en cabecera y líneas
