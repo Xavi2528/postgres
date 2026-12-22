@@ -1426,7 +1426,8 @@ async function encATiquet(mod) {
   const j = await api('enc_ver', '&doc=' + e.doc); if (!j) return;
   if (j.error) { $('encErr').textContent = j.error; pintaEncLista(); return; }
   parkRef = null; setCli(j.cli ? {c: +j.cli.c, n: j.cli.n, t: j.cli.t ? +j.cli.t : 1} : null);
-  lines = j.lineas.map(l => ({art: +l.art, d: l.d, can: +l.can, pre: +l.pre, tar: +l.tar || tarifa, man: 1, nota: l.nota || ''})); sel = lines.length - 1; buf = '';
+  // 5.123 (l'usuari: «passem un encàrrec a tiquet, afegim un cafè i no surt a la pantalleta dels cafès»): les línies de l'encàrrec ja = can (no van a la tauleta); el que s'hi afegeixi, sí
+  lines = j.lineas.map(l => ({art: +l.art, d: l.d, can: +l.can, pre: +l.pre, tar: +l.tar || tarifa, man: 1, nota: l.nota || '', ja: mod ? 0 : +l.can})); sel = lines.length - 1; buf = '';
   encNou = null; encRef = {doc: e.doc, efe: j.efe, nom: j.nomc, tel: j.tel || '', fec: j.fec, hor: j.hor || '', lin: j.lin || [], per: j.per || '', ob: !!+j.ob, mod: !!mod}; pintaTicket(); pintaTarifa(); shut('mEnc');
   toast(mod ? 'Encàrrec nº ' + e.doc + ' carregat: canvia el tiquet (toca 2 cops una línia per posar-hi una NOTA) i prem el TOTAL per guardar-lo.' :'Encargo cargado. ' + (j.efe > 0 ? 'A cuenta ' + es(j.efe) + ' €: se descontará al cobrar.' : 'Cóbralo.'));
 }
@@ -2565,7 +2566,7 @@ setInterval(() => {
   location.replace('caja.php');
 }, 3000);
 function fePors() {   // totes les parts que s'han de preparar d'aquest tiquet. El que ja era al tiquet aparcat ja es va enviar
-  if (!FEI || encRef || encModo() || planRef || fitRef) { lines.forEach(l => { if (l.fe) l.fe = []; }); return []; }
+  if (!FEI || encModo() || planRef || fitRef) { lines.forEach(l => { if (l.fe) l.fe = []; }); return []; }   // 5.123: un encàrrec passat a tiquet sí (les seves línies ja porten ja)
   const q = Object.assign({}, parkRef && parkEnv ? parkEnv.qt : {});
   return lines.flatMap(l => {
     const p = +FEI.arts[l.art] || 0; if (!p && !(l.fe && l.fe.length)) return [];
@@ -2622,7 +2623,7 @@ $('feNomI').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); feNo
 /** Falta triar on es prepara alguna cosa: obre la finestra i torna true. */
 function feTria() { fePors(); const l = lines.find(x => (x.fe || []).some(y => y.pos < 0)); if (l) feObre(l); return !!l; }
 function feObre(l) {
-  if (!FEI || !l || !l.fe || encRef || encModo() || planRef || fitRef) return;
+  if (!FEI || !l || !l.fe || encModo() || planRef || fitRef) return;
   if (!l.fe.length) { if (FEI.arts[l.art] && l.can > 0) toast('Ya se ha pedido: las condiciones no se pueden cambiar'); return; }
   FE = {llocs: FEI.llocs, cond: FEI.cond, ls: l.fe, i: 0}; $('feTit').textContent = l.d; $('feNomL').value = FL.nom; $('feTaula').value = FL.taula || (parkRef && parkEnv ? parkEnv.taula : ''); pintaFe(); open('mFe');
 }
