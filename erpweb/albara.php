@@ -279,7 +279,7 @@ $m = fn($x) => number_format((float)$x, 2, ',', '.');
  ?></div>
 </div>
 
-<div class="rej linies" oncontextmenu="return false"><table id="linies"><thead><tr><th><?= h(t('Codi')) ?></th><th style="width:100%"><?= h(t('Descripció')) ?></th><th class="n cx"><?= h(t('Caixa')) ?></th><th class="n cx"><?= h(t('Env.')) ?></th><th class="n"><?= h(t('Quantitat')) ?></th><th class="n"><?= h(t('Devol.')) ?></th>
+<div class="rej linies" oncontextmenu="return false"><table id="linies"><thead><tr><th><?= h(t('Codi')) ?></th><th><?= h(t('Descripció')) ?></th><th class="n cx"><?= h(t('Caixa')) ?></th><th class="n cx"><?= h(t('Env.')) ?></th><th class="n"><?= h(t('Quantitat')) ?></th><th class="n"><?= h(t('Devol.')) ?></th>
   <th class="n"><?= h(t('Preu')) ?></th><th class="n"><?= h(t('Iva')) ?></th><th class="n"><?= h(t('Dte')) ?></th><th class="n"><?= h(t('Import')) ?></th>
   <th><?= h(t('Prod')) ?></th><th><?= h(t('Alm')) ?></th><th><?= h(t('Fab')) ?></th><th><?= h(t('T.Art')) ?></th><th><?= h(t('Lote')) ?></th></tr></thead><tbody>
 <?php
@@ -319,7 +319,7 @@ $fila = function (int $i, array $l) use ($bloquejat, $artsNo, $grupsProd, $nomsA
     $p = 'l[' . $i . ']';
     $no = isset($artsNo[(int)($l['lin_art'] ?? 0)]);
     return '<tr' . ($no ? ' class="noexist" title="' . h(t('Aquest article no existeix.')) . '"' : '') . '><td><input name="' . $p . '[art]" class="n art" data-cerca="articles" data-cerca-extra="&amp;venda=1" data-cerca-titol="' . h(t('Cercar article')) . ' (F2)" title="F2: ' . h(t('Cercar article')) . '" value="' . h($l['lin_art'] ?? '') . '" style="width:6ch"' . $ro . '></td>'
-         . '<td><input name="' . $p . '[des]" class="des" value="' . h($l['lin_des'] ?? '') . '" maxlength="35" style="width:100%;min-width:20ch;box-sizing:border-box"' . $ro . '>' . (($l['lin_enc'] ?? '') === 'S' ? ' <b title="' . h(t('Línia d\'encàrrec')) . '" style="background:#ffe4c4;color:#111;padding:1px 5px;border-radius:4px">ENC</b>' : '') . '</td>'
+         . '<td><input name="' . $p . '[des]" class="des" value="' . h($l['lin_des'] ?? '') . '" maxlength="35" style="width:35ch"' . $ro . '>' . (($l['lin_enc'] ?? '') === 'S' ? ' <b title="' . h(t('Línia d\'encàrrec')) . '" style="background:#ffe4c4;color:#111;padding:1px 5px;border-radius:4px">ENC</b>' : '') . '</td>'
          . '<td class="cx"><input name="' . $p . '[uni]" class="n uni" value="' . h($v($l['lin_uni'] ?? '', 0)) . '" style="width:5ch"' . $ro . '></td>'
          . '<td class="cx"><input name="' . $p . '[en1]" class="n en1" value="' . h($v($l['lin_en1'] ?? '', 2)) . '" style="width:6ch"' . $ro . '></td>'
          . '<td><input name="' . $p . '[can]" class="n can" value="' . h($v($l['lin_can'] ?? '', 3)) . '" style="width:8ch"' . $ro . '></td>'
