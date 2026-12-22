@@ -141,6 +141,8 @@ const ICONES_F = [
     'nou' => '<path d="M5 2h10l4 4v16H5z" fill="#fff" stroke="#2e7d32" stroke-width="1.5"/><path d="M12 9v8M8 13h8" stroke="#2e7d32" stroke-width="2.6" stroke-linecap="round"/>',
     'copiar' => '<path d="M3 2h10l3 3v12H3z" fill="#fff" stroke="#8a5a1f" stroke-width="1.4"/><path d="M8 7h10l3 3v12H8z" fill="#fff" stroke="#1d56a5" stroke-width="1.5"/><path d="M11 13h7M11 16h7M11 19h5" stroke="#1d56a5" stroke-width="1.3" stroke-linecap="round"/>',   // 2.126: Copiar Article
     'esborrar' => '<path d="M5 5l14 14M19 5L5 19" stroke="#d32f2f" stroke-width="3.6" stroke-linecap="round"/>',
+    // 2.904 (l'usuari: «ahí podría haber un dibujo de esborrar del al; está muy feo esto»): paperera + DEL·AL
+    'esb_rang' => '<path d="M6 3.2h12M9.5 3.2V1.6h5v1.6" fill="none" stroke="#555" stroke-width="1.4" stroke-linecap="round"/><path d="M7 4.6h10l-1 10.4H8z" fill="#ffcdd2" stroke="#c62828" stroke-width="1.3" stroke-linejoin="round"/><path d="M10 7v5.8M12 7v5.8M14 7v5.8" stroke="#c62828" stroke-width="1"/><text x="12" y="22.6" font-size="6.6" font-weight="700" fill="#000" text-anchor="middle" font-family="Arial">DEL·AL</text>',
     'desar' => '<path d="M3 13l6 6L21 6" fill="none" stroke="#43a047" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>',
     'cercar' => '<circle cx="10" cy="10" r="6.5" fill="#d6ecff" stroke="#1e66c8" stroke-width="2"/><path d="M15 15l6 6" stroke="#a0522d" stroke-width="3.6" stroke-linecap="round"/>',
     'ok' => '<path d="M3 13l6 6L21 6" fill="none" stroke="#2e9d3a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>',
