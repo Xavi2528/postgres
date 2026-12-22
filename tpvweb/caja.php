@@ -982,7 +982,7 @@ function pintaTicket() {
   const cont = document.querySelector('.tkt'); cont.scrollTop = cont.scrollHeight;
   $('buf').textContent = buf; $('bandLbl').textContent = buf ? 'cantidad / importe' : '';
   $('bandLbl').classList.toggle('plband', !buf && !!(planRef || fitRef || encModo()));   // la barra groga diu de qui i de quin dia és la plantilla
-  $('bandLbl').classList.toggle('encband', !buf && encModo()); $('encBadge').hidden = !encModo(); $('albBadge').hidden = encModo() || !albModo();   // 5.107 (l'usuari: «igual que salía el letrero de REAL»): rètol verd com el de REAL, no tota la línia   // 5.105 (l'usuari: «cuando modificamos un encargo también ha de poner en verde el letrero»): verd, nou i modificar
+  $('bandLbl').classList.toggle('encband', !buf && encModo()); $('encBadge').hidden = !encModo() || albModo(); $('albBadge').hidden = !albModo(); document.querySelectorAll('.band b.modeb.real, .band b.modeb.proves').forEach(x => x.hidden = albModo());   // 5.140: amb ALBARANS, només aquest rètol   // 5.107 (l'usuari: «igual que salía el letrero de REAL»): rètol verd com el de REAL, no tota la línia   // 5.105 (l'usuari: «cuando modificamos un encargo también ha de poner en verde el letrero»): verd, nou i modificar
   // 5.104 (l'usuari: «cuando hacemos encargos en la línea de total ha de poner encàrrecs»)
   if (!buf && encModo()) $('bandLbl').textContent = ((encRef && encRef.mod ? 'Nº ' + encRef.doc : '') + (encNou && encNou.fec ? ' · ' + encNou.fec.split('-').reverse().join('/') : (encRef && encRef.fec ? ' · ' + String(encRef.fec).split('-').reverse().join('/') : ''))).replace(/^ · /, '');
   if (!buf && planRef) $('bandLbl').textContent = '📅 PLANTILLA · ' + planRef.n + ' · ' + PDIES[planRef.dia];  if (!buf && fitRef) $('bandLbl').textContent = '📋 FITXA ' + fitRef.num + (fitRef.nom ? ' · ' + fitRef.nom : '');
@@ -1490,8 +1490,10 @@ $('encNou').onclick = async () => {
     m.onclick = e => { const k = e.target.closest('[data-f]'); if (!k) return; m.remove(); res(k.dataset.f === 'x' ? null : k.dataset.f); };
   });
   if (!t) return;
-  if (t === 'B') { $('encFecN').value = isoD(new Date()); encV(3); return; }
-  shut('mEnc'); cliCobro = null; cliPerMov = null; cliAbre('Client d\'albarà', 'F', true); cliAlbBot = true;
+  // 5.140 (l'usuari: «el cliente lo pasamos al principio, tanto los clientes de albarà como los de encàrrec»): primer el client (icones), després la data
+  shut('mEnc'); cliCobro = null; cliPerMov = null; encNou = null; encRef = null;
+  if (t === 'B') { cliAbre('Client d\'encàrrec'); $('cliVar').style.display = ''; cliDespres = () => { $('encFecN').value = isoD(new Date()); encV(3); open('mEnc'); }; return; }
+  cliAbre('Client d\'albarà', 'F', true); cliAlbBot = true;
   // 5.139 (l'usuari: «client d'albarà: no salen»): com Cobros › ALBARANS, de seguida la llista dels clients d'albarà d'aquesta botiga
   setTimeout(() => cliModo(true), 80);
   const n = cliObert; $('cliRes').innerHTML = '<p class="mut">Buscant els clients d\'albarà d\'aquesta botiga…</p>';
@@ -3116,7 +3118,8 @@ $('cliTec').addEventListener('pointerdown', () => { if ($('mCli').classList.cont
 let cliObert = 0;
 let cliNumPrimer = false;   // 3.01: Cobros: primer el teclat numèric; diu si existeix; si no, teclat sencer
 let cliAlbBot = false;   // 5.138: oberta des d'Encàrrec nou › CLIENT D'ALBARÀ
-function cliAbre(tit, forca, num) { cliAlbBot = false;   // forca (2.93): 'F' clients de facturació o 'P' proveïdors, sense les pestanyes (des de Moviments) · num (3.01): primer el numèric
+let cliDespres = null;   // 5.140
+function cliAbre(tit, forca, num) { cliAlbBot = false; cliDespres = null;   // forca (2.93): 'F' clients de facturació o 'P' proveïdors, sense les pestanyes (des de Moviments) · num (3.01): primer el numèric
   cliNumPrimer = !!num; if (!num) cliDeu = null; cliFac = null; cliObert = Date.now(); $('mCli').classList.toggle('cobk', !!num);   // 5.18: Cobros, teclat fix a baix
   document.querySelector('#mCli h2').textContent = tit; $('cliQ').value = ''; cliL = []; if (!forca) cliPerMov = null;
   cliOrig = forca || 'B'; $('cliOrig').querySelectorAll('[data-o]').forEach(x => x.classList.toggle('on', x.dataset.o === cliOrig));   // cada vegada comença per aquesta botiga
@@ -3170,7 +3173,8 @@ $('cliTotRes').onclick = e => { const b = e.target.closest('[data-c]'); if (b) c
 function cliTria(c) {
   if (cliPerMov) { const cb = cliPerMov; cliPerMov = null; shut('mCli'); cb(c); return; }   // 2.93: era per a un moviment
   if (c.ext && cliCobro) { avis('Para fiar hace falta un cliente de ESTA tienda (los de otras tiendas o de facturación solo van en el ticket).'); return; }
-  const pend = tarPend; setCli(c); shut('mCli'); pintaTicket(); if (!cliCobro && (pend || repreuaCal())) repreua(); visorTicket();   // 5.50: la tarifa del client pot ser de les que no s'ensenyen
+  const pend = tarPend; setCli(c); shut('mCli'); pintaTicket();
+  if (cliDespres) { const cb = cliDespres; cliDespres = null; cb(c); return; }   // 5.140: encàrrec nou, el client es tria al principi if (!cliCobro && (pend || repreuaCal())) repreua(); visorTicket();   // 5.50: la tarifa del client pot ser de les que no s'ensenyen
   if (cliCobro) { const o = cliCobro; cliCobro = null; formSel = o; open('mForma'); pregunta(); }   // venia del cobrament: ara ja es pot fiar
 }
 // ---------- BUSCAR ARTICLE: com el de clients, i cada resultat diu on és el seu botó (PANADERIA / BARRES / BARRA 200) ----------
