@@ -18,7 +18,7 @@ const FRANGES = [
     'Botigues' => [
         'Botigues' => ['botiga.php', 'botigues.php', 'pantalles.php', 'imatges.php', 'informes_vendes.php?inf=stock', 'llistdesp.php', 'informes_vendes.php?inf=albmag', 'prevbotigues.php', 'resum_ia.php'],   // 2.635: Resum del dia amb IA · 2.727 (l'usuari): primer Botigues, segon Dia a dia
         'Encàrrecs' => ['encarrecs.php|Encàrrecs Botigues', 'encarrecs_display.php', 'encarrecs_llistat.php', 'diada_llistat.php', 'botiga_web.php'],
-        'Caixa i Z' => ['llistz.php', 'informes_vendes.php?inf=locz', 'cobbotigues.php', 'tresoreria.php', 'tresoreria.php?m=des', 'informes_vendes.php?inf=mov', 'informes_vendes.php?inf=caixa', 'informes_vendes.php?inf=iva', 'informes_vendes.php?inf=tiq', 'informes_vendes.php?inf=cre'],   // 2.789.7: crèdits, al final (no canvien les dreceres)
+        'Caixa i Z' => ['llistz.php', 'informes_vendes.php?inf=locz', 'cobbotigues.php', 'tresoreria.php?m=des', 'informes_vendes.php?inf=mov', 'informes_vendes.php?inf=caixa', 'informes_vendes.php?inf=iva', 'informes_vendes.php?inf=tiq', 'informes_vendes.php?inf=cre'],   // 2.789.7: crèdits, al final (no canvien les dreceres)
         'Missatges' => ['missatges.php?nou=1', 'missatges.php', 'missatges.php?m=resp'],
         'Marketing' => ['marketing.php?m=camp|Campanyes', 'marketing.php?m=amics|Amics', 'marketing.php?m=est|Estadística'],   // 2.791 (l'usuari: «una carpeta de marketing» · «presencia pasarlo al 6 y poner marketing en el 5»)
         'Presència' => ['informes_vendes.php?inf=pres', 'presencia.php']],

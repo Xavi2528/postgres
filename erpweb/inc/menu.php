@@ -36,7 +36,7 @@ const MENUS = [
                        ['Missatge Caixer/a', 'missatges.php?nou=1', 'nova'], ['Llistat Missatge Caixa', 'missatges.php', 'nova'], ['Llistat Respostes missatges', 'missatges.php?m=resp', 'nova'], '-',
                        ['Utilitats', [['Dia a dia Botigues', 'botigues.php', 'nova'], ['Encàrrecs Botigues', 'encarrecs.php', 'nova'], ['Display Encàrrecs', 'encarrecs_display.php', 'nova'],
                                       ['Cobraments Botigues', 'cobbotigues.php', 'nova'], '-',   // 2.527 (l'usuari): fora Previsió Botigues, repetida (és Llistat Previsió-Comanda)
-                                      ['Botigues Tresoreria', 'tresoreria.php'], ['Botigues Desquadrament', 'tresoreria.php?m=des']], 'nova'], '-',
+                                      ['Botigues Desquadrament', 'tresoreria.php?m=des']], 'nova'], '-',
                        ['Clients de les botigues', 'clients_botiga.php', 'nova'], ['Enviar Albarans (Previsió Forn)', null, 'nova'], ['Enviar Dades Facturació', null, 'nova'],
                        ['Promocions Caixa', null, 'nova']],
     // 2.360: Llistat de Producció obre l'Ordre de producció; el llistat d'abans és la icona Estadística (amb dos períodes)
@@ -78,7 +78,7 @@ const MENUS = [
 const BARRA = [
     ['Viatge Plantilla', 'plantilles.php', 'viatge'], ['Albarà Venda', 'albara.php?nou=1', 'albara'], ['Factures Emeses', 'factura.php', 'factura'], ['Articles', 'articles.php', 'article'],
     ['Clients', 'clients.php', 'clients'], ['Proveïdors', 'proveidors.php', 'proveidors'], ['Factures Rebudes', 'compra.php?t=fac', 'compra'], ['Cobrament Pagament', 'cobpag.php', 'cobrament'],   // 1.72: una sola pantalla (icones Tiquets, Albarans, Factures, Pagaments)
-    ['Apunt Comptable', 'apunts.php', 'apunt'], ['Llibre Major', 'comptes.php?m=major', 'major'], ['Botigues Tresoreria', 'tresoreria.php', 'tresoreria'], ['Botigues Desquadrament', 'tresoreria.php?m=des', 'euro'],
+    ['Apunt Comptable', 'apunts.php', 'apunt'], ['Llibre Major', 'comptes.php?m=major', 'major'], ['Botigues Desquadrament', 'tresoreria.php?m=des', 'euro'],
 ];
 // ---- 2.588 (l'usuari): SOCIETAT HOLDING: només comptabilitat i impostos (i les factures que li calen). El semàfor de permisos és el mateix (va per pàgina).
 /** L'empresa és una societat holding? (empresa.em_tipo = 'H', es tria en donar-la d'alta; les bases d'abans no tenen la columna: no ho són). */
@@ -279,7 +279,7 @@ const SEMAFOR = [
                         'Documents a Comptabilitat', 'Informe anual', 'Pla General Comptable', 'Llistat Subcomptes', 'Llistat Llibre Major', 'Modificar el Major', 'Balanç',
                         'Impostos', 'Llistat d\'Apunts entre dates', 'Llistat General Factures', 'Informes Anuals', 'Apunts Predefinits', 'Utilitats d\'Apunts', 'Conceptes',
                         'Analítica', 'Tancament de l\'Exercici'],
-    'Botigues Caixa' => ['Informe Z', 'Informe Venda-Devolucions', 'Botigues Tresoreria', 'Botigues Desquadrament'],
+    'Botigues Caixa' => ['Informe Z', 'Informe Venda-Devolucions', 'Botigues Desquadrament'],
     'Utilitats' => ['Pujar PDF de documents', 'Formats d\'impressió'],
     'Formulació' => ['Entrada Fórmula'],
 ];
