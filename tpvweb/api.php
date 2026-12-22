@@ -1,6 +1,7 @@
 <?php
 require __DIR__ . '/inc/app.php'; require_login(true); require_once __DIR__ . '/inc/magatzem.php'; require_once __DIR__ . '/inc/ofertes.php'; require_once dirname(__DIR__) . '/erpweb/inc/enc_hores.php';   /* 4.25 */   // 3.13: ofertes (preu i quantitat màxima)
 $a = $_GET['a'] ?? '';
+require_once __DIR__ . '/inc/tanca_nit.php'; tpv_tanca_nit();   // 5.124: passada la mitjanit, fora qui no s'ha despedit (amb incidència)
 
 /** Gestió → CAIXER/A → «PROVES: sense codi de treballador»: es fitxa sense demanar el codi. */
 function sin_codigos(): bool { if (web_real()) return false; require_once __DIR__ . '/inc/ajustes.php'; return !empty(ajustes()['sin_codigos']); }   // web real: sempre amb codi
