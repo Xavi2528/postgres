@@ -332,7 +332,7 @@ $fila = function (int $i, array $l) use ($bloquejat, $artsNo, $grupsProd, $nomsA
          . $amb('alm', $l['lin_alm'] ?? null, $nomsAlm, 3)
          . $amb('cfab', $l['lin_cfab'] ?? null, $nomsFab, $wFab)
          . $amb('mod', $l['lin_mod'] ?? null, $nomsTip, $wTip)
-         . '<td><input name="' . $p . '[lot]" value="' . h($l['lin_lot'] ?? '') . '" maxlength="25" style="width:13ch" tabindex="-1"' . $ro . '></td></tr>';
+         . '<td><input name="' . $p . '[lot]" value="' . h($l['lin_lot'] ?? '') . '" maxlength="25" style="width:15ch" tabindex="-1"' . $ro . '></td></tr>';
 };
 foreach ($lin as $i => $l) echo $fila($i, $l);
 if (!$bloquejat) echo $fila(count($lin), []);
