@@ -3227,6 +3227,10 @@ $('busRes').onclick = e => { const b = e.target.closest('[data-a]'); if (!b) ret
 $('btnTotal').onclick = () => { if (fitRef) { fitDesa(); return; }   // 5.86: fitxa de regularitzar
   if (planRef) { abrePlanForm(); return; }                    // plantilla: el TOTAL obre la fitxa del dia (també buit, per esborrar-lo)
   if (!lines.length && encModo()) { encNou = null; encRef = null; pintaTicket(); pintaTarifa(); abreEnc(); return; }   // 5.120 (l'usuari: «de encargo se sale haciendo el total de caja, aunque esté en 00» · «el total en modo encargo va a encargos»): encàrrec buit + TOTAL = surt del mode i torna a la pantalla d'Encàrrecs
+  // 5.144 (22/12/2026, l'usuari: «en albarans, con el cero al TOTAL tendría de salir; se ha quedado bloqueado y la dependienta no puede salir»):
+  //   ALBARANS sense línies o a zero + TOTAL = surt del mode albarà (fora client i línies), sense desar res
+  if (albModo() && (!lines.length || Math.abs(total()) < 0.005)) { netejaTicket(); toast('Albarà anul·lat: no s\'ha desat res.'); return; }
+  if (encModo() && lines.length && Math.abs(total()) < 0.005) { encNou = null; encRef = null; netejaTicket(); pintaTarifa(); abreEnc(); return; }   // 5.144: encàrrec a zero = surt, com buit
   if (!lines.length) return;
   cliCobro = null;
   if (encRef && encRef.mod && encRef.efe > 0 && total() < encRef.efe - 0.004) { toast('El total (' + es(total()) + ' €) no pot ser menor que el que ja s\'ha donat a compte (' + es(encRef.efe) + ' €).'); return; }
