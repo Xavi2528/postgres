@@ -178,8 +178,14 @@ function albt_crear(string $B, int $cliCod, array $ls, string $ref = ''): array 
         $lin[] = ['art' => $art, 'des' => mb_substr($p['des'], 0, 35), 'can' => $can, 'pre' => $pre, 'iva' => $p['iva'], 'dto' => $p['dto'], 'imp' => $imp, 'gru' => $p['gru'], 'alm' => $p['alm'] ?: 1];
     }
     if (!$lin) throw new RuntimeException('El albarán no tiene ninguna línea.');
+    // Caixa 5.132 (22/12/2026, l'usuari: «una devolución se pone en el primer albarán de venta y que no sea negativo la cantidad»):
+    // les línies en negatiu NO fan albarà en negatiu: es descompten (columna Devol.) del PRIMER albarà d'avui d'aquest client sense facturar,
+    // a la línia del mateix article, i mai poden deixar la quantitat d'aquell article en negatiu. Si no hi ha albarà o article, no s'accepta.
+    $dev = array_values(array_filter($lin, fn($l) => $l['can'] < 0)); $lin = array_values(array_filter($lin, fn($l) => $l['can'] > 0));
     $pd->beginTransaction();
     try {
+        $num = 0; $k = ''; $t = ['alb_pts' => 0.0];
+        if ($lin) {
         $num = (int)(albt_q1($pd, 'SELECT COALESCE(MAX(alb_num), 0) + 1 n FROM albcab WHERE `any` = ? AND alb_serie = ? FOR UPDATE', [$any, $serie])['n'] ?? 1);
         $k = $serie . $num;
         albt_ex($pd, "INSERT INTO albcab (`any`, alb_clave, alb_num, alb_serie, alb_cli, alb_fec, alb_tip, alb_via, alb_abo, alb_pago, alb_dto, alb_pts, alb_ref) VALUES (?,?,?,?,?,?, 'T', NULL, ?, ?, 0, 0, ?)",
@@ -206,7 +212,54 @@ function albt_crear(string $B, int $cliCod, array $ls, string $ref = ''): array 
                 [$any, $fec, $cliCod, $serie, $k, $num, $t['alb_pts']]);
             albt_saldo($pd, $any, $cliCod);
         }
+        }   // fi albarà nou (5.132)
+        $kDev = '';
+        if ($dev) {
+            // l'usuari: «si quedase en negativo, la cantidad que sobre se podría pasar al segundo o al tercer viaje de ese cliente»
+            $st = $pd->prepare("SELECT alb_clave, alb_serie, alb_num FROM albcab WHERE `any` = ? AND alb_cli = ? AND alb_fec = ? AND (alb_fact IS NULL OR alb_fact = '') ORDER BY COALESCE(alb_via, '9'), alb_num FOR UPDATE");
+            $st->execute([$any, $cliCod, $fec]); $albs = $st->fetchAll(PDO::FETCH_ASSOC);
+            if (!$albs) throw new RuntimeException('Este cliente no tiene ningún albarán de hoy: la devolución no se puede hacer (nunca se hace un albarán en negativo).');
+            $kDev = (string)$albs[0]['alb_clave']; $tocats = [];
+            foreach ($dev as $d) {
+                $q = round(-$d['can'], 3);
+                foreach ($albs as $c) {
+                    if ($q <= 0.0005) break;
+                    $l = albt_q1($pd, 'SELECT lin_num, lin_can, lin_dev, lin_dev1, lin_pre, lin_dto FROM alblin WHERE `any` = ? AND lin_clave = ? AND lin_art = ? ORDER BY lin_num LIMIT 1', [$any, $c['alb_clave'], $d['art']]);
+                    if (!$l) continue;
+                    $lliure = round((float)$l['lin_can'] - (float)$l['lin_dev'], 3); if ($lliure <= 0.0005) continue;
+                    $p = min($q, $lliure); $q = round($q - $p, 3); $nd = round((float)$l['lin_dev'] + $p, 3);
+                    $i = round(((float)$l['lin_can'] - $nd) * (float)$l['lin_pre'] * (1 - (float)$l['lin_dto'] / 100), 2);
+                    albt_ex($pd, 'UPDATE alblin SET lin_dev = ?, lin_dev1 = ?, lin_imp = ?, lin_imp1 = ? WHERE `any` = ? AND lin_clave = ? AND lin_num = ?', [$nd, round((float)$l['lin_dev1'] + $p, 3), $i, $i, $any, $c['alb_clave'], $l['lin_num']]);
+                    $tocats[(string)$c['alb_clave']] = $c;
+                }
+                if ($q > 0.0005) throw new RuntimeException('Del artículo ' . $d['des'] . ' faltan ' . (0 + $q) . ' en los albaranes de hoy de este cliente: la cantidad quedaría en negativo y no se acepta.');
+            }
+            foreach ($tocats as $kk => $c) {
+                $tt = albt_totals($pd, $any, $kk);
+                if ($tt < -0.004) throw new RuntimeException('El albarán ' . $c['alb_serie'] . '-' . $c['alb_num'] . ' quedaría en negativo: no se acepta.');
+                albt_ex($pd, 'UPDATE albpag SET lin_tot = ? WHERE `any` = ? AND lin_clave = ?', [$tt, $any, $kk]);
+                if ($kk === $k) $t['alb_pts'] = $tt;
+            }
+            if (!empty($cli['cli_albc'])) albt_saldo($pd, $any, $cliCod);
+            $kDev = (string)(array_key_first($tocats) ?? $kDev);
+        }
         $pd->commit();
     } catch (Throwable $e) { if ($pd->inTransaction()) $pd->rollBack(); throw $e; }
-    return ['k' => $k, 'serie' => $serie, 'num' => $num, 'any' => $any, 'total' => $t['alb_pts'], 'cli' => trim((string)($cli['cli_raz'] ?: $cli['cli_nom']))];
+    if (!$lin) { $c = albt_q1($pd, 'SELECT alb_serie, alb_num FROM albcab WHERE `any` = ? AND alb_clave = ?', [$any, $kDev]);   // només devolució: no hi ha res per cobrar
+        return ['k' => $kDev, 'serie' => (string)$c['alb_serie'], 'num' => (int)$c['alb_num'], 'any' => $any, 'total' => 0.0, 'dev' => 1, 'cli' => trim((string)($cli['cli_raz'] ?: $cli['cli_nom']))]; }
+    return ['k' => $k, 'serie' => $serie, 'num' => $num, 'any' => $any, 'total' => $t['alb_pts'], 'dev' => $dev ? 1 : 0, 'cli' => trim((string)($cli['cli_raz'] ?: $cli['cli_nom']))];
+}
+/** 5.132: torna a calcular els totals d'un albarà (preus amb IVA, alb_tip 'T', com el de dalt) i torna el total. */
+function albt_totals(PDO $pd, int $any, string $k): float {
+    $per = []; $st = $pd->prepare('SELECT lin_iva, lin_imp FROM alblin WHERE `any` = ? AND lin_clave = ?'); $st->execute([$any, $k]);
+    foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $l) { $iv = (string)(float)$l['lin_iva']; $per[$iv] = ($per[$iv] ?? 0) + (float)$l['lin_imp']; }
+    ksort($per, SORT_NUMERIC); if (count($per) > 3) throw new RuntimeException('Un albarán no puede tener más de 3 tipos de IVA.');
+    $t = ['alb_pts' => 0.0]; $i = 0;
+    foreach ($per as $iva => $brut) { $i++; $iv = (float)$iva; $base = round($brut / (1 + $iv / 100), 2);
+        $t["alb_bru$i"] = round($brut, 2); $t["alb_bim$i"] = $base; $t["alb_iva$i"] = round($brut - $base, 2); $t["alb_tiva$i"] = $iv; $t['alb_pts'] += $brut; }
+    for ($j = $i + 1; $j <= 3; $j++) { $t["alb_bru$j"] = 0; $t["alb_bim$j"] = 0; $t["alb_iva$j"] = 0; $t["alb_tiva$j"] = 0; }
+    $t['alb_pts'] = round($t['alb_pts'], 2);
+    $set = []; $vals = []; foreach ($t as $c => $v) { $set[] = "`$c` = ?"; $vals[] = $v; }
+    albt_ex($pd, 'UPDATE albcab SET ' . implode(', ', $set) . ' WHERE `any` = ? AND alb_clave = ?', array_merge($vals, [$any, $k]));
+    return $t['alb_pts'];
 }

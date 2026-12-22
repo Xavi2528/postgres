@@ -308,7 +308,41 @@ function dev_oficina(string $fec, array $abans, array $ara, string $albAbans): s
     $clave = (string)$cab['alb_clave']; $tip = (string)$cab['alb_tip'] === 'F' ? 'F' : 'T';
     $imp = fn($can, $dev, $pre, $dto) => round(($can - $dev) * $pre * (1 - $dto / 100), 2);   // como erpweb/inc/albara.php
 
+    // Caixa 5.132 (22/12/2026, l'usuari: «una devolución se pone en el primer albarán de venta y que no sea negativo la cantidad; si quedase en
+    // negativo, la cantidad que sobre se podría pasar al segundo o al tercer viaje de ese cliente»): cada article es descompta (Devol.) dels
+    // albarans del dia del client per ordre de viatge, mai més del que s'hi ha servit; si no hi cap, no s'accepta. Mai línies noves en negatiu.
+    $albs = q("SELECT * FROM `$B`.albcab WHERE `any` = ? AND alb_cli = ? AND alb_fec = ? AND (alb_fact IS NULL OR alb_fact = '') ORDER BY COALESCE(alb_via, '9'), alb_num FOR UPDATE", [$any, $cli, $fec]);
+    if (!$albs) $albs = [$cab];
+    $tocats = [];
     foreach ($dif as $art => $d) {
+        $ordre = $d > 0 ? $albs : array_reverse($albs); $q = round(abs($d), 3); $nomArt = '';
+        foreach ($ordre as $c) {
+            if ($q <= 0.0005) break;
+            $l = q1("SELECT lin_num, lin_can, lin_dev, lin_dev1, lin_pre, lin_dto, lin_des FROM `$B`.alblin WHERE `any` = ? AND lin_clave = ? AND lin_art = ? ORDER BY lin_num LIMIT 1", [$any, $c['alb_clave'], $art]);
+            if (!$l) continue; $nomArt = trim((string)$l['lin_des']);
+            $p = $d > 0 ? min($q, round((float)$l['lin_can'] - (float)$l['lin_dev'], 3)) : min($q, (float)$l['lin_dev']);
+            if ($p <= 0.0005) continue;
+            $s = $d > 0 ? $p : -$p; $q = round($q - $p, 3);
+            $dv = round((float)$l['lin_dev'] + $s, 3);
+            if ((float)$l['lin_can'] == 0.0 && $dv <= 0) ex("DELETE FROM `$B`.alblin WHERE `any` = ? AND lin_clave = ? AND lin_num = ?", [$any, $c['alb_clave'], $l['lin_num']]);   // línies velles en negatiu
+            else { $i = $imp((float)$l['lin_can'], $dv, (float)$l['lin_pre'], (float)$l['lin_dto']);
+                ex("UPDATE `$B`.alblin SET lin_dev = ?, lin_dev1 = ?, lin_imp = ?, lin_imp1 = ? WHERE `any` = ? AND lin_clave = ? AND lin_num = ?", [$dv, round((float)$l['lin_dev1'] + $s, 3), $i, $i, $any, $c['alb_clave'], $l['lin_num']]); }
+            $tocats[(string)$c['alb_clave']] = $c;
+        }
+        if ($d > 0 && $q > 0.0005) {
+            if ($nomArt === '') $nomArt = trim((string)(q1("SELECT art_des FROM `$B`.articles WHERE art_cod = ?", [$art])['art_des'] ?? $art));
+            throw new RuntimeException('De ' . $nomArt . ' no es poden tornar ' . (0 + round($q, 3)) . ': als albarans d\'avui del client ' . $cli . ' no n\'hi ha prou (la quantitat quedaria en negatiu). No s\'accepta.');
+        }
+    }
+    foreach ($tocats as $kk => $c) {
+        $ls = q("SELECT lin_iva, lin_imp FROM `$B`.alblin WHERE `any` = ? AND lin_clave = ?", [$any, $kk]);
+        dev_oficina_totals($B, $any, $kk, $ls, (string)$c['alb_tip'] === 'F' ? 'F' : 'T', (float)$c['alb_dto']);
+        $tt = (float)(q1("SELECT alb_pts FROM `$B`.albcab WHERE `any` = ? AND alb_clave = ?", [$any, $kk])['alb_pts'] ?? 0);
+        if ($tt < -0.004) throw new RuntimeException('Amb aquestes devolucions l\'albarà ' . $c['alb_serie'] . '-' . $c['alb_num'] . ' quedaria en negatiu: no s\'accepta.');
+    }
+    return (string)$albs[0]['alb_clave'];
+
+    foreach ($dif as $art => $d) {   // (abans de 5.132; ja no s'hi arriba)
         $l = q1("SELECT lin_num, lin_can, lin_dev, lin_dev1, lin_pre, lin_dto FROM `$B`.alblin WHERE `any` = ? AND lin_clave = ? AND lin_art = ? ORDER BY lin_num LIMIT 1", [$any, $clave, $art]);
         if ($l) {
             $dev = round((float)$l['lin_dev'] + $d, 3); $dev1 = round((float)$l['lin_dev1'] + $d, 3);
