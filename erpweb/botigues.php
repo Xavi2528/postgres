@@ -83,10 +83,12 @@ if ($api) {
         // tpvweb 2.44+: els tiquets fets SENSE CONNEXIÓ porten a tpw_tic_uuid la referència del paper (T2-OFF-0015) i quan es van fer
         // (la taula la crea el tpvweb amb el primer tiquet; si encara no hi és, no es mira). Per Z + nº + data: el nº de Z pot repetir-se d'un any a l'altre.
         $ambOff = false; try { q('SELECT ref FROM tpw_tic_uuid LIMIT 1'); $ambOff = true; } catch (Throwable $e) {}
-        $ambExt = false; try { q('SELECT cli_nom FROM tpw_tic_cliext LIMIT 1'); $ambExt = true; } catch (Throwable $e) {}   // 2.917: clients d'altres botigues o de facturació
+        $ambExt = false; try { q('SELECT cli_nom FROM tpw_tic_cliext LIMIT 1'); $ambExt = true; } catch (Throwable $e) {}
+        $ambOrg = false; try { q('SELECT orig FROM tpw_tic_orig LIMIT 1'); $ambOrg = true; } catch (Throwable $e) {}   // 2.918: d'on ve el tiquet (Caixa 5.148)   // 2.917: clients d'altres botigues o de facturació
         $tics = q('SELECT h.`any` y, h.tpv_z z, h.tpv_doc d, h.tpv_fec f, h.tpv_hor h, h.tpv_nom nom,
                           COALESCE(NULLIF(CONCAT(\'\', (SELECT MAX(l.tpv_term) FROM t21lin l WHERE l.tienda = h.tienda AND l.`any` = h.`any` AND l.tpv_z = h.tpv_z AND l.tpv_doc = h.tpv_doc)), \'\'), CONCAT(\'\', h.tpv_win)) ter, h.tpv_cli cli, c.cli_nom clin, p.g_des cob, ' . tic_tot('h.') . ' tot, ' . EFE_TIC . ' efe'
                    . ($ambExt ? ', (SELECT MAX(x.cli_nom) FROM tpw_tic_cliext x WHERE x.tienda = h.tienda AND x.tpv_z = h.tpv_z AND x.tpv_doc = h.tpv_doc) cxn' : '')
+                   . ($ambOrg ? ', (SELECT MAX(o.orig) FROM tpw_tic_orig o WHERE o.tienda = h.tienda AND o.tpv_z = h.tpv_z AND o.tpv_doc = h.tpv_doc) org, (SELECT MAX(o.ref) FROM tpw_tic_orig o WHERE o.tienda = h.tienda AND o.tpv_z = h.tpv_z AND o.tpv_doc = h.tpv_doc) orgr' : '')
                    . ($ambOff ? ', (SELECT MAX(u.ref) FROM tpw_tic_uuid u WHERE u.tienda = h.tienda AND u.tpv_z = h.tpv_z AND u.tpv_doc = h.tpv_doc AND u.ref IS NOT NULL AND DATE(u.fec_off) = h.tpv_fec) `off`,
                           (SELECT MAX(u.creat) FROM tpw_tic_uuid u WHERE u.tienda = h.tienda AND u.tpv_z = h.tpv_z AND u.tpv_doc = h.tpv_doc AND u.ref IS NOT NULL AND DATE(u.fec_off) = h.tpv_fec) `offe`' : '') . '
                    FROM t21cab h LEFT JOIN t12cli c ON c.tienda = h.tienda AND c.cli_cod = h.tpv_cli
@@ -261,12 +263,15 @@ finestra($titD, 'tresoreria', [['txt', 'Pantalla', 'href:botigues.php'], '|', ['
     if (--falta <= 0) { falta = 10; carrega(true); $('dult').textContent = hhmmss(); }
     $('drel').textContent = falta;
   }, 1000);
+  // 2.918: lletra d'on ve el tiquet: M encàrrec a mà · P plantilla · W web · A Amics · 🅿 parking
+  var ORGC = {M: '#ffe4c4', P: '#e9d5f5', W: '#cfe3ff', A: '#d6f5d6', K: '#eeeeee'};
+  function orgB(t) { return '<b title="' + esc(t.orgr || '') + '" style="display:inline-block;min-width:1.6em;text-align:center;border:1px solid #888;border-radius:4px;font-size:11px;color:#000;background:' + (ORGC[t.org] || '#eee') + '">' + (t.org === 'K' ? '🅿' : esc(t.org)) + '</b>'; }
   function pintaTics() {
     var h = '', zAnt = null, tot = 0;
     tics.forEach(function (t, i) {
       if (t.z !== zAnt) { h += '<tr class="zsep"><td colspan="7">Z ' + t.z + '</td></tr>'; zAnt = t.z; }
       tot += +t.tot;
-      h += '<tr class="ttic" data-i="' + i + '"><td class="n">' + t.d + (t.off ? ' <span title="' + esc(TX.Sense + ' · ' + t.off) + '">📴</span>' : '') + '</td><td>' + esc(t.h) + '</td><td>' + esc(t.ter) + '</td><td>' + esc(t.nom) + '</td><td>' + (t.cli ? esc((t.clin || '').trim() || '#' + t.cli) : esc(t.cxn || '')) + '</td><td>' + esc(t.cob || TX.Efectiu) + '</td><td class="n">' + eu(t.tot) + '</td></tr>';
+      h += '<tr class="ttic" data-i="' + i + '"><td class="n">' + (t.org ? orgB(t) + ' ' : '') + t.d + (t.off ? ' <span title="' + esc(TX.Sense + ' · ' + t.off) + '">📴</span>' : '') + '</td><td>' + esc(t.h) + '</td><td>' + esc(t.ter) + '</td><td>' + esc(t.nom) + '</td><td>' + (t.cli ? esc((t.clin || '').trim() || '#' + t.cli) : esc(t.cxn || '')) + '</td><td>' + esc(t.cob || TX.Efectiu) + '</td><td class="n">' + eu(t.tot) + '</td></tr>';
     });
     $('dtics').innerHTML = h || '<tr><td colspan="7" class="mut">' + esc(TX.cap) + '</td></tr>';
     $('dntic').textContent = tics.length ? tics.length + ' · ' + eu(tot) + ' €' : '';

@@ -1200,6 +1200,15 @@ if (($a === 'albara_cli' || $a === 'albara_cobra') && $_SERVER['REQUEST_METHOD']
 }
 /** 2.79: client d'una ALTRA BOTIGA o de FACTURACIÓ en un tiquet (no és al fitxer de la botiga: el tiquet porta tpv_cli buit).
  *  Ojo: CREATE TABLE fa commit implícit → cridar-la ABANS d'obrir la transacció. */
+/** 5.148: d'on ve cada tiquet (encàrrec, plantilla, web, Amics o parking) a tpw_tic_orig. Mai atura la venda. */
+function tic_orig_desa(int $z, int $doc, string $o, string $ref): void {
+    try {
+        try { db()->query('SELECT 1 FROM tpw_tic_orig LIMIT 1'); }
+        catch (Throwable $e) { db()->exec("CREATE TABLE tpw_tic_orig (tienda SMALLINT NOT NULL DEFAULT 0, tpv_z INT NOT NULL, tpv_doc INT NOT NULL, orig CHAR(1) NOT NULL, ref VARCHAR(40) NULL, creat DATETIME NOT NULL, PRIMARY KEY (tienda, tpv_z, tpv_doc))" . (cfg('driver') === 'mysql' ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4' : '')); }
+        ex('INSERT INTO tpw_tic_orig (tienda, tpv_z, tpv_doc, orig, ref, creat) VALUES (?,?,?,?,?,?)',
+           [!empty($_SESSION['en_empresa']) ? (int)($_SESSION['tienda_cod'] ?? 0) : 0, z_clau($z), $doc, $o, mb_substr($ref, 0, 40), date('Y-m-d H:i:s')]);
+    } catch (Throwable $e) { error_log('tpvweb tpw_tic_orig: ' . $e->getMessage()); }
+}
 function tic_cliext_tabla(): bool {
     static $ok = null; if ($ok !== null) return $ok;
     try { db()->query('SELECT 1 FROM tpw_tic_cliext LIMIT 1'); return $ok = true; }
@@ -1377,7 +1386,7 @@ if ($a === 'cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $enc = null; $efeEnc = 0.0;            // recogida de un encargo: lo entregado a cuenta se descuenta
     if (!empty($in['enc'])) {
         $encN = enc_doc($in['enc']); $encY = any_posat();   // 5.58: pot ser un encàrrec fet l'any passat
-        $enc = q1('SELECT tpv_doc, tpv_efe, tpv_tic FROM t71enc WHERE tpv_doc = ?', [$encN]);
+        $enc = q1('SELECT tpv_doc, tpv_efe, tpv_tic, tpv_dia, tpv_win FROM t71enc WHERE tpv_doc = ?', [$encN]);
         if (!$enc || trim((string)$enc['tpv_tic']) !== '') json_out(['error' => 'Este encargo ya se recogió o se anuló.'], 409);
         $efeEnc = round((float)$enc['tpv_efe'], 2);
     }
@@ -1505,6 +1514,10 @@ if ($a === 'cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($park) { ex('DELETE FROM t22plin WHERE tpv_z = ? AND tpv_doc = ?', [$park['z'], $park['doc']]); ex('DELETE FROM t22pcab WHERE tpv_z = ? AND tpv_doc = ?', [$park['z'], $park['doc']]); }
             vfc_registra($vfT, $z, $doc, $fec, $lineas, $sinImp ? 0.0 : $tot);
             $pdo->commit();
+            // 5.148 (22/12/2026, l'usuari: «si ha venido de un encargo, de una plantilla o de un parking, esto lo puedes controlar»): d'on ve el tiquet.
+            //   M = encàrrec fet a mà · P = de plantilla · W = web · A = Amics · K = tiquet aparcat (parking). Fora de la transacció: mai atura la venda.
+            if ($enc || $park) tic_orig_desa($z, $doc, $enc ? (trim((string)$enc['tpv_win']) === 'WEB' ? 'W' : (trim((string)$enc['tpv_win']) === 'OBS' ? 'A' : (trim((string)$enc['tpv_dia']) === 'SI' ? 'P' : 'M'))) : 'K',
+                $enc ? 'ENC ' . (int)$enc['tpv_doc'] : 'PARK Z' . $park['z'] . '-' . $park['doc']);
             if (!empty($in['df']) && ($devT || ($cob && $resto > 0))) tic_df_desa($in['df'], $z, $doc, $devT ? 'D' : 'P', $devT ? $tot : $resto);   // 5.60: fora de la transacció (mai atura la venda)
             // 4.36: el que es cobra i s'ha de preparar (cafeteria, cuina...) surt a l'aparell. Ni encàrrecs, ni devolucions, ni tiquets fets sense connexió. Mai no para la venda
             $feErr = 0;
