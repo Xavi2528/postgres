@@ -1491,7 +1491,12 @@ $('encNou').onclick = async () => {
   });
   if (!t) return;
   if (t === 'B') { $('encFecN').value = isoD(new Date()); encV(3); return; }
-  shut('mEnc'); cliCobro = null; cliPerMov = null; cliAbre('Client d\'albarà', 'F'); cliAlbBot = true;
+  shut('mEnc'); cliCobro = null; cliPerMov = null; cliAbre('Client d\'albarà', 'F', true); cliAlbBot = true;
+  // 5.139 (l'usuari: «client d'albarà: no salen»): com Cobros › ALBARANS, de seguida la llista dels clients d'albarà d'aquesta botiga
+  setTimeout(() => cliModo(true), 80);
+  const n = cliObert; $('cliRes').innerHTML = '<p class="mut">Buscant els clients d\'albarà d\'aquesta botiga…</p>';
+  api('clientes', '&tots=1&o=F&cob=A').then(l => { if (n !== cliObert) return; cliFac = Array.isArray(l) ? l : [];
+    if (!$('cliQ').value.trim()) { if (cliFac.length) cliPintaFac(); else $('cliRes').innerHTML = '<p style="color:#c00;font-weight:700">Cap client de facturació té aquesta botiga a Dades Repartiment › Població (p. ex. «1 AIGUAFREDA»).</p>'; } }).catch(() => {});
 };
 $('encV3no').onclick = () => encV(1);
 $('encV3ok').onclick = () => {
