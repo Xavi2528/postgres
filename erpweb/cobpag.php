@@ -320,9 +320,9 @@ $m = fn($x) => number_format((float)$x, 2, '.', ','); $dd = fn($d) => $d ? date(
 <dialog id="dtcli" class="dcerca ample"><div class="ftitol"><b><?= h(t('Clients de la botiga')) ?></b><span class="sp"></span><form method="dialog"><button class="ftancar" aria-label="<?= h(t('Tancar')) ?>">✕</button></form></div>
   <div class="dcos"><input type="search" id="tq" placeholder="<?= h(t('Nom, codi o telèfon')) ?>" autocomplete="off"><ul class="resultats cols" id="tres"></ul></div></dialog>
 <style>.cprot{font:700 17px Tahoma,Arial,sans-serif;color:#1d3f7a;padding:2px 4px 6px}
-.cretip{display:flex;gap:10px;margin:0 0 8px;max-width:640px}.cretip button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:24px;padding:4px;border:2px solid #999;border-radius:8px;background:#f6f6f6;cursor:pointer;color:#000}
-.cretip button b{font-size:13px;color:#000;font-weight:700}.cretip button.on{border-color:#1d5fd0;background:#e3ecfb}
-.cretip.gran{max-width:900px;margin:30px auto}.cretip.gran button{font-size:48px;padding:22px 8px}.cretip.gran button b{font-size:18px}
+.cretip{display:flex;gap:10px;margin:0 0 8px;max-width:640px}.cretip button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:38px;padding:8px 4px;border:2px solid #999;border-radius:8px;background:#f6f6f6;cursor:pointer;color:#000}
+.cretip button b{font-size:17px;color:#000;font-weight:700}.cretip button.on{border-color:#1d5fd0;background:#e3ecfb}
+.cretip.gran{max-width:1100px;margin:30px auto;gap:20px}.cretip.gran button{font-size:90px;min-height:240px;justify-content:center;padding:26px 10px;border-width:3px;border-radius:16px}.cretip.gran button b{font-size:30px;font-weight:800}   /* 2.927 (l'usuari: «los iconos han de ser más grandes») */
 .dacomp{border:1px solid #888;padding:14px 18px;font:14px Tahoma,Arial}.dacomp h3{margin:0 0 8px}.dacomp label.c{display:flex;gap:8px;align-items:center;margin:8px 0}.dacomp label.c > span{width:10ch}</style>
 <script>
 (function () {
