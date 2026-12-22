@@ -9,6 +9,7 @@ try { require_once __DIR__ . '/inc/missatges.php'; msg_revisar_dies(); } catch (
 head('Inici');
 $f = null; $err = ''; $msgSeg = '';
 try { $f = ficha_empresa(); } catch (Throwable $e) { error_log('erpweb: ' . $e->getMessage()); $err = motivo_bd($e); }
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['acc'] ?? '') === 'vig_vist' && !empty($_SESSION['mestra'])) { csrf_check(); require_once __DIR__ . '/inc/vigila.php'; vig_marca_vist((int)($_POST['vmax'] ?? 0)); }   // 2.926
 // 2.99 (l'usuari): assegurança de la furgoneta: el dia que venç es pregunta si ja s'ha fet; Sí → passa a l'any següent
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['acc'] ?? '') === 'seg_fet') {
     csrf_check(); require_once __DIR__ . '/inc/compres.php';
@@ -35,6 +36,15 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['acc'] ?? '') === '
     // 2.99 (l'usuari): «només ha d'avisar el dia que compleix i preguntar si ja s'ha fet, sí o no, i passa al següent any»
     // (una vegada per sessió; amb «No» es tornarà a preguntar la propera vegada que s'entri)
     if ($msgSeg !== '') echo '<div class="benvinguda"><p class="okmsg">' . h($msgSeg) . '</p></div>';
+    // 2.926 (l'usuari: «un aviso que me has de dar a mí cuando yo entre; solo en mi persona»): ratxes de desar albarans massa ràpides, només amb la llave maestra
+    if (!empty($_SESSION['mestra'])) { try { require_once __DIR__ . '/inc/vigila.php'; [$vR, $vMax] = vig_ratxes();
+        if ($vR): ?><div class="benvinguda avisincid avisvig"><p class="err">⚡ <?= h(t('Avís: s\'han desat albarans massa de pressa (més de 5 en 1 minut). Una persona no ho fa tan ràpid: pot ser un programa.')) ?></p>
+        <table class="llista" style="margin:6px 0"><tr><th><?= h(t('Usuari')) ?></th><th><?= h(t('Dia')) ?></th><th><?= h(t('De')) ?></th><th><?= h(t('A')) ?></th><th class="n"><?= h(t('Desats')) ?></th><th><?= h(t('Terminal')) ?></th><th><?= h(t('Pantalla')) ?></th></tr>
+        <?php foreach (array_slice($vR, 0, 30) as [$u, $i0, $i1, $nn, $te, $pg]) echo '<tr><td><b>' . h($u) . '</b></td><td>' . h(date('d/m/Y', strtotime($i0))) . '</td><td>' . h(substr($i0, 11, 8)) . '</td><td>' . h(substr($i1, 11, 8)) . '</td><td class="n"><b>' . (int)$nn . '</b></td><td>' . h((string)($te ?? '')) . '</td><td>' . h(implode(', ', array_map(fn($k, $v) => $k . ' ×' . $v, array_keys($pg), $pg))) . '</td></tr>'; ?></table>
+        <form method="post" class="fila"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="acc" value="vig_vist"><input type="hidden" name="vmax" value="<?= (int)$vMax ?>">
+          <button class="bcopia"><?= icona_f('ok', 16) ?> <?= h(t('Vist (no tornar a avisar d\'aquestes)')) ?></button>
+          <a class="bcopia" href="registre.php"><?= h(t('Registre d\'activitat')) ?></a></form></div><?php endif;
+    } catch (Throwable $e) { error_log('erpweb inici vigila: ' . $e->getMessage()); } }
     if (empty($_SESSION['avis_seg']) || $msgSeg !== '') { $_SESSION['avis_seg'] = 1; require_once __DIR__ . '/inc/compres.php';
         foreach (furgo_avisos() as $fa): ?><div class="benvinguda avisincid avisseg"><p class="err"><?= h(sprintf(t('Avui venç l\'assegurança de la furgoneta %s (%s). Ja s\'ha fet?'), (string)$fa['g_des'], (string)$fa['g_mat'])) ?>
           <?= $fa['g_seg'] < date('Y-m-d') ? '<small>(' . h(t('venia el')) . ' ' . h(date('d/m/Y', strtotime((string)$fa['g_seg']))) . ')</small>' : '' ?></p>
