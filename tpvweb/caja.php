@@ -7,7 +7,7 @@ echo idioma_js();   // 5.34 (l'usuari): amb l'empresa en Castellano, la pantalla
 $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 'real') : ''; ?>
 <style>/* 2.48: la barra de dalt no salta de línia i amaga el que no hi cap: el text llarg (botiga · base) s'escurça amb «…» i els botons es veuen sempre */
 .hdr>span:first-child{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}.hdr>span:not(:first-child),.hdr>button{flex:none}
-#btnVisor{margin-left:4px;font-weight:700}.hdr button[hidden]{display:none!important}
+#btnVisor{margin-left:4px;font-weight:700}.hdr button[hidden]{display:none!important}#btnCli[hidden],#btnPes[hidden]{display:none!important}/* 5.141: fora del menú */
 .band b.modeb{font-size:15px;font-weight:800;letter-spacing:.08em;padding:1px 10px;border-radius:4px;color:#fff}.band b.modeb.proves{background:#c00}.band b.modeb.real{background:#1b7a1b}</style>
 <div class="pos" id="pos">
   <section class="L">
@@ -59,8 +59,8 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
     <div class="groups" id="groups" data-notr></div>
     <div class="grid5" id="grid" data-notr></div>
     <div class="bottom">
-      <button class="fx" type="button" id="btnCli"><span class="ic">👥</span>Clients</button>
-      <button class="fx" type="button" id="btnPes" title="Pulsa y toca un artículo: escribes el peso"><span class="ic">⚖️</span>Pes balança</button>
+      <button class="fx" type="button" id="btnCli" hidden><span class="ic">👥</span>Clients</button>
+      <button class="fx" type="button" id="btnPes" hidden title="Pulsa y toca un artículo: escribes el peso"><span class="ic">⚖️</span>Pes balança</button>
       <button class="fx" type="button" id="btnAle" title="Pulsa y toca un artículo para ver sus alérgenos"><span class="ic">🌾</span>Al·lèrgens</button>
       <button class="fx" type="button" id="btnCom" title="Pulsa y toca un artículo para ver su comentario"><span class="ic">🗨️</span>Comentari</button>
       <button class="fx" type="button" id="btnSor"><span class="ic">🚪</span>Sortir</button>
