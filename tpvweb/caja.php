@@ -24,7 +24,7 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
       } catch (Throwable $e) { error_log('tpvweb caja terminal: ' . $e->getMessage()); } ?>
     <div class="info"><?php if ($tieCx !== ''): ?><b style="color:#000">🏪 <?= h($tieCx) ?></b> · <?php endif; ?><?php if ($terCx !== ''): ?><b style="color:#000">🖥️ <?= h($terCx) ?></b> · <?php endif; ?><span id="info">Sin cliente · Tarifa GENERAL</span></div>
     <div class="tkt"><table><thead><tr><th>DESCRIPCIÓ</th><th class="n">QUANT</th><th class="n">P.V.P</th><th class="n">TOTAL</th></tr></thead><tbody id="lines" data-notr></tbody></table></div>
-    <div class="band"><small id="bandLbl"></small><b class="modeb enc" id="encBadge" hidden>ENCÀRRECS</b><?php if ($modeBotiga): ?><b class="modeb <?= $modeBotiga ?>" title="<?= $modeBotiga === 'proves' ? 'La botiga ven amb FACWIN: aquests tiquets són de proves' : 'La botiga ven amb la web' ?>"><?= $modeBotiga === 'proves' ? 'PROVES' : 'REAL' ?></b><?php endif; ?><span id="buf"></span></div>
+    <div class="band"><small id="bandLbl"></small><b class="modeb enc" id="encBadge" hidden>ENCÀRRECS</b><b class="modeb alb" id="albBadge" hidden>ALBARANS</b><?php if ($modeBotiga): ?><b class="modeb <?= $modeBotiga ?>" title="<?= $modeBotiga === 'proves' ? 'La botiga ven amb FACWIN: aquests tiquets són de proves' : 'La botiga ven amb la web' ?>"><?= $modeBotiga === 'proves' ? 'PROVES' : 'REAL' ?></b><?php endif; ?><span id="buf"></span></div>
     <div class="rowtot">
       <button class="fx off" type="button" title="Aún no disponible"><span class="ic">🧺</span>Valoració</button>
       <button class="fx" type="button" id="btnCaj"><span class="ic">👤</span><span id="cajNom">—</span></button>
@@ -398,7 +398,7 @@ tr.wnou td{background:#c8f7d0!important;font-weight:800}
 #mEnc table.encl th.acom{background:#e00;color:#1d2fd0}
 #mEnc table.encl td{padding:3px 5px;border-bottom:1px solid #ddd;white-space:nowrap}
 #mEnc .n{text-align:right}
-#mEnc #encLista tr{cursor:pointer}#mEnc #encLista tr.serv td{color:#00b000}#mEnc #encLista tr.prep td{color:#e00000;font-weight:700}#mEnc #encLista tr.plan td{color:#7b1fa2}#mEnc #encLista tr.web td{color:#0057b8}#encLista tr.alb td{color:#007b83;font-weight:700}.malb{display:inline-block;background:#c8f2f2;color:#000;border:1px solid #007b83;border-radius:6px;padding:0 5px;font-size:12px;font-weight:800;margin-right:4px}.mwb{display:inline-block;background:#d6e9ff;color:#000;border:1px solid #0057b8;border-radius:6px;padding:0 5px;font-size:12px;font-weight:800;margin-right:4px}.mob{display:inline-block;background:#ffe2c2;color:#000;border:1px solid #c96a00;border-radius:6px;padding:0 5px;font-size:12px;font-weight:800;margin-right:4px}
+#mEnc #encLista tr{cursor:pointer}#mEnc #encLista tr.serv td{color:#00b000}#mEnc #encLista tr.prep td{color:#e00000;font-weight:700}#mEnc #encLista tr.plan td{color:#7b1fa2}#mEnc #encLista tr.web td{color:#0057b8}#encLista tr.alb td{color:#e65100;font-weight:700}.malb{display:inline-block;background:#ffcc80;color:#000;border:1px solid #e65100;border-radius:6px;padding:0 5px;font-size:12px;font-weight:800;margin-right:4px}.mwb{display:inline-block;background:#d6e9ff;color:#000;border:1px solid #0057b8;border-radius:6px;padding:0 5px;font-size:12px;font-weight:800;margin-right:4px}.mob{display:inline-block;background:#ffe2c2;color:#000;border:1px solid #c96a00;border-radius:6px;padding:0 5px;font-size:12px;font-weight:800;margin-right:4px}
 #mEnc .enlleg{display:flex;gap:14px;font:600 13px system-ui,sans-serif;margin:4px 2px 0}#mEnc .enlleg span::before{content:'■ '}
 #mEnc #encLista tr.on td{background:#cfe3ff;color:#000}
 #mEnc .encesq{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
@@ -543,7 +543,7 @@ tr.wnou td{background:#c8f7d0!important;font-weight:800}
 #bandLbl.plband{font-size:17px;font-weight:700;color:#7a3c00;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #bandLbl.plband.encband{color:#000}
 #mEnc .encrot{background:#3cb43c;color:#000;font-weight:800;letter-spacing:.08em;padding:1px 10px;border-radius:4px}   /* 5.108: a la llista, com el rètol REAL */
-.band b.modeb.enc{background:#3cb43c;color:#000;margin-left:auto;margin-right:8px}
+.band b.modeb.enc{background:#3cb43c;color:#000;margin-left:auto;margin-right:8px}.band b.modeb.alb{background:#ff9800;color:#000;margin-left:auto;margin-right:8px}
 #mEnc .plmid{flex:1;display:flex;gap:8px;min-height:0}
 #mEnc .pllst{width:260px;overflow:auto;background:#fff;border:1px solid #999}
 #mEnc #plClis tr{cursor:pointer}#mEnc #plClis tr.on td{background:#cfe3ff;color:#000}
@@ -976,12 +976,13 @@ function pintaTicket() {
   if (encNou) { if (lines.length) encNou.t = true; else if (encNou.t) encNou = null; }   // buidar el tiquet surt del mode encàrrec
   const t = aPagar(); $('btnTotal').textContent = t === 0 && !lines.length ? '0' : es(t);
   if (encModo()) $('btnTotal').innerHTML = '<small class="encl">ENCÀRRECS</small>' + es(total());
+  else if (albModo()) $('btnTotal').innerHTML = '<small class="encl">ALBARANS</small>' + es(total());   // 5.135
   if (planRef) $('btnTotal').innerHTML = '<small class="encl plan">' + PDIES[planRef.dia] + '</small>' + es(total());
   if (fitRef) $('btnTotal').innerHTML = '<small class="encl plan">FITXA</small>' + lines.length;
   const cont = document.querySelector('.tkt'); cont.scrollTop = cont.scrollHeight;
   $('buf').textContent = buf; $('bandLbl').textContent = buf ? 'cantidad / importe' : '';
   $('bandLbl').classList.toggle('plband', !buf && !!(planRef || fitRef || encModo()));   // la barra groga diu de qui i de quin dia és la plantilla
-  $('bandLbl').classList.toggle('encband', !buf && encModo()); $('encBadge').hidden = !encModo();   // 5.107 (l'usuari: «igual que salía el letrero de REAL»): rètol verd com el de REAL, no tota la línia   // 5.105 (l'usuari: «cuando modificamos un encargo también ha de poner en verde el letrero»): verd, nou i modificar
+  $('bandLbl').classList.toggle('encband', !buf && encModo()); $('encBadge').hidden = !encModo(); $('albBadge').hidden = encModo() || !albModo();   // 5.107 (l'usuari: «igual que salía el letrero de REAL»): rètol verd com el de REAL, no tota la línia   // 5.105 (l'usuari: «cuando modificamos un encargo también ha de poner en verde el letrero»): verd, nou i modificar
   // 5.104 (l'usuari: «cuando hacemos encargos en la línea de total ha de poner encàrrecs»)
   if (!buf && encModo()) $('bandLbl').textContent = ((encRef && encRef.mod ? 'Nº ' + encRef.doc : '') + (encNou && encNou.fec ? ' · ' + encNou.fec.split('-').reverse().join('/') : (encRef && encRef.fec ? ' · ' + String(encRef.fec).split('-').reverse().join('/') : ''))).replace(/^ · /, '');
   if (!buf && planRef) $('bandLbl').textContent = '📅 PLANTILLA · ' + planRef.n + ' · ' + PDIES[planRef.dia];  if (!buf && fitRef) $('bandLbl').textContent = '📋 FITXA ' + fitRef.num + (fitRef.nom ? ' · ' + fitRef.nom : '');
@@ -1414,10 +1415,10 @@ async function albMenu(e) {
     const m = document.createElement('div'); m.className = 'modal on'; m.id = 'encFit'; m.style.zIndex = '60'; m.tanca = () => { m.remove(); res(null); };
     const b = (c, txt, st) => `<button type="button" data-f="${c}" style="font-size:21px;padding:16px;margin:6px 0;width:100%;text-align:left;color:#000;border-radius:10px;${st}">${txt}</button>`;
     const pen = r2(Math.max(0, +e.t - +e.efe));
-    m.innerHTML = '<div class="box" style="max-width:680px;max-height:96vh;overflow:auto;background:#d9f4f4;border:3px solid #007b83"><h2 style="margin-top:0;color:#000"><span class="malb">ALBARÀ</span> ' + esc(e.doc) + ' · ' + esc(e.n || '') + '</h2>'
-      + '<div style="max-height:34vh;overflow:auto;background:#fff;border:1px solid #007b83;border-radius:8px;padding:4px 8px"><table style="width:100%;font-size:19px;color:#000">' + l.map(x => `<tr><td class="n" style="width:56px"><b>${+x.can}</b></td><td>${esc(x.d || '')}</td><td class="n">${es(+x.imp)}</td></tr>`).join('') + '</table></div>'
+    m.innerHTML = '<div class="box" style="max-width:680px;max-height:96vh;overflow:auto;background:#fff3e0;border:3px solid #e65100"><h2 style="margin-top:0;color:#000"><span class="malb">ALBARÀ</span> ' + esc(e.doc) + ' · ' + esc(e.n || '') + '</h2>'
+      + '<div style="max-height:34vh;overflow:auto;background:#fff;border:1px solid #e65100;border-radius:8px;padding:4px 8px"><table style="width:100%;font-size:19px;color:#000">' + l.map(x => `<tr><td class="n" style="width:56px"><b>${+x.can}</b></td><td>${esc(x.d || '')}</td><td class="n">${es(+x.imp)}</td></tr>`).join('') + '</table></div>'
       + '<p style="font-size:22px;font-weight:800;margin:6px 0;color:#000">TOTAL ' + es(+e.t) + ' €' + (+e.efe > 0 ? ' · Cobrat ' + es(+e.efe) + ' € · Falta ' + es(pen) + ' €' : '') + '</p>'
-      + (e.tic === 'SI' ? '<p style="color:#00b000;font-weight:700;font-size:18px">✔ Ja està entregat</p>' + b('u', '↩ TREURE ENTREGAT', 'background:#fff;border:2px solid #007b83')
+      + (e.tic === 'SI' ? '<p style="color:#00b000;font-weight:700;font-size:18px">✔ Ja està entregat</p>' + b('u', '↩ TREURE ENTREGAT', 'background:#fff;border:2px solid #e65100')
                         : b('e', '✔ ENTREGAT <small>(sense cobrar)</small>', 'background:#d9f5d9;border:2px solid #00b000'))
       + (pen > 0 ? b('c', '💶 ' + (e.tic === 'SI' ? 'COBRAR' : 'ENTREGAT I COBRAR'), 'background:#c8e9cb;border:2px solid #2e7d32') : '<p style="color:#000;font-weight:700">Ja està tot cobrat.</p>')
       + '<p><button type="button" class="sec" data-f="x" style="font-size:18px;padding:10px 18px;color:#000">Cancel·lar</button></p></div>';
@@ -1476,7 +1477,22 @@ $('encTiq').onclick = () => encATiquet(false); $('encMod').onclick = () => encAT
 // ENTRAR ENCARREC (com el tpvwin): demana la data, torna a la caixa amb el rètol ** ENCARREC ** i el TOTAL obre la fitxa
 // 5.116 (21/12/2026, l'usuari: «cuando entras en encargos siempre ha de salir el mismo día» → «Encargo nuevo: hoy»): l'encàrrec nou surt sempre amb
 // el dia d'avui; ja no es recorda el dia del darrer encàrrec (3.25)
-$('encNou').onclick = () => { $('encFecN').value = isoD(new Date()); encV(3); };
+// 5.135 (22/12/2026, l'usuari: «cuando entramos un encàrrec nou preguntará: ¿clients de botiga o clients d'albarà?»): dues icones grans.
+// Botiga = l'encàrrec de sempre. Albarà = tria el client de facturació i el tiquet passa a ALBARANS (rètol taronja): el TOTAL fa l'albarà.
+$('encNou').onclick = async () => {
+  const t = await new Promise(res => {
+    const m = document.createElement('div'); m.className = 'modal on'; m.style.zIndex = '60';
+    const b = (c, ic, txt, st) => `<button type="button" data-f="${c}" style="flex:1;min-height:180px;font-size:24px;font-weight:800;color:#000;border-radius:14px;${st}"><div style="font-size:64px">${ic}</div>${txt}</button>`;
+    m.innerHTML = '<div class="box" style="max-width:720px"><h2 style="margin-top:0;color:#000">💬 Encàrrec nou</h2><div style="display:flex;gap:16px">'
+      + b('B', '🧾', 'CLIENTS DE BOTIGA', 'background:#d9f5d9;border:3px solid #2e7d32') + b('A', '📄', 'CLIENTS D\'ALBARÀ', 'background:#ffcc80;border:3px solid #e65100')
+      + '</div><p><button type="button" class="sec" data-f="x" style="font-size:18px;padding:10px 18px;color:#000">Cancel·lar</button></p></div>';
+    document.body.appendChild(m);
+    m.onclick = e => { const k = e.target.closest('[data-f]'); if (!k) return; m.remove(); res(k.dataset.f === 'x' ? null : k.dataset.f); };
+  });
+  if (!t) return;
+  if (t === 'B') { $('encFecN').value = isoD(new Date()); encV(3); return; }
+  shut('mEnc'); cliCobro = null; cliPerMov = null; cliAbre('Client d\'albarà', 'F');
+};
 $('encV3no').onclick = () => encV(1);
 $('encV3ok').onclick = () => {
   if (!$('encFecN').value) return;
@@ -3008,6 +3024,7 @@ function repreua() {
   if (n) { pintaTicket(); toast('Precios cambiados a la tarifa ' + ((D.tarifas.find(x => x.c === tarifa) || {}).d || tarifa), 3000); }
 }
 const repreuaCal = () => lines.some(l => !l.tb && l.tar !== tarifa && tarDem(l.tar));   // línies amb preu de treballador / client que ja no toca
+function albModo() { return !!(typeof cli !== 'undefined' && cli && cli.ext && cli.ext.o === 'F'); }   // 5.135: client de facturació → el tiquet és un ALBARÀ (rètol ALBARANS)
 function setCli(c) { cli = c; if (c && tarPend) tarifa = tarPend; else if (c) tarifa = D.tarifas.some(t => t.c === c.t) ? c.t : tarIni(); else tarifa = tarIni(); tarPend = 0; pintaTarifa(); }
 // 5.134 (l'usuari: «cambio de estrategia; lo que hemos preparado para clientes ya lo puedes anular»): fora la pregunta de 5.133, com abans
 $('btnCli').onclick = () => { cliCobro = null; cliAbre('Client'); };
@@ -3147,7 +3164,7 @@ $('cliTotRes').onclick = e => { const b = e.target.closest('[data-c]'); if (b) c
 function cliTria(c) {
   if (cliPerMov) { const cb = cliPerMov; cliPerMov = null; shut('mCli'); cb(c); return; }   // 2.93: era per a un moviment
   if (c.ext && cliCobro) { avis('Para fiar hace falta un cliente de ESTA tienda (los de otras tiendas o de facturación solo van en el ticket).'); return; }
-  const pend = tarPend; setCli(c); shut('mCli'); if (!cliCobro && (pend || repreuaCal())) repreua(); visorTicket();   // 5.50: la tarifa del client pot ser de les que no s'ensenyen
+  const pend = tarPend; setCli(c); shut('mCli'); pintaTicket(); if (!cliCobro && (pend || repreuaCal())) repreua(); visorTicket();   // 5.50: la tarifa del client pot ser de les que no s'ensenyen
   if (cliCobro) { const o = cliCobro; cliCobro = null; formSel = o; open('mForma'); pregunta(); }   // venia del cobrament: ara ja es pot fiar
 }
 // ---------- BUSCAR ARTICLE: com el de clients, i cada resultat diu on és el seu botó (PANADERIA / BARRES / BARRA 200) ----------
