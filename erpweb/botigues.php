@@ -200,7 +200,8 @@ finestra('Dia a dia Botigues', 'tresoreria', [['txt', 'Pantalla', 'href:botigues
  <div class="dcols">
   <div class="dcol"><h3><?= h(t('Tiquets')) ?> <b id="dntic"></b></h3>
    <div class="rej" id="dllista" tabindex="0"><table><thead><tr><th class="n"><?= h(t('Núm.')) ?></th><th><?= h(t('Hora')) ?></th><th><?= h(t('Term.')) ?></th><th><?= h(t('Treballador')) ?></th><th><?= h(t('Forma')) ?></th><th class="n"><?= h(t('Total')) ?></th></tr></thead><tbody id="dtics"></tbody></table></div></div>
-  <div class="dcol"><h3><?= h(t('Tiquet')) ?> <b id="dtnum"></b></h3><div class="dtic" id="dtic"></div></div>
+  <?php // 2.913 (22/12/2026, l'usuari: «imprimir tickets: tienda y fecha, todos los tickets de arriba abajo, iluminamos el que queremos y al lado lo que tiene; después lo imprimimos o lo miramos»): botó per imprimir el tiquet triat ?>
+  <div class="dcol"><h3><?= h(t('Tiquet')) ?> <b id="dtnum"></b><button type="button" id="dtimp" style="margin-left:8px;font-size:14px;font-weight:700;color:#000;padding:2px 10px;cursor:pointer" title="<?= h(t('Imprimir aquest tiquet')) ?>">🖨 <?= h(t('Imprimir')) ?></button></h3><div class="dtic" id="dtic"></div></div>
   <div class="dcol"><h3><?= h(t('Caixa')) ?> <b id="dzn"></b></h3>
    <div class="dznav"><button type="button" id="dzant">◀ <?= h(t('Z anterior')) ?></button><button type="button" id="dzact"><?= h(t('Z actual')) ?></button><button type="button" id="dzseg"><?= h(t('Z següent')) ?> ▶</button></div>
    <div class="dcaixes" id="dcaixes"></div></div>
@@ -279,6 +280,17 @@ finestra('Dia a dia Botigues', 'tresoreria', [['txt', 'Pantalla', 'href:botigues
       $('dtic').innerHTML = h;
     });
   }
+  // 2.913: imprimir el tiquet triat. S'obre una finestra amb la vista prèvia (a dalt els botons Imprimir i Tancar) i no s'imprimeix res fins que es toca Imprimir.
+  $('dtimp').onclick = function () {
+    var t = tics[sel]; if (!t) { $('derr').textContent = TX.tria; return; }
+    var bot = (document.querySelector('#dbots button.on') || {}).textContent || '';
+    var w = window.open('', '_blank', 'width=460,height=720'); if (!w) { $('derr').textContent = 'El navegador ha bloquejat la finestra.'; return; }
+    var dmy = String(t.f || '').slice(8, 10) + '/' + String(t.f || '').slice(5, 7) + '/' + String(t.f || '').slice(0, 4);
+    w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Tiquet ' + esc(t.z + '-' + t.d) + '</title><style>body{font:14px system-ui,sans-serif;margin:0;color:#000}.bar{position:sticky;top:0;background:#eef2f9;border-bottom:1px solid #9fb3d6;padding:8px;display:flex;gap:8px}.bar button{font:700 16px system-ui;padding:6px 16px;color:#000;cursor:pointer}.tq{max-width:80mm;margin:10px auto;padding:6px}.tq h2{font-size:16px;margin:0 0 4px;text-align:center}.tq p{margin:2px 0;text-align:center}.cap{display:grid;grid-template-columns:auto 1fr;gap:2px 8px;margin:8px 0}.cap span{color:#444}table{width:100%;border-collapse:collapse}th,td{padding:2px;text-align:left;font-size:13px}th{border-bottom:1px solid #000}.n{text-align:right}tfoot td{font-weight:700;font-size:15px;border-top:2px solid #000}@media print{.bar{display:none}.tq{margin:0}}</style></head><body>'
+      + '<div class="bar"><button onclick="print()">🖨 Imprimir</button><button onclick="close()">✖ Tancar</button></div>'
+      + '<div class="tq"><h2>' + esc(bot) + '</h2><p>' + dmy + ' · ' + esc(t.h) + ' · Z ' + esc(t.z) + ' · Tiquet ' + esc(t.d) + '</p>' + $('dtic').innerHTML + '</div></body></html>');
+    w.document.close();
+  };
   function pintaCaixes(cs) {
     if (!cs.length) { $('dcaixes').innerHTML = '<p class="mut">' + esc(TX.capz) + '</p>'; return; }
     // com l'INFORME TRESORERIA del tpvwin, sense quadrament mentre la Z és oberta. Verd = suma, vermell = resta, blau = neutre (no mou efectiu)
