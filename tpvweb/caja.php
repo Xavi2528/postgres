@@ -1493,7 +1493,7 @@ $('encNou').onclick = async () => {
   // 5.140 (l'usuari: «el cliente lo pasamos al principio, tanto los clientes de albarà como los de encàrrec»): primer el client (icones), després la data
   shut('mEnc'); cliCobro = null; cliPerMov = null; encNou = null; encRef = null;
   if (t === 'B') { cliAbre('Client d\'encàrrec'); $('cliVar').style.display = ''; cliDespres = () => { $('encFecN').value = isoD(new Date()); encV(3); open('mEnc'); }; return; }
-  cliAbre('Client d\'albarà', 'F', true); cliAlbBot = true;
+  cliAbre('Client d\'albarà', 'F', true); cliAlbBot = true; cliDeu = null;   // 5.143: no la llista de deutors de Cobros
   // 5.139 (l'usuari: «client d'albarà: no salen»): com Cobros › ALBARANS, de seguida la llista dels clients d'albarà d'aquesta botiga
   setTimeout(() => cliModo(true), 80);
   const n = cliObert; $('cliRes').innerHTML = '<p class="mut">Buscant els clients d\'albarà d\'aquesta botiga…</p>';
