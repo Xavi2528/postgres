@@ -1491,7 +1491,7 @@ $('encNou').onclick = async () => {
   });
   if (!t) return;
   if (t === 'B') { $('encFecN').value = isoD(new Date()); encV(3); return; }
-  shut('mEnc'); cliCobro = null; cliPerMov = null; cliAbre('Client d\'albarà', 'F');
+  shut('mEnc'); cliCobro = null; cliPerMov = null; cliAbre('Client d\'albarà', 'F'); cliAlbBot = true;
 };
 $('encV3no').onclick = () => encV(1);
 $('encV3ok').onclick = () => {
@@ -3067,7 +3067,7 @@ async function cliBusca() {
     if (tr.length) { cliL = tr; $('cliRes').innerHTML = deuFitxes(tr); return; }
   }
   if (!q) { cliL = []; $('cliRes').innerHTML = '<p class="mut">Escriu el telèfon o el codi i prem ENTER, o toca 🔍 per buscar pel nom.</p>'; if (cliOrig === 'B' && !cliNumPrimer && !cliPerMov) cliSeus(); return; }
-  const o = cliOrig, r = await api('clientes', '&o=' + o + '&q=' + encodeURIComponent(q)); if (!r || $('cliQ').value.trim() !== q || o !== cliOrig) return; cliL = r;
+  const o = cliOrig, r = await api('clientes', '&o=' + o + (cliAlbBot && o === 'F' ? '&cob=A' : '') + '&q=' + encodeURIComponent(q));   // 5.138: CLIENT D'ALBARÀ = només els d'aquesta botiga (Població de repartiment) if (!r || $('cliQ').value.trim() !== q || o !== cliOrig) return; cliL = r;
   // 3.01 (l'usuari): amb el teclat numèric (codi o telèfon), es diu de seguida si el client existeix; ENTER hi passa
   let diu = '';
   if (cliNumPrimer && !$('mCli').classList.contains('tec') && /^\d+$/.test(q)) {
@@ -3110,7 +3110,8 @@ $('cliTecB').onclick = () => cliModo(true);   // 3.01: «Teclado Activar»
 $('cliTec').addEventListener('pointerdown', () => { if ($('mCli').classList.contains('cobk') && document.activeElement !== $('cliQ')) $('cliQ').focus({preventScroll: true}); }, true);
 let cliObert = 0;
 let cliNumPrimer = false;   // 3.01: Cobros: primer el teclat numèric; diu si existeix; si no, teclat sencer
-function cliAbre(tit, forca, num) {   // forca (2.93): 'F' clients de facturació o 'P' proveïdors, sense les pestanyes (des de Moviments) · num (3.01): primer el numèric
+let cliAlbBot = false;   // 5.138: oberta des d'Encàrrec nou › CLIENT D'ALBARÀ
+function cliAbre(tit, forca, num) { cliAlbBot = false;   // forca (2.93): 'F' clients de facturació o 'P' proveïdors, sense les pestanyes (des de Moviments) · num (3.01): primer el numèric
   cliNumPrimer = !!num; if (!num) cliDeu = null; cliFac = null; cliObert = Date.now(); $('mCli').classList.toggle('cobk', !!num);   // 5.18: Cobros, teclat fix a baix
   document.querySelector('#mCli h2').textContent = tit; $('cliQ').value = ''; cliL = []; if (!forca) cliPerMov = null;
   cliOrig = forca || 'B'; $('cliOrig').querySelectorAll('[data-o]').forEach(x => x.classList.toggle('on', x.dataset.o === cliOrig));   // cada vegada comença per aquesta botiga
