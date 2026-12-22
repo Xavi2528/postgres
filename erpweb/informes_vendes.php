@@ -28,6 +28,9 @@ const INF_VENDES = [
 ];
 $inf = isset(INF_VENDES[$_GET['inf'] ?? '']) ? (string)$_GET['inf'] : 'art';
 [$titol, $camps] = INF_VENDES[$inf];
+// 2.914 (22/12/2026, l'usuari: «imprimir tickets: tienda y fecha, los tickets de arriba abajo, al lado lo que tiene, e imprimir el que queremos»):
+//   Caixa i Z › Imprimir Tiquets obre la llista de tiquets (botigues.php?caixa=1&tiq=1); el llistat d'abans, amb &vell=1
+if ($inf === 'tiq' && !isset($_GET['vell'])) { header('Location: botigues.php?caixa=1&tiq=1'); exit; }
 if ($inf === 'cre') {
     require_once __DIR__ . '/inc/facwin_mmm.php'; require_once __DIR__ . '/inc/facwin_taules.php'; require_once __DIR__ . '/inc/credits.php';
     if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {   // «esborrar_…»: csrf_check demana la contrasenya

@@ -136,8 +136,9 @@ $TX = ['Tiquets' => t('Tiquets'), 'cap' => t('No hi ha tiquets aquest dia.'), 't
        'Efectiu' => t('Efectiu'), 'Vendes' => t('Vendes'), 'Fiat' => t('FIAT CLIENTS'), 'Sortida' => t('SORTIDA'), 'Saldo' => t('SALDO'), 'Canvi' => t('CANVI'),
        'Quadra' => t('QUADRA'), 'Quad neg' => t('QUADRAMENT NEGATIU'), 'Quad pos' => t('QUADRAMENT POSITIU'), 'Saldo ara' => t('SALDO (a caixa ara)'),'Hora' => t('Hora'), 'Cobrament' => t('Cobrament'), 'Article' => t('Article'), 'Quant' => t('Quantitat'),
        'Sense' => t('Fet sense connexió'), 'Paper' => t('referència del paper'), 'Arribat' => t('arribat al servidor el'), 'Preu' => t('Preu'), 'Import' => t('Import')];
-head('Dia a dia Botigues');
-finestra('Dia a dia Botigues', 'tresoreria', [['txt', 'Pantalla', 'href:botigues.php'], '|', ['refrescar', 'Refrescar', 'id:bref'], '|', ['sortir', 'Sortir', 'href:inici.php']]);
+$titD = isset($_GET['tiq']) ? 'Imprimir Tiquets' : 'Dia a dia Botigues';   // 2.914
+head($titD);
+finestra($titD, 'tresoreria', [['txt', 'Pantalla', 'href:botigues.php'], '|', ['refrescar', 'Refrescar', 'id:bref'], '|', ['sortir', 'Sortir', 'href:inici.php']]);
 ?>
 <style>
 .diadia{display:flex;flex-direction:column;gap:8px;flex:1;min-height:0}
@@ -201,7 +202,7 @@ finestra('Dia a dia Botigues', 'tresoreria', [['txt', 'Pantalla', 'href:botigues
   <div class="dcol"><h3><?= h(t('Tiquets')) ?> <b id="dntic"></b></h3>
    <div class="rej" id="dllista" tabindex="0"><table><thead><tr><th class="n"><?= h(t('Núm.')) ?></th><th><?= h(t('Hora')) ?></th><th><?= h(t('Term.')) ?></th><th><?= h(t('Treballador')) ?></th><th><?= h(t('Forma')) ?></th><th class="n"><?= h(t('Total')) ?></th></tr></thead><tbody id="dtics"></tbody></table></div></div>
   <?php // 2.913 (22/12/2026, l'usuari: «imprimir tickets: tienda y fecha, todos los tickets de arriba abajo, iluminamos el que queremos y al lado lo que tiene; después lo imprimimos o lo miramos»): botó per imprimir el tiquet triat ?>
-  <div class="dcol"><h3><?= h(t('Tiquet')) ?> <b id="dtnum"></b><button type="button" id="dtimp" style="margin-left:8px;font-size:14px;font-weight:700;color:#000;padding:2px 10px;cursor:pointer" title="<?= h(t('Imprimir aquest tiquet')) ?>">🖨 <?= h(t('Imprimir')) ?></button></h3><div class="dtic" id="dtic"></div></div>
+  <div class="dcol"><h3><?= h(t('Tiquet')) ?> <b id="dtnum"></b><button type="button" id="dtimp"<?= isset($_GET['tiq']) ? '' : ' hidden' ?> style="margin-left:8px;font-size:14px;font-weight:700;color:#000;padding:2px 10px;cursor:pointer" title="<?= h(t('Imprimir aquest tiquet')) ?>">🖨 <?= h(t('Imprimir')) ?></button></h3><div class="dtic" id="dtic"></div></div>
   <div class="dcol"><h3><?= h(t('Caixa')) ?> <b id="dzn"></b></h3>
    <div class="dznav"><button type="button" id="dzant">◀ <?= h(t('Z anterior')) ?></button><button type="button" id="dzact"><?= h(t('Z actual')) ?></button><button type="button" id="dzseg"><?= h(t('Z següent')) ?> ▶</button></div>
    <div class="dcaixes" id="dcaixes"></div></div>
