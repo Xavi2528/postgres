@@ -31,6 +31,12 @@ function botigues_obertes(): array {
     try { foreach (q('SELECT DISTINCT botiga FROM tpvwin_agent WHERE token_h IS NOT NULL') as $r) $o[] = (int)$r['botiga']; } catch (Throwable $e) {}
     return array_values(array_unique($o));
 }
+/** 2.921: monedes i bitllets d'una Z tancada (t24cie em_xx = sortida, em_xxc = canvi): [[nom, sortida, canvi], ...] */
+function bt_monedes(array $c): array {
+    $N = ['01' => '1 cènt.', '02' => '2 cènt.', '05' => '5 cènt.', '10' => '10 cènt.', '20' => '20 cènt.', '50' => '50 cènt.', 'e1' => '1 €', 'e2' => '2 €', 'e5' => '5 €', 'e10' => '10 €', 'e20' => '20 €', 'e50' => '50 €', 'e100' => '100 €', 'e200' => '200 €'];
+    $o = []; foreach ($N as $k => $nm) { $s = (int)round((float)($c['em_' . $k] ?? 0)); $q = (int)round((float)($c['em_' . $k . 'c'] ?? 0)); if ($s || $q) $o[] = [$nm, $s, $q]; }
+    return $o;
+}
 // Efectiu que ha entrat a caixa per un tiquet (com el tpvweb: si ha pagat una part amb una altra forma, només l'efectiu)
 // (tiquet en negatiu amb forma = devolució: els diners surten pel moviment de sortida, el tiquet no toca l'efectiu; tpvweb 1.92)
 define('EFE_TIC', 'CASE WHEN ' . tic_tot('h.') . ' < 0 AND h.tpv_cob IS NOT NULL THEN 0 WHEN COALESCE(h.tpv_efe,0) < ' . tic_tot('h.') . ' THEN GREATEST(COALESCE(h.tpv_efe,0),0) ELSE ' . tic_tot('h.') . ' END');
@@ -99,7 +105,7 @@ if ($api) {
             // Com l'INFORME TRESORERIA del tpvwin (TpvCie): saldo anterior + efectiu, la suma de cada tipus de moviment, fiat a clients i TOTAL
             // oberta = és a T23SAL (encara que el tpvweb n'hagi reservat el número a T24CIE)
             $sal = q1('SELECT num_fec, num_hor, tic_zant, num_ape FROM t23sal WHERE tienda = ? AND `any` = ? AND num_z = ?', [$tda, $y, $z]);
-            $cie = $sal ? null : q1('SELECT num_fec, num_hor, tic_zant, num_ape, tic_sal, tic_can, tic_cua, tot_cai FROM t24cie WHERE tienda = ? AND `any` = ? AND num_z = ?', [$tda, $y, $z]);
+            $cie = $sal ? null : q1('SELECT * FROM t24cie WHERE tienda = ? AND `any` = ? AND num_z = ?', [$tda, $y, $z]);
             $cab = $cie ?? $sal ?? [];
             $ini = round((float)($cab['tic_zant'] ?? 0), 2);
             $v = q1('SELECT COUNT(*) n, SUM(CASE WHEN ' . tic_tot('h.') . ' < 0 THEN 1 ELSE 0 END) neg, MIN(h.tpv_fec) f1, MIN(h.tpv_hor) h1, COALESCE(SUM(' . tic_tot('h.') . '),0) tot, COALESCE(SUM(' . EFE_TIC . '),0) efe
@@ -116,6 +122,7 @@ if ($api) {
             $caixes[] = ['y' => $y, 'z' => $z, 'tancada' => (bool)$cie, 'fec' => $cab['num_fec'] ?? $v['f1'], 'hora' => $cab['num_hor'] ?? $v['h1'], 'ape' => (int)($cab['num_ape'] ?? 0),
                          'ini' => $ini, 'n' => (int)$v['n'], 'neg' => (int)$v['neg'], 'vendes' => round((float)$v['tot'], 2), 'efe' => round((float)$v['efe'], 2),
                          'tipus' => $tipus, 'fiat' => round((float)$fiat['i'], 2), 'total' => $total, 'movs' => $movs,
+                         'mon' => $cie ? bt_monedes(array_change_key_case($cie, CASE_LOWER)) : [],   // 2.921
                          'tsal' => $cie ? round((float)$cie['tic_sal'], 2) : null, 'tcan' => $cie ? round((float)$cie['tic_can'], 2) : null, 'tcua' => $cie ? round((float)$cie['tic_cua'], 2) : null];
         }
         json_out(['ok' => 1, 'tics' => $tics, 'caixes' => $caixes]);
@@ -140,7 +147,7 @@ $TX = ['Tiquets' => t('Tiquets'), 'cap' => t('No hi ha tiquets aquest dia.'), 't
        'Vendes efectiu' => t('Vendes en efectiu'), 'Entrades' => t('Entrades'), 'Sortides' => t('Sortides'), 'Total caixa' => t('Total caixa'),
        'Moviments' => t('Moviments'), 'capmov' => t('Cap moviment.'), 'Altres' => t('Cobrat amb altres formes (no és a la caixa)'), 'Vendes Z' => t('Vendes de la Z'),
        'oberta' => t('Oberta'), 'tancada' => t('Tancada'), 'Client' => t('Client'), 'Dependenta' => t('Dependenta'), 'Total' => t('Total'), 'capz' => t('Cap caixa aquest dia.'),
-       'Efectiu' => t('Efectiu'), 'Vendes' => t('Vendes'), 'Fiat' => t('FIAT CLIENTS'), 'Sortida' => t('SORTIDA'), 'Saldo' => t('SALDO'), 'Canvi' => t('CANVI'),
+       'Efectiu' => t('Efectiu'), 'Monedes' => t('Monedes i bitllets'), 'Vendes' => t('Vendes'), 'Fiat' => t('FIAT CLIENTS'), 'Sortida' => t('SORTIDA'), 'Saldo' => t('SALDO'), 'Canvi' => t('CANVI'),
        'Quadra' => t('QUADRA'), 'Quad neg' => t('QUADRAMENT NEGATIU'), 'Quad pos' => t('QUADRAMENT POSITIU'), 'Saldo ara' => t('SALDO (a caixa ara)'),'Hora' => t('Hora'), 'Cobrament' => t('Cobrament'), 'Article' => t('Article'), 'Quant' => t('Quantitat'),
        'Sense' => t('Fet sense connexió'), 'Paper' => t('referència del paper'), 'Arribat' => t('arribat al servidor el'), 'Preu' => t('Preu'), 'Import' => t('Import')];
 $titD = isset($_GET['tiq']) ? 'Imprimir Tiquets' : 'Dia a dia Botigues';   // 2.914
@@ -325,6 +332,10 @@ finestra($titD, 'tresoreria', [['txt', 'Pantalla', 'href:botigues.php'], '|', ['
         h += '<tr class="quad"><td>' + esc(+c.tcua === 0 ? TX.Quadra : (c.tcua > 0 ? TX['Quad neg'] : TX['Quad pos'])) + '</td><td class="n ' + (+c.tcua === 0 ? 'mes' : 'menys') + '">' + eu(Math.abs(c.tcua)) + '</td></tr>';
       } else if (!c.tancada) h += '<tr class="sal"><td>' + esc(TX['Saldo ara']) + '</td><td class="n">' + eu(c.total) + ' €</td></tr>';
       h += '</table>';
+      // 2.921 (22/12/2026, l'usuari: «en la Z, que lo ves todo, tiene que haber monedas»): sortida i canvi de cada moneda i bitllet
+      if (c.mon && c.mon.length) h += '<details class="det" data-z="m' + c.z + '"' + ' open' + '><summary>' + esc(TX.Monedes) + '</summary><table><tr class="mov"><td></td><td class="n"><b>' + esc(TX.Sortida) + '</b></td><td class="n"><b>' + esc(TX.Canvi) + '</b></td></tr>' + c.mon.map(function (m) {
+        return '<tr class="mov"><td>' + esc(m[0]) + '</td><td class="n">' + (m[1] || '') + '</td><td class="n">' + (m[2] || '') + '</td></tr>';
+      }).join('') + '</table></details>';
       if (c.movs.length) h += '<details class="det" data-z="' + c.z + '"' + (obertes[c.z] ? ' open' : '') + '><summary>' + esc(TX.Moviments) + ' (' + c.movs.length + ')</summary><table>' + c.movs.map(function (m) {
         return '<tr class="mov"><td>' + esc(m.h) + ' ' + esc(m.d) + (m.n ? ' · ' + esc(m.n) : '') + (m.c ? ' · ' + esc(m.c) : '') + (m.j ? ' <span class="mut">(' + esc(m.j) + ')</span>' : '') + '</td><td class="n">' + eu(m.i) + '</td></tr>';
       }).join('') + '</table></details>';
