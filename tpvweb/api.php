@@ -1080,9 +1080,11 @@ if ($a === 'clientes') {
                     AND (g_des LIKE ? OR g_nom LIKE ? OR CAST(g_cod AS CHAR) = ? OR g_dni LIKE ? OR REPLACE(REPLACE(COALESCE(g_te1, ''), ' ', ''), '.', '') LIKE ?)
                     ORDER BY n LIMIT 40", [$l, $l, $s, $l, $lt]);
             } else {
-                $rows = q("SELECT 0 tie, cli_cod c, COALESCE(NULLIF(TRIM(cli_raz), ''), cli_nom) n, cli_te1 tel, cli_pob pob FROM `$B`.clients WHERE cli_baj IS NULL
+                $rows = q("SELECT 0 tie, cli_cod c, COALESCE(NULLIF(TRIM(cli_raz), ''), cli_nom) n, cli_te1 tel, cli_pob pob, cli_pob1 pob1 FROM `$B`.clients WHERE cli_baj IS NULL
                     AND (cli_raz LIKE ? OR cli_nom LIKE ? OR CAST(cli_cod AS CHAR) = ? OR cli_dni LIKE ? OR REPLACE(REPLACE(COALESCE(cli_te1, ''), ' ', ''), '.', '') LIKE ?)
                     ORDER BY n LIMIT 40", [$l, $l, $s, $l, $lt]);
+                // 5.138 (l'usuari: «para que en la tienda salgan los clientes de albarans: Població de entrega con el número de tienda»): &cob=A, només els d'aquesta botiga
+                if (($_GET['cob'] ?? '') === 'A') $rows = array_values(array_filter($rows, fn($r) => cob_botiga_pob($r['pob1'] ?? '') === $tieAra));
             }
         } catch (Throwable $e) { error_log('tpvweb clientes ' . $o . ': ' . $e->getMessage()); json_out([]); }
         json_out(array_map(fn($r) => ['c' => 0, 'n' => (string)$r['n'], 't' => 1, 'tel' => $r['tel'], 'pob' => $r['pob'], 'pl' => 0,
