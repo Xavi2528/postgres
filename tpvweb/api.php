@@ -1,7 +1,24 @@
 <?php
 require __DIR__ . '/inc/app.php'; require_login(true); require_once __DIR__ . '/inc/magatzem.php'; require_once __DIR__ . '/inc/ofertes.php'; require_once dirname(__DIR__) . '/erpweb/inc/enc_hores.php';   /* 4.25 */   // 3.13: ofertes (preu i quantitat màxima)
 $a = $_GET['a'] ?? '';
-require_once __DIR__ . '/inc/tanca_nit.php'; tpv_tanca_nit();   // 5.124: passada la mitjanit, fora qui no s'ha despedit (amb incidència)
+require_once __DIR__ . '/inc/tanca_nit.php'; $nitFora = tpv_tanca_nit();   // 5.124–5.125: passada l'hora límit de la nit, fora qui no s'ha despedit (amb incidència)
+// 5.125: el letrero ESTOY / NO ESTOY de mitjanit (caja.php, mNit). preg = s'ha d'ensenyar; fora = qui s'acaba de tancar (la caixa surt)
+if ($a === 'nit_estat') {
+    try {
+        $ls = nit_dins(); $f = $ls ? nit_fins() : 0;
+        json_out(['preg' => $ls && time() >= $f - NIT_LETRERO ? 1 : 0, 'fins' => $f ? date('H:i', $f) : '', 'seg' => $f ? max(0, $f - time()) : 0,
+                  'noms' => array_map(fn($t) => trim((string)$t['g_des']), $ls), 'fora' => $nitFora, 'queden' => nit_queden()]);
+    } catch (Throwable $e) { error_log('tpvweb nit_estat: ' . $e->getMessage()); json_out(['preg' => 0, 'fora' => $nitFora]); }
+}
+if (($a === 'nit_estoy' || $a === 'nit_noestoy') && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_check();
+    try {
+        if ($a === 'nit_noestoy') json_out(['ok' => 1, 'fora' => array_merge($nitFora, tpv_tanca_nit(true)), 'queden' => nit_queden()]);
+        $ls = nit_dins(); if (!$ls) json_out(['ok' => 1, 'fins' => '']);
+        $f = nit_seguir(implode(', ', array_map(fn($t) => trim((string)$t['g_des']), $ls)));
+        json_out(['ok' => 1, 'fins' => date('H:i', $f), 'torna' => date('H:i', $f - NIT_LETRERO)]);
+    } catch (Throwable $e) { error_log('tpvweb ' . $a . ': ' . $e->getMessage()); json_out(['error' => 'No se ha podido guardar: ' . err_msg($e)], 500); }
+}
 
 /** Gestió → CAIXER/A → «PROVES: sense codi de treballador»: es fitxa sense demanar el codi. */
 function sin_codigos(): bool { if (web_real()) return false; require_once __DIR__ . '/inc/ajustes.php'; return !empty(ajustes()['sin_codigos']); }   // web real: sempre amb codi
