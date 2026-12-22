@@ -195,7 +195,7 @@ finestra($titD, 'tresoreria', [['txt', 'Pantalla', 'href:botigues.php'], '|', ['
 .diadia .caixa details.det summary{cursor:pointer;color:#1d3f73}
 .diadia .caixa .altres{margin-top:6px;border-top:1px dashed #999;padding-top:4px;font-size:12px;color:#444}
 /* 2.916 (l'usuari, amb foto: «el ticket ha de ser más ancho y ha de poner el cliente»): Imprimir Tiquets sense la columna Caixa ni el refresc */
-.diadia.tiq .dcols{grid-template-columns:minmax(700px,1.5fr) minmax(420px,1fr)}.diadia.tiq .dcols>.dcol:nth-child(3),.diadia.tiq .drefr{display:none}.diadia.tiq .dtic{font-size:16px}
+/* 2.919 (l'usuari: «déjamelo como estaba, solo poner el cliente»): la pantalla com abans, amb les 3 columnes i el refresc */
 @media (max-width:900px){.diadia .dcols{grid-template-columns:1fr}}
 </style>
 <div class="diadia<?= isset($_GET['tiq']) ? ' tiq' : '' ?>" id="diadia" data-tx="<?= h(json_encode($TX, JSON_UNESCAPED_UNICODE)) ?>">
@@ -259,7 +259,7 @@ finestra($titD, 'tresoreria', [['txt', 'Pantalla', 'href:botigues.php'], '|', ['
   var falta = 10, hhmmss = function () { var d = new Date(); return [d.getHours(), d.getMinutes(), d.getSeconds()].map(function (x) { return String(x).padStart(2, '0'); }).join(':'); };
   setInterval(function () {
     if (document.hidden) { $('drel').textContent = '⏸'; return; }
-    if (TIQ) return;   // 2.916: a Imprimir Tiquets no es refresca sol (no canvia el tiquet triat)
+    // 2.919: també a Imprimir Tiquets es refresca (com abans); el tiquet triat a mà es queda
     if (--falta <= 0) { falta = 10; carrega(true); $('dult').textContent = hhmmss(); }
     $('drel').textContent = falta;
   }, 1000);
