@@ -338,7 +338,10 @@ finestra($titD, 'tresoreria', [['txt', 'Pantalla', 'href:botigues.php'], '|', ['
       }).join('') + '<tr class="tot"><td>' + esc(TX.Total) + '</td><td class="n">' + eu(c.tsal || 0) + '</td><td class="n">' + eu(c.tcan || 0) + '</td></tr></table></details>';   // 2.924 (l'usuari: «el total de sortida y el total de cambio»)
       if (c.movs.length) h += '<details class="det" data-z="' + c.z + '"' + (obertes[c.z] ? ' open' : '') + '><summary>' + esc(TX.Moviments) + ' (' + c.movs.length + ')</summary><table>' + c.movs.map(function (m) {
         return '<tr class="mov"><td>' + esc(m.h) + ' ' + esc(m.d) + (m.n ? ' · ' + esc(m.n) : '') + (m.c ? ' · ' + esc(m.c) : '') + (m.j ? ' <span class="mut">(' + esc(m.j) + ')</span>' : '') + '</td><td class="n">' + eu(m.i) + '</td></tr>';
-      }).join('') + '</table></details>';
+      }).join('') + (function () {   // 2.925 (l'usuari: «la suma de los movimientos abajo; en estas listas poner las sumas siempre va bien»)
+        var s = {0: 0, 1: 0, x: 0}; c.movs.forEach(function (m) { var k = +m.t === 0 ? 0 : (+m.t === 1 ? 1 : 'x'); s[k] += +m.i || 0; });
+        return '<tr class="tot"><td>' + esc(TX.Entrades) + '</td><td class="n mes">+ ' + eu(s[0]) + '</td></tr><tr class="tot"><td>' + esc(TX.Sortides) + '</td><td class="n menys">− ' + eu(s[1]) + '</td></tr>' + (s.x ? '<tr class="tot"><td>' + esc(TX.Total) + ' (altres)</td><td class="n neu">' + eu(s.x) + '</td></tr>' : '');
+      })() + '</table></details>';
       return h + '</div>';
     }).join('');
   }
