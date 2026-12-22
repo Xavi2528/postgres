@@ -304,9 +304,9 @@ $nomsAlm = []; $nomsFab = f_opciones('gfab'); $nomsTip = f_opciones('gtipo');   
 // 2.894 (l'usuari: «aún me falta sitio para los letreros» · «en producción, tipo de artículo y fabricación sí que ha de caber»): cada columna tan ampla com el nom més llarg de la seva taula
 $ampla = fn(array $noms) => max(6, min(30, 1 + max(array_map(fn($x) => mb_strlen(trim((string)$x)), $noms ?: ['']))));
 // 2.894 (l'usuari: «la producción la has hecho muy ancha» · «fabricación como producción son muy grandes»): només els noms de les línies d'aquest albarà
-$wProd = min(23, 3 + $ampla(array_column($grupsProd, 'des')));   // 2.900 (l'usuari: «pa llarga fermentació no se ve»): 3 lletres més
+$wProd = min(25, 5 + $ampla(array_column($grupsProd, 'des')));   // 2.900 (l'usuari: «pa llarga fermentació no se ve» · «en lo que son letras, 5 espacios más»): 5 lletres més
 $usats = fn(string $k, array $noms) => array_map(fn($l) => $noms[(string)($l[$k] ?? '')] ?? '', $lin);
-$wFab = min(19, 3 + $ampla($usats('lin_cfab', $nomsFab))); $wTip = min(19, 3 + $ampla($usats('lin_mod', $nomsTip)));   // 2.900: 3 lletres més
+$wFab = min(21, 5 + $ampla($usats('lin_cfab', $nomsFab))); $wTip = min(21, 5 + $ampla($usats('lin_mod', $nomsTip)));   // 2.900: 5 lletres més
 $fila = function (int $i, array $l) use ($bloquejat, $artsNo, $grupsProd, $nomsAlm, $nomsFab, $nomsTip, $wProd, $wFab, $wTip): string {
     $gp = $grupsProd[(int)($l['lin_art'] ?? 0)] ?? ['cod' => '', 'des' => ''];
     // camp amagat amb el codi (el que es desa) + casella de només lectura amb el nom
