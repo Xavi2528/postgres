@@ -66,9 +66,9 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
       <button class="fx" type="button" id="btnSor"><span class="ic">🚪</span>Sortir</button>
       <button class="fx" type="button" id="btnPres"><span class="ic">🕘</span>Presència</button>
       <button class="fx" type="button" id="btnFun"><span class="ic">🛠️</span>Funcions</button>
-      <button class="fx" type="button" id="btnCre"><span class="ic">💳</span>Cobros</button>
+      <button class="fx" type="button" id="btnCre" hidden style="display:none"><span class="ic">💳</span>Cobros</button>
       <?php // 25/11/2026 (l'usuari): Moviment passa a Funcions (botó MOVIMENTS → caja.php?mov=1); aquí queda amagat ?>
-      <button class="fx" type="button" id="btnMov" hidden style="display:none"><span class="ic">👛</span>Moviment</button>
+      <button class="fx" type="button" id="btnMov"><span class="ic">👛</span>Moviments</button><?php /* 5.147 (22/12/2026, l'usuari: «abajo, lo que es Cobros se ha de volver a convertir en Moviments») */ ?>
     </div>
   </section>
 </div>
