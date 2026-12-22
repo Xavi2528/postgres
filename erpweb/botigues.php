@@ -334,7 +334,7 @@ finestra($titD, 'tresoreria', [['txt', 'Pantalla', 'href:botigues.php'], '|', ['
   $('dbots').onclick = function (e) {
     var b = e.target.closest('[data-t]'); if (!b) return;
     document.querySelectorAll('#dbots button').forEach(function (x) { x.classList.toggle('on', x === b); });
-    tda = +b.dataset.t; curZ = null; carrega('act'); $('dllista').focus();
+    tda = +b.dataset.t; curZ = null; carrega('dia'); $('dllista').focus();   // 2.920 (l'usuari: «cuando entras, con la fecha de hoy no sale nada; has de mover la fecha»): s'obre amb el dia que hi ha posat (avui)
   };
   $('dtics').onclick = function (e) { var r = e.target.closest('[data-i]'); if (r) { tria(+r.dataset.i); $('dllista').focus(); } };
   $('dllista').onkeydown = function (e) {
