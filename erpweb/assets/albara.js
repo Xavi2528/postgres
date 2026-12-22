@@ -10,6 +10,24 @@
   var nfila = tbody ? tbody.rows.length : 0;
   function pregunta(text, avis) { return window.erpPregunta ? window.erpPregunta(text, avis) : Promise.resolve(avis ? (alert(text), true) : confirm(text)); }
   function num(v) { v = String(v || '').replace(',', '.'); var n = parseFloat(v); return isNaN(n) ? 0 : n; }
+  // 2.903 (22/12/2026, l'usuari: «si un albarán no tiene nada, no se graba; lo has de bloquear antes»): un document NOU sense cap línia
+  // no s'envia mai (ni Desar, ni Intro al final, ni Esc, ni Sortir › Desar): no gasta número. Amb Sortir, simplement surt.
+  function buit() {
+    if (form.dataset.nou !== '1' || !tbody) return false;
+    var ple = Array.prototype.filter.call(tbody.querySelectorAll('tr'), function (tr) { var a = tr.querySelector('.art'), d = tr.querySelector('.des'); return (a && a.value.trim() !== '' && a.value.trim() !== '0') || (d && d.value.trim() !== ''); });
+    if (!ple.length) return true;
+    if (form.dataset.d === 'com') return false;   // previsió: pot anar sense preu
+    var t = 0; ple.forEach(function (tr) { var q = function (c) { var e = tr.querySelector('.' + c); return e ? num(e.value) : 0; }; t += (q('can') - q('dev')) * q('pre') * (1 - q('dto') / 100); });
+    return Math.abs(t) < 0.005;   // «si está a cero, no se graba»
+  }
+  function aturaBuit() {
+    if (!buit()) return false;
+    var s = form.querySelector('input[name="sortir"]'); if (s && s.value === '1') { location = 'inici.php'; return true; }
+    var g = form.querySelector('input[name="seguent"]'); if (g) g.value = '';
+    pregunta('L\'albarà no té cap línia o està a zero: no es desa i no gasta cap número.', true); return true;
+  }
+  form.addEventListener('submit', function (ev) { if (aturaBuit()) { ev.preventDefault(); ev.stopImmediatePropagation(); } }, true);
+  var envia = form.submit; form.submit = function () { if (!aturaBuit()) envia.call(form); };
   function fix(n, d) { return (Math.round(n * Math.pow(10, d)) / Math.pow(10, d)).toFixed(d); }
   function api(params) {
     return fetch('api.php?' + params, { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })

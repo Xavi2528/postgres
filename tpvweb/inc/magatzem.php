@@ -293,6 +293,10 @@ function dev_oficina(string $fec, array $abans, array $ara, string $albAbans): s
     if ($cab && trim((string)$cab['alb_fact']) !== '')
         throw new RuntimeException("Les devolucions d'aquest dia ja són a l'albarà $albAbans i està FACTURAT: no es poden modificar.");
     if (!$cab) $cab = q1("SELECT * FROM `$B`.albcab WHERE `any` = ? AND alb_cli = ? AND alb_fec = ? AND (alb_fact IS NULL OR alb_fact = '') ORDER BY alb_num LIMIT 1", [$any, $cli, $fec]);
+    // Caixa 5.131 (22/12/2026, l'usuari: «cuando entran devoluciones, siempre busca el primer albarán de ese cliente del día. Nunca haga un
+    // albarán en negativo. Tampoco se acepta»): sense albarà del dia del client de la botiga, les devolucions no es desen (no es crea cap albarà)
+    if (!$cab && array_filter($dif, fn($v) => $v > 0))
+        throw new RuntimeException('No hi ha cap albarà del client ' . $cli . ' del ' . date('d/m/Y', strtotime($fec)) . ' a l\'Oficina: les devolucions no es poden desar (no es fa cap albarà en negatiu).');
     if (!$cab) {
         if (!array_filter($dif, fn($v) => $v > 0)) return '';
         $n = (int)(q1("SELECT COALESCE(MAX(alb_num), 0) + 1 n FROM `$B`.albcab WHERE `any` = ? AND alb_serie = ? FOR UPDATE", [$any, $serie])['n'] ?? 1);
@@ -332,6 +336,9 @@ function dev_oficina(string $fec, array $abans, array $ara, string $albAbans): s
     $ls = q("SELECT lin_iva, lin_imp FROM `$B`.alblin WHERE `any` = ? AND lin_clave = ?", [$any, $clave]);
     if (!$ls && str_starts_with((string)$cab['alb_ref'], 'Devolucions botiga')) { ex("DELETE FROM `$B`.albcab WHERE `any` = ? AND alb_clave = ?", [$any, $clave]); return ''; }
     dev_oficina_totals($B, $any, $clave, $ls, $tip, (float)$cab['alb_dto']);
+    // Caixa 5.131: l'albarà no pot quedar en negatiu (més devolucions que el que s'ha servit): no s'accepta
+    $tt = (float)(q1("SELECT alb_pts FROM `$B`.albcab WHERE `any` = ? AND alb_clave = ?", [$any, $clave])['alb_pts'] ?? 0);
+    if ($tt < -0.004) throw new RuntimeException('Amb aquestes devolucions l\'albarà ' . $cab['alb_serie'] . '-' . $cab['alb_num'] . ' quedaria en negatiu (' . number_format($tt, 2, ',', '.') . ' €): no s\'accepta. Revisa les quantitats.');
     return $clave;
 }
 

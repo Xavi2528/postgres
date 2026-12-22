@@ -34,8 +34,34 @@ function fac_modificable(int $any, string $f): bool {
     return !q1('SELECT 1 x FROM diario WHERE `any` = ? AND (lin_tras = ? OR lin_tras LIKE ?) LIMIT 1', [$any, '3/' . $f, '3/' . $f . '-%']);   // 3/ = factura de venda (TrasCon.pas)
 }
 
+// 2.903 (22/12/2026, l'usuari: «ha de haber la papelera para borrar de tal albarán a tal albarán»): esborrar de cop d'un número a un altre
+// d'una sèrie. Demana la contrasenya de qui ho fa (util = esb..., control central 2.513). Se salten els facturats, els rebuts per la botiga
+// i els de recompte d'stock (sèrie G): es diu quants.
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['util'] ?? '') === 'esb_rang') {
+    csrf_check();
+    try {
+        $sr = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($_POST['r_serie'] ?? ''))); $de = (int)($_POST['r_de'] ?? 0); $fins = (int)($_POST['r_a'] ?? 0);
+        if ($sr === '' || $de <= 0 || $fins <= 0) throw new RuntimeException('Posa la sèrie i els números de i a.');
+        if ($fins < $de) [$de, $fins] = [$fins, $de];
+        if ($fins - $de > 499) throw new RuntimeException('Com a molt 500 de cop.');
+        $pdo = db(); $pdo->beginTransaction(); $fets = []; $salt = [];
+        foreach (q("SELECT * FROM `$TC` WHERE `any` = ? AND alb_serie = ? AND alb_num BETWEEN ? AND ? ORDER BY alb_num FOR UPDATE", [$any, $sr, $de, $fins]) as $c) {
+            $kk = (string)$c['alb_clave']; $nm = $c['alb_serie'] . '-' . $c['alb_num'];
+            if (!empty($c['alb_fact']) || (!$COM && ($sr === SERIE_REGUL || alb_rebut($any, $kk)))) { $salt[] = $nm; continue; }
+            ex("DELETE FROM `$TL` WHERE `any` = ? AND lin_clave = ?", [$any, $kk]);
+            ex("DELETE FROM `$TC` WHERE `any` = ? AND alb_clave = ?", [$any, $kk]);
+            prv_alliberar($any, $COM, (string)$c['alb_serie'], (int)$c['alb_num']);
+            if ($COM && !empty($c['com_tie'])) prv_forn($pdo, (int)$c['com_tie'], (string)$c['alb_fec'], (string)$c['alb_via']);
+            if (!$COM) { albpag_baixa($any, $kk); ex("UPDATE comcab SET alb_fact = NULL WHERE `any` = ? AND alb_fact = ?", [$any, $kk]); }
+            $fets[] = $nm;
+        }
+        $pdo->commit();
+        $txt = count($fets) . ' esborrats' . ($fets ? ' (' . $fets[0] . (count($fets) > 1 ? ' … ' . end($fets) : '') . ')' : '') . ($salt ? '; no esborrats (facturats o rebuts): ' . implode(', ', array_slice($salt, 0, 20)) : '');
+        header("Location: $SELF?nou=1&s=" . rawurlencode($sr) . '&esbr=' . rawurlencode($txt)); exit;
+    } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); error_log('erpweb albara esb_rang: ' . $e->getMessage()); $err = $e instanceof PDOException ? motivo_bd($e) : $e->getMessage(); }
+}
 // Utilitats de l'albarà (botó d'eines): duplicar-lo o esborrar-lo
-if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['util'])) {
+elseif (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['util'])) {
     csrf_check();
     try {
         $pdo = db(); $pdo->beginTransaction();
@@ -89,6 +115,14 @@ elseif (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $c = q1('SELECT cli_cod, cli_for FROM clients WHERE cli_cod = ?', [$cli]); if (!$c) throw new RuntimeException('El client ' . $cli . ' no existeix.');
         $via = trim((string)($_POST['alb_via'] ?? '')); $via = preg_match('/^[1-9]$/', $via) ? $via : null;
         $dto = (float)str_replace(',', '.', (string)($_POST['alb_dto'] ?? '0'));
+        // 2.903 (l'usuari: «si hacemos un albarán que no hay nada, no puede generar un número nuevo»): un document nou sense cap línia no es desa
+        // 2.903 (l'usuari: «si está a cero, no se graba»): un albarà NOU amb total 0 tampoc (les previsions sí: poden no tenir preu)
+        $pl = fn($l, $c) => (float)str_replace(',', '.', (string)($l[$c] ?? '0'));
+        $postL = array_filter((array)($_POST['l'] ?? []), fn($l) => (int)($l['art'] ?? 0) > 0 || trim((string)($l['des'] ?? '')) !== '');
+        if ($k === '' && !$postL)
+            throw new RuntimeException(($COM ? 'La previsió' : 'L\'albarà') . ' no té cap línia: no s\'ha desat i no gasta cap número.');
+        if ($k === '' && !$COM && abs(array_sum(array_map(fn($l) => alb_import_linia($pl($l, 'can'), $pl($l, 'dev'), $pl($l, 'pre'), $pl($l, 'dto')), $postL))) < 0.005)
+            throw new RuntimeException('L\'albarà està a zero: no s\'ha desat i no gasta cap número.');
         if ($k === '') {                                                         // albarà nou: següent número de la sèrie
             $serie = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($_POST['alb_serie'] ?? 'A'))) ?: 'A';
             if (!$COM && $serie === SERIE_REGUL) throw new RuntimeException('La sèrie G és dels recomptes d\'stock (Regularitzar stock botigues): tria\'n una altra.');   // 2.828
@@ -153,6 +187,7 @@ elseif (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 }
 if (isset($_GET['desat'])) $msg = t($COM ? 'Previsió desada' : 'Albarà desat') . ': ' . preg_replace('/[^A-Za-z0-9-]/', '', (string)$_GET['desat']) . '.';
 if (isset($_GET['duplicat'])) $msg = t($COM ? 'Previsió copiada de' : 'Albarà copiat de') . ' ' . preg_replace('/[^A-Za-z0-9-]/', '', (string)$_GET['duplicat']) . '.';
+if (isset($_GET['esbr'])) $msg = mb_substr(preg_replace('/[^\p{L}0-9 ,.;:()…-]/u', '', (string)$_GET['esbr']), 0, 300);   // 2.903
 if (isset($_GET['esborrat'])) $msg = t($COM ? 'Previsió esborrada' : 'Albarà esborrat') . ': ' . preg_replace('/[^A-Za-z0-9-]/', '', (string)$_GET['esborrat']) . '.';
 if (isset($_GET['decom'])) $msg = t('Albarà fet de la previsió') . ' ' . preg_replace('/[^A-Za-z0-9-]/', '', (string)$_GET['decom']) . '.';
 
@@ -201,6 +236,7 @@ finestra('Albarans de Venda', 'albara', [
     ['compra', 'Previsions', $bloquejat ? null : 'id:bcom'], ['etiqueta', 'Etiqueta'], ['calendari', 'Albarans del dia', 'href:albarans.php?des=' . rawurlencode((string)$cab['alb_fec']) . '&fin=' . rawurlencode((string)$cab['alb_fec'])],
     ['llistat', 'Llistat Albarans', 'href:llistalb.php?doc=alb&torna=' . rawurlencode('albara.php' . ($nou ? '' : '?k=' . $k))],   // 2.199 (l'usuari): amb Impressora, Pantalla i Tornar
     ['eines', 'Utilitats', $nou ? null : 'id:butil'],   // 2.522: havia quedat dins del comentari de dalt i no sortia
+    ['esborrar', 'Esborrar albarans (de… a…)', 'id:besbr'],   // 2.903
     ['imprimir', 'Imprimir', 'id:bimprang'], '|',   // 2.151: filtres de document a document i de data a data
     ['desar', 'Desar (Ctrl+S)', $bloquejat ? null : 'submit:desar'], ['cercar', 'Cercar albarà (F2)', 'id:bcerca'], ['inf', 'INF', 'id:ainfb'], ['sortir', 'Sortir', 'href:inici.php'],
 ], $avis);
@@ -220,6 +256,26 @@ $m = fn($x) => number_format((float)$x, 2, ',', '.');
 <form method="post" id="fpassar" action="comanda.php?k=<?= h(rawurlencode($k)) ?>" hidden data-msg="<?= h(t('Passar la previsió') . ' ' . $cab['alb_serie'] . '-' . $cab['alb_num'] . ' ' . t('a albarà? (els canvis sense desar no hi aniran)')) ?>">
   <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="util" value="passar"></form>
 <?php endif; ?>
+<?php endif; ?>
+<?php if (!$COM): // 2.903: la paperera «de tal albarà a tal albarà» ?>
+<form method="post" id="fesbr" action="<?= $SELF ?>" hidden style="background:#fff3f3;border:2px solid #c00;border-radius:8px;padding:10px 14px;margin:6px 0;color:#000">
+  <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="util" value="esb_rang">
+  <b>🗑 <?= h(t('Esborrar albarans')) ?></b> &nbsp;
+  <label><?= h(t('Sèrie')) ?> <input name="r_serie" value="<?= h($cab['alb_serie']) ?>" style="width:4ch" required></label> &nbsp;
+  <label><?= h(t('Del')) ?> <input name="r_de" inputmode="numeric" class="n" style="width:8ch" required></label> &nbsp;
+  <label><?= h(t('al')) ?> <input name="r_a" inputmode="numeric" class="n" style="width:8ch" required></label> &nbsp;
+  <button type="submit" style="color:#000;background:#ffd6d6;border:1px solid #c00"><?= h(t('Esborrar')) ?></button>
+  <button type="button" class="sec" id="fesbr_no" style="color:#000"><?= h(t('Cancel·lar')) ?></button>
+  <span class="mut"><?= h(t('Els facturats o rebuts per la botiga no s\'esborren.')) ?></span>
+</form>
+<script>(function () { var f = document.getElementById('fesbr'), b = document.getElementById('besbr'); if (!f || !b) return;
+  b.addEventListener('click', function (e) { e.preventDefault(); f.hidden = !f.hidden; if (!f.hidden) f.elements.r_de.focus(); });
+  document.getElementById('fesbr_no').onclick = function () { f.hidden = true; };
+  var ok = false; f.addEventListener('submit', function (e) { if (ok) return; e.preventDefault(); e.stopImmediatePropagation();
+    var s = f.elements.r_serie.value.trim().toUpperCase(), a = f.elements.r_de.value.trim(), z = f.elements.r_a.value.trim();
+    (window.erpPregunta ? window.erpPregunta('<?= h(t('Esborrar els albarans')) ?> ' + s + '-' + a + ' … ' + s + '-' + z + '?') : Promise.resolve(confirm('?')))
+      .then(function (si) { if (si) { ok = true; if (f.requestSubmit) f.requestSubmit(); else f.submit(); } }); }, true);
+})();</script>
 <?php endif; ?>
 <?php // 2.510 (l'usuari: «en albarans i comandes també falta l'INF»): manual de la pantalla ?>
 <div id="ainf" hidden style="background:#fffbe6;border:1px solid #e0c96a;padding:8px 12px;border-radius:4px;margin:6px 0;color:#000">
