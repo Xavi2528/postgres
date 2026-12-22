@@ -2758,7 +2758,8 @@ function creDemanaCli() {   // el client (tiquets: d'aquesta botiga · albarans 
   setTimeout(() => cliModo(true), 80);   // 5.07 (l'usuari: «le das al buscar y no se abre el teclado»): el teclat sencer (també té els números)
   if (creK !== 'T') {   // 5.90 (l'usuari): ALBARANS obre ja amb tots els clients de facturació de l'Oficina, sense escriure res
     const n = cliObert; $('cliRes').innerHTML = '<p class="mut">Buscant els clients de facturació…</p>';
-    api('clientes', '&tots=1&o=F').then(l => { if (n !== cliObert || creK === 'T') return; cliFac = Array.isArray(l) ? l : []; if (!$('cliQ').value.trim()) cliPintaFac(); }).catch(() => {});
+    api('clientes', '&tots=1&o=F' + (creK === 'A' ? '&cob=A' : '')).then(l => { if (n !== cliObert || creK === 'T') return;   // 5.129: albarans = només els clients d'aquesta botiga (Població de repartiment)
+      cliFac = Array.isArray(l) ? l : []; if (!$('cliQ').value.trim()) cliPintaFac(); }).catch(() => {});
     return;
   }
   $('cliRes').innerHTML = '<p class="mut">Buscant els clients amb saldo…</p>';

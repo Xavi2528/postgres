@@ -536,6 +536,8 @@ if ($a === 'movs') {
 // (venciments) pendents: es marquen i es cobren com el cobrament d'albarans (albpag / venciment liquidat a la Subcompta Caixa de la botiga).
 // Sense documents pendents, o SORTIDA → proveïdor: només el nom al moviment.
 /** Documents pendents de cobrar d'un client: albarans no facturats (amb el que ja se n'ha cobrat) i venciments de factures pendents. */
+/** 5.129: la botiga de cobrament d'un client de facturació = el número del començament de la Població de repartiment («2 FIGARO» → 2); sense número → null. */
+function cob_botiga_pob(?string $pob): ?int { return preg_match('/^\s*(\d+)(\s|$)/u', (string)$pob, $m) ? (int)$m[1] : null; }
 function mov_pendents(PDO $pd, int $cli): array {
     $o = []; $any = (int)date('Y');
     $st = $pd->prepare("SELECT a.`any`, a.alb_clave, a.alb_serie, a.alb_num, a.alb_fec, a.alb_pts, COALESCE((SELECT SUM(p.lin_can) FROM albpag p WHERE p.`any` = a.`any` AND p.lin_clave = a.alb_clave), 0) cob
@@ -884,6 +886,11 @@ if ($a === 'cob_tiq') {                                        // TIQUETS fiats 
 }if ($a === 'cob_docs') {                                       // pendents d'un client de facturació: ?cli=&t=A|F
     $B = base_empresa(); if ($B === '' || !nombre_base_ok($B)) json_out(['error' => 'Esta tienda no trabaja con la Oficina: no hay albaranes ni facturas.'], 400);
     $t = ($_GET['t'] ?? 'A') === 'F' ? 'F' : 'A';
+    if ($t === 'A') {   // 5.129: els albarans d'un client només es cobren a la botiga de la seva Població de repartiment
+        $tieA = (int)($_SESSION['tienda_cod'] ?? 0);
+        try { $cb = cob_botiga_pob((string)(q1("SELECT cli_pob1 FROM `$B`.clients WHERE cli_cod = ?", [(int)($_GET['cli'] ?? 0)])['cli_pob1'] ?? '')); } catch (Throwable $e) { $cb = null; }
+        if ($cb !== $tieA) json_out(['error' => $cb === null ? 'Este cliente no tiene tienda en Dades Repartiment › Població: sus albaranes no se cobran en ninguna tienda.' : 'Los albaranes de este cliente se cobran en la tienda ' . $cb . '.'], 400);
+    }
     try { json_out(['docs' => array_values(array_filter(mov_pendents(pdo_mysql($B), (int)($_GET['cli'] ?? 0)), fn($d) => $d['tip'] === $t))]); }
     catch (Throwable $e) { error_log('tpvweb cob_docs: ' . $e->getMessage()); json_out(['error' => 'No se pudo leer la Oficina: ' . err_msg($e)], 500); }
 }
@@ -1041,8 +1048,11 @@ if ($a === 'clientes') {
     // 5.90 (19/12/2026, l'usuari: «los clientes de facturación han de pasar a ser clientes de la ficha de albaranes»): Cobros › ALBARANS, tots els de facturació
     if (!empty($_GET['tots']) && ($_GET['o'] ?? '') === 'F') {
         $B = base_empresa(); if ($B === '' || !nombre_base_ok($B)) json_out(['error' => 'Esta tienda no trabaja con la Oficina.'], 400);
-        try { $rows = q("SELECT cli_cod c, COALESCE(NULLIF(TRIM(cli_raz), ''), cli_nom) n, cli_te1 tel, cli_pob pob FROM `$B`.clients WHERE cli_baj IS NULL AND cli_cod > 0 ORDER BY n LIMIT 1500"); }
+        try { $rows = q("SELECT cli_cod c, COALESCE(NULLIF(TRIM(cli_raz), ''), cli_nom) n, cli_te1 tel, cli_pob pob, cli_pob1 pob1 FROM `$B`.clients WHERE cli_baj IS NULL AND cli_cod > 0 ORDER BY n LIMIT 1500"); }
         catch (Throwable $e) { error_log('tpvweb clientes F tots: ' . $e->getMessage()); json_out(['error' => 'No se pudo leer la Oficina.'], 500); }
+        // 5.129 (22/12/2026, l'usuari: «Dades Repartiment › Població marca la tienda que puede ver los albaranes para cobrar»; «si no lleva nada, no sale en ninguna parte»):
+        //   Cobros › ALBARANS (&cob=A): només els clients amb el número d'aquesta botiga al començament de la Població de repartiment («2 FIGARO»)
+        if (($_GET['cob'] ?? '') === 'A') { $tieA = (int)($_SESSION['tienda_cod'] ?? 0); $rows = array_values(array_filter($rows, fn($r) => cob_botiga_pob($r['pob1'] ?? '') === $tieA)); }
         json_out(array_map(fn($r) => ['c' => 0, 'n' => trim((string)$r['n']), 't' => 1, 'tel' => $r['tel'], 'pob' => $r['pob'], 'pl' => 0, 'ext' => ['o' => 'F', 'c' => (int)$r['c'], 'tie' => 0]], $rows));
     }
     if (!empty($_GET['tots'])) {
