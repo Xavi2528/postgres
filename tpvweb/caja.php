@@ -2942,7 +2942,8 @@ async function abreMov() {
     return /targ|tarj|visa|dat[aà]f/.test(x) ? '💳' : /cashdro/.test(x) ? '🏧' : /canvi|cambio|fons|fondo/.test(x) ? '🪙' : /bizum/.test(x) ? '📱' : /prove|compra|pagam|pago/.test(x) ? '🚚'
       : /retir|recoll|recog|banc|ingr/.test(x) ? '🏦' : /cr[eè]dit|fiat|fiad/.test(x) ? '🧾' : /encàrr|encarr|encarg|compte|cuenta/.test(x) ? '📦' : /sou|n[oò]mina|treball|trabaj/.test(x) ? '👤' : s == 1 ? '📤' : s == 0 ? '📥' : '📝'; };
   $('movTipos').innerHTML = j.tipos.length ? '<div class="movtiles">' + j.tipos.map(t => `<button type="button" class="movtile s${t.t}" data-t="${t.c}" data-n="${esc(t.d)}" data-s="${t.t}" data-cli="${+t.cli ? 1 : 0}"><span class="ic">${ico(t.d, t.t)}</span><b>${esc(t.d)}</b><small>${t.t == 1 ? '− SORTIDA' : (t.t == 0 ? '+ ENTRADA' : 'NO MOU EFECTIU')}${+t.cli && t.t != 2 ? (t.t == 1 ? ' · proveïdor' : ' · client') : ''}</small></button>`).join('')
-    + '<button type="button" class="movtile cob" id="movCob"><span class="ic">💶</span><b>COBROS I PAGAMENTS</b><small>clients · tiquets · albarans</small></button></div>'
+    + '<button type="button" class="movtile cob" id="movCob"><span class="ic">💶</span><b>COBROS</b><small>clients · tiquets · albarans</small></button>'
+    + '<button type="button" class="movtile cob" id="movPag"><span class="ic">🚚</span><b>PAGAMENTS</b><small>proveïdors</small></button></div>'   // 5.155 (l'usuari: «cobros i pagaments son dos iconos»)
     : '<p class="err">No hi ha cap tipus de moviment per al botó. Posa-ho a Gestió &gt; TIPUS MOVIMENTS (casella «Sale en el botón Moviment»).</p>';
   $('movLista').innerHTML = j.movs.length ? '<table style="width:100%">' + j.movs.map(m => `<tr><td>${esc(m.h)}</td><td>${esc(m.d)}<br><small>${esc(m.n || '')}</small></td><td style="text-align:right;color:${m.t == 1 ? '#b00020' : (m.t == 0 ? '#1b7f2a' : '#666')}">${m.t == 1 ? '−' : (m.t == 0 ? '+' : '')}${Number(m.i).toFixed(2).replace('.', ',')}</td></tr>`).join('') + '</table>' : '<small>Ninguno todavía.</small>';
   open('mMov');
@@ -2956,6 +2957,10 @@ if (new URLSearchParams(location.search).has('mov')) {
 // 2.93: client (cobrament) o proveïdor (pagament) del moviment, i els documents marcats
 let movX = {s: null, cli: 0, prov: 0, docs: []};
 $('movTipos').onclick = e => { if (e.target.closest('#movCob')) { shut('mMov'); abreCredit(); return; }   // 5.154: Cobros (TIQUETS / ALBARANS / FACTURES)
+  if (e.target.closest('#movPag')) {   // 5.155: PAGAMENTS = el moviment de sortida que demana proveïdor
+    const p = document.querySelector('#movTipos .movtile[data-s="1"][data-cli="1"]');
+    if (p) p.click(); else $('movErr').textContent = 'Cap tipus de moviment de sortida demana proveïdor: marca «Demana client» en un de sortida a Gestió › TIPUS MOVIMENTS.';
+    return; }
   const b = e.target.closest('[data-t]'); if (!b) return; movTipo = b.dataset.t; $('movTipTxt').textContent = (b.dataset.s == 1 ? 'SALIDA · ' : (b.dataset.s == 0 ? 'ENTRADA · ' : 'NEUTRE (no mou efectiu) · ')) + b.dataset.n; $('movImp').value = ''; $('movTxt').value = ''; $('movEnc').value = ''; $('movEncL').style.display = b.dataset.s == 1 ? '' : 'none'; $('movErr').textContent = ''; $('movTipos').style.display = 'none'; $('movForm').style.display = '';
   movX = {s: +b.dataset.s, cli: 0, prov: 0, docs: []}; $('movDocs').innerHTML = ''; $('movCliNom').textContent = '';
   const demana = b.dataset.cli == 1 && (b.dataset.s == 0 || b.dataset.s == 1);   // «Demana client»: entrada → client, sortida → proveïdor
