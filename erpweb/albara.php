@@ -350,6 +350,13 @@ $m = fn($x) => number_format((float)$x, 2, ',', '.');
     <label class="c"><span><?= h(t($COM ? 'Previsió' : 'Albarà')) ?></span><input id="codi" value="<?= h($cab['alb_num']) ?>" inputmode="numeric" class="n" style="width:8ch" placeholder="<?= h(t('(nou)')) ?>"
       title="<?= h(t('Escriu un número i prem Enter')) ?>"<?= $numNou ? '' : ' autofocus' ?>></label>
     <label class="c"><span><?= h(t('Data')) ?></span><input type="date" name="alb_fec" id="alb_fec" value="<?= h($cab['alb_fec']) ?>" required<?= $numNou ? ' autofocus' : '' ?>></label>
+    <?php // 2.906 (22/12/2026, l'usuari: «al lado de los números, dos iconos grandes para esborrar»): esborrar aquest albarà · esborrar de… a…
+    if (!$COM): ?><span class="besbg" style="display:inline-flex;gap:6px;margin-left:10px;vertical-align:middle">
+      <?php if (!$nou && !$bloquejat): ?><button type="button" id="besb1" tabindex="-1" title="<?= h(t('Esborrar aquest albarà')) ?>" style="display:inline-flex;align-items:center;gap:4px;font-size:16px;font-weight:700;color:#000;background:#ffe3e3;border:2px solid #c62828;border-radius:8px;padding:3px 10px"><?= icona_f('esborrar', 26) ?> <?= h(t('Esborrar')) ?></button><?php endif; ?>
+      <button type="button" id="besbr2" tabindex="-1" title="<?= h(t('Esborrar albarans (de… a…)')) ?>" style="display:inline-flex;align-items:center;gap:4px;font-size:16px;font-weight:700;color:#000;background:#ffe3e3;border:2px solid #c62828;border-radius:8px;padding:3px 10px"><?= icona_f('esb_rang', 30) ?> <?= h(t('Del… al…')) ?></button>
+    </span><script>(function () { var a = document.getElementById('besbr2'), b = document.getElementById('besbr'), u = document.getElementById('besb1');
+      if (a && b) a.onclick = function () { b.click(); };
+      if (u) u.onclick = function () { var x = document.querySelector('#mutil button[value="esborrar"]'); if (x) x.click(); }; })();</script><?php endif; ?>
     <?php /* 2.888 (21/12/2026, l'usuari: «esas dos flechas ya las puedes eliminar, no sirven para nada, porque tenemos buscar, F2»): fora les fletxes anterior/següent dels documents */ ?>
   </div>
   <div class="fila">
