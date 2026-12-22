@@ -303,7 +303,7 @@ if ($codis) {
 $nomsAlm = []; $nomsFab = f_opciones('gfab'); $nomsTip = f_opciones('gtipo');   // 2.894 (l'usuari: «el almacén se pone el número, no hace falta el nombre»)
 // 2.894 (l'usuari: «aún me falta sitio para los letreros» · «en producción, tipo de artículo y fabricación sí que ha de caber»): cada columna tan ampla com el nom més llarg de la seva taula
 $ampla = fn(array $noms) => max(6, min(30, 1 + max(array_map(fn($x) => mb_strlen(trim((string)$x)), $noms ?: ['']))));
-$wProd = $ampla(f_opciones('gprod')); $wFab = $ampla($nomsFab); $wTip = $ampla($nomsTip);
+$wProd = min(20, $ampla(array_column($grupsProd, 'des')));   // 2.894 (l'usuari: «la producción la has hecho muy ancha»): els noms d'aquest albarà, com a molt 20 $wFab = $ampla($nomsFab); $wTip = $ampla($nomsTip);
 $fila = function (int $i, array $l) use ($bloquejat, $artsNo, $grupsProd, $nomsAlm, $nomsFab, $nomsTip, $wProd, $wFab, $wTip): string {
     $gp = $grupsProd[(int)($l['lin_art'] ?? 0)] ?? ['cod' => '', 'des' => ''];
     // camp amagat amb el codi (el que es desa) + casella de només lectura amb el nom
