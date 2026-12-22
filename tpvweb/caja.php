@@ -2972,7 +2972,12 @@ $('movCliBtn').onclick = () => {
     const cod = c.ext ? c.ext.c : 0; if (!cod) return;
     $('movCliNom').textContent = c.n + ' (' + (esCli ? 'cliente' : 'proveedor') + ' #' + cod + ')'; $('movDocs').innerHTML = '';
     movX.nom = c.n; movDesc();   // 2.94: la descripció es posa sola (COB./PAG. + nom; amb documents, els números)
-    if (!esCli) { movX.prov = cod; movX.cli = 0; movX.docs = []; movDesc(); $('movImp').focus(); return; }
+    if (!esCli) {   // 5.156 (l'usuari: «pagaments pide el proveedor; si hay albarán se paga, si no hay no se paga»)
+      movX.prov = cod; movX.cli = 0; movX.docs = []; movDesc();
+      const r = await api('mov_pend', '&prov=' + cod); const ds = (r && r.docs) || [];
+      $('movDocs').innerHTML = ds.length ? '<p style="margin:6px 0 2px"><b>Albarans pendents de pagar</b> · marca el que pagues:</p>' + ds.map(d => `<label class="mrow" style="display:flex;gap:10px;align-items:center;font-size:17px;padding:8px;margin:3px 0"><input type="checkbox" class="movdoc" value="${esc(d.id)}" data-p="${d.pen}" data-r="${esc(d.ref)}" style="width:26px;height:26px"> <b>${esc(d.ref)}</b> <span class="mut">${esc((d.fec || '').split('-').reverse().join('/'))}</span><span style="margin-left:auto">${es(d.pen)} €</span></label>`).join('')
+        : '<p class="err" style="font-size:20px;font-weight:700">Aquest proveïdor no té cap albarà pendent: no es pot pagar.</p>';
+      return; }
     movX.cli = cod; movX.prov = 0; movX.docs = [];
     const r = await api('mov_pend', '&cli=' + cod); const ds = (r && r.docs) || [];
     $('movDocs').innerHTML = ds.length ? '<p style="margin:6px 0 2px"><b>Pendiente de cobro</b> · marca lo que paga:</p>' + ds.map(d => `<label class="mrow" style="display:flex;gap:10px;align-items:center;font-size:17px;padding:8px;margin:3px 0"><input type="checkbox" class="movdoc" value="${esc(d.id)}" data-p="${d.pen}" data-r="${esc(d.ref)}" style="width:26px;height:26px"> <b>${esc(d.ref)}</b> <span class="mut">${esc((d.fec || '').split('-').reverse().join('/'))}</span><span style="margin-left:auto">${es(d.pen)} €</span></label>`).join('')

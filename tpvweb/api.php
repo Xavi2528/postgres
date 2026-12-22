@@ -538,6 +538,22 @@ if ($a === 'movs') {
 /** Documents pendents de cobrar d'un client: albarans no facturats (amb el que ja se n'ha cobrat) i venciments de factures pendents. */
 /** 5.129: la botiga de cobrament d'un client de facturació = el número del començament de la Població de repartiment («2 FIGARO» → 2); sense número → null. */
 function cob_botiga_pob(?string $pob): ?int { return preg_match('/^\s*(\d+)(\s|$)/u', (string)$pob, $m) ? (int)$m[1] : null; }
+/** 5.156 (22/12/2026, l'usuari: «pagaments pide el proveedor; si hay albarán se paga, si no hay no se paga»): albarans de compra del proveïdor sense
+ *  factura (albmc, fora la sèrie F de l'obrador) amb el que encara no s'ha pagat des de les caixes (tpw_albpagprov, a la base de l'Oficina). */
+function mov_pagprov_taula(PDO $pd): void {
+    static $fet = false; if ($fet) return; $fet = true;
+    try { $pd->query('SELECT 1 FROM tpw_albpagprov LIMIT 1'); return; } catch (Throwable $e) {}
+    $pd->exec('CREATE TABLE tpw_albpagprov (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, `any` INT NOT NULL, alb_clave VARCHAR(20) NOT NULL, prov INT NOT NULL, imp DECIMAL(12,2) NOT NULL, fec DATETIME NOT NULL, tienda SMALLINT NULL, num_z INT NULL, caj INT NULL, KEY k1 (`any`, alb_clave))');
+}
+function mov_pend_prov(PDO $pd, int $prov): array {
+    mov_pagprov_taula($pd); $o = []; $any = (int)date('Y');
+    $st = $pd->prepare("SELECT a.`any`, a.alb_clave, a.alb_serie, a.alb_num, a.alb_fec, a.alb_pts, COALESCE((SELECT SUM(p.imp) FROM tpw_albpagprov p WHERE p.`any` = a.`any` AND p.alb_clave = a.alb_clave), 0) pag
+                        FROM albmc a WHERE a.alb_cli = ? AND a.`any` >= ? AND COALESCE(a.alb_fact, '') = '' AND COALESCE(a.alb_serie, '') <> 'F' AND a.alb_pts > 0 ORDER BY a.alb_fec, a.alb_num");
+    $st->execute([$prov, $any - 1]);
+    foreach ($st->fetchAll() as $r) { $pen = round((float)$r['alb_pts'] - (float)$r['pag'], 2); if ($pen > 0.004)
+        $o[] = ['id' => 'P|' . (int)$r['any'] . '|' . $r['alb_clave'], 'tip' => 'P', 'ref' => 'ALB ' . $r['alb_serie'] . '-' . $r['alb_num'], 'fec' => (string)$r['alb_fec'], 'pen' => $pen]; }
+    return $o;
+}
 function mov_pendents(PDO $pd, int $cli): array {
     $o = []; $any = (int)date('Y');
     $st = $pd->prepare("SELECT a.`any`, a.alb_clave, a.alb_serie, a.alb_num, a.alb_fec, a.alb_pts, COALESCE((SELECT SUM(p.lin_can) FROM albpag p WHERE p.`any` = a.`any` AND p.lin_clave = a.alb_clave), 0) cob
@@ -555,6 +571,7 @@ function mov_pendents(PDO $pd, int $cli): array {
 }
 if ($a === 'mov_pend') {
     $B = base_empresa(); if ($B === '' || !nombre_base_ok($B)) json_out(['docs' => []]);
+    if (!empty($_GET['prov'])) { try { json_out(['docs' => mov_pend_prov(pdo_mysql($B), (int)$_GET['prov'])]); } catch (Throwable $e) { error_log('tpvweb mov_pend prov: ' . $e->getMessage()); json_out(['docs' => []]); } }   // 5.156
     try { json_out(['docs' => mov_pendents(pdo_mysql($B), (int)($_GET['cli'] ?? 0))]); }
     catch (Throwable $e) { error_log('tpvweb mov_pend: ' . $e->getMessage()); json_out(['docs' => []]); }
 }
@@ -583,6 +600,17 @@ if ($a === 'mover' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         } catch (Throwable $e) { error_log('tpvweb mover client: ' . $e->getMessage()); $nomcX = ''; }
         if ($nomcX === '') json_out(['error' => $cliF ? 'Cliente no encontrado.' : 'Proveedor no encontrado.'], 400);
         $nomcX = mb_substr($nomcX, 0, 30);
+    }
+    // 5.156: un pagament a proveïdor només amb albarans pendents marcats (sense albarà no es paga)
+    $aplicP = [];
+    if ($prov && (int)$tp['g_tip'] === 1) {
+        if (!$docsSel) json_out(['error' => 'Marca l\'albarà que es paga. Sense albarà pendent no es pot pagar.'], 400);
+        $pend = mov_pend_prov($pdB, $prov); $sel = array_values(array_filter($pend, fn($d) => in_array($d['id'], $docsSel, true)));
+        if (!$sel) json_out(['error' => 'Els albarans marcats ja no estan pendents.'], 400);
+        $totP = round(array_sum(array_column($sel, 'pen')), 2);
+        if ($imp > $totP + 0.004) json_out(['error' => 'L\'import és més gran que el pendent dels albarans marcats (' . number_format($totP, 2, ',', '.') . ' €).'], 400);
+        $resta = $imp; foreach ($sel as $d) { if ($resta <= 0.004) break; $p = round(min($d['pen'], $resta), 2); $resta = round($resta - $p, 2); $aplicP[] = [$d, $p]; $refs[] = $d['ref']; }
+        $docsSel = [];
     }
     if ($docsSel) {
         if (!$cliF || (int)$tp['g_tip'] !== 0) json_out(['error' => 'Los albaranes y facturas solo se cobran con un movimiento de ENTRADA y un cliente.'], 400);
@@ -615,6 +643,11 @@ if ($a === 'mover' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             $txt = 'DEV. ENC. ' . $encK . ' ' . ($txt !== '' ? $txt : (string)$en['tpv_nomc']); any_torna();
         }
         if ($nomcX) $nomcM = $nomcX;                                  // 2.93: el client o el proveïdor, al moviment
+        if ($aplicP) {                                                // 5.156: el que s'ha pagat de cada albarà de compra
+            if (!$pdB->inTransaction()) $pdB->beginTransaction();
+            $ip = $pdB->prepare('INSERT INTO tpw_albpagprov (`any`, alb_clave, prov, imp, fec, tienda, num_z, caj) VALUES (?,?,?,?,?,?,?,?)');
+            foreach ($aplicP as [$d, $p]) { [, $ya, $kc] = explode('|', $d['id'], 3); $ip->execute([(int)$ya, $kc, $prov, $p, date('Y-m-d H:i:s'), (int)($_SESSION['tienda_cod'] ?? 0), $z, (int)$caj['g_cod']]); }
+        }
         if ($aplic) {                                                 // 2.93: cobrament dels documents marcats (a l'Oficina)
             require_once __DIR__ . '/inc/albara_tpv.php';
             $cta = trim((string)(albt_q1($pdB, 'SELECT em_cta FROM t49ten WHERE em_cod = ?', [(int)($_SESSION['tienda_cod'] ?? 0)])['em_cta'] ?? ''));
