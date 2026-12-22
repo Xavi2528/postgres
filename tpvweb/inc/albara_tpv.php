@@ -161,7 +161,7 @@ function albt_preu(PDO $pd, int $art, array $cli): ?array {
  * Crea l'albarà. $ls: [['art' => codi, 'can' => quantitat, 'pre' => preu de la caixa (si la tarifa no en té)]].
  * Torna ['k' => clau, 'serie', 'num', 'total', 'cli' => nom]. Llança RuntimeException si no es pot.
  */
-function albt_crear(string $B, int $cliCod, array $ls, string $ref = ''): array {   // 5.127: $ref = «codi/BOTIGA/DEPENDENTA» (Referència de l'albarà)
+function albt_crear(string $B, int $cliCod, array $ls, string $ref = ''): array {   // 5.127: $ref = «codi BOTIGA DEPENDENTA» (Referència de l'albarà)
     $pd = pdo_mysql($B);
     $cli = albt_q1($pd, 'SELECT cli_cod, cli_raz, cli_nom, cli_baj, cli_tar, cli_esp, cli_serie, cli_for, cli_albc FROM clients WHERE cli_cod = ?', [$cliCod]);
     if (!$cli) throw new RuntimeException('El cliente de facturación ' . $cliCod . ' no existe.');
