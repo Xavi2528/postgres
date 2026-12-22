@@ -351,7 +351,8 @@ $m = fn($x) => number_format((float)$x, 2, ',', '.');
       title="<?= h(t('Escriu un número i prem Enter')) ?>"<?= $numNou ? '' : ' autofocus' ?>></label>
     <label class="c"><span><?= h(t('Data')) ?></span><input type="date" name="alb_fec" id="alb_fec" value="<?= h($cab['alb_fec']) ?>" required<?= $numNou ? ' autofocus' : '' ?>></label>
     <?php // 2.906 (22/12/2026, l'usuari: «al lado de los números, dos iconos grandes para esborrar»): esborrar aquest albarà · esborrar de… a…
-    if (!$COM): ?><span class="besbg" style="display:inline-flex;gap:6px;margin-left:10px;vertical-align:middle">
+    // 2.910 (l'usuari: «el botón rojo de esborrar del… al… quítalo de la cabecera»): fora; queda la icona DEL·AL de la barra d'eines
+    if (false): ?><span class="besbg" style="display:inline-flex;gap:6px;margin-left:10px;vertical-align:middle">
       <?php if (!$nou && !$bloquejat): ?><button type="button" id="besb1" tabindex="-1" title="<?= h(t('Esborrar aquest albarà')) ?>" style="display:inline-flex;align-items:center;gap:4px;font-size:16px;font-weight:700;color:#000;background:#ffe3e3;border:2px solid #c62828;border-radius:8px;padding:3px 10px"><?= icona_f('esborrar', 26) ?> <?= h(t('Esborrar')) ?></button><?php endif; ?>
       <button type="button" id="besbr2" tabindex="-1" title="<?= h(t('Esborrar albarans (de… a…)')) ?>" style="display:inline-flex;align-items:center;gap:4px;font-size:16px;font-weight:700;color:#000;background:#ffe3e3;border:2px solid #c62828;border-radius:8px;padding:3px 10px"><?= icona_f('esb_rang', 30) ?> <?= h(t('Del… al…')) ?></button>
     </span><script>(function () { var a = document.getElementById('besbr2'), b = document.getElementById('besbr'), u = document.getElementById('besb1');
