@@ -1359,10 +1359,10 @@ async function pintaEncLista(doc) {
   $('encDia').textContent = encF.split('-').reverse().join('/') + ' ' + DIES[new Date(encF + 'T12:00').getDay()];
   const q = $('encQ').value.trim().toLowerCase(), k = encOrd, num = ['doc', 'cli', 't', 'efe'].includes(k);
   // TPV 4.04 (l'usuari: «els encàrrecs web han d'estar al mateix espai que els de cada botiga, només amb una marca WEB, igual que els de plantilla»)
-  $('encFil').textContent = ['VEURE: TOTS', '📅 DE PLANTILLA', '✍ FETS A MÀ', '🌐 PER INTERNET', '⏳ PENDENTS'][encFil];
-  $('encFil').style.color = encFil === 1 ? '#7b1fa2' : encFil === 3 ? '#0057b8' : '';
+  $('encFil').textContent = ['VEURE: TOTS', '📅 DE PLANTILLA', '✍ FETS A MÀ', '🌐 PER INTERNET', '⏳ PENDENTS', '📄 ALBARANS'][encFil];
+  $('encFil').style.color = encFil === 1 ? '#7b1fa2' : encFil === 3 ? '#0057b8' : encFil === 5 ? '#e65100' : '';
   encL = j.l.filter(e => (!q || String(e.n || '').toLowerCase().includes(q) || String(e.cli) === q)
-    && (!encFil || encFil === 4 || (!e.alb && (encFil === 1 ? !!+e.pl : encFil === 3 ? !!+e.wb : !+e.pl && !+e.wb))));   // 5.130: els albarans (alb) només a TOTS i PENDENTS
+    && (!encFil || encFil === 4 || (encFil === 5 ? !!e.alb : !e.alb && (encFil === 1 ? !!+e.pl : encFil === 3 ? !!+e.wb : !+e.pl && !+e.wb))));   // 5.130: els albarans (alb) només a TOTS i PENDENTS
   // 5.109 (l'usuari: «en la lista de encàrrecs lo primero que se ve siempre son los pendientes»): els no servits primer, després l'ordre triat
   encL.sort((a, b) => (encPendPrimer && ((a.tic === 'SI') - (b.tic === 'SI'))) || (k === 'doc' ? encOrdN(a.doc) - encOrdN(b.doc) : num ? (+a[k] || 0) - (+b[k] || 0) : String(a[k] || '').localeCompare(String(b[k] || ''))));
   if (doc) encSel = String(j.doc || doc); else if (!encE()) encSel = encL.length ? String(encL[0].doc) : null;
@@ -1442,8 +1442,8 @@ $('encFecD').onchange = () => { if ($('encFecD').value) { encF = $('encFecD').va
 $('encQ').onclick = () => encKbAbre('cerca');   // la lupa: teclat gran i cerca d'encàrrecs de qualsevol dia
 let encFil = 0;                                   // 0 = tots, 1 = només els de plantilla, 2 = només els fets a mà, 3 = els de la botiga web, 4 = pendents (4.98, l'usuari: el botó PENDENTS fora, va dins de VEURE)
 $('encFil').onclick = async () => {   // 4.99: en lloc de passar d'un a l'altre, surten totes les opcions per triar
-  const op = await triaOp('Quins encàrrecs vols veure?', [{c: 1, d: '📋 TOTS'}, {c: 5, d: '⏳ PENDENTS'}, {c: 2, d: '📅 DE PLANTILLA'}, {c: 3, d: '✍ FETS A MÀ'}, {c: 4, d: '🌐 PER INTERNET'}]);
-  if (!op) return; encFil = [0, 0, 1, 2, 3, 4][op]; encPendPrimer = false; encSel = null; pintaEncLista(); };
+  const op = await triaOp('Quins encàrrecs vols veure?', [{c: 1, d: '📋 TOTS'}, {c: 5, d: '⏳ PENDENTS'}, {c: 2, d: '📅 DE PLANTILLA'}, {c: 3, d: '✍ FETS A MÀ'}, {c: 4, d: '🌐 PER INTERNET'}, {c: 6, d: '📄 ALBARANS'}]);   // 5.136 (l'usuari: «ha de haber ver albarans»)
+  if (!op) return; encFil = [0, 0, 1, 2, 3, 4, 5][op]; encPendPrimer = false; encSel = null; pintaEncLista(); };
 $('encBus').onclick = async () => { const n = ((await demana('Número d\'encàrrec', '', 'num')) || '').trim(); if (/^(20\d\d\s*-\s*)?\d+$/.test(n)) { $('encQ').value = ''; pintaEncLista(n); } };
 const encPas = n => { const i = encL.findIndex(x => String(x.doc) === encSel); const t = encL[Math.min(encL.length - 1, Math.max(0, i + n))]; if (t) { encSel = String(t.doc); pintaEncDet(); const tr = document.querySelector('#encLista tr.on'); if (tr) tr.scrollIntoView({block: 'nearest'}); } };   // 5.103 (l'usuari: «al ir hacia abajo con las flechas los encargos no suben»)
 $('encUp').onclick = () => encPas(-1); $('encDown').onclick = () => encPas(1);
