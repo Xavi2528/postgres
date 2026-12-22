@@ -2297,6 +2297,7 @@ if ($a === 'plan_guardar' && $_SERVER['REQUEST_METHOD'] === 'POST') {        // 
         $ex = $f1 && $c1 !== null;
         $ls[] = [(int)$art['art_cod'], mb_substr((string)$art['art_des'], 0, 30), $can, $pre, round($can * $pre, 2), $tar, $ex ? '0' : null, $ex ? $c1 : null, $ex ? $f1 : null, $ex ? $f2 : null];
     }
+    if (!$ls) clau_dependenta_ok($in);   // 5.153: esborrar la plantilla d'un dia demana la contrasenya de la dependenta
     plan_txt_col(); $txt = implode("\n", array_map(fn($v) => (string)$v, enc_obs_cols((array)($in['txt'] ?? []))));   // 5.09
     if (trim($txt) === '') $txt = null;
     $abans = []; foreach ($dias as $d) $abans[$d] = plan_resum($c, $tra, $d);
@@ -2316,7 +2317,26 @@ if ($a === 'plan_guardar' && $_SERVER['REQUEST_METHOD'] === 'POST') {        // 
         $des = plan_resum($c, $tra, $d);
         plan_log($c, $tra, $d, $abans[$d] === '' ? 'nou' : ($des === '' ? 'esborrat' : ($i ? 'copiat' : 'modificat')), $caj, $abans[$d] ?: null, $des ?: null);
     }
-    json_out(['ok' => true, 'dias' => $dias]);
+    // 5.153 (22/12/2026, l'usuari: «al quitar la plantilla de un día se borran solos sus encargos pendientes, con contraseña»): els encàrrecs de plantilla
+    //   pendents d'aquell dia de la setmana, d'avui en endavant (sense a compte, ni web ni Amics)
+    $encs = !$ls ? plan_enc_treu($c, $tra, array_values(array_filter($dias, fn($d) => $d <= 7))) : 0;
+    json_out(['ok' => true, 'dias' => $dias, 'encs' => $encs]);
+}
+/** 5.152 / 5.153: esborra els encàrrecs de plantilla pendents del client d'avui en endavant ($dies = dies de la setmana 1–7; null = tots). Torna quants. */
+function plan_enc_treu(int $c, string $tra, ?array $dies): int {
+    if ($dies !== null && !$dies) return 0;
+    $hoy = date('Y-m-d'); if (enc_any_nou()) any_posa(enc_any_nou());
+    $docs = [];
+    foreach (q("SELECT tpv_doc, tpv_fec FROM t71enc WHERE tpv_cli = ? AND COALESCE(tpv_tra, '') = ? AND tpv_dia = 'SI' AND COALESCE(tpv_win, '') NOT IN ('WEB', 'OBS')
+                AND COALESCE(tpv_tic, '') = '' AND COALESCE(tpv_efe, 0) <= 0 AND tpv_fec >= ?", [$c, $tra, $hoy]) as $r)
+        if ($dies === null || in_array((int)date('N', strtotime(substr((string)$r['tpv_fec'], 0, 10))), $dies, true)) $docs[] = (int)$r['tpv_doc'];
+    if (!$docs) return 0;
+    enc_nota_tabla(); $pdo = db(); $pdo->beginTransaction();
+    try { foreach ($docs as $d) { enc_notas_borrar($d); ex('DELETE FROM t71encl WHERE tpv_doc = ?', [$d]); ex('DELETE FROM t71enc WHERE tpv_doc = ?', [$d]); } $pdo->commit(); }
+    catch (Throwable $e) { $pdo->rollBack(); error_log('tpvweb plan_enc_treu: ' . $e->getMessage()); return 0; }
+    if (($eb = enc_hores_base()) !== '') { $y = (int)(q1('SELECT @any y')['y'] ?? 0);
+        foreach ($docs as $d) { try { enc_v2_desa((int)($_SESSION['tienda_cod'] ?? 0), $y, $d, $hoy, [], null, $eb); } catch (Throwable $e) { error_log('tpvweb plan_enc_treu v2: ' . $e->getMessage()); } } }
+    return count($docs);
 }
 // 5.152 (22/12/2026, l'usuari, Figaró: «clientes que tenían que haber desaparecido: estaban dados de baja, la plantilla o el cliente; mira el viejo
 //   contra el nuevo y esos clientes se han de sacar»): TREURE PLANTILLA = s'esborra la plantilla del client (tots els dies) i els seus encàrrecs de

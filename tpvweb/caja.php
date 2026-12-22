@@ -2164,10 +2164,12 @@ $('pfOk').onclick = async () => {
   const cop = [...document.querySelectorAll('#pfCop [data-cp].on')].map(c => +c.dataset.cp);
   if (!lines.length && !await siNo('Esborrar la plantilla del ' + PDIES[r.dia] + (cop.length ? ' i dels dies marcats' : '') + '?')) return;
   if (cop.length && !await siNo('Es substituirà la plantilla de: ' + cop.map(d => PDIES[d]).join(', ') + '. És correcte?')) return;
-  const j = await apiPost('plan_guardar', {cli: r.c, tra: r.tra, dia: r.dia, copiar: cop, hor: $('pfHor').value, fes: $('pfFes').checked, cajero: cajero.c, txt: [...document.querySelectorAll('#pfTx input[data-l]')].map(i => i.value.trim()),
+  // 5.153 (l'usuari: «al quitar la plantilla de un día se borran sus encargos pendientes; pedir contraseña de la dependienta»)
+  let clave = ''; if (!lines.length) { clave = ((await demana('Contraseña de ' + cajero.n + ':', '', 'password')) || '').trim(); if (!clave) return; }
+  const j = await apiPost('plan_guardar', {clave, cli: r.c, tra: r.tra, dia: r.dia, copiar: cop, hor: $('pfHor').value, fes: $('pfFes').checked, cajero: cajero.c, txt: [...document.querySelectorAll('#pfTx input[data-l]')].map(i => i.value.trim()),
     lineas: lines.map(l => ({art: l.art, can: l.can, pre: l.pre, tar: l.tar, man: l.man, can1: l.x ? l.x.c : null, f1: l.x ? l.x.f1 : null, f2: l.x ? l.x.f2 : null}))});
   if (j.error) { $('encErr').textContent = j.error; return; }
-  toast('Plantilla desada: ' + j.dias.map(d => PDIES[d]).join(', '));
+  toast('Plantilla desada: ' + j.dias.map(d => PDIES[d]).join(', ') + (j.encs ? ' · ' + j.encs + ' encàrrec' + (j.encs > 1 ? 's' : '') + ' pendent' + (j.encs > 1 ? 's' : '') + ' esborrat' + (j.encs > 1 ? 's' : '') : ''), 5000);
   planSurt(r);
 };
 
