@@ -415,6 +415,9 @@ document.addEventListener('keydown', e => {                 // también con tecl
 });
 <?php if (!empty($quadErr)) echo "document.getElementById('rev').value = '1'; document.getElementById('quad').classList.add('on');\n"; ?>
 panel('sal'); pinta();
+<?php // 5.146 (22/12/2026, l'usuari: «cuando vamos a cerrar caja, tiene que decir que tienes tickets aparcados y preguntar si sigues o no»)
+$nPark = 0; if ($_SERVER['REQUEST_METHOD'] === 'GET') { try { $nPark = (int)(q1('SELECT COUNT(*) n FROM t22pcab')['n'] ?? 0); } catch (Throwable $e) {} }
+if ($nPark > 0) echo "addEventListener('load', () => f360Pregunta(" . json_encode('TENS ' . $nPark . ($nPark === 1 ? ' TIQUET APARCAT' : ' TIQUETS APARCATS') . ".\n\nVols continuar tancant la caixa?") . ").then(si => { if (!si) location.href = 'funciones.php'; }));\n"; ?>
 // 5.31 (l'usuari: «cuando se hace la Z se ha de abrir el cajón para contar el dinero»): en entrar a comptar s'obre el calaix, una vegada per Z
 // (no en tornar amb l'error de quadrament). Botó 🗄️ CALAIX per tornar-lo a obrir.
 (function () {
