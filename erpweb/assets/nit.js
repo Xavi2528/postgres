@@ -211,11 +211,14 @@
     a.addEventListener('click', function (ev) { if (ocupat) { ev.preventDefault(); return; } ev.preventDefault();   // 2.907 (l'usuari: «cuando sales de la pantalla, siempre te ha de preguntar si los guardas sí o no»): sempre, no només si hi ha canvis pregunta('<p><b>' + esc(T.desa) + '</b></p>', '✔').then(function (si) { if (!si) { location.href = 'inici.php'; return; } fm.elements.surt.value = '1'; fm.requestSubmit(); }); });
   });
   // 2.908 (l'usuari: «estoy haciendo escape y no hace nada»): Esc també pregunta Desar sí/no i surt
+  function preguntaSortir() { if (ocupat || document.querySelector('dialog[open]')) return;
+    pregunta('<p><b>' + esc(T.desa) + '</b></p>', '✔').then(function (si) { if (!si) { location.href = 'inici.php'; return; } fm.elements.surt.value = '1'; fm.requestSubmit(); }); }
   window.addEventListener('keydown', function (ev) {
     if (ev.key !== 'Escape' || ev.repeat || ocupat || document.querySelector('dialog[open]') || document.querySelector('.modal.on')) return;
-    ev.preventDefault(); ev.stopImmediatePropagation();
-    pregunta('<p><b>' + esc(T.desa) + '</b></p>', '✔').then(function (si) { if (!si) { location.href = 'inici.php'; return; } fm.elements.surt.value = '1'; fm.requestSubmit(); });
+    ev.preventDefault(); ev.stopImmediatePropagation(); preguntaSortir();
   }, true);
+  // 2.909: l'Esc del marc (focus fora de la pantalla) i el botó «Esc Enrere» criden erpEscMenu: aquí, la mateixa pregunta
+  window.erpEscMenu = preguntaSortir;
   document.getElementById('infb').addEventListener('click', function (e) { e.preventDefault(); var p = document.getElementById('infp'); p.hidden = !p.hidden; });
   pinta();
   Promise.all(['ofi_albara', 'ofi_llistat'].map(carrega)).then(function () { files().forEach(impressores); });
