@@ -398,7 +398,7 @@ tr.wnou td{background:#c8f7d0!important;font-weight:800}
 #mEnc table.encl th.acom{background:#e00;color:#1d2fd0}
 #mEnc table.encl td{padding:3px 5px;border-bottom:1px solid #ddd;white-space:nowrap}
 #mEnc .n{text-align:right}
-#mEnc #encLista tr{cursor:pointer}#mEnc #encLista tr.serv td{color:#00b000}#mEnc #encLista tr.prep td{color:#e00000;font-weight:700}#mEnc #encLista tr.plan td{color:#7b1fa2}#mEnc #encLista tr.web td{color:#0057b8}.mwb{display:inline-block;background:#d6e9ff;color:#000;border:1px solid #0057b8;border-radius:6px;padding:0 5px;font-size:12px;font-weight:800;margin-right:4px}.mob{display:inline-block;background:#ffe2c2;color:#000;border:1px solid #c96a00;border-radius:6px;padding:0 5px;font-size:12px;font-weight:800;margin-right:4px}
+#mEnc #encLista tr{cursor:pointer}#mEnc #encLista tr.serv td{color:#00b000}#mEnc #encLista tr.prep td{color:#e00000;font-weight:700}#mEnc #encLista tr.plan td{color:#7b1fa2}#mEnc #encLista tr.web td{color:#0057b8}#encLista tr.alb td{color:#007b83;font-weight:700}.malb{display:inline-block;background:#c8f2f2;color:#000;border:1px solid #007b83;border-radius:6px;padding:0 5px;font-size:12px;font-weight:800;margin-right:4px}.mwb{display:inline-block;background:#d6e9ff;color:#000;border:1px solid #0057b8;border-radius:6px;padding:0 5px;font-size:12px;font-weight:800;margin-right:4px}.mob{display:inline-block;background:#ffe2c2;color:#000;border:1px solid #c96a00;border-radius:6px;padding:0 5px;font-size:12px;font-weight:800;margin-right:4px}
 #mEnc .enlleg{display:flex;gap:14px;font:600 13px system-ui,sans-serif;margin:4px 2px 0}#mEnc .enlleg span::before{content:'■ '}
 #mEnc #encLista tr.on td{background:#cfe3ff;color:#000}
 #mEnc .encesq{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
@@ -1242,7 +1242,7 @@ const encUlt = {get: () => { try { const v = localStorage.getItem('tpv_enc_fec')
 const encE = () => encL.find(x => String(x.doc) === encSel);
 // 5.58: el número d'encàrrec porta l'any davant («2027-15») → és un text. Codi de barres: ENC + any + 5 xifres (ENC202700015, sense guió: hi ha
 // lectors que el canvien); els papers d'abans només porten el número i són tots del 2026
-const encOrdN = d => { const p = String(d).split('-'); return p.length > 1 ? +p[0] * 1e7 + +p[1] : +d || 0; };
+const encOrdN = d => { if (String(d).startsWith('ALB')) return 0; const p = String(d).split('-'); return p.length > 1 ? +p[0] * 1e7 + +p[1] : +d || 0; };
 const encBarres = d => { const p = String(d).split('-'); return 'ENC' + (p.length > 1 ? p[0] + p[1].padStart(5, '0') : d); };
 const encDeBarres = s => /^20\d{7}$/.test(s) ? s.slice(0, 4) + '-' + +s.slice(4) : '2026-' + +s;
 const encV = n => { [1, 2, 4, 5].forEach(i => $('encV' + i).style.display = n === i ? 'flex' : 'none'); [3, 6].forEach(i => $('encV' + i).style.display = n === i ? '' : 'none'); $('encTxL').style.display = 'none'; $('encKb').style.display = 'none'; $('plRes').style.display = 'none'; $('plCli').style.display = 'none'; $('encErr').textContent = ''; };
@@ -1318,7 +1318,7 @@ async function miraCredMati() {
 setTimeout(miraCredMati, 6000); setInterval(miraCredMati, 15000);
 async function abreEnc() {
   if (!cajero) { abreCajeros(true); return; }
-  encFil = 0; encV(1); encPendPrimer = true; encOrd = 'n';
+  encFil = 4; encV(1); encPendPrimer = true; encOrd = 'n';   // 5.130 (l'usuari: «lo que se ve en pantalla son los pendientes de recoger»): en obrir, només els PENDENTS
   encF = isoD(new Date()); encSel = null;   // 5.22 (l'usuari: «cuando entramos en encargos siempre ha de salir la del dia»)
   const nous = encWNous.slice();
   if (nous.length) {
@@ -1361,26 +1361,26 @@ async function pintaEncLista(doc) {
   $('encFil').textContent = ['VEURE: TOTS', '📅 DE PLANTILLA', '✍ FETS A MÀ', '🌐 PER INTERNET', '⏳ PENDENTS'][encFil];
   $('encFil').style.color = encFil === 1 ? '#7b1fa2' : encFil === 3 ? '#0057b8' : '';
   encL = j.l.filter(e => (!q || String(e.n || '').toLowerCase().includes(q) || String(e.cli) === q)
-    && (!encFil || encFil === 4 || (encFil === 1 ? !!+e.pl : encFil === 3 ? !!+e.wb : !+e.pl && !+e.wb)));
+    && (!encFil || encFil === 4 || (!e.alb && (encFil === 1 ? !!+e.pl : encFil === 3 ? !!+e.wb : !+e.pl && !+e.wb))));   // 5.130: els albarans (alb) només a TOTS i PENDENTS
   // 5.109 (l'usuari: «en la lista de encàrrecs lo primero que se ve siempre son los pendientes»): els no servits primer, després l'ordre triat
   encL.sort((a, b) => (encPendPrimer && ((a.tic === 'SI') - (b.tic === 'SI'))) || (k === 'doc' ? encOrdN(a.doc) - encOrdN(b.doc) : num ? (+a[k] || 0) - (+b[k] || 0) : String(a[k] || '').localeCompare(String(b[k] || ''))));
   if (doc) encSel = String(j.doc || doc); else if (!encE()) encSel = encL.length ? String(encL[0].doc) : null;
-  $('encLista').innerHTML = encL.length ? encL.map(e => `<tr data-r="${e.doc}" class="${String(e.doc) === encSel ? 'on' : ''}${encWVistos.has(String(e.doc)) ? ' wnou' : ''}${e.tic === 'SI' ? ' serv' : +e.prep ? ' prep' : (+e.pl ? ' plan' : (+e.wb ? ' web' : ''))}"><td>${+e.pl ? '📅 ' : ''}${+e.wb ? '<span class="mwb">WEB</span>' : ''}${+e.ob ? '<span class="mob">A 🎁</span>' : ''}${e.doc}</td><td>${esc(e.caj || '')}</td><td class="n">${e.cli ?? ''}</td><td>${esc(e.n || '')}</td><td class="n">${es(+e.t)}</td><td class="n">${+e.efe > 0 ? es(+e.efe) : ''}</td><td>${esc(e.h || '')}</td><td>${esc(e.tel || '')}</td><td class="n">${+e.per ? +e.per : ''}</td></tr>`).join('') : '<tr><td colspan="9">' + (encFil ? 'No hi ha encàrrecs ' + (encFil === 1 ? 'de plantilla' : encFil === 3 ? 'per internet' : 'fets a mà') + ' aquest dia.' : 'No hi ha encàrrecs aquest dia.') + '</td></tr>';
+  $('encLista').innerHTML = encL.length ? encL.map(e => `<tr data-r="${e.doc}" class="${String(e.doc) === encSel ? 'on' : ''}${encWVistos.has(String(e.doc)) ? ' wnou' : ''}${e.tic === 'SI' ? ' serv' : e.alb ? ' alb' : +e.prep ? ' prep' : (+e.pl ? ' plan' : (+e.wb ? ' web' : ''))}"><td>${e.alb ? '<span class="malb">ALBARÀ</span>' : ''}${+e.pl ? '📅 ' : ''}${+e.wb ? '<span class="mwb">WEB</span>' : ''}${+e.ob ? '<span class="mob">A 🎁</span>' : ''}${e.doc}</td><td>${esc(e.caj || '')}</td><td class="n">${e.cli ?? ''}</td><td>${esc(e.n || '')}</td><td class="n">${es(+e.t)}</td><td class="n">${+e.efe > 0 ? es(+e.efe) : ''}</td><td>${esc(e.h || '')}</td><td>${esc(e.tel || '')}</td><td class="n">${+e.per ? +e.per : ''}</td></tr>`).join('') : '<tr><td colspan="9">' + (encFil === 4 ? 'No queda res pendent de recollir aquest dia.' : encFil ? 'No hi ha encàrrecs ' + (encFil === 1 ? 'de plantilla' : encFil === 3 ? 'per internet' : 'fets a mà') + ' aquest dia.' : 'No hi ha encàrrecs aquest dia.') + '</td></tr>';
   pintaEncDet();
 }
 async function pintaEncDet() {
   const e = encE(); document.querySelectorAll('#encLista tr').forEach(t => t.classList.toggle('on', t.dataset.r === encSel));
   if (!e) { $('encLin').innerHTML = ''; $('encInf').innerHTML = ''; return; }
-  const l = await api('enc_lin', '&doc=' + e.doc); if (!l || String(e.doc) !== encSel) return;
+  const l = e.alb ? await api('alb_lin', '&k=' + encodeURIComponent(e.k)) : await api('enc_lin', '&doc=' + e.doc); if (!l || String(e.doc) !== encSel) return;
   $('encLin').innerHTML = l.map(x => `<tr><td>${esc(x.d || '')}${x.nota ? '<br><small style="color:#7a00c0;font-weight:700">✎ ' + esc(x.nota) + '</small>' : ''}</td><td class="n">${+x.can}</td><td class="n">${es(+x.pre)}</td><td class="n">${es(+x.imp)}</td></tr>`).join('');
-  $('encInf').innerHTML = (e.tic === 'SI' ? '<b style="color:#00b000">SERVIT</b><br>' : +e.prep ? '<b style="color:#e00000">PREPARAT</b><br>' : '') + (+e.wb ? '<span class="mwb">WEB</span>' : '') + (+e.ob ? '<span class="mob">A · AMICS 🎁</span>' : '') + `<b>Nº ${e.doc}</b> · ${esc(e.n || '')}` + (e.obs ? '<br>' + esc(e.obs) : '');
+  $('encInf').innerHTML = (e.alb ? '<span class="malb">ALBARÀ DE L\'OFICINA</span>' + (+e.efe > 0 ? ' · cobrat ' + es(+e.efe) + ' €' : '') + '<br>' : '') + (e.tic === 'SI' ? '<b style="color:#00b000">' + (e.alb ? 'ENTREGAT' : 'SERVIT') + '</b><br>' : +e.prep ? '<b style="color:#e00000">PREPARAT</b><br>' : '') + (+e.wb ? '<span class="mwb">WEB</span>' : '') + (+e.ob ? '<span class="mob">A · AMICS 🎁</span>' : '') + `<b>Nº ${e.doc}</b> · ${esc(e.n || '')}` + (e.obs ? '<br>' + esc(e.obs) : '');
 }
 const encMou = n => { const d = new Date(encF + 'T12:00'); d.setDate(d.getDate() + n); encF = isoD(d); encSel = null; pintaEncLista(); };
 $('btnEnc').onclick = () => { if (!fitAvisa()) abreEnc(); };
 $('encLista').onclick = e => { const r = e.target.closest('[data-r]'); if (!r) return; encSel = r.dataset.r; pintaEncDet(); };
 // 5.00 (l'usuari: «si cliquem dues vegades un encàrrec ens demana, amb lila; un botó de PREPARAT posa les lletres blaves, i si el servim es posa verd»)
 $('encLista').ondblclick = async ev => {
-  const r = ev.target.closest('[data-r]'); if (r) encSel = r.dataset.r; const e = encE(); if (e) encMenu(e);
+  const r = ev.target.closest('[data-r]'); if (r) encSel = r.dataset.r; const e = encE(); if (e) (e.alb ? albMenu(e) : encMenu(e));
 };
 // 5.57 (l'usuari: «cuando escaneamos un código de encargos, ir directamente a ese encargo»): $lin = les línies → surt l'encàrrec sencer a sobre dels botons
 async function encMenu(e, lin) {
@@ -1404,6 +1404,36 @@ async function encMenu(e, lin) {
   else if (op === 's') { const j = await apiPost('enc_servit', {doc: e.doc}); if (j.error) { $('encErr').textContent = j.error; return; } pintaEncLista(); }
   else if (op === 'p') { const j = await apiPost('enc_preparat', {doc: e.doc, on: !+e.prep}); if (j.error) { $('encErr').textContent = j.error; return; } pintaEncLista(); }
 }
+// 5.130 (22/12/2026, l'usuari: «cuando vengan a recogerlo controlamos la entrega del albarán, le damos a aceptar y lo podemos cobrar o no
+// cobrar; si lo cobramos queda marcado cobrado»): un ALBARÀ DE L'OFICINA de la llista d'encàrrecs no és cap tiquet ni cap venda de la caixa.
+//   ENTREGAT = només es marca lliurat · ENTREGAT I COBRAR = es marca i s'obre Cobros › Albarans d'aquest client (cobrament d'albarà de sempre;
+//   a final de mes, a la factura, el que s'ha cobrat es descompta com a entrega a compte).
+async function albMenu(e) {
+  const l = (await api('alb_lin', '&k=' + encodeURIComponent(e.k))) || [];
+  const op = await new Promise(res => {
+    const m = document.createElement('div'); m.className = 'modal on'; m.id = 'encFit'; m.style.zIndex = '60'; m.tanca = () => { m.remove(); res(null); };
+    const b = (c, txt, st) => `<button type="button" data-f="${c}" style="font-size:21px;padding:16px;margin:6px 0;width:100%;text-align:left;color:#000;border-radius:10px;${st}">${txt}</button>`;
+    const pen = r2(Math.max(0, +e.t - +e.efe));
+    m.innerHTML = '<div class="box" style="max-width:680px;max-height:96vh;overflow:auto;background:#d9f4f4;border:3px solid #007b83"><h2 style="margin-top:0;color:#000"><span class="malb">ALBARÀ</span> ' + esc(e.doc) + ' · ' + esc(e.n || '') + '</h2>'
+      + '<div style="max-height:34vh;overflow:auto;background:#fff;border:1px solid #007b83;border-radius:8px;padding:4px 8px"><table style="width:100%;font-size:19px;color:#000">' + l.map(x => `<tr><td class="n" style="width:56px"><b>${+x.can}</b></td><td>${esc(x.d || '')}</td><td class="n">${es(+x.imp)}</td></tr>`).join('') + '</table></div>'
+      + '<p style="font-size:22px;font-weight:800;margin:6px 0;color:#000">TOTAL ' + es(+e.t) + ' €' + (+e.efe > 0 ? ' · Cobrat ' + es(+e.efe) + ' € · Falta ' + es(pen) + ' €' : '') + '</p>'
+      + (e.tic === 'SI' ? '<p style="color:#00b000;font-weight:700;font-size:18px">✔ Ja està entregat</p>' + b('u', '↩ TREURE ENTREGAT', 'background:#fff;border:2px solid #007b83')
+                        : b('e', '✔ ENTREGAT <small>(sense cobrar)</small>', 'background:#d9f5d9;border:2px solid #00b000'))
+      + (pen > 0 ? b('c', '💶 ' + (e.tic === 'SI' ? 'COBRAR' : 'ENTREGAT I COBRAR'), 'background:#c8e9cb;border:2px solid #2e7d32') : '<p style="color:#000;font-weight:700">Ja està tot cobrat.</p>')
+      + '<p><button type="button" class="sec" data-f="x" style="font-size:18px;padding:10px 18px;color:#000">Cancel·lar</button></p></div>';
+    document.body.appendChild(m);
+    m.onclick = x => { const k = x.target.closest('[data-f]'); if (!k) return; m.remove(); res(k.dataset.f === 'x' ? null : k.dataset.f); };
+  });
+  if (!op) return;
+  if (op === 'e' || op === 'u' || (op === 'c' && e.tic !== 'SI')) {
+    const j = await apiPost('alb_entregat', {k: e.k, caj: cajero ? (cajero.n || cajero.c) : '', treu: op === 'u' ? 1 : 0}); if (j.error) { $('encErr').textContent = j.error; return; }
+  }
+  if (op !== 'c') { pintaEncLista(); return; }
+  // cobrar: Cobros › Albarans amb aquest client ja triat
+  shut('mEnc'); creK = 'A'; creNet(); $('creErr').textContent = '';
+  $('creTip').querySelectorAll('[data-k]').forEach(x => x.classList.toggle('on', x.dataset.k === 'A'));
+  creCli = {n: e.n, ext: {o: 'F', c: +e.cli, tie: 0}}; open('mCre'); creMostra();
+}
 document.querySelectorAll('#mEnc th[data-o]').forEach(th => th.onclick = () => { encOrd = th.dataset.o; encPendPrimer = false; pintaEncLista(); });
 $('encAnt').onclick = () => encMou(-1); $('encSeg').onclick = () => encMou(1);
 $('encHoy').onclick = () => { encF = isoD(new Date()); encSel = null; pintaEncLista(); };
@@ -1418,18 +1448,20 @@ const encPas = n => { const i = encL.findIndex(x => String(x.doc) === encSel); c
 $('encUp').onclick = () => encPas(-1); $('encDown').onclick = () => encPas(1);
 $('encSer').onclick = async () => {
   const e = encE(); if (!e || e.tic === 'SI') return;
+  if (e.alb) { albMenu(e); return; }   // 5.130: un albarà es lliura des del seu menú (cobrar o no)
   if (!await siNo('Encàrrec ' + (e.n || e.doc) + ' servit?')) return;
   const j = await apiPost('enc_servit', {doc: e.doc}); if (j.error) { $('encErr').textContent = j.error; return; } pintaEncLista();
 };
 $('encAnu').onclick = async () => {
-  const e = encE(); if (!e) return; if (e.tic === 'SI') { $('encErr').textContent = 'Aquest encàrrec ja està servit.'; return; }
+  const e = encE(); if (!e) return; if (e.alb) { $('encErr').textContent = 'És un albarà de l\'Oficina: s\'anul·la a l\'Oficina.'; return; }
+  if (e.tic === 'SI') { $('encErr').textContent = 'Aquest encàrrec ja està servit.'; return; }
   if (+e.efe > 0) { $('encErr').textContent = 'Té ' + es(+e.efe) + ' € a compte: no es pot anul·lar. Es pot MODIFICAR (posar o treure articles) mentre el total no baixi del que s\'ha donat a compte, o tornar els diners amb MOVIMENT (sortida) posant el nº d\'encàrrec ' + e.doc + '.'; return; }
   if (!cajero) { abreCajeros(true); return; }   // 5.97: la contrasenya és la de la dependenta que hi ha a la caixa
   const clave = ((await demana('Anul·lar l\'encàrrec nº ' + e.doc + ' de ' + (e.n || '') + '.\nContraseña de ' + cajero.n + ':', '', 'password')) || '').trim(); if (!clave) return;
   const j = await apiPost('enc_borrar', {doc: e.doc, cajero: cajero.c, clave}); if (j.error) { $('encErr').textContent = j.error; return; } if (j.avis) await avis(j.avis + '.'); encSel = null; pintaEncLista();
 };
 async function encATiquet(mod) {
-  const e = encE(); if (!e) return;
+  const e = encE(); if (!e) return; if (e.alb) { albMenu(e); return; }   // 5.130: un albarà no passa a tiquet
   if (e.tic === 'SI') { $('encErr').textContent = 'Aquest encàrrec ja està servit.'; return; }
   if (lines.length && !await siNo('Se sustituirá el ticket actual por el encargo. ¿Seguir?')) return;
   const j = await api('enc_ver', '&doc=' + e.doc); if (!j) return;
@@ -1874,7 +1906,8 @@ async function encTotArticles(l) {
 }
 $('encImp').onclick = async () => {
   // 5.80 (l'usuari: «tiene de salir lo que queda pendiente de servir»): els ja servits no s'imprimeixen (PREPARAT encara és pendent)
-  const pend = encL.filter(e => String(e.tic || '').trim() === ''), docs = pend.map(e => String(e.doc)).filter(Boolean);
+  const pend = encL.filter(e => !e.alb && String(e.tic || '').trim() === ''),   // 5.130: els albarans de l'Oficina no s'imprimeixen aquí
+ docs = pend.map(e => String(e.doc)).filter(Boolean);
   if (!docs.length) { toast(encL.length ? 'No queda cap encàrrec pendent de servir' : 'No hi ha encàrrecs a la llista'); return; }
   // 5.79 (19/12/2026, l'usuari: «en encargos hay impresión, se ha de pedir de cliente o total de artículos»)
   const que = await triaOp('🖨 Encàrrecs pendents de servir (' + docs.length + ')', [{c: 1, d: '👤 PER CLIENT (cada encàrrec)'}, {c: 2, d: '🥖 TOTAL D\'ARTICLES (tots sumats)'}]);
