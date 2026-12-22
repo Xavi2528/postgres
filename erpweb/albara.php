@@ -408,6 +408,12 @@ $fila = function (int $i, array $l) use ($bloquejat, $artsNo, $grupsProd, $nomsA
     // camp amagat amb el codi (el que es desa) + casella de només lectura amb el nom
     $amb = function (string $camp, $cod, array $noms, int $ample) use ($i): string {
         $c = $cod === null ? '' : (string)$cod; $n = $c !== '' ? ($noms[$c] ?? $c) : '';
+        // 2.911 (22/12/2026, l'usuari: «tipo de artículo y fabricación se han de poder modificar con la flecha y elegir»): desplegable amb la taula
+        if (in_array($camp, ['cfab', 'mod'], true) && $noms) {
+            $op = '<option value=""></option>'; if ($c !== '' && !isset($noms[$c])) $op .= '<option value="' . h($c) . '" selected>' . h($c) . '</option>';
+            foreach ($noms as $k => $x) $op .= '<option value="' . h((string)$k) . '"' . ((string)$k === $c ? ' selected' : '') . '>' . h(trim((string)$x)) . '</option>';
+            return '<td><select name="l[' . $i . '][' . $camp . ']" class="nom-' . $camp . '" title="' . h($c) . '" style="width:' . ($ample + 3) . 'ch;color:#000" tabindex="-1">' . $op . '</select></td>';
+        }
         return '<td><input type="hidden" name="l[' . $i . '][' . $camp . ']" value="' . h($c) . '"><input class="nom-' . $camp . '" value="' . h($n) . '" title="' . h($c) . '" style="width:' . $ample . 'ch" tabindex="-1" readonly></td>';
     };
     $ro = $bloquejat ? ' readonly' : '';
